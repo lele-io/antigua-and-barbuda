@@ -120,7 +120,8 @@ function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh 
 export function solveJuke(st, T, shift, late, dur) {
   let tNet = 0, x0 = st.p[0];
   const base = simulate(st, 6, (s, t) => { if (!tNet && Math.sign(s.p[0]) !== Math.sign(x0)) tNet = t; });
-  const at = Math.min(tNet + late * (T - tNet), T - dur - 0.15);
+  // hit right at the net (tNet ~0.05 s): the swerve still waits 0.12 s so it doesn't bend straight off the racket
+  const at = Math.min(Math.max(0.12, tNet + late * (T - tNet)), T - dur - 0.15);
   if (at < 0.12) return null;
   const tryA = (a) => simulate({ ...clone(st), j: { at, dur, a }, jt: 0 }, 6);
   let a = shift / (dur * Math.max(0.1, T - at - dur / 2)), r = null;

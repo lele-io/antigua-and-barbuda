@@ -346,20 +346,20 @@ export class Match {
     }
     const sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6 } : { clear: 0.3, preferHigh });
     const s = spin * Math.sqrt(sol.speedFrac || 1);
-    // swerve (code: juke, by racket rarity): sometimes the shot swerves late, AWAY from the receiver, always inside the court
+    // swerve (code: juke, by racket rarity): sometimes the shot swerves late, AWAY from the receiver, always inside the court.
+    // A roll that can't be used (no room on the open side, swerve won't fit) carries over to the next shot, so the
+    // real rate matches the chance shown on the racket.
     let j = null;
     const J = p.juke;
-    if (!serving && J && sol.err < 0.6 && sol.time > 0.45 && Math.random() < J.chance) {
+    if (!serving && J && sol.err < 50 && sol.time > 0.35 && (p.swerveDue || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
       // the receiver = the opponent closest to where the shot would land; swerve to the side of the court they're not on
       let rcv = null, rd = 1e9;
       for (const q of this.players) if (q.team !== p.team) { const dd = Math.hypot(q.pos.x - sol.land[0], q.pos.z - land); if (dd < rd) { rd = dd; rcv = q; } }
-      let d = rcv ? (rcv.pos.z > land ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
-      if (Math.abs(land + d * 0.9) > room) d = 0;      // no room on the open side: a swerve toward them would only help
-      if (d) {
-        const want = Math.min(J.dist * (0.7 + 0.3 * Math.random()), room - d * land);
-        if (want >= 0.9) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, d * want, J.late, J.dur);
-      }
+      const d = rcv ? (rcv.pos.z > land ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
+      const max = Math.min(J.dist * (0.7 + 0.3 * Math.random()), room - d * land);   // no room on the open side = no swerve now
+      for (const want of [max, max * 0.65]) if (!j && want >= 0.9) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, d * want, J.late, J.dur);
+      p.swerveDue = !j;
     }
     return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq };
   }
