@@ -71,8 +71,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   to a copy of its handler set (a Session created inside a handler must not receive the message that created it).
   (Quick match/ranked were removed at the owner's request; the relay still supports `mm-*` queues but nothing uses them.)
 - `economy.js` Yen payouts (`payout`, every match pays), Shop (Spin ¥250, ×10 ¥2250, Lucky ¥1200, daily free Spin).
-- Juke (`JUKE` in rackets.js, by rarity): chance a hit swerves sideways at the net crossing to land up to `dist` m left/right
-  of the aim, inside the court. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
+- Swerve (player-facing name; code still says juke: `JUKE` in rackets.js, by rarity): chance a hit swerves sideways at the net crossing
+  to land up to `dist` m from the aim, AWAY from the receiver (opponent nearest the landing), inside the court; no room on that side = no swerve. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
   state `j`/`jt` so it stays deterministic online. Bots and the smash marker predict WITHOUT it (fooled) until `onJuke` fires.
 - Meta shifts: edit `PATCH` in rackets.js (version, notes, per-racket stat `adjust`).
 - Blender mesh cut-outs use `cut_verts` (world-space, origin-independent) — local v.co checks silently failed before.
