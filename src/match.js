@@ -346,13 +346,16 @@ export class Match {
     }
     const sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6 } : { clear: 0.3, preferHigh });
     const s = spin * Math.sqrt(sol.speedFrac || 1);
-    // juke (racket rarity): sometimes the shot swerves late to land left or right of the aim, always inside the court
+    // swerve (code: juke, by racket rarity): sometimes the shot swerves late, AWAY from the receiver, always inside the court
     let j = null;
     const J = p.juke;
     if (!serving && J && sol.err < 0.6 && sol.time > 0.45 && Math.random() < J.chance) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
-      const dirs = [-1, 1].filter((d) => Math.abs(land + d * 0.9) <= room);
-      const d = dirs[Math.floor(Math.random() * dirs.length)];
+      // the receiver = the opponent closest to where the shot would land; swerve to the side of the court they're not on
+      let rcv = null, rd = 1e9;
+      for (const q of this.players) if (q.team !== p.team) { const dd = Math.hypot(q.pos.x - sol.land[0], q.pos.z - land); if (dd < rd) { rd = dd; rcv = q; } }
+      let d = rcv ? (rcv.pos.z > land ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
+      if (Math.abs(land + d * 0.9) > room) d = 0;      // no room on the open side: a swerve toward them would only help
       if (d) {
         const want = Math.min(J.dist * (0.7 + 0.3 * Math.random()), room - d * land);
         if (want >= 0.9) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, d * want, J.late, J.dur);
@@ -368,7 +371,7 @@ export class Match {
     sh.juked = sh.hitId;
     this.fx.emit(at, col, 26, 5, 0.4); this.fx.ring(at, col, 1.2, 0.25, false); this.fx.setTrail(col, 1);
     sfx.dash();
-    if (p === this.local) this.ui?.pop("JUKE!", col, true);
+    if (p === this.local) this.ui?.pop("SWERVE!", col);
     if (this.landing && this.landing.id === sh.hitId) {
       const sim = simulate(sh, 6);
       this.landing.x = sim.end.p[0]; this.landing.z = sim.end.p[2]; this.landing.t = this.flightT + sim.time;
