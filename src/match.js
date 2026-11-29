@@ -8,7 +8,7 @@ import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke } from "./shuttle.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
-const SWERVE_COLOR = "#ff3fd2", SWERVE_TRAIL = "#ff9cec";
+const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
@@ -358,24 +358,23 @@ export class Match {
       let rcv = null, rd = 1e9;
       for (const q of this.players) if (q.team !== p.team) { const dd = Math.hypot(q.pos.x - sol.land[0], q.pos.z - land); if (dd < rd) { rd = dd; rcv = q; } }
       const d = rcv ? (rcv.pos.z > land ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
-      // head for the open sideline (not just "away", which could mean the middle when they stand wide); a swerve that
-      // can't get the shot out near the side waits for a later shot
-      const goal = d * (room - 0.5 * Math.random());
-      const max = Math.min(J.dist, Math.abs(goal - land) * (d * (goal - land) > 0 ? 1 : 0));
-      for (const want of [max, max * 0.8]) if (!j && want >= 0.9 && Math.abs(land + d * want) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, d * want, J.late, J.dur);
+      // head for the far sideline from the receiver (if they stand wide, the shot crosses the court to the other edge);
+      // a swerve that won't fit waits for a later shot
+      const goal = d * (room - 0.4 * Math.random()), shift = goal - land;
+      for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, shift * k, J.late, J.dur);
       p.swerveDue = !j;
     }
     return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq };
   }
 
-  // the shuttle starts its swerve: a magenta puff + pink trail (its own colors, not the team's), and the landing marker moves
+  // the shuttle starts its swerve: a pastel-yellow puff + peach trail (its own colors, not the team's), and the landing marker moves
   onJuke() {
     const sh = this.shuttle, p = this.players.find((q) => q.id === sh.lastHitter);
     const col = SWERVE_COLOR, at = new THREE.Vector3(...sh.p);
     sh.juked = sh.hitId;
     this.fx.emit(at, col, 26, 5, 0.4); this.fx.ring(at, col, 1.2, 0.25, false); this.fx.setTrail(SWERVE_TRAIL, 1.2);
     sfx.dash();
-    if (p === this.local) this.ui?.pop("SWERVE!", col);
+    if (p === this.local) this.ui?.popGlow("SWERVE!", SWERVE_TRAIL);
     if (this.landing && this.landing.id === sh.hitId) {
       const sim = simulate(sh, 6);
       this.landing.x = sim.end.p[0]; this.landing.z = sim.end.p[2]; this.landing.t = this.flightT + sim.time;

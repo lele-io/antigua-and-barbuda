@@ -196,6 +196,9 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .pops { position: absolute; top: 22%; left: 0; right: 0; text-align: center; pointer-events: none; }
 .pop { font-family: "Lilita One"; font-size: 34px; animation: pop 1.1s var(--ease) forwards; position: absolute; left: 0; right: 0; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; }
 .pop.small { font-size: 22px; }
+.pop.grad { color: var(--ink); }
+.pop.grad .g { position: absolute; left: 0; right: 0; top: 0; -webkit-text-stroke: 0; text-shadow: none;
+  background: linear-gradient(90deg, #fff3a8, #ffd9a0 50%, #ffb48f); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .offarrow { display: none; position: absolute; width: 0; height: 0; pointer-events: none; }
 .offarrow.show { display: block; }
 .offarrow .tip { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: block; }
