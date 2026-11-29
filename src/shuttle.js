@@ -24,7 +24,8 @@ export function step(st, dt = PHYS.dt) {
     ax += (vz / h) * st.s * m; az += (-vx / h) * st.s * m; // left of travel = (vz, 0, -vx)/h
     ay -= st.t * m;
   }
-  if (st.j) { const t = (st.jt || 0) + dt; st.jt = t; if (t > st.j.at && t <= st.j.at + st.j.dur) az += st.j.a; }
+  // swerve push eases in and out (sine profile) so the shot bends in a smooth curve instead of a sudden jerk
+  if (st.j) { const t = (st.jt || 0) + dt; st.jt = t; if (t > st.j.at && t <= st.j.at + st.j.dur) az += st.j.a * Math.sin(Math.PI * (t - st.j.at) / st.j.dur); }
   st.v[0] += ax * dt; st.v[1] += ay * dt; st.v[2] += az * dt;
   st.p[0] += st.v[0] * dt; st.p[1] += st.v[1] * dt; st.p[2] += st.v[2] * dt;
   const d = Math.exp(-PHYS.spinDecay * dt);
@@ -113,18 +114,20 @@ function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh 
   return best;
 }
 
-// Juke: a late sideways swerve so the shot lands `shift` m (signed, z) away from where it was aimed.
-// `st` is the launched shot, `T` its flight time; the swerve starts `late` of the way from the net crossing to the
-// landing (right at the net, so it fires before the receiver can volley it).
-// Returns {at, dur, a} or null if it can't stay in the court.
-export function solveJuke(st, T, shift, late, dur) {
+// Swerve (code: juke): a sideways curve so the shot lands `shift` m (signed, z) away from where it was aimed.
+// `st` is the launched shot, `T` its flight time. The curve starts just past the net (`late` of the way to the landing,
+// never before 0.12 s) and is spread over 80% of the rest of the flight, so it reads as a smooth bend you can follow.
+// A shift too big for the time left (> SWERVE_SPEED m per second of remaining flight) is refused: it would look like
+// a teleport and be unreturnable.  Returns {at, dur, a} or null.
+export const SWERVE_SPEED = 8;
+export function solveJuke(st, T, shift, late) {
   let tNet = 0, x0 = st.p[0];
   const base = simulate(st, 6, (s, t) => { if (!tNet && Math.sign(s.p[0]) !== Math.sign(x0)) tNet = t; });
-  // hit right at the net (tNet ~0.05 s): the swerve still waits 0.12 s so it doesn't bend straight off the racket
-  const at = Math.min(Math.max(0.12, tNet + late * (T - tNet)), T - dur - 0.15);
-  if (at < 0.12) return null;
+  const at = Math.max(0.12, tNet + late * (T - tNet)), rest = T - at;
+  if (rest < 0.3 || Math.abs(shift) > SWERVE_SPEED * rest) return null;
+  const dur = 0.8 * rest;
   const tryA = (a) => simulate({ ...clone(st), j: { at, dur, a }, jt: 0 }, 6);
-  let a = shift / (dur * Math.max(0.1, T - at - dur / 2)), r = null;
+  let a = (Math.PI / 2) * shift / (dur * Math.max(0.1, T - at - dur / 2)), r = null;
   for (let i = 0; i < 3; i++) {
     r = tryA(a);
     const got = r.land[1] - base.land[1];

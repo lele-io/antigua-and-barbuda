@@ -68,14 +68,14 @@ export const PATCH = {
 };
 
 // Swerve (code name: juke): a chance that a hit swerves as it crosses the net, away from the receiver (still in the court).
-// Rarer rackets juke more often, farther, snappier and sooner (harder to cut off with a volley).  late = share of the post-net flight before the swerve, dur = its length (s)
+// Rarer rackets juke more often, farther, snappier and sooner (harder to cut off with a volley).  late = share of the post-net flight before the swerve starts
 export const JUKE = {
-  common:    { chance: 0.10, dist: 1.2, late: 0.06, dur: 0.24 },
-  uncommon:  { chance: 0.15, dist: 1.6, late: 0.05, dur: 0.21 },
-  rare:      { chance: 0.21, dist: 2.0, late: 0.04, dur: 0.18 },
-  epic:      { chance: 0.28, dist: 2.5, late: 0.03, dur: 0.16 },
-  legendary: { chance: 0.36, dist: 3.0, late: 0.02, dur: 0.14 },
-  mythical:  { chance: 0.45, dist: 3.5, late: 0, dur: 0.12 },
+  common:    { chance: 0.10, dist: 1.2, late: 0.06 },
+  uncommon:  { chance: 0.15, dist: 1.6, late: 0.05 },
+  rare:      { chance: 0.21, dist: 2.0, late: 0.04 },
+  epic:      { chance: 0.28, dist: 2.5, late: 0.03 },
+  legendary: { chance: 0.36, dist: 3.0, late: 0.02 },
+  mythical:  { chance: 0.45, dist: 3.5, late: 0 },
 };
 export const jukeFor = (id) => JUKE[(RACKET[id] || RACKET.practice).rarity];
 

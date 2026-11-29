@@ -15,7 +15,7 @@ for (const [rar, J] of Object.entries(JUKE)) {
     const room = COURT.halfW - 0.45, d = Math.random() < 0.5 ? -1 : 1;
     if (Math.abs(sol.land[1] + d * 0.9) > room) continue;
     const want = Math.min(J.dist, room - d * sol.land[1]);
-    const j = solveJuke({ p: from, v: sol.v, s: 0, t: 0 }, sol.time, d * want, J.late, J.dur);
+    const j = solveJuke({ p: from, v: sol.v, s: 0, t: 0 }, sol.time, d * want, J.late);
     if (!j) continue;
     const r = simulate({ p: from, v: sol.v, s: 0, t: 0, j, jt: 0 });
     ok++; acc.push(Math.abs(r.land[1] - sol.land[1]) / want);

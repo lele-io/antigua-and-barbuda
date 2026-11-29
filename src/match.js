@@ -361,7 +361,7 @@ export class Match {
       // head for the far sideline from the receiver (if they stand wide, the shot crosses the court to the other edge);
       // a swerve that won't fit waits for a later shot
       const goal = d * (room - 0.4 * Math.random()), shift = goal - land;
-      for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, shift * k, J.late, J.dur);
+      for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, shift * k, J.late);
       p.swerveDue = !j;
     }
     return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq };
