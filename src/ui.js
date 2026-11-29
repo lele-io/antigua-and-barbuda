@@ -52,6 +52,11 @@ export class MatchHUD {
     const p = h("div", { class: "pop" + (small ? " small" : ""), style: `color:${color};text-shadow:0 0 18px ${color}` }, text);
     $(".pops", this.root).append(p); setTimeout(() => p.remove(), 1100);
   }
+  // pastel yellow -> peach gradient text (Swerve): an inked copy underneath, the gradient copy on top
+  popGlow(text, glow) {
+    const p = h("div", { class: "pop grad", style: `text-shadow:0 0 18px ${glow}` }, text, h("span", { class: "g" }, text));
+    $(".pops", this.root).append(p); setTimeout(() => p.remove(), 1100);
+  }
   serve(mine, name) {
     const s = $(".servehint", this.root);
     s.textContent = mine ? "Your serve · aim with the mouse and click" : mine === false && name ? `${name} to serve…` : "";

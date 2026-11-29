@@ -24,8 +24,8 @@ export const rarityBadge = (r) => h("span", { class: "rbadge", style: `--rc:${RA
 export function statBars(id, compareTo) {
   const s = racketStats(id), c = compareTo ? racketStats(compareTo) : null;
   const J = jukeFor(id);
-  const juke = h("div", { class: "stat juke", title: "Chance a shot swerves late, away from the receiver (stays in the court)" },
-    h("span", { class: "sl" }, "Swerve"), h("span", { class: "jk" }, `${Math.round(J.chance * 100)}% · up to ${J.dist} m`));
+  const juke = h("div", { class: "stat juke", title: "Chance a shot swerves late to the far sideline from the receiver (stays in the court)" },
+    h("span", { class: "sl" }, "Swerve"), h("span", { class: "jk" }, `${Math.round(J.chance * 100)}% chance`));
   return h("div", { class: "stats" }, ...STAT_KEYS.map((k) => {
     const d = c ? s[k] - c[k] : 0;
     return h("div", { class: "stat" },
