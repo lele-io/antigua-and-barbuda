@@ -51,6 +51,8 @@ export class BotBrain {
         this.smashRoll = Math.random() < this.smashChance; // decided once per incoming shot (was re-rolled every tick)
         this.power = this.level < 0.3 ? Math.random() * 0.35 : this.tier.steady ? 0.42 + 0.08 * Math.random() : 0.3 + 0.7 * Math.random() * this.level; // non-smash charge
       }
+      // a juke fools the bot's prediction: it reacts to the swerve after (most of) its reaction delay
+      if (sh.juked === sh.hitId && this.jukeSeen !== sh.hitId) { this.jukeSeen = sh.hitId; this.replanT = Math.max(this.replanT, this.react * 0.8); }
       this.replanT -= dt;
       if (this.replanT <= 0) { this.plan = this.intercept(); this.replanT = 0.12; }
       if (this.plan && this.amChaser()) {

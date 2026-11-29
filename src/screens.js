@@ -1,6 +1,6 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
 import { h } from "./ui.js";
-import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, summon, PITY } from "./rackets.js";
+import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY } from "./rackets.js";
 import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
 import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
@@ -23,6 +23,9 @@ export const rarityBadge = (r) => h("span", { class: "rbadge", style: `--rc:${RA
 
 export function statBars(id, compareTo) {
   const s = racketStats(id), c = compareTo ? racketStats(compareTo) : null;
+  const J = jukeFor(id);
+  const juke = h("div", { class: "stat juke", title: "Chance a shot swerves late to land left or right of your aim (stays in the court)" },
+    h("span", { class: "sl" }, "Juke"), h("span", { class: "jk" }, `${Math.round(J.chance * 100)}% · up to ${J.dist} m`));
   return h("div", { class: "stats" }, ...STAT_KEYS.map((k) => {
     const d = c ? s[k] - c[k] : 0;
     return h("div", { class: "stat" },
@@ -30,7 +33,7 @@ export function statBars(id, compareTo) {
       h("div", { class: "sb" }, h("i", { style: `width:${(s[k] / 12) * 100}%` })),
       h("b", {}, s[k]),
       h("span", { class: "sd " + (d > 0 ? "up" : d < 0 ? "down" : "") }, d ? (d > 0 ? "+" : "") + d : ""));
-  }));
+  }), juke);
 }
 
 let iconSeq = 0;

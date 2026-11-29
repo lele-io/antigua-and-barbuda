@@ -10,7 +10,8 @@ export const PHYS = {
   dt: 1 / 120,
 };
 
-// state: {p:[x,y,z], v:[x,y,z], s: sidespin (+ curves to the left of travel), t: topspin (+ dips)}
+// state: {p:[x,y,z], v:[x,y,z], s: sidespin (+ curves to the left of travel), t: topspin (+ dips),
+//         j?: juke {at, dur, a} = sideways (z) push of `a` m/s² from `at` s into the flight for `dur` s, jt = flight time}
 export function step(st, dt = PHYS.dt) {
   const [vx, vy, vz] = st.v;
   const sp = Math.hypot(vx, vy, vz);
@@ -23,13 +24,14 @@ export function step(st, dt = PHYS.dt) {
     ax += (vz / h) * st.s * m; az += (-vx / h) * st.s * m; // left of travel = (vz, 0, -vx)/h
     ay -= st.t * m;
   }
+  if (st.j) { const t = (st.jt || 0) + dt; st.jt = t; if (t > st.j.at && t <= st.j.at + st.j.dur) az += st.j.a; }
   st.v[0] += ax * dt; st.v[1] += ay * dt; st.v[2] += az * dt;
   st.p[0] += st.v[0] * dt; st.p[1] += st.v[1] * dt; st.p[2] += st.v[2] * dt;
   const d = Math.exp(-PHYS.spinDecay * dt);
   st.s *= d; st.t *= d;
 }
 
-export const clone = (st) => ({ p: [...st.p], v: [...st.v], s: st.s, t: st.t });
+export const clone = (st) => ({ p: [...st.p], v: [...st.v], s: st.s, t: st.t, j: st.j || null, jt: st.jt || 0 });
 
 // Fly a shuttle until it lands / leaves the arena. Returns {land:[x,z], time, netCross:y at x=0 or null, hitNet}
 export function simulate(st0, maxT = 6, sample = null) {
@@ -109,4 +111,27 @@ function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh 
     best = { v: [dir * 7, Math.max(4, 9.5 - from[1]), 0], pitch: 1, err: 99, time: 2 };
   }
   return best;
+}
+
+// Juke: a late sideways swerve so the shot lands `shift` m (signed, z) away from where it was aimed.
+// `st` is the launched shot, `T` its flight time; the swerve starts `late` of the way from the net crossing to the
+// landing (right at the net, so it fires before the receiver can volley it).
+// Returns {at, dur, a} or null if it can't stay in the court.
+export function solveJuke(st, T, shift, late, dur) {
+  let tNet = 0, x0 = st.p[0];
+  const base = simulate(st, 6, (s, t) => { if (!tNet && Math.sign(s.p[0]) !== Math.sign(x0)) tNet = t; });
+  const at = Math.min(tNet + late * (T - tNet), T - dur - 0.15);
+  if (at < 0.12) return null;
+  const tryA = (a) => simulate({ ...clone(st), j: { at, dur, a }, jt: 0 }, 6);
+  let a = shift / (dur * Math.max(0.1, T - at - dur / 2)), r = null;
+  for (let i = 0; i < 3; i++) {
+    r = tryA(a);
+    const got = r.land[1] - base.land[1];
+    if (Math.abs(got) < 1e-3) return null;
+    a *= shift / got;
+  }
+  r = tryA(a);
+  const z = r.land[1], x = r.land[0];
+  if (r.hitNet || Math.abs(z) > COURT.halfW - 0.2 || Math.abs(x) > COURT.halfL || Math.sign(x) !== Math.sign(base.land[0])) return null;
+  return { at, dur, a };
 }

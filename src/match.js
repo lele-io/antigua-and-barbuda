@@ -5,7 +5,7 @@ import { BotBrain, tierFor } from "./bot.js";
 import { FX } from "./fx.js";
 import { buildEnv } from "./env.js";
 import { sfx } from "./sfx.js";
-import { COURT, PHYS, step, solveShot, simulate } from "./shuttle.js";
+import { COURT, PHYS, step, solveShot, simulate, solveJuke } from "./shuttle.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 const keyNameOf = (a) => keyName(binds()[a]);
@@ -176,12 +176,13 @@ export class Match {
   }
 
   stepShuttle(dt) {
-    const sh = this.shuttle, px = sh.p[0];
+    const sh = this.shuttle, px = sh.p[0], jt0 = sh.jt || 0;
     step(sh, dt);
+    if (sh.j && jt0 <= sh.j.at && sh.jt > sh.j.at) this.onJuke();
     // net: tape catches anything crossing low
     if (!sh.netted && Math.sign(sh.p[0]) !== Math.sign(px) && sh.p[1] < COURT.netH && Math.abs(sh.p[2]) < COURT.halfW + 0.4) {
       sh.netted = true; sh.p[0] = px > 0 ? 0.08 : -0.08;
-      sh.v = [-sh.v[0] * 0.15, Math.min(0, sh.v[1]) * 0.2, sh.v[2] * 0.2]; sh.s = 0; sh.t = 0;
+      sh.v = [-sh.v[0] * 0.15, Math.min(0, sh.v[1]) * 0.2, sh.v[2] * 0.2]; sh.s = 0; sh.t = 0; sh.j = null;
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
@@ -344,17 +345,44 @@ export class Match {
       }
     }
     const sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6 } : { clear: 0.3, preferHigh });
-    return { by: p.id, team: p.team, p: from, v: sol.v, s: spin * Math.sqrt(sol.speedFrac || 1), t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq };
+    const s = spin * Math.sqrt(sol.speedFrac || 1);
+    // juke (racket rarity): sometimes the shot swerves late to land left or right of the aim, always inside the court
+    let j = null;
+    const J = p.juke;
+    if (!serving && J && sol.err < 0.6 && sol.time > 0.45 && Math.random() < J.chance) {
+      const land = sol.land[1], room = COURT.halfW - 0.45;
+      const dirs = [-1, 1].filter((d) => Math.abs(land + d * 0.9) <= room);
+      const d = dirs[Math.floor(Math.random() * dirs.length)];
+      if (d) {
+        const want = Math.min(J.dist * (0.7 + 0.3 * Math.random()), room - d * land);
+        if (want >= 0.9) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, d * want, J.late, J.dur);
+      }
+    }
+    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq };
+  }
+
+  // the shuttle starts its swerve: a puff in the hitter's color, and the landing marker moves to the real spot
+  onJuke() {
+    const sh = this.shuttle, p = this.players.find((q) => q.id === sh.lastHitter);
+    const col = p ? "#" + p.accent.getHexString() : "#ffffff", at = new THREE.Vector3(...sh.p);
+    sh.juked = sh.hitId;
+    this.fx.emit(at, col, 26, 5, 0.4); this.fx.ring(at, col, 1.2, 0.25, false); this.fx.setTrail(col, 1);
+    sfx.dash();
+    if (p === this.local) this.ui?.pop("JUKE!", col, true);
+    if (this.landing && this.landing.id === sh.hitId) {
+      const sim = simulate(sh, 6);
+      this.landing.x = sim.end.p[0]; this.landing.z = sim.end.p[2]; this.landing.t = this.flightT + sim.time;
+    }
   }
 
   applyHit(h) {
     const sh = this.shuttle, p = this.players.find((q) => q.id === h.by);
-    sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t;
+    sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t; sh.j = h.j || null; sh.jt = 0;
     sh.flying = true; sh.lastTeam = h.team; sh.lastHitter = h.by; sh.netted = false;
     sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h;
     this.flightT = 0;
     // predict the landing spot (the flight model is deterministic) for the landing marker
-    const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t }, 6);
+    const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t }, 6);   // without the juke: the marker is fooled too
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
     if (this.state === "serve") { this.state = "rally"; this.stateT = 0; this.ui?.serve(false); if (this.server) this.server.locked = false; }
     this.stats.rally++;
