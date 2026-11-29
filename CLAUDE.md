@@ -6,6 +6,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 
 ## Commands
 - `npm run dev` (port 5173) · `npm run build` · `node tools/tune.mjs` (shot solver sanity check)
+- `node tools/juke-scan.mjs [n]` (juke swerves per rarity: built rate, shift accuracy, out count must be 0)
 - `node tools/apex-scan.mjs` (random shots: apex heights, smash flight times, solve cost; nothing may exceed `MAX_APEX` 7.5 m)
 - Models: run `blender/build_models.py` inside Blender (MCP `execute_blender_code`):
   `exec(open(r"C:/games/racket-game/blender/build_models.py").read()); build_all()` → writes `public/models/*.glb`.
@@ -70,6 +71,9 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   to a copy of its handler set (a Session created inside a handler must not receive the message that created it).
   (Quick match/ranked were removed at the owner's request; the relay still supports `mm-*` queues but nothing uses them.)
 - `economy.js` Yen payouts (`payout`, every match pays), Shop (Spin ¥250, ×10 ¥2250, Lucky ¥1200, daily free Spin).
+- Juke (`JUKE` in rackets.js, by rarity): chance a hit swerves sideways at the net crossing to land up to `dist` m left/right
+  of the aim, inside the court. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
+  state `j`/`jt` so it stays deterministic online. Bots and the smash marker predict WITHOUT it (fooled) until `onJuke` fires.
 - Meta shifts: edit `PATCH` in rackets.js (version, notes, per-racket stat `adjust`).
 - Blender mesh cut-outs use `cut_verts` (world-space, origin-independent) — local v.co checks silently failed before.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { makeAvatar, makeRacket } from "./assets.js";
-import { racketStats, derive } from "./rackets.js";
+import { racketStats, derive, jukeFor } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 
 const GRAV = 24;            // player gravity (snappier than the shuttle)
@@ -52,7 +52,7 @@ export class Player {
   }
 
   setRacket(id) {
-    this.racketId = id; this.stats = racketStats(id); this.d = derive(this.stats);
+    this.racketId = id; this.stats = racketStats(id); this.d = derive(this.stats); this.juke = jukeFor(id);
     if (this.hand) this.attachRacket();
   }
 

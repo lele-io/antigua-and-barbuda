@@ -67,6 +67,18 @@ export const PATCH = {
   adjust: { gale: { movement: 1 }, thunderhook: { dash: -1 }, venom: { spin: 1, reach: 1 }, starfall: { power: -1 } },
 };
 
+// Juke: a chance that a hit swerves as it crosses the net to land left or right of where it was aimed (still in the court).
+// Rarer rackets juke more often, farther, snappier and sooner (harder to cut off with a volley).  late = share of the post-net flight before the swerve, dur = its length (s)
+export const JUKE = {
+  common:    { chance: 0.06, dist: 1.2, late: 0.06, dur: 0.24 },
+  uncommon:  { chance: 0.09, dist: 1.6, late: 0.05, dur: 0.21 },
+  rare:      { chance: 0.13, dist: 2.0, late: 0.04, dur: 0.18 },
+  epic:      { chance: 0.17, dist: 2.5, late: 0.03, dur: 0.16 },
+  legendary: { chance: 0.22, dist: 3.0, late: 0.02, dur: 0.14 },
+  mythical:  { chance: 0.28, dist: 3.5, late: 0, dur: 0.12 },
+};
+export const jukeFor = (id) => JUKE[(RACKET[id] || RACKET.practice).rarity];
+
 export function racketStats(id) {
   const r = RACKET[id] || RACKET.practice;
   const adj = PATCH.adjust[r.id] || {};
