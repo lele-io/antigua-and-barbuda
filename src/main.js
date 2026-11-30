@@ -20,7 +20,8 @@ import { privateTab, rematchBox } from "./online.js";
 import { iconEl } from "./icons.js";
 import { tierFor } from "./bot.js";
 import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
-import { openShop, matchRewards } from "./economy.js";
+import { matchRewards } from "./economy.js";
+import { openPass, claimable } from "./pass.js";
 import { pollCard } from "./poll.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
@@ -121,10 +122,10 @@ class Game {
           big("friends", "friends", "Play with friends", "friends"),
           h("div", { class: "howlinks" },
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("howto"); } }, iconEl("help"), h("u", {}, "How to play")),
-            h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Controls"))))),
+            h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Settings"))))),
       pollCard(),
       h("div", { class: "bottombar" },
-        small("shop", "shop", "Shop", "shop"),
+        (this.passBtn = small("pass", "pass", "Pass", "pass")),
         small("summon", "summon", "Summon", "summon"),
         small("loadout", "loadout", "Loadout", "loadout"),
         small("custom", "custom", "Customize", "customize")));
@@ -132,6 +133,8 @@ class Game {
   }
 
   drawTopbar() {
+    // red dot on the Pass button while a pass tier is waiting to be claimed
+    if (this.passBtn) { const n = claimable(); this.passBtn.querySelector(".badge")?.remove(); if (n) this.passBtn.append(h("span", { class: "badge" }, String(n))); }
     if (!this.topbar) return;
     const p = profile(), r = RACKET[p.equipped];
     const name = h("input", { class: "name", value: p.name, maxlength: 16, title: "Your name — click to change",
@@ -155,10 +158,10 @@ class Game {
     else if (id === "summon") pn = openSummon(this.ui, L, () => this.drawTopbar());
     else if (id === "play") pn = openPlay(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); });
     else if (id === "friends") pn = panel(this.ui, "Play with Friends", null, privateTab(this));
-    else if (id === "shop") pn = openShop(this.ui, () => this.drawTopbar());
+    else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
     else if (id === "customize") pn = openCustomize(this.ui, L, () => {});
-    else if (id === "controls") pn = panel(this.ui, "Controls", () => { this.input.capture = null; }, controls(this.input));
+    else if (id === "controls") pn = panel(this.ui, "Settings", () => { this.input.capture = null; }, settings(), h("div", { class: "lbl", style: "margin-top:18px" }, "Controls"), controls(this.input));
     pn.wrap.classList.add("panel-" + id);
     const c = pn.close;
     pn.close = () => { c(); L.menuOpen = false; this.ui.classList.remove("panel-open"); if (this.menu === pn) this.menu = null; };
@@ -178,7 +181,7 @@ class Game {
 
   startMatch(cfg) {
     const p = profile();
-    this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null;
+    this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null;
     const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, kind: "local", look: this.look() }, ...this.botPlayers(cfg.size, cfg.level, cfg.size - 1)];
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
@@ -222,6 +225,21 @@ class Game {
   }
 }
 
+// game settings (saved in profile.settings): camera view
+function settings() {
+  const box = h("div", { class: "col", style: "gap:8px" });
+  const draw = () => {
+    const cur = profile().settings.camera === "first" ? "first" : "third";
+    box.innerHTML = "";
+    const seg = h("div", { class: "seg" }, ...[["Third person", "third"], ["First person", "first"]].map(([n, v]) =>
+      h("button", { class: cur === v ? "on" : "", onclick: () => { update((q) => (q.settings.camera = v)); sfx.ui(); draw(); } }, n)));
+    box.append(h("div", { class: "lbl" }, "Camera"), seg,
+      h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms)."));
+  };
+  draw();
+  return box;
+}
+
 // rebind screen: click a key box, then press any key or mouse button (Esc cancels)
 function controls(input) {
   const grid = h("div", { class: "binds" });
@@ -258,7 +276,7 @@ function howTo() {
   const k = (keys, text) => h("div", { class: "howrow" }, h("span", { class: "keycap" }, keys), h("span", {}, text));
   const b = binds(), n = keyName;
   return h("div", { class: "col", style: "gap:10px" },
-    h("div", { class: "lbl" }, "Controls (change them under Controls on the title screen)"),
+    h("div", { class: "lbl" }, "Controls (change them under Settings on the title screen)"),
     k([b.forward, b.left, b.back, b.right].map(n).join(" "), "Move (relative to the camera)"), k(n(b.jump), "Jump"),
     k(n(b.swing), "Swing — tap to hit, hold to charge a power swing (it swings by itself when the shuttle reaches you)"),
     k(n(b.dash), "Dash — a bit farther in mid-air"), k("MOUSE", "Look around — the crosshair aims; the ring on the far court is where your shot lands"),

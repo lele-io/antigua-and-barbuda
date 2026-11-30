@@ -1,8 +1,8 @@
 // Racket catalog, rarities and how the seven stats turn into gameplay numbers.
 // Stats run 1..12. Rarer rackets get a bigger total budget. All names/art are original to Rally Riot.
 export const RARITIES = [
-  { id: "common", name: "Common", color: "#b8c0cc", weight: 52, lucky: 20 },
-  { id: "uncommon", name: "Uncommon", color: "#5be37d", weight: 27, lucky: 30 },
+  { id: "common", name: "Common", color: "#b8c0cc", weight: 52, lucky: 0 },
+  { id: "uncommon", name: "Uncommon", color: "#5be37d", weight: 27, lucky: 0 },
   { id: "rare", name: "Rare", color: "#4aa8ff", weight: 13, lucky: 25 },
   { id: "epic", name: "Epic", color: "#b45cff", weight: 5.5, lucky: 15 },
   { id: "legendary", name: "Legendary", color: "#ffc23d", weight: 2.1, lucky: 7.5 },
@@ -87,7 +87,7 @@ export function racketStats(id) {
   return s;
 }
 
-// ---- summoning. Lucky spins use the `lucky` table (no Commons-heavy pool). Pity: 40 summons without a
+// ---- summoning. Lucky spins use the `lucky` table (Rare or better only: no Commons or Uncommons). Pity: 40 summons without a
 // Legendary or better guarantees one.
 export const PITY = 40;
 export function rollRarity(lucky, pity) {
@@ -95,8 +95,8 @@ export function rollRarity(lucky, pity) {
   const key = lucky ? "lucky" : "weight";
   const total = RARITIES.reduce((a, r) => a + r[key], 0);
   let x = Math.random() * total;
-  for (const r of RARITIES) { x -= r[key]; if (x <= 0) return r.id; }
-  return "common";
+  for (const r of RARITIES) { if (!r[key]) continue; x -= r[key]; if (x <= 0) return r.id; }
+  return lucky ? "rare" : "common";
 }
 export function summon(lucky, pity) {
   const rarity = rollRarity(lucky, pity);

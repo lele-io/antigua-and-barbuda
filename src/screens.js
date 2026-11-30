@@ -2,6 +2,7 @@
 import { h } from "./ui.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY } from "./rackets.js";
 import { profile, update } from "./save.js";
+import { buySpins } from "./economy.js";
 import { sfx } from "./sfx.js";
 import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
 
@@ -109,13 +110,16 @@ export function openSummon(host, lobby, hud) {
   const rates = h("table", { class: "rates" }, h("tr", {}, h("th", {}, "Rarity"), h("th", {}, "Spin"), h("th", {}, "Lucky")),
     ...RARITIES.map((r) => {
       const t = (k) => RARITIES.reduce((a, x) => a + x[k], 0);
-      return h("tr", {}, h("td", { style: `color:${r.color}` }, r.name), h("td", {}, (r.weight / t("weight") * 100).toFixed(1) + "%"), h("td", {}, (r.lucky / t("lucky") * 100).toFixed(1) + "%"));
+      return h("tr", {}, h("td", { style: `color:${r.color}` }, r.name), h("td", {}, (r.weight / t("weight") * 100).toFixed(1) + "%"), h("td", {}, r.lucky ? (r.lucky / t("lucky") * 100).toFixed(1) + "%" : "—"));
     }));
   const pityLine = h("div", { class: "muted", style: "font-size:13px" });
   const redrawPity = () => (pityLine.textContent = `Legendary or better guaranteed within ${PITY - profile().pity} summons.`);
+  // buying spins lives here too (no separate Shop): buy, then summon without switching panels
+  const shop = buySpins(() => { redraw(); hud && hud(); });
   const pn = panel(host, "Summon Altar", null,
-    h("div", { class: "muted", style: "margin-bottom:12px" }, "Spend Spins to summon rackets. Lucky Spins skip most of the Commons."),
-    counts, h("div", { style: "height:14px" }), pityLine, h("details", {}, h("summary", {}, "Drop rates"), rates));
+    h("div", { class: "muted", style: "margin-bottom:12px" }, "Spend Spins to summon rackets. Lucky Spins are always Rare or better."),
+    counts, h("div", { style: "height:14px" }), pityLine, h("details", {}, h("summary", {}, "Drop rates"), rates),
+    h("div", { class: "sep" }), shop);
   redraw(); redrawPity();
 
   function go(lucky, n) {
@@ -135,7 +139,7 @@ export function openSummon(host, lobby, hud) {
     });
     hud && hud();
     pn.wrap.style.display = "none";
-    reveal(host, lobby, results, () => { pn.wrap.style.display = ""; lobby.endSummon(); redraw(); redrawPity(); hud && hud(); });
+    reveal(host, lobby, results, () => { pn.wrap.style.display = ""; lobby.endSummon(); redraw(); redrawPity(); shop.redraw(); hud && hud(); });
   }
   return pn;
 }
