@@ -9,6 +9,7 @@ import { COURT, PHYS, step, solveShot, simulate, solveJuke } from "./shuttle.js"
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
+import { profile } from "./save.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -93,6 +94,12 @@ export class Match {
     this.camLook = new THREE.Vector3(this.viewSide * 5, 1.5, 0);
     this.camera.position.set(this.viewSide * 15, 6, 0); this.camera.lookAt(this.camLook);
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    // first-person option (Settings): the camera sits at your eyes, your own body is hidden except the racket
+    this.firstPerson = !!this.local && profile().settings?.camera === "first";
+    if (this.firstPerson) {
+      const keep = new Set(); this.local.racketObj.traverse((o) => keep.add(o));
+      this.local.avatar.traverse((o) => { if (o.isMesh && !keep.has(o)) o.visible = false; });
+    }
 
     if (this.net) this.net.match = this;
     const inp = this.game.input;
@@ -542,7 +549,13 @@ export class Match {
     {
       this.ray.setFromCamera(new THREE.Vector2(0, CROSSHAIR_Y), this.camera);
       const hit = new THREE.Vector3();
-      if (this.ray.ray.intersectPlane(this.plane, hit)) {
+      // first person, looking at or above the horizon: the crosshair never meets the floor, so aim deep along it
+      if (!this.ray.ray.intersectPlane(this.plane, hit) && this.firstPerson) {
+        const o = this.ray.ray.origin, d = this.ray.ray.direction.clone().setY(0).normalize(), backX = -s * (COURT.halfL - 0.25);
+        const t = d.x * -s > 0.05 ? (backX - o.x) / d.x : 40;   // to the far back line along where you look
+        hit.copy(o).addScaledVector(d, Math.max(0.1, t)).setY(0);
+      }
+      if (hit.lengthSq() > 0) {
         const ox = -s;
         this.aim = [THREE.MathUtils.clamp(hit.x * ox, 0.9, COURT.halfL - 0.25) * ox, THREE.MathUtils.clamp(hit.z, -COURT.halfW + 0.25, COURT.halfW - 0.25)];
       }
@@ -598,7 +611,8 @@ export class Match {
     // third-person orbit camera (Roblox-style): right-drag to turn, wheel to zoom, follows your player
     const c = this.cam, look = this.game.input.takeLook();
     c.yaw += look.dx * 0.0035;
-    c.pitch = THREE.MathUtils.clamp(c.pitch + look.dy * 0.0035, -0.1, 1.2);
+    c.pitch = THREE.MathUtils.clamp(c.pitch + look.dy * 0.0035, this.firstPerson ? -1.3 : -0.1, this.firstPerson ? 1.35 : 1.2);
+    if (this.firstPerson && L) { this.renderFirstPerson(dt, L); return this.offscreenArrow(sp, sh); }
     c.dist = THREE.MathUtils.clamp(c.dist * Math.pow(1.0012, look.wheel), 3, 30);
     const focus = L ? L.root.position : new THREE.Vector3(this.viewSide * 5, 0, 0);
     this.camLook.lerp(new THREE.Vector3(focus.x, focus.y + 1.5, focus.z), 1 - Math.exp(-dt * 12));
@@ -615,7 +629,23 @@ export class Match {
     const sk = this.fx.shakeAmt;
     this.camera.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
     this.camera.lookAt(look2);
+    this.offscreenArrow(sp, sh);
+  }
 
+  // first-person camera: at the eyes, looking along yaw / pitch (pitch > 0 looks down, like the orbit camera)
+  renderFirstPerson(dt, L) {
+    const c = this.cam, f = new THREE.Vector3(Math.cos(c.yaw), 0, Math.sin(c.yaw));
+    const eye = L.root.position.clone().add(new THREE.Vector3(0, 1.45 * L.root.scale.y, 0)).addScaledVector(f, 0.12);
+    const dir = f.clone().multiplyScalar(Math.cos(c.pitch)).setY(-Math.sin(c.pitch));
+    this.fovKick *= Math.exp(-dt * 6);
+    const fov = 70 + this.fovKick;
+    if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    const sk = this.fx.shakeAmt * 0.35;
+    this.camera.position.copy(eye).add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
+    this.camera.lookAt(this.camera.position.clone().add(dir));
+  }
+
+  offscreenArrow(sp, sh) {
     // shuttle off-screen (very high lob, or behind you): point at it from the screen edge
     if (this.ui?.offscreen) {
       this.camera.updateMatrixWorld();
