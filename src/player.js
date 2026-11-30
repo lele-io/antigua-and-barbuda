@@ -10,6 +10,9 @@ const TAP = 0.14;           // presses shorter than this are plain (uncharged) s
 
 // Arm pitch angles (rad) about the shoulder's x axis. Idle = racket forward/down, charge = cocked back overhead.
 const ARM_IDLE = 5.35, ARM_BACK = 2.55, ARM_FOLLOW = 6.15;
+// charge tiers (Mario Kart drift-spark style): blue -> orange -> pink, each one announced with sparks + a rising ding
+export const TIER_COLORS = ["#ffffff", "#7fd8ff", "#ffb347", "#ff6bd5"];
+export const chargeTier = (c) => (c >= 1 ? 3 : c >= 0.66 ? 2 : c >= 0.33 ? 1 : 0);
 
 export const TEAM_COLORS = ["#3d8bff", "#ff4d6d"];
 
@@ -27,6 +30,7 @@ export class Player {
     this.swing = { st: "idle", t: 0, charge: 0, power: 0, hit: false };
     this.prevSwing = false; this.locked = false; this.animT = Math.random() * 10; this.armA = ARM_IDLE;
     this.lastInput = { mx: 0, mz: 0 };
+    this.tier = 0; this.squash = 0; this.squashV = 0; this.wasGround = true; this.airT = 0; this.sparkAcc = 0;
 
     // physics body: kinematic capsule driven by Rapier's character controller
     const R = match.RAPIER, w = match.world;
@@ -124,7 +128,7 @@ export class Player {
     }
     if (this.dashT > 0) { this.dashT -= dt; if (this.dashT <= 0) this.dashVel.set(0, 0, 0); }
 
-    if (input.jump && this.onGround && !this.locked) { this.vel.y = d.jump; this.onGround = false; this.match.onJump(this); }
+    if (input.jump && this.onGround && !this.locked) { this.vel.y = d.jump; this.onGround = false; this.kick(-0.22); this.match.onJump(this); }
     this.vel.y -= GRAV * (this.dashT > 0 && this.airDash ? 0.5 : 1) * dt;
 
     const mv = { x: (this.vel.x + this.dashVel.x) * dt, y: this.vel.y * dt, z: (this.vel.z + this.dashVel.z) * dt };
@@ -171,9 +175,19 @@ export class Player {
     this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + CAP_Y, z: this.pos.z });
   }
 
+  // squash (+) / stretch (-) impulse; a spring brings the body back with a little wobble
+  kick(a) { this.squashV += a * 22; }
+
   render(dt, alpha) {
     const p = this.prevPos.clone().lerp(this.pos, alpha);
     this.root.position.copy(p);
+    // landing: squash proportional to the hang time (works for remote players too)
+    if (!this.onGround) this.airT += dt;
+    if (this.onGround && !this.wasGround) { if (this.airT > 0.12) { this.kick(Math.min(0.32, 0.1 + this.airT * 0.35)); this.match.onLand?.(this); } this.airT = 0; }
+    this.wasGround = this.onGround;
+    this.squashV += (-this.squash * 260 - this.squashV * 14) * dt; this.squash += this.squashV * dt;
+    const sq = THREE.MathUtils.clamp(this.squash, -0.3, 0.35);
+    this.root.scale.set(1 + sq * 0.55, 1 - sq, 1 + sq * 0.55);
     this.teamRing.position.y = 0.072 - p.y; // stays on the floor while jumping
     this.root.rotation.y = Math.atan2(this.facing.x, this.facing.z);
     const speed = Math.hypot(this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z) / (1 / 60);
@@ -190,6 +204,18 @@ export class Player {
     poseAthlete(this.rig, { run, phase: this.animT * 1.2, air: !this.onGround, dash: this.dashT > 0, swing: s.st, charge: s.charge, armA: this.armA - Math.PI * 2 });
     const m = this.racketObj.userData.accentMat;
     if (m) m.emissiveIntensity = 2.2 + (s.st === "charge" ? s.charge * 10 * (0.8 + 0.2 * Math.sin(this.animT * 8)) : 0);
+    // charge tiers: announce each new tier once, spit sparks in the tier's color while holding
+    const tier = s.st === "charge" ? chargeTier(s.charge) : 0;
+    if (tier > this.tier) this.match.onChargeTier?.(this, tier);
+    this.tier = tier;
+    if (tier && this.racketObj) {
+      this.sparkAcc += dt * (10 + tier * 14);
+      if (this.sparkAcc >= 1) {
+        const at = this.racketObj.getWorldPosition(new THREE.Vector3());
+        this.match.fx.emit(at, TIER_COLORS[tier], Math.floor(this.sparkAcc), 2 + tier, 0.3, 1.5, 9);
+        this.sparkAcc %= 1;
+      }
+    }
   }
 
   dispose() {

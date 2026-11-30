@@ -210,6 +210,21 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .meter { position: relative; width: 180px; height: 28px; border-radius: 10px; background: var(--panel); border: 1px solid var(--hair); overflow: hidden; }
 .meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(251, 246, 234, .28); }
 .meter i.full { background: var(--clay); }
+.meter.charge[data-tier="1"] i { background: #7fd8ff; } .meter.charge[data-tier="2"] i { background: #ffb347; } .meter.charge[data-tier="3"] i { background: #ff6bd5; }
+.meter.charge.tierup { animation: tierup .25s var(--ease); }
+@keyframes tierup { 0% { transform: scale(1.12); box-shadow: 0 0 22px #fff; } 100% { transform: scale(1); } }
+.scorebar b.bump { animation: bump .6s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes bump { 0% { transform: scale(1); } 25% { transform: scale(1.7) rotate(-8deg); color: var(--bump); text-shadow: 0 0 16px var(--bump); } 100% { transform: scale(1); } }
+.rallychip { position: absolute; top: 142px; left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 6px; opacity: 0; transition: opacity .25s var(--ease); pointer-events: none;
+  font-family: "Lilita One"; color: var(--heat, #fbf6ea); -webkit-text-stroke: .12em var(--ink); paint-order: stroke fill; }
+.rallychip.show { opacity: 1; }
+.rallychip b { font-weight: 400; font-size: 30px; display: inline-block; }
+.rallychip span { font-size: 15px; letter-spacing: .02em; }
+.rallychip.hop b { animation: hop .35s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes hop { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(-10px) scale(1.35); } 100% { transform: none; } }
+.flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, rgba(255, 255, 255, 0) 40%, rgba(255, 246, 220, .55)); opacity: 0; }
+.flash.go { animation: flash .28s ease-out; }
+@keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
 .meter.dash i { background: rgba(251, 246, 234, .2); }
 .meter.dash i.full { background: rgba(251, 246, 234, .55); }
 .meter span { position: relative; display: flex; justify-content: center; align-items: center; gap: 8px; height: 100%; font: 700 13px Nunito; color: var(--text); }

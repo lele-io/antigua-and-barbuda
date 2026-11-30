@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { getModel } from "./assets.js";
-import { Player } from "./player.js";
+import { Player, TIER_COLORS, chargeTier } from "./player.js";
 import { BotBrain, tierFor } from "./bot.js";
 import { FX } from "./fx.js";
 import { buildEnv } from "./env.js";
@@ -32,7 +32,7 @@ export class Match {
     this.pointsToWin = opts.pointsToWin || 11;
     this.score = [0, 0];
     this.state = "intro"; this.stateT = 0; this.flightT = 0; this.time = 0;
-    this.acc = 0; this.slowmo = 0; this.hitSeq = 0;
+    this.acc = 0; this.slowmo = 0; this.hitSeq = 0; this.hitstop = 0; this.fovKick = 0; this.ptStreak = { team: null, n: 0 };
     this.shuttle = { p: [0, 1.2, 0], v: [0, 0, 0], s: 0, t: 0, flying: false, lastTeam: null, lastHitter: null, hitId: 0, netted: false };
     this.prevShuttle = new THREE.Vector3();
     this.serveTeam = 0; this.serveIdx = [0, 0]; this.server = null;
@@ -137,7 +137,9 @@ export class Match {
   // ---------------------------------------------------------------- per-tick
   update(dt) {
     this.slowmo = Math.max(0, this.slowmo - dt);
-    const scale = this.slowmo > 0 ? 0.35 : 1;
+    // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
+    const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
+    const scale = stop ? 0 : this.slowmo > 0 ? 0.35 : 1;
     this.acc += Math.min(dt, 0.1) * scale;
     while (this.acc >= TICK) { this.tick(TICK); this.acc -= TICK; }
     this.render(dt, this.acc / TICK);
@@ -219,9 +221,23 @@ export class Match {
     this.fx.emit(where, reason === "in" ? "#ffe36b" : "#ff5c5c", 40, 5, 0.8, 3);
     this.fx.ring(where, reason === "in" ? "#ffe36b" : "#ff5c5c", 2.5);
     const label = reason === "in" ? "IN!" : reason === "out" ? "OUT!" : "FAULT!";
-    this.ui?.banner(label, mine ? "#7dffb0" : "#ff7d9b", 1.4, mine ? "Point to you" : "Point to them");
+    const st = this.ptStreak; if (st.team === team) st.n++; else { st.team = team; st.n = 1; }
+    const sub = (mine ? "Point to you" : "Point to them") + (st.n >= 3 ? ` · ${st.n} in a row` : "") + (this.stats.rally >= 8 ? ` · ${this.stats.rally}-shot rally` : "");
+    this.ui?.banner(label, mine ? "#7dffb0" : "#ff7d9b", 1.4, sub);
     this.ui?.score(this.score, this.serveTeam);
-    sfx.point(mine);
+    this.ui?.bumpScore(team, mine);
+    this.ui?.rally(0);
+    sfx.point(mine); sfx.scoreTick(mine);
+    // the scoring team hops (big, rubbery) and confetti pops over them; the other side slumps
+    for (const p of this.players) p.kick(p.team === team ? -0.3 : 0.18);
+    if (mine) for (const p of this.players) if (p.team === team) {
+      for (const c of ["#ffe36b", "#7dffb0", "#ff8fc7", "#8fd8ff"]) this.fx.emit(p.pos.clone().setY(2.2), c, 14, 6, 1.1, 5, 7);
+    }
+    // match point sting (Mario Kart's final-lap jingle): whoever is one point from winning
+    if (this.winner() == null) for (const t of [0, 1]) {
+      this.score[t]++; const mp = this.winner() === t; this.score[t]--;
+      if (mp) { setTimeout(() => { if (this.state === "point") { this.ui?.pop("MATCH POINT", t === (this.local?.team ?? 0) ? "#ffd23d" : "#ff7d9b"); sfx.matchPoint(); } }, 750); break; }
+    }
   }
 
   winner() {
@@ -254,8 +270,16 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- hits
-  onSwing(p) { sfx.swing(); this.net && p === this.local && this.net.sendState?.(true); }
-  onDash(p) { sfx.dash(); this.fx.emit(p.pos.clone().setY(0.3), p.airDash ? "#9fe8ff" : "#ffffff", p.airDash ? 26 : 14, 3, 0.4, 0.5, 0); }
+  onSwing(p) { sfx.swing(); p.kick(-0.05 - 0.12 * p.swing.power); this.net && p === this.local && this.net.sendState?.(true); }
+  // Mario Kart drift sparks: every charge tier gets its own color, burst and rising ding (yours only; others just spark)
+  onChargeTier(p, tier) {
+    const col = TIER_COLORS[tier], at = p.racketObj.getWorldPosition(new THREE.Vector3());
+    this.fx.emit(at, col, 8 + tier * 6, 3 + tier, 0.35, 1, 4);
+    if (tier === 3) this.fx.ring(at, col, 1.1, 0.25, false);
+    if (p === this.local) { sfx.chargeTier(tier); this.ui?.chargeTier(tier); }
+  }
+  onLand(p) { this.fx.emit(p.pos.clone().setY(0.1), "#fff6e0", 8, 2.2, 0.35, 0.6, 2); if (p === this.local) sfx.land(); }
+  onDash(p) { sfx.dash(); if (p === this.local) this.fovKick = Math.max(this.fovKick, 4); this.fx.emit(p.pos.clone().setY(0.3), p.airDash ? "#9fe8ff" : "#ffffff", p.airDash ? 26 : 14, 3, 0.4, 0.5, 0); }
   onJump() { sfx.jump(); }
 
   tryHit(p) {
@@ -364,7 +388,8 @@ export class Match {
       for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, shift * k, J.late);
       p.swerveDue = !j;
     }
-    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq };
+    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
+      pf: !serving && closeness < 0.55 ? 1 : 0 };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
   }
 
   // the shuttle starts its swerve: a pastel-yellow puff + peach trail (its own colors, not the team's), and the landing marker moves
@@ -395,17 +420,35 @@ export class Match {
     if (p === this.local) { this.stats.hits++; if (h.kind === "smash") this.stats.smashes++; }
     const at = new THREE.Vector3(...h.p), col = p ? "#" + p.accent.getHexString() : "#ffffff";
     if (p) p.swing.hit = true;
+    // the payoff scales with the charge tier you released at (like a mini-turbo's flame size)
+    const tier = h.kind === "serve" ? 0 : chargeTier(h.c || 0), tcol = TIER_COLORS[tier], mine = p === this.local;
+    if (p) p.kick(0.1 + tier * 0.05);
+    if (tier) this.fx.emit(at, tcol, 10 + tier * 12, 4 + tier * 2, 0.4, 0, 2);
+    if (!this.net) this.hitstop = h.kind === "smash" ? 0.07 : 0.015 + tier * 0.015;
+    if (mine) this.fovKick = Math.max(this.fovKick, h.kind === "smash" ? 10 : tier * 1.5);
     if (h.kind === "smash") {
       this.fx.emit(at, col, 90, 11, 0.8, 0, 3); this.fx.emit(at, "#ffffff", 30, 6, 0.4);
-      this.fx.ring(at, col, 4, 0.5, false); this.fx.shake(0.6); if (!this.net) this.slowmo = 0.14;
-      this.fx.setTrail(col, 1.2); sfx.smash();
+      this.fx.ring(at, col, 4, 0.5, false); this.fx.ring(at, tcol, 2.6, 0.35, false); this.fx.shake(0.6); if (!this.net) this.slowmo = 0.14;
+      this.fx.setTrail(col, 1.2); sfx.smash(); sfx.hit(1, tier);
       this.ui?.pop("SMASH!", col);
+      if (mine) this.ui?.flash();
     } else {
       const pw = h.kind === "power" ? 1 : 0;
       this.fx.emit(at, col, 22 + pw * 30, 4 + pw * 4, 0.45);
       if (pw) { this.fx.ring(at, col, 2.2, 0.35, false); this.fx.shake(0.2); }
-      this.fx.setTrail(col, pw * 0.6); sfx.hit(pw);
+      this.fx.setTrail(tier ? tcol : col, pw * 0.6 + tier * 0.15); sfx.hit(pw, tier);
       if (h.kind === "drop") this.ui?.pop("DROP", col, true);
+    }
+    if (h.pf) {
+      this.fx.emit(at, "#fff3a8", 18, 3, 0.5, 1, 1); this.fx.ring(at, "#fff3a8", 1.6, 0.3, false);
+      if (mine) { sfx.perfect(); if (h.kind !== "smash") this.ui?.pop("PERFECT!", "#fff3a8", true); }
+    }
+    // rally streak: each return rings one note higher (a coin streak); every 5 shots gets a fanfare
+    const n = this.stats.rally;
+    if (h.kind !== "serve") { sfx.rally(n); this.ui?.rally(n); }
+    if (n >= 5 && n % (n > 20 ? 10 : 5) === 0) {
+      sfx.milestone(); this.ui?.popGlow(`RALLY ×${n}!`, "#ffb48f");
+      for (let k = -1; k <= 1; k += 2) this.fx.emit(new THREE.Vector3(0, COURT.netH + 0.6, k * COURT.halfW), "#ffe36b", 30, 6, 1, 4, 5);
     }
   }
 
@@ -501,7 +544,7 @@ export class Match {
       const ch = L.swing.st === "charge" ? L.swing.charge : 0;
       this.reticleCharge.geometry.dispose();
       this.reticleCharge.geometry = new THREE.RingGeometry(0.56, 0.7, 32, 1, Math.PI / 2, Math.max(0.01, ch * Math.PI * 2));
-      this.reticleCharge.material.color.set(ch >= 1 ? "#ff5c8a" : "#ffd23d");
+      this.reticleCharge.material.color.set(TIER_COLORS[chargeTier(ch)] === "#ffffff" ? "#ffd23d" : TIER_COLORS[chargeTier(ch)]);
       this.reticle.scale.setScalar(1 + Math.sin(this.time * 6) * 0.04);
       this.ui?.hud(L, this);
     }
@@ -519,6 +562,10 @@ export class Match {
     const look2 = this.camLook.clone().add(new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(this.shoulder));
     const pos = look2.clone().addScaledVector(f, -c.dist * Math.cos(c.pitch)).add(new THREE.Vector3(0, c.dist * Math.sin(c.pitch), 0));
     pos.y = Math.max(0.4, pos.y);
+    // FOV punch (Mario Kart boost): kicks wide on smashes/dashes, eases back
+    this.fovKick *= Math.exp(-dt * 6);
+    const fov = 55 + this.fovKick;
+    if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     const sk = this.fx.shakeAmt;
     this.camera.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
     this.camera.lookAt(look2);
