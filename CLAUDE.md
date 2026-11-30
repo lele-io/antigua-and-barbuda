@@ -61,6 +61,11 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   play; bottom SHOP / SUMMON / LOADOUT), `startMatch(cfg)`, end screen.
 - `bot.js` predicts flight, picks reachable intercept, jumps/charges for smashes, releases at closest approach, aims away from opponents.
 - `fx.js` additive particles, shuttle trail, rings, shake. `sfx.js` synthesized WebAudio. `ui.js` HUD + `h()` DOM helper.
+- Juice (Mario Kart-inspired, feedback only, no gameplay change): charge tiers 0.33/0.66/1 (`chargeTier`, `TIER_COLORS`
+  blue/orange/pink in player.js) spark from the racket + rising ding (`onChargeTier`) and scale the hit payoff; hitstop
+  (`match.hitstop`, offline only) + FOV punch (`fovKick`); squash & stretch (`Player.kick`); `pf` = sweet-spot hit → PERFECT;
+  rally counter + pentatonic dings climbing per shot, fanfare every 5 (every 10 after 20); score bump, confetti,
+  "N in a row", MATCH POINT sting.
 - `net.js` `connect(room, me)` + `Session` (the Match's `net`): 15 Hz player states, ping/pong RTT to host. Relay URL from
   `VITE_RELAY_URL` (`.env.production`), defaults to `http://localhost:8787` in dev.
 - `online.js` Play with Friends = private rooms (`p-<CODE>`, the room doubles as the game room). Host sends

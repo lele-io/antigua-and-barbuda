@@ -22,7 +22,8 @@ export class MatchHUD {
         h("div", { class: "team t0" }, h("span", { class: "tname" }, names[0]), h("b", { class: "s0" }, "0")),
         h("div", { class: "vs" }, "VS"),
         h("div", { class: "team t1" }, h("b", { class: "s1" }, "0"), h("span", { class: "tname" }, names[1]))),
-      h("div", { class: "banner" }), h("div", { class: "pops" }),
+      h("div", { class: "banner" }), h("div", { class: "pops" }), h("div", { class: "flash" }),
+      h("div", { class: "rallychip" }, h("b", {}, "0"), h("span", {}, "rally")),
       h("div", { class: "servehint" }), h("div", { class: "crosshair" }), h("div", { class: "lockbadge" }, "Click to grab the camera"),
       h("div", { class: "meters" },
         h("div", { class: "meter charge" }, h("i"), h("span", {}, "Power")),
@@ -57,6 +58,27 @@ export class MatchHUD {
     const p = h("div", { class: "pop grad", style: `text-shadow:0 0 18px ${glow}` }, text, h("span", { class: "g" }, text));
     $(".pops", this.root).append(p); setTimeout(() => p.remove(), 1100);
   }
+  // restart a CSS animation class on an element
+  replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  // the scoring team's number jumps (green for you, pink for them)
+  bumpScore(team, mine) {
+    if (this.flip) team = 1 - team;
+    const b = $(".s" + team, this.root); b.style.setProperty("--bump", mine ? "#7dffb0" : "#ff7d9b"); this.replay(b, "bump");
+  }
+  // live rally counter: shows from 3 shots, bounces on every hit, heats up in color as the rally grows
+  rally(n) {
+    const c = this.chip || (this.chip = $(".rallychip", this.root));
+    c.classList.toggle("show", n >= 3);
+    if (n < 3) return;
+    c.firstChild.textContent = n;
+    c.style.setProperty("--heat", n >= 15 ? "#ff6bd5" : n >= 10 ? "#ffb347" : n >= 5 ? "#7fd8ff" : "#fbf6ea");
+    this.replay(c, "hop");
+  }
+  // charge meter flashes the new tier's color
+  chargeTier(t) {
+    const m = $(".meter.charge", this.root); m.dataset.tier = t; this.replay(m, "tierup");
+  }
+  flash() { this.replay($(".flash", this.root), "go"); }
   serve(mine, name) {
     const s = $(".servehint", this.root);
     s.textContent = mine ? "Your serve · aim with the mouse and click" : mine === false && name ? `${name} to serve…` : "";
@@ -65,6 +87,7 @@ export class MatchHUD {
   hud(p) {
     const ch = p.swing.st === "charge" ? p.swing.charge : 0;
     const c = $(".charge i", this.root); c.style.width = ch * 100 + "%"; c.classList.toggle("full", ch >= 1);
+    if (!ch) delete c.parentNode.dataset.tier;
     const d = $(".dash i", this.root); d.style.width = (1 - p.dashCd / p.d.dashCd) * 100 + "%"; d.classList.toggle("full", p.dashCd <= 0);
   }
   // arrow at the screen edge pointing at an off-screen shuttle (x, y in NDC; angle in rad), with its height
