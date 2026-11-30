@@ -271,12 +271,12 @@ export class Match {
 
   // ---------------------------------------------------------------- hits
   onSwing(p) { sfx.swing(); p.kick(-0.05 - 0.12 * p.swing.power); this.net && p === this.local && this.net.sendState?.(true); }
-  // Mario Kart drift sparks: every charge tier gets its own color, burst and rising ding (yours only; others just spark)
+  // Mario Kart drift sparks: every charge tier gets its own color and burst (+ a meter flash for you)
   onChargeTier(p, tier) {
     const col = TIER_COLORS[tier], at = p.racketObj.getWorldPosition(new THREE.Vector3());
     this.fx.emit(at, col, 8 + tier * 6, 3 + tier, 0.35, 1, 4);
     if (tier === 3) this.fx.ring(at, col, 1.1, 0.25, false);
-    if (p === this.local) { sfx.chargeTier(tier); this.ui?.chargeTier(tier); }
+    if (p === this.local) this.ui?.chargeTier(tier);   // silent on purpose: a ding per tier got repetitive
   }
   onLand(p) { this.fx.emit(p.pos.clone().setY(0.1), "#fff6e0", 8, 2.2, 0.35, 0.6, 2); if (p === this.local) sfx.land(); }
   onDash(p) { sfx.dash(); if (p === this.local) this.fovKick = Math.max(this.fovKick, 4); this.fx.emit(p.pos.clone().setY(0.3), p.airDash ? "#9fe8ff" : "#ffffff", p.airDash ? 26 : 14, 3, 0.4, 0.5, 0); }
@@ -371,7 +371,7 @@ export class Match {
     }
     const sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6 } : { clear: 0.3, preferHigh });
     const s = spin * Math.sqrt(sol.speedFrac || 1);
-    // swerve (code: juke, by racket rarity): sometimes the shot swerves late, AWAY from the receiver, always inside the court.
+    // swerve (code: juke, by racket rarity): sometimes the shot swerves (bending from the moment it's hit) AWAY from the receiver, always inside the court.
     // A roll that can't be used (no room on the open side, swerve won't fit) carries over to the next shot, so the
     // real rate matches the chance shown on the racket.
     let j = null;
