@@ -68,7 +68,7 @@ export const PATCH = {
 };
 
 // Swerve (code name: juke): a chance that a hit swerves as it crosses the net, away from the receiver (still in the court).
-// Rarer rackets juke more often, farther, snappier and sooner (harder to cut off with a volley).  late = share of the post-net flight before the swerve starts
+// Rarer rackets juke more often, farther, snappier and sooner (harder to cut off with a volley).  late = share of the flight (from the hit) before the swerve starts
 export const JUKE = {
   common:    { chance: 0.10, dist: 1.2, late: 0.06 },
   uncommon:  { chance: 0.15, dist: 1.6, late: 0.05 },

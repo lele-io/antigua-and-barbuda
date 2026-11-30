@@ -29,11 +29,6 @@ export const sfx = {
     noise(0.08, 2400 - power * 900, 1.2, 0.9 + power); tone(900 - power * 300, 300, 0.09, 0.25, "triangle");
     if (tier) { tone(1100 + tier * 260, 2200 + tier * 300, 0.12 + tier * 0.03, 0.06 + tier * 0.03, "triangle"); noise(0.05, 6000, 2, 0.25 * tier, "highpass"); }
   },
-  // a new charge tier was reached: rising blip, higher each tier; the top tier gets a second sparkle note
-  chargeTier(t) {
-    tone(440 + t * 220, 660 + t * 330, 0.08, 0.1, "square"); noise(0.06, 5000 + t * 1500, 3, 0.25, "highpass");
-    if (t >= 3) tone(1760, 2637, 0.16, 0.09, "triangle", 0.06);
-  },
   rally(n) { tone(note(Math.min(n, 14)), note(Math.min(n, 14)) * 1.01, 0.14, 0.07, "sine"); },
   milestone() { [0, 2, 3, 5].forEach((k, i) => tone(note(k + 5), note(k + 5), 0.22, 0.13, "triangle", i * 0.075)); },
   perfect() { tone(1568, 1568, 0.18, 0.09, "sine"); tone(2093, 2093, 0.28, 0.08, "sine", 0.05); noise(0.04, 7000, 3, 0.3, "highpass"); },

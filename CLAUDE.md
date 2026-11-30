@@ -62,7 +62,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - `bot.js` predicts flight, picks reachable intercept, jumps/charges for smashes, releases at closest approach, aims away from opponents.
 - `fx.js` additive particles, shuttle trail, rings, shake. `sfx.js` synthesized WebAudio. `ui.js` HUD + `h()` DOM helper.
 - Juice (Mario Kart-inspired, feedback only, no gameplay change): charge tiers 0.33/0.66/1 (`chargeTier`, `TIER_COLORS`
-  blue/orange/pink in player.js) spark from the racket + rising ding (`onChargeTier`) and scale the hit payoff; hitstop
+  blue/orange/pink in player.js) spark from the racket + meter flash (`onChargeTier`, no sound: owner found it repetitive) and scale the hit payoff; hitstop
   (`match.hitstop`, offline only) + FOV punch (`fovKick`); squash & stretch (`Player.kick`); `pf` = sweet-spot hit → PERFECT;
   rally counter + pentatonic dings climbing per shot, fanfare every 5 (every 10 after 20); score bump, confetti,
   "N in a row", MATCH POINT sting.
@@ -76,8 +76,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   to a copy of its handler set (a Session created inside a handler must not receive the message that created it).
   (Quick match/ranked were removed at the owner's request; the relay still supports `mm-*` queues but nothing uses them.)
 - `economy.js` Yen payouts (`payout`, every match pays), Shop (Spin ¥250, ×10 ¥2250, Lucky ¥1200, daily free Spin).
-- Swerve (player-facing name; code still says juke: `JUKE` in rackets.js, by rarity): chance a hit swerves sideways at the net crossing
-  to land at the far sideline from the receiver (opponent nearest the landing; crosses the whole court if needed, `dist` is unused now), ending ≥2.2 m off centre; can't = carry the roll to the next shot (`p.swerveDue`). Smooth curve: sine-eased push over 80% of the post-net flight, refused if shift > `SWERVE_SPEED` (8 m) per second left. Own colors: `SWERVE_COLOR`/`SWERVE_TRAIL` (match.js), gradient text via `ui.popGlow`. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
+- Swerve (player-facing name; code still says juke: `JUKE` in rackets.js, by rarity): chance a hit swerves sideways, starting right at the hit
+  to land at the far sideline from the receiver (opponent nearest the landing; crosses the whole court if needed, `dist` is unused now), ending ≥2.2 m off centre; can't = carry the roll to the next shot (`p.swerveDue`). Smooth curve: sine-eased push from the hit (`late` × flight, ≥0.03 s) over 80% of the flight, refused if shift > `SWERVE_SPEED` (8 m) per second left. Own colors: `SWERVE_COLOR`/`SWERVE_TRAIL` (match.js), gradient text via `ui.popGlow`. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
   state `j`/`jt` so it stays deterministic online. Bots and the smash marker predict WITHOUT it (fooled) until `onJuke` fires.
 - Meta shifts: edit `PATCH` in rackets.js (version, notes, per-racket stat `adjust`).
 - Blender mesh cut-outs use `cut_verts` (world-space, origin-independent) — local v.co checks silently failed before.

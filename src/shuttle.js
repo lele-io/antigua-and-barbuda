@@ -115,15 +115,14 @@ function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh 
 }
 
 // Swerve (code: juke): a sideways curve so the shot lands `shift` m (signed, z) away from where it was aimed.
-// `st` is the launched shot, `T` its flight time. The curve starts just past the net (`late` of the way to the landing,
-// never before 0.12 s) and is spread over 80% of the rest of the flight, so it reads as a smooth bend you can follow.
+// `st` is the launched shot, `T` its flight time. The curve starts right off the racket (`late` = share of the flight
+// before it kicks in, at least 0.03 s) and is spread over 80% of the rest of the flight, so it reads as one smooth bend.
 // A shift too big for the time left (> SWERVE_SPEED m per second of remaining flight) is refused: it would look like
 // a teleport and be unreturnable.  Returns {at, dur, a} or null.
 export const SWERVE_SPEED = 8;
 export function solveJuke(st, T, shift, late) {
-  let tNet = 0, x0 = st.p[0];
-  const base = simulate(st, 6, (s, t) => { if (!tNet && Math.sign(s.p[0]) !== Math.sign(x0)) tNet = t; });
-  const at = Math.max(0.12, tNet + late * (T - tNet)), rest = T - at;
+  const base = simulate(st, 6);
+  const at = Math.max(0.03, late * T), rest = T - at;
   if (rest < 0.3 || Math.abs(shift) > SWERVE_SPEED * rest) return null;
   const dur = 0.8 * rest;
   const tryA = (a) => simulate({ ...clone(st), j: { at, dur, a }, jt: 0 }, 6);
