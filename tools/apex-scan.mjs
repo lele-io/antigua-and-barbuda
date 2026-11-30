@@ -6,12 +6,12 @@ let worstMs = 0, totMs = 0;
 for (let i = 0; i < 150; i++) {
   const from = [-(0.5 + Math.random() * 8.5), 0.4 + Math.random() * 3.4, (Math.random() * 2 - 1) * 4.5];
   const c = Math.random(), smash = c >= 0.5 && from[1] >= 2.15;
-  const to = [(smash ? 3 : 0.9) + Math.random() * (smash ? 5.7 : 7.8), (Math.random() * 2 - 1) * 4.7];
+  const to = [(smash ? 2 : 0.9) + Math.random() * (smash ? 3 : 7.8), (Math.random() * 2 - 1) * 4.7];
   const speed = 0.9 * 18 * (1 + 0.62 * c) * (smash ? 1.06 : 1); // match.js computeShot, mid-power racket
   const t0 = performance.now();
-  const r = solveShot(from, to, speed, 0, smash ? 0.6 : 0, smash ? { clear: 0.1, maxApex: from[1] + 0.6 } : { clear: 0.3 });
+  const r = solveShot(from, to, speed, 0, smash ? 0.6 : 0, smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: 60 } : { clear: 0.3 });   // dive = SMASH_DIVE in match.js
   const ms = performance.now() - t0; worstMs = Math.max(worstMs, ms); totMs += ms;
-  const sim = simulate({ p: from, v: r.v, s: 0, t: smash ? 0.6 : 0 });
+  const sim = simulate({ p: from, v: r.v, s: 0, t: smash ? 0.6 : 0, dv: smash ? 60 : 0 });
   out.push({ apex: +sim.apex.toFixed(1), smash, c: c.toFixed(2), from: from.map((v) => v.toFixed(1)).join(","), to: to.map((v) => v.toFixed(1)).join(","), time: +sim.time.toFixed(2), err: r.err.toFixed(2) });
 }
 out.sort((a, b) => b.apex - a.apex);

@@ -119,7 +119,7 @@ export function derive(stats) {
     shot: 16.5 + 0.75 * stats.power,              // m/s base shot speed
     chargeTime: 0.95 - 0.045 * stats.speed,       // s to full charge
     recover: 0.42 - 0.022 * stats.speed,          // s after a swing
-    reach: 1.2 + 0.09 * stats.reach,              // m from the hit centre
+    reach: 1.45 + 0.1 * stats.reach,              // m from the hit centre (bigger hit area: playtesters found it too small)
     spin: 0.32 * stats.spin,                      // sidespin at full charge
   };
 }

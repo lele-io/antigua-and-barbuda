@@ -32,7 +32,8 @@ export class MatchHUD {
       h("div", { class: "keys" }, keyHint()));
     // leave-match button (click twice); the Game wires it up with onMenu()
     this.menuBtn = h("button", { class: "menubtn", title: "Back to the menu" }, "Menu");
-    this.root.append(this.menuBtn);
+    this.pauseBtn = h("button", { class: "menubtn pausebtn", title: "Pause" }, "Pause · " + keyName(binds().pause));
+    this.root.append(this.menuBtn, this.pauseBtn);
     if (flip) this.root.classList.add("flip");
     root.append(this.root);
     this.bannerT = null;
@@ -88,7 +89,7 @@ export class MatchHUD {
     const ch = p.swing.st === "charge" ? p.swing.charge : 0;
     const c = $(".charge i", this.root); c.style.width = ch * 100 + "%"; c.classList.toggle("full", ch >= 1);
     if (!ch) delete c.parentNode.dataset.tier;
-    const d = $(".dash i", this.root); d.style.width = (1 - p.dashCd / p.d.dashCd) * 100 + "%"; d.classList.toggle("full", p.dashCd <= 0);
+    const d = $(".dash i", this.root); d.style.width = (1 - p.dashCd / p.d.dashCd) * 100 + "%"; d.parentNode.classList.toggle("ready", p.dashCd <= 0);
   }
   // arrow at the screen edge pointing at an off-screen shuttle (x, y in NDC; angle in rad), with its height
   offscreen(show, x, y, ang, height) {

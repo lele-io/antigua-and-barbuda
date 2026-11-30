@@ -154,8 +154,9 @@ function reveal(host, lobby, results, done) {
     if (i >= results.length) return results.length > 1 ? summary() : finish();
     const { r, isNew, refund } = results[i++];
     box.innerHTML = "";
-    const skip = results.length > 1 ? h("button", { class: "btn", onclick: () => { lobby.endSummon(); summary(); } }, "Skip") : null;
-    box.append(h("div", { class: "row", style: "position:absolute;bottom:24px;left:0;right:0" }, skip));
+    const skip = results.length > 1 ? h("button", { class: "btn", onclick: () => { lobby.endSummon(); summary(); } }, "Skip all") : null;
+    const skipAnim = h("button", { class: "btn hot", onclick: () => { sfx.ui(); lobby.skipSummon(); } }, "Skip animation");
+    box.append(h("div", { class: "row", style: "position:absolute;bottom:24px;left:0;right:0" }, skipAnim, skip));
     lobby.playSummon(r, () => {
       sfx.summon(RARITY[r.rarity].tier);
       box.innerHTML = "";
@@ -165,7 +166,7 @@ function reveal(host, lobby, results, done) {
         statBars(r.id),
         h("div", { class: "row", style: "margin-top:12px" },
           h("button", { class: "btn hot", onclick: next }, i < results.length ? `Next ${i}/${results.length}` : "Continue"),
-          skip && i < results.length ? h("button", { class: "btn", onclick: () => { lobby.endSummon(); summary(); } }, "Skip") : null)));
+          skip && i < results.length ? h("button", { class: "btn", onclick: () => { lobby.endSummon(); summary(); } }, "Skip all") : null)));
     });
   };
   next();

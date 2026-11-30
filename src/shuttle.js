@@ -11,12 +11,14 @@ export const PHYS = {
 };
 
 // state: {p:[x,y,z], v:[x,y,z], s: sidespin (+ curves to the left of travel), t: topspin (+ dips),
+//         dv?: smash dive = extra downward pull (m/s²) once past the net (moving away from it: p.x and v.x share a sign),
 //         j?: juke {at, dur, a} = sideways (z) push of `a` m/s² from `at` s into the flight for `dur` s, jt = flight time}
 export function step(st, dt = PHYS.dt) {
   const [vx, vy, vz] = st.v;
   const sp = Math.hypot(vx, vy, vz);
   const k = PHYS.drag * sp;
   let ax = -k * vx, ay = -PHYS.g - k * vy, az = -k * vz;
+  if (st.dv && st.p[0] * vx > 0) ay -= st.dv;
   const h = Math.hypot(vx, vz);
   if (h > 0.5) {
     // sidespin: perpendicular to horizontal travel; topspin: pushes down along travel's normal
@@ -32,7 +34,7 @@ export function step(st, dt = PHYS.dt) {
   st.s *= d; st.t *= d;
 }
 
-export const clone = (st) => ({ p: [...st.p], v: [...st.v], s: st.s, t: st.t, j: st.j || null, jt: st.jt || 0 });
+export const clone = (st) => ({ p: [...st.p], v: [...st.v], s: st.s, t: st.t, dv: st.dv || 0, j: st.j || null, jt: st.jt || 0 });
 
 // Fly a shuttle until it lands / leaves the arena. Returns {land:[x,z], time, netCross:y at x=0 or null, hitNet}
 export function simulate(st0, maxT = 6, sample = null) {
@@ -61,7 +63,7 @@ export function simulate(st0, maxT = 6, sample = null) {
 export function solveShot(from, target, speed, spin = 0, topspin = 0, opts = {}) {
   // a real player softens a drive that would sail long: try a few speeds, keep the first flat-ish answer
   let best = null;
-  for (const f of opts.fixedSpeed ? [1] : [1, 0.86, 0.74, 0.63, 0.55]) {
+  for (const f of opts.fixedSpeed ? [1] : [1, 0.86, 0.74, 0.63, 0.55, 0.47, 0.4]) {
     const r = solveAt(from, target, speed * f, spin * Math.sqrt(f), topspin, opts);
     r.speedFrac = f;
     if (!best || (r.err < 0.5 && (best.err >= 0.5 || r.pitch < best.pitch - 1e-9)) || (best.err >= 0.5 && r.err < best.err)) best = r;
@@ -72,7 +74,7 @@ export function solveShot(from, target, speed, spin = 0, topspin = 0, opts = {})
 
 // MAX_APEX: the follow camera can't show a shuttle much higher than this, so no shot may climb above it
 export const MAX_APEX = 5.0; // (was 7.5: still went off the top of the screen near the player)
-function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh = false, maxApex = MAX_APEX } = {}) {
+function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh = false, maxApex = MAX_APEX, dive = 0 } = {}) {
   let aim = [target[0], target[1]];
   let best = null;
   for (let it = 0; it < 4; it++) {
@@ -81,7 +83,7 @@ function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh 
     const ux = Math.cos(yaw), uz = Math.sin(yaw);
     const shoot = (pitch) => {
       const v = [Math.cos(pitch) * ux * speed, Math.sin(pitch) * speed, Math.cos(pitch) * uz * speed];
-      const r = simulate({ p: [...from], v, s: spin, t: topspin });
+      const r = simulate({ p: [...from], v, s: spin, t: topspin, dv: dive });
       const along = (r.land[0] - from[0]) * ux + (r.land[1] - from[2]) * uz;
       const ok = r.apex <= Math.max(maxApex, from[1] + 0.3) && !r.hitNet && !(r.netCross != null && r.netCross < COURT.netH + clear) && Math.sign(r.land[0]) !== Math.sign(from[0]);
       return { v, r, f: along - dist, ok, pitch };
@@ -102,7 +104,7 @@ function solveAt(from, target, speed, spin, topspin, { clear = 0.25, preferHigh 
     }
     if (!pick) break;
     const land = pick.r.land;
-    best = { v: pick.v, pitch: pick.pitch, err: Math.hypot(land[0] - target[0], land[1] - target[1]), time: pick.r.time, land };
+    best = { v: pick.v, pitch: pick.pitch, err: Math.hypot(land[0] - target[0], land[1] - target[1]), time: pick.r.time, land, apex: pick.r.apex };
     if (best.err < 0.15 || !roots.length) break;
     aim = [aim[0] + (target[0] - land[0]), aim[1] + (target[1] - land[1])];
   }

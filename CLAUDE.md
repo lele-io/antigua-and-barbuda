@@ -66,6 +66,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (`match.hitstop`, offline only) + FOV punch (`fovKick`); squash & stretch (`Player.kick`); `pf` = sweet-spot hit → PERFECT;
   rally counter + pentatonic dings climbing per shot, fanfare every 5 (every 10 after 20); score bump, confetti,
   "N in a row", MATCH POINT sting.
+- Playtest fixes: smashes aim 2..5 m past the net and get `dv` = `SMASH_DIVE` (60 m/s² extra fall once past the net,
+  part of the flight state like spin, so it is deterministic: hits carry `dv`, bots simulate it) → ~40-50° descent.
+  Serves are flat drives (22 m/s, apex ≤ 2.5 m) so they pass the receiver below smash height. Hits only count on your
+  own side (`at[0] * p.side > 0`). Reach = 1.45 + 0.1·stat. Aim error is small (0.06 + 0.4·closeness² +0.2 dash).
+  Pause (vs bots only): P / HUD button / losing pointer lock / tab hidden → `match.setPaused`. Summon: "Skip animation"
+  (`lobby.skipSummon`). Title-screen community poll (`poll.js`, relay `Poll` DO: GET/POST /poll/<id>).
 - `net.js` `connect(room, me)` + `Session` (the Match's `net`): 15 Hz player states, ping/pong RTT to host. Relay URL from
   `VITE_RELAY_URL` (`.env.production`), defaults to `http://localhost:8787` in dev.
 - `online.js` Play with Friends = private rooms (`p-<CODE>`, the room doubles as the game room). Host sends

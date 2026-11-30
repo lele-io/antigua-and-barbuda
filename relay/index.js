@@ -6,10 +6,11 @@
 //   - Rooms named mm-<mode> are matchmaking queues: clients send {k:"queue", name, rating, racket};
 //     the room answers {k:"match", room, host, size, players:[{id,name,racket,team}]} once a match is formed
 //     (full lobby, or after a wait in team modes with bots filling the gaps).
+//   GET /poll/<id> -> {yes, no}; POST /poll/<id> {voter, v:"yes"|"no"} -> {yes, no} (one vote per voter id, can change)
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "*" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*" };
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_MEMBERS = 24, MAX_MSG = 16384;
 const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, "content-type": "application/json" } });
@@ -25,9 +26,36 @@ export default {
       if ((req.headers.get("Upgrade") || "").toLowerCase() !== "websocket") return json({ error: "expected websocket" }, 426);
       return env.ROOM.get(env.ROOM.idFromName(room)).fetch(req);
     }
+    if (parts[0] === "poll") {
+      const id = parts[1] || "";
+      if (!ROOM_RE.test(id)) return json({ error: "bad poll" }, 400);
+      const res = await env.POLL.get(env.POLL.idFromName(id)).fetch(req);
+      return new Response(res.body, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
+    }
     return json({ error: "not found" }, 404);
   },
 };
+
+// yes/no poll: counts + each voter's current choice (so re-voting moves the vote instead of adding one)
+export class Poll extends DurableObject {
+  async fetch(req) {
+    const st = this.ctx.storage;
+    const counts = async () => ({ yes: (await st.get("yes")) || 0, no: (await st.get("no")) || 0 });
+    if (req.method === "POST") {
+      let body; try { body = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+      const voter = String(body?.voter || ""), v = body?.v;
+      if (!ID_RE.test(voter) || (v !== "yes" && v !== "no")) return json({ error: "bad vote" }, 400);
+      const prev = await st.get("v:" + voter);
+      if (prev !== v) {
+        const c = await counts();
+        if (prev === "yes" || prev === "no") c[prev] = Math.max(0, c[prev] - 1);
+        c[v]++;
+        await st.put({ yes: c.yes, no: c.no, ["v:" + voter]: v });
+      }
+    }
+    return json(await counts());
+  }
+}
 
 // matchmaking: mm-<size> (casual) or mm-r<size> (ranked). Team modes start after QUEUE_WAIT with whoever is there.
 const QUEUE_WAIT = 12000;
