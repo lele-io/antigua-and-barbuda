@@ -94,7 +94,7 @@ export class BotBrain {
     const sh = this.m.shuttle, p = this.p, hc = p.hitCenter();
     const vx = p.pos.x - p.prevPos.x, vz = p.pos.z - p.prevPos.z; // per tick
     let best = { d: 1e9, t: 0 }, n = 0;
-    simulate({ p: [...sh.p], v: [...sh.v], s: sh.s, t: sh.t }, 0.5, (st, t) => {
+    simulate({ p: [...sh.p], v: [...sh.v], s: sh.s, t: sh.t, dv: sh.dv || 0 }, 0.5, (st, t) => {
       const k = t * 60;
       const d = Math.hypot(st.p[0] - (hc.x + vx * k), st.p[1] - hc.y, st.p[2] - (hc.z + vz * k));
       if (d < best.d) best = { d, t };
@@ -120,7 +120,7 @@ export class BotBrain {
     const m = this.m, p = this.p, sh = m.shuttle;
     const maxH = 1.25 + p.d.reach * 0.85 + (p.d.jump * p.d.jump) / 48 * 0.9;
     let best = null, last = null, n = 0;
-    simulate({ p: [...sh.p], v: [...sh.v], s: sh.s, t: sh.t }, 4, (st, t) => {
+    simulate({ p: [...sh.p], v: [...sh.v], s: sh.s, t: sh.t, dv: sh.dv || 0 }, 4, (st, t) => {
       if (best || n++ % 3) return;
       const [x, y, z] = st.p;
       if (Math.sign(x) !== p.side || Math.abs(x) < 0.4) return;

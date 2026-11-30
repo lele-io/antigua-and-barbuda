@@ -21,6 +21,7 @@ import { iconEl } from "./icons.js";
 import { tierFor } from "./bot.js";
 import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
 import { openShop, matchRewards } from "./economy.js";
+import { pollCard } from "./poll.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -121,6 +122,7 @@ class Game {
           h("div", { class: "howlinks" },
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("howto"); } }, iconEl("help"), h("u", {}, "How to play")),
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Controls"))))),
+      pollCard(),
       h("div", { class: "bottombar" },
         small("shop", "shop", "Shop", "shop"),
         small("summon", "summon", "Summon", "summon"),

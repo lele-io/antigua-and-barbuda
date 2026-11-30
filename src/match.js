@@ -8,10 +8,12 @@ import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke } from "./shuttle.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
+import { h } from "./ui.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
+const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
 const HOMES = {
@@ -94,7 +96,17 @@ export class Match {
 
     if (this.net) this.net.match = this;
     const inp = this.game.input;
-    inp.onLockChange = (on) => this.ui?.lockState(on);
+    // losing the pointer lock without Alt (Esc, alt-tab) pauses a game vs bots, like most PC games
+    inp.onLockChange = (on) => { this.ui?.lockState(on); if (!on && inp.wantLock && !inp.altHeld) this.setPaused(true); };
+    this.onKeyDown = (e) => {
+      if (inp.capture || e.repeat || e.code !== binds().pause) return;
+      if (this.paused) this.setPaused(false); else if (this.canPause()) this.setPaused(true);
+      else if (this.net) this.ui?.pop("Can't pause an online match", "#ffd23d", true);
+    };
+    this.onHidden = () => { if (document.hidden) this.setPaused(true); };
+    addEventListener("keydown", this.onKeyDown); document.addEventListener("visibilitychange", this.onHidden);
+    const pb = this.ui?.pauseBtn;
+    if (pb) { if (this.net) pb.remove(); else pb.onclick = (e) => { e.stopPropagation(); sfx.ui(); this.setPaused(true); }; }
     if (this.local) inp.setWantLock(true);
     this.ui?.lockState(inp.locked);
     this.resetPositions();
@@ -120,7 +132,7 @@ export class Match {
       p.locked = false;
     }
     const sh = this.shuttle;
-    sh.flying = false; sh.lastTeam = null; sh.lastHitter = null; sh.netted = false; sh.s = 0; sh.t = 0;
+    sh.flying = false; sh.lastTeam = null; sh.lastHitter = null; sh.netted = false; sh.s = 0; sh.t = 0; sh.dv = 0;
     this.fx.clearTrail();
     this.stats.rally = 0;
   }
@@ -136,6 +148,7 @@ export class Match {
 
   // ---------------------------------------------------------------- per-tick
   update(dt) {
+    if (this.paused) { this.render(0, this.acc / TICK); return; }
     this.slowmo = Math.max(0, this.slowmo - dt);
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
@@ -185,7 +198,7 @@ export class Match {
     // net: tape catches anything crossing low
     if (!sh.netted && Math.sign(sh.p[0]) !== Math.sign(px) && sh.p[1] < COURT.netH && Math.abs(sh.p[2]) < COURT.halfW + 0.4) {
       sh.netted = true; sh.p[0] = px > 0 ? 0.08 : -0.08;
-      sh.v = [-sh.v[0] * 0.15, Math.min(0, sh.v[1]) * 0.2, sh.v[2] * 0.2]; sh.s = 0; sh.t = 0; sh.j = null;
+      sh.v = [-sh.v[0] * 0.15, Math.min(0, sh.v[1]) * 0.2, sh.v[2] * 0.2]; sh.s = 0; sh.t = 0; sh.dv = 0; sh.j = null;
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
@@ -261,6 +274,30 @@ export class Match {
     this.opts.onEnd?.({ won, winner: w, score: [...this.score], myPoints: this.local ? this.score[this.local.team] : 0, stats: { ...this.stats } });
   }
 
+  // ---------------------------------------------------------------- pause (offline only: online the others keep playing)
+  canPause() { return !this.net && this.state !== "over"; }
+  setPaused(on) {
+    if (on === !!this.paused || (on && !this.canPause())) return;
+    this.paused = on;
+    const inp = this.game.input;
+    inp.keys.clear(); inp.endTick(); inp.takeLook();
+    const L = this.local;
+    if (L && L.swing.st === "charge") { L.swing.st = "idle"; L.swing.t = 0; L.swing.charge = 0; }   // don't fire a stale charge on resume
+    if (on) {
+      inp.setWantLock(false);
+      this.pauseEl = h("div", { class: "pausescreen" },
+        h("div", { class: "pausecard" },
+          h("div", { class: "ptitle" }, "PAUSED"),
+          h("div", { class: "pscore" }, `${this.score[L?.team ?? 0]} – ${this.score[1 - (L?.team ?? 0)]}`),
+          h("button", { class: "btn hot", onclick: () => { sfx.ui(); this.setPaused(false); } }, "Resume", h("small", {}, keyNameOf("pause"))),
+          h("button", { class: "btn", onclick: () => { sfx.ui(); this.setPaused(false); this.game.quitMatch(); } }, "Leave match")));
+      this.ui?.root.append(this.pauseEl);
+    } else {
+      this.pauseEl?.remove(); this.pauseEl = null;
+      if (L && this.state !== "over") inp.setWantLock(true);
+    }
+  }
+
   // menu key: press once to arm, again within 2.5 s to leave (a stray keypress mid-rally doesn't end your match)
   requestLeave() {
     // (quit after this frame: we're inside tick(), and quitting frees the physics world we're still stepping)
@@ -294,6 +331,7 @@ export class Match {
     const reach = this.reachFor(p);
     if (!serving && d > reach) return;
     if (at[1] < 0.15) return;
+    if (!serving && at[0] * p.side <= 0) return;   // only on your own side of the net (no reaching over it)
     p.swing.hit = true;
     if (!serving) sh.p = [...at];
     const aim = p === this.local ? this.aim : this.brains.get(p).aim;
@@ -323,7 +361,8 @@ export class Match {
   shuttleAtRacket(p) {
     const sh = this.shuttle;
     if (this.state !== "rally" || !sh.flying || sh.lastTeam === p.team) return false;
-    return this.closestOnPath(p.hitCenter()).d <= this.reachFor(p) * 0.95;
+    const c = this.closestOnPath(p.hitCenter());
+    return c.at[0] * p.side > 0 && c.d <= this.reachFor(p) * 0.95;
   }
 
   computeShot(p, aim, serving, closeness) {
@@ -334,7 +373,8 @@ export class Match {
     // tidy the aim: keep it on the far court, then add a little error for edge-of-reach and dash hits
     let tx = THREE.MathUtils.clamp(aim[0] * ox, 0.9, COURT.halfL - 0.25) * ox;
     let tz = THREE.MathUtils.clamp(aim[1], -COURT.halfW + 0.25, COURT.halfW - 0.25);
-    const err = 0.15 + 1.1 * closeness * closeness + (p.dashT > 0 ? 0.5 : 0) + (smash ? 0.3 : 0);
+    // (kept small: playtesters said aiming "only worked half the time" when this was 0.15 + 1.1·c² + 0.5 dash)
+    const err = 0.06 + 0.4 * closeness * closeness + (p.dashT > 0 ? 0.2 : 0) + (smash ? 0.15 : 0);
     const a = Math.random() * Math.PI * 2, r = Math.random() * err;
     tx += Math.cos(a) * r; tz += Math.sin(a) * r;
     const drop = c === 0 && Math.abs(tx) < 3.2;
@@ -346,8 +386,9 @@ export class Match {
     const sideSign = Math.sign(lateral * ox) || (Math.random() < 0.5 ? 1 : -1);
     const spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3);
     const top = smash ? 0.6 : 0;
-    // a smash goes down: aim it at least 3 m past the net and never let it climb (it used to loop way up off-screen)
-    if (smash && Math.abs(tx) < 3) tx = 3 * ox;
+    // a smash goes DOWN: the aim depth is squeezed to 2..5 m past the net, it never climbs, and once it crosses the
+    // net it dives hard (SMASH_DIVE, deterministic so bots / online clients predict it) -> lands at a steep ~35-50° angle
+    if (smash) tx = ox * (2 + (Math.abs(tx) - 0.9) / (COURT.halfL - 1.15) * 3);
     // Easy / Normal bots smash partly at the receiver (Hard still hunts the open corner)
     if (smash && p.kind === "bot") {
       const lv = this.brains.get(p)?.level ?? 0.5;
@@ -369,7 +410,12 @@ export class Match {
         if (near) { tx += (near.pos.x - tx) * T.pull; tz += (near.pos.z - tz) * T.pull; tx = Math.sign(tx || ox) * Math.max(0.9, Math.abs(tx)); }
       }
     }
-    const sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6 } : { clear: 0.3, preferHigh });
+    // serves are flat drives (fixed pace, apex <= 2.5 m) so they pass the receiver below smash height (2.15 m);
+    // they used to balloon up to ~4 m and hand the receiver a free smash
+    if (serving) speed = 22 * (this.opts.pace ?? 1);
+    const sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: SMASH_DIVE }
+      : serving ? { clear: 0.2, maxApex: 2.5 } : { clear: 0.3, preferHigh });
+    const dv = smash ? SMASH_DIVE : 0;
     const s = spin * Math.sqrt(sol.speedFrac || 1);
     // swerve (code: juke, by racket rarity): sometimes the shot swerves (bending from the moment it's hit) AWAY from the receiver, always inside the court.
     // A roll that can't be used (no room on the open side, swerve won't fit) carries over to the next shot, so the
@@ -385,10 +431,10 @@ export class Match {
       // head for the far sideline from the receiver (if they stand wide, the shot crosses the court to the other edge);
       // a swerve that won't fit waits for a later shot
       const goal = d * (room - 0.4 * Math.random()), shift = goal - land;
-      for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top }, sol.time, shift * k, J.late);
+      for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top, dv }, sol.time, shift * k, J.late);
       p.swerveDue = !j;
     }
-    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
+    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, dv, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
       pf: !serving && closeness < 0.55 ? 1 : 0 };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
   }
 
@@ -408,12 +454,12 @@ export class Match {
 
   applyHit(h) {
     const sh = this.shuttle, p = this.players.find((q) => q.id === h.by);
-    sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t; sh.j = h.j || null; sh.jt = 0;
+    sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t; sh.dv = h.dv || 0; sh.j = h.j || null; sh.jt = 0;
     sh.flying = true; sh.lastTeam = h.team; sh.lastHitter = h.by; sh.netted = false;
     sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h;
     this.flightT = 0;
     // predict the landing spot (the flight model is deterministic) for the landing marker
-    const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t }, 6);   // without the juke: the marker is fooled too
+    const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0 }, 6);   // without the juke: the marker is fooled too
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
     if (this.state === "serve") { this.state = "rally"; this.stateT = 0; this.ui?.serve(false); if (this.server) this.server.locked = false; }
     this.stats.rally++;
@@ -585,6 +631,8 @@ export class Match {
 
   dispose() {
     const inp = this.game.input; inp.setWantLock(false); inp.onLockChange = null;
+    removeEventListener("keydown", this.onKeyDown); document.removeEventListener("visibilitychange", this.onHidden);
+    this.pauseEl?.remove();
     for (const p of this.players) p.dispose();
     this.fx.dispose(); this.env.dispose();
     this.world.free();

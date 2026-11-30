@@ -140,6 +140,8 @@ export class Lobby {
       }
     }
   }
+  // jump straight to the reveal (Skip button during the charge-up)
+  skipSummon() { const s = this.summonSeq; if (s && !s.revealed) s.t = 1.7; }
   endSummon() {
     this.summonSeq = null; if (this.shown) { this.scene.remove(this.shown); this.shown = null; }
     this.portalMat.emissiveIntensity = 4;
