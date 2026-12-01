@@ -6,7 +6,7 @@ import "./dev.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
 const myId = (() => { try { return JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}").id || ""; } catch (e) { return ""; } })();
-const S = { data: null, filter: "all", q: "", busy: false, msg: "", err: false };
+const S = { data: null, filter: "all", q: "", nf: "today", busy: false, msg: "", err: false };
 const app = document.getElementById("app");
 
 async function act(p) {
@@ -123,6 +123,34 @@ function devicesCard() {
       : h("div", { class: "sub" }, d.devices.length ? "Nothing matches." : "No devices yet. They show up here the first time someone opens the game."));
 }
 
+// usernames from the chat registry; "Today" = first took a name today (this computer's date)
+function namesCard() {
+  const d = S.data, names = (d.names || []).slice().sort((a, b) => b.t - a.t);
+  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+  const shown = S.nf === "today" ? names.filter((x) => x.t >= day0.getTime()) : names;
+  const byId = new Map(d.devices.map((dv) => [dv.id, dv]));
+  const tab = (k, label) => h("button", { class: "tab" + (S.nf === k ? " on" : ""), onclick: () => { S.nf = k; render(); } }, label);
+  const nToday = names.filter((x) => x.t >= day0.getTime()).length;
+  return h("div", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between;margin-bottom:10px" },
+      h("h2", { style: "margin:0" }, "Usernames"),
+      h("div", { class: "row" }, tab("today", `Joined today (${nToday})`), tab("all", `All (${names.length})`))),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Everyone who set a chat username, newest first. The time is when their device first took a name."),
+    shown.length ? h("div", { class: "scroll" }, h("table", { class: "tbl" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Username"), h("th", {}, "Joined"), h("th", {}, "Status"), h("th", {}, ""))),
+      h("tbody", {}, ...shown.map((x) => {
+        const dv = byId.get(x.i) || { id: x.i, n: x.n, ip: "" }, banned = !!(dv.ban);
+        return h("tr", { class: banned ? "banned" : "" },
+          h("td", {}, h("b", {}, x.n), x.i === myId ? h("span", { class: "me" }, "THIS BROWSER") : null, h("div", { class: "mono" }, x.i)),
+          h("td", { title: fmt(x.t) }, x.t ? new Date(x.t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unknown"),
+          h("td", {}, banned ? h("span", { class: "chip ban" }, "Banned") : byId.has(x.i) ? h("span", { class: "chip ok" }, "Seen") : h("span", { class: "chip lock" }, "Not back yet")),
+          h("td", { style: "text-align:right" }, banned
+            ? h("button", { class: "good", onclick: () => act({ act: "unban", d: x.i }) }, "Unban")
+            : h("button", { class: "bad", onclick: () => banDialog({ ...dv, n: dv.n || x.n }) }, "Ban")));
+      }))))
+      : h("div", { class: "sub" }, S.nf === "today" ? "Nobody set a username today." : "No usernames yet."));
+}
+
 function ipCard() {
   const d = S.data; if (!d.ips.length) return null;
   return h("div", { class: "card" }, h("h2", {}, `IP bans (${d.ips.length})`),
@@ -139,7 +167,7 @@ function render() {
     keyCard(),
     h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg),
   ];
-  if (devJwk() && S.data) parts.push(h("div", { class: "grid2" }, pwCard(), manualCard()), devicesCard(), ipCard());
+  if (devJwk() && S.data) parts.push(h("div", { class: "grid2" }, pwCard(), manualCard()), namesCard(), devicesCard(), ipCard());
   app.append(...parts.filter(Boolean));
 }
 

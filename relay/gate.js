@@ -5,7 +5,7 @@
 // Routes (worker side, gateRoute):
 //   POST /gate        {d, t, n}   -> {ok} | {ok:false, need:true} (password needed) | {ok:false, ban:{why, at}}
 //   POST /gate/unlock {d, pw, n}  -> {ok, t} | {ok:false, wrong:true} | {ok:false, slow:true} | {ok:false, ban}
-//   POST /gate/dev    {p, sig}    developer actions, p signed with the dev key (devOk in chat.js), fresh within 5 min:
+//   POST /gate/dev    {p, sig}    developer actions (every answer also lists the chat usernames: {i, n, t = first claimed}), p signed with the dev key (devOk in chat.js), fresh within 5 min:
 //        {act:"list"} | {act:"ban", d?, ip?, why, withIp} | {act:"unban", d?, ip?} | {act:"setpw", pw} (pw "" = no password)
 // Until a password is set the gate is open (bans still apply).
 import { DurableObject } from "cloudflare:workers";
@@ -127,6 +127,9 @@ export class Gate extends DurableObject {
     const devices = [...(await st.list({ prefix: "d:" })).values()].sort((a, b) => b.last - a.last).slice(0, 1000)
       .map(({ t, v, ...r }) => ({ ...r, ok: !!(c && c.h ? t && v === c.v : true) }));
     const ips = [...(await st.list({ prefix: "ip:" }))].map(([k, b]) => ({ ip: k.slice(3), ...b }));
-    return { ok: true, pw: !!(c && c.h), devices, ips };
+    // usernames from the chat registry (people who set a name, including before the gate existed)
+    let names = [];
+    try { names = await this.env.CHAT.get(this.env.CHAT.idFromName("__names__")).nameList(); } catch (e) {}
+    return { ok: true, pw: !!(c && c.h), devices, ips, names };
   }
 }
