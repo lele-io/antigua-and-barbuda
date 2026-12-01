@@ -90,6 +90,13 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   game keys; Enter sends, Esc / empty Enter returns to the game), delete own, developer delete (signed with the Cupidium dev key `otc.devKey`, same GitHub Pages origin), mute, 6 msgs / 15 s,
   word mask. Connected only while visible + active (15 min idle). First launch shows `nameGate` (username, unique via
   `/names`, keyed by `profile.id`; `profile.named`); renaming in the top bar goes through `setName` too.
+- Password gate + device bans: `gate.js` (client) runs before `Game.start` (`passGate()` in main.js): POST /gate with
+  `profile.id` + token (`localStorage rallyriot.gate`) → ok / need password (`#passGate`, once per device) / banned
+  (`#banGate`, never starts). Re-checks every 3 min while visible (ban mid-session). Relay `relay/gate.js`, DO `Gate`
+  ("__gate__"): PBKDF2 password hash + version (changing it signs everyone out), device records (name, IP, seen), device
+  + IP bans; /ws, /chat and POST /names require `dv`+`t` (`gateQuery()` / `gateToken()`). No password set = open.
+  Dev page `dev.html` + `src/dev.js` (second Vite entry, `/rally-riot/dev.html`): set/turn off password, list devices,
+  ban (optionally their IP) / unban, ban by hand. Signed with the dev key (`devkey.js`, shared with chat devdel).
 - `economy.js` Yen payouts (`payout`, every match pays): win 100 + 12/point margin + 60 shutout (loss 30 + 5/point), small
   smash/rally bonus, × difficulty (`difficultyMult`: Easy 0.6 / Normal 1 / Hard 1.6 / Expert 2.5 / online 1.5). No Shop
   panel any more: `buySpins` (Spin ¥250, ×10 ¥2250, Lucky ¥1200, daily free Spin) sits inside the Summon panel.

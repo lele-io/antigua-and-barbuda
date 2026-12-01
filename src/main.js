@@ -24,6 +24,7 @@ import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
 import { pollCard } from "./poll.js";
 import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
+import { passGate } from "./gate.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -304,4 +305,5 @@ function howTo() {
       h("li", {}, "Rarer rackets have better stats; Spin bends the shuttle in mid-air.")));
 }
 
-new Game().start();
+// password / ban check first (gate.js); a banned device never gets past it
+passGate().then(() => new Game().start());
