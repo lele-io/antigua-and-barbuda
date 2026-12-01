@@ -85,8 +85,9 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   to a copy of its handler set (a Session created inside a handler must not receive the message that created it).
   (Quick match/ranked were removed at the owner's request; the relay still supports `mm-*` queues but nothing uses them.)
 - `chat.js` public chat ported from One in a Cupidium (same protocol; relay side = `relay/chat.js`, DO class `Chat`,
-  objects `__chat__` and `__names__`): Chat button bottom right (hidden during matches), tabs Public / Online / DMs, replies,
-  delete own, developer delete (signed with the Cupidium dev key `otc.devKey`, same GitHub Pages origin), mute, 6 msgs / 15 s,
+  objects `__chat__` and `__names__`): Chat button bottom right (title / end screen), tabs Public / Online / DMs, replies,
+  in-game Roblox-style log at the top left (`chatInGame`; the `chat` bind, default "/", opens the input; typing clears held
+  game keys; Enter sends, Esc / empty Enter returns to the game), delete own, developer delete (signed with the Cupidium dev key `otc.devKey`, same GitHub Pages origin), mute, 6 msgs / 15 s,
   word mask. Connected only while visible + active (15 min idle). First launch shows `nameGate` (username, unique via
   `/names`, keyed by `profile.id`; `profile.named`); renaming in the top bar goes through `setName` too.
 - `economy.js` Yen payouts (`payout`, every match pays): win 100 + 12/point margin + 60 shutout (loss 30 + 5/point), small

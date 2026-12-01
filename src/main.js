@@ -23,7 +23,7 @@ import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
 import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
 import { pollCard } from "./poll.js";
-import { initChat, chatVisible, setName } from "./chat.js";
+import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -109,7 +109,7 @@ class Game {
 
   // ---------------------------------------------------------------- title screen
   goTitle() {
-    this.clearUI(); this.menu = null; chatVisible(true);
+    this.clearUI(); this.menu = null; chatVisible(true); chatInGame(false);
     const lobby = new Lobby(this);
     this.lobby = lobby;
     this.setView(lobby);
@@ -191,6 +191,8 @@ class Game {
   startMatch(cfg) {
     const p = profile();
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; chatVisible(false);
+    // in-game chat (press / to type); typing releases the game's held keys so your player stops
+    chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
     const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, kind: "local", look: this.look() }, ...this.botPlayers(cfg.size, cfg.level, cfg.size - 1)];
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
@@ -219,7 +221,7 @@ class Game {
     const won = r.won;
     if (!r.aborted) update((q) => { q.stats.matches++; if (won) q.stats.wins++; q.stats.smashes += r.stats.smashes; });
     const reward = matchRewards(r, cfg);
-    chatVisible(true);
+    chatVisible(true); chatInGame(false);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
     const stat = (label, v) => h("div", {}, h("span", {}, label), h("b", {}, String(v)));
     this.ui.append(h("div", { class: "screen dim end" },
