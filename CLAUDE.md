@@ -1,6 +1,6 @@
 # Rally Riot — notes for Claude
 Chaotic badminton × tennis browser game (1v1 / 2v2 / 3v3). Three.js + Rapier (compat build) + Vite.
-Repo `lele-io/rally-riot` → GitHub Pages via `.github/workflows/pages.yml` (base path `/rally-riot/` in `vite.config.js`).
+Repo `lele-io/antigua-and-barbuda` (renamed from rally-riot) → GitHub Pages via `.github/workflows/pages.yml` (base path = `/<repo name>/`, from `GITHUB_REPOSITORY` in `vite.config.js`).
 Online relay: `relay/` (Cloudflare Worker + Durable Object, same pattern as `lele-io/cupidium-relay`, but a separate worker).
 Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 
@@ -95,7 +95,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   password → `#gateBlock`, the same browser-style "This page isn't available" page One in a Cupidium uses (Reload). Re-checks every 3 min while visible (ban mid-session). Relay `relay/gate.js`, DO `Gate`
   ("__gate__"): PBKDF2 password hash + version (changing it signs everyone out), device records (name, IP, seen), device
   + IP bans; /ws, /chat and POST /names require `dv`+`t` (`gateQuery()` / `gateToken()`). No password set = open.
-  Dev page `dev.html` + `src/dev.js` (second Vite entry, `/rally-riot/dev.html`): set/turn off password, list devices,
+  Dev page `dev.html` + `src/dev.js` (second Vite entry, `lele-io.github.io/antigua-and-barbuda/dev.html`): set/turn off password, list devices,
   ban (optionally their IP) / unban, ban by hand. Signed with the dev key (`devkey.js`, shared with chat devdel).
 - `economy.js` Yen payouts (`payout`, every match pays): win 100 + 12/point margin + 60 shutout (loss 30 + 5/point), small
   smash/rally bonus, × difficulty (`difficultyMult`: Easy 0.6 / Normal 1 / Hard 1.6 / Expert 2.5 / online 1.5). No Shop
