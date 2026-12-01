@@ -4,9 +4,9 @@ import { profile, update } from "./save.js";
 
 export const ACTIONS = [
   ["forward", "Move forward"], ["back", "Move back"], ["left", "Move left"], ["right", "Move right"],
-  ["swing", "Swing (hold = power)"], ["jump", "Jump"], ["dash", "Dash"], ["cursor", "Hold to free the cursor"], ["menu", "Back to menu (press twice)"], ["pause", "Pause (vs bots)"],
+  ["swing", "Swing (hold = power)"], ["jump", "Jump"], ["dash", "Dash"], ["cursor", "Hold to free the cursor"], ["menu", "Back to menu (press twice)"], ["pause", "Pause (vs bots)"], ["chat", "Chat (type a message)"],
 ];
-export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", cursor: "AltLeft", menu: "KeyM", pause: "KeyP" };
+export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", cursor: "AltLeft", menu: "KeyM", pause: "KeyP", chat: "Slash" };
 
 export function binds() {
   const k = profile().settings?.keys || {};
@@ -23,7 +23,7 @@ export function setBind(action, code) {
 }
 export function resetBinds() { update((p) => { p.settings = { ...(p.settings || {}), keys: { ...DEFAULT_BINDS } }; }); }
 
-const NAMES = { Mouse0: "LEFT CLICK", Mouse1: "MIDDLE CLICK", Mouse2: "RIGHT CLICK", Mouse3: "MOUSE 4", Mouse4: "MOUSE 5", Space: "SPACE",
+const NAMES = { Slash: "/", Mouse0: "LEFT CLICK", Mouse1: "MIDDLE CLICK", Mouse2: "RIGHT CLICK", Mouse3: "MOUSE 4", Mouse4: "MOUSE 5", Space: "SPACE",
   ShiftLeft: "L-SHIFT", ShiftRight: "R-SHIFT", ControlLeft: "L-CTRL", ControlRight: "R-CTRL", AltLeft: "L-ALT", AltRight: "R-ALT",
   ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Tab: "TAB", CapsLock: "CAPS", Enter: "ENTER", Backquote: "`" };
 export function keyName(code) {

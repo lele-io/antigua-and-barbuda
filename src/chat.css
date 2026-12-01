@@ -73,4 +73,21 @@
 .ng-err { min-height: 18px; font-size: 13px; font-weight: 700; color: var(--lose); }
 .shake { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+/* in-game chat (Roblox style): log at the top left under the Menu button, fades when quiet; "/" opens the input */
+#chatHud { position: fixed; left: 16px; top: 64px; z-index: 25; width: min(400px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.chg-log { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(20, 16, 12, .45);
+  opacity: .35; transition: opacity .6s var(--ease), background-color .6s var(--ease); }
+#chatHud.awake .chg-log, #chatHud.typing .chg-log { opacity: 1; }
+#chatHud.typing .chg-log { background: rgba(20, 16, 12, .7); }
+.chg-log:empty { display: none; }
+.chg-line { font: 700 14px/1.35 Nunito; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); overflow-wrap: anywhere; }
+.chg-line b { display: inline; color: var(--sun); }
+.chg-line b.me { color: var(--teal); }
+.chg-line.sys { color: var(--text2); font-style: italic; }
+.chg-in { display: none; pointer-events: auto; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--sun); background: rgba(20, 16, 12, .85); color: #fff; font: 700 14px Nunito; }
+.chg-in:focus { outline: none; }
+#chatHud.typing .chg-in { display: block; }
+.chg-hint { font: 800 12px Nunito; color: #fff; opacity: .55; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); padding-left: 4px; }
+#chatHud.typing .chg-hint { display: none; }
+
 @media (max-width: 720px) { #chatBtn { bottom: auto; top: 140px; } #chatDrawer { bottom: auto; top: 196px; height: calc(100vh - 212px); } }

@@ -8,6 +8,7 @@ import { h } from "./ui.js";
 import { profile, update } from "./save.js";
 import { RELAY_URL } from "./net.js";
 import { sfx } from "./sfx.js";
+import { binds, keyName } from "./keybinds.js";
 import "./chat.css";
 
 const store = {
@@ -105,7 +106,7 @@ export function chatConnect() {
   ws.onclose = () => {
     if (CH.ws !== ws) return;
     CH.ws = null; CH.on = {}; CH.state = "off"; if (!opened) CH.fails++;
-    badge(); render();
+    badge(); render(); hudRender();
     if (!CH.replaced && want()) { CH.tries++; CH.retry = setTimeout(chatConnect, Math.min(60e3, 2000 * 2 ** Math.min(5, CH.tries - 1))); }
   };
   ws.onerror = () => {};
@@ -131,7 +132,7 @@ function chatIn(m) {
   else if (m.k === "dm") gotDm(m, false);
   else if (m.k === "dmok") { const th = thread(m.to); const x = th.m.find((q) => q.me && q.mid === m.mid); if (x) { x.st = m.on ? 2 : 1; x.x = m.x; } saveDm(); }
   else if (m.k === "slow") toastFn("Slow down a little: max 6 messages every 15 seconds");
-  badge(); render();
+  badge(); render(); hudRender();
 }
 function gotDm(d, quiet) {
   if (CH.mute[d.i]) return;
@@ -331,3 +332,66 @@ export function initChat({ doing, toast, onName }) {
 }
 // hide the Chat button during a match (the camera owns the mouse there)
 export function chatVisible(on) { if (btn) btn.hidden = !on; if (!on && CH.open) toggle(false); }
+
+// ---------------------------------------------------------------- in-game chat (Roblox style)
+// During a match: the last public messages sit at the top left and fade when nothing happens; press the chat key
+// (default "/") to type, Enter sends, Esc or Enter on an empty line goes back to the game. While typing, the game's
+// keys are released so your player stops (onTyping).
+let hud = null, hudLog = null, hudIn = null, hudFade = null, onTypingFn = () => {};
+const HUD_LINES = 8;
+function hudLine(m) {
+  return h("div", { class: "chg-line" + (m.sys ? " sys" : "") }, m.sys ? null : h("b", { class: m.i === CH.me ? "me" : "" }, m.n + ":"), " ", m.x);
+}
+function hudRender() {
+  if (!hud) return;
+  hudLog.innerHTML = "";
+  const log = CH.log.filter((m) => !CH.mute[m.i]).slice(-HUD_LINES);
+  put(hudLog, ...log.map(hudLine), CH.state === "on" ? null : hudLine({ sys: 1, x: named() ? "Chat is connecting…" : "Pick a username on the title screen to chat." }));
+  hudWake();
+}
+// show the log fully for a while, then let it fade
+function hudWake() {
+  if (!hud) return;
+  hud.classList.add("awake");
+  clearTimeout(hudFade);
+  hudFade = setTimeout(() => { if (document.activeElement !== hudIn) hud.classList.remove("awake"); }, 9000);
+}
+function hudType(on) {
+  if (!hud) return;
+  hud.classList.toggle("typing", on);
+  if (on) { hudIn.value = ""; hudIn.focus(); onTypingFn(true); hudWake(); }
+  else { hudIn.blur(); onTypingFn(false); hudWake(); }
+}
+function hudKey(e) {
+  if (!hud || e.repeat || document.activeElement === hudIn) return;
+  if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code !== binds().chat) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  CH.lastAct = Date.now(); chatConnect();
+  hudType(true);
+}
+// on = true when a match starts (the chat log appears at the top left), false when it ends
+export function chatInGame(on, opts = {}) {
+  if (opts.onTyping) onTypingFn = opts.onTyping;
+  if (!on) { if (hud) { hud.remove(); hud = null; removeEventListener("keydown", hudKey, true); } return; }
+  if (hud) return;
+  hudLog = h("div", { class: "chg-log" });
+  hudIn = h("input", { class: "chg-in", maxlength: 200, placeholder: "Type here to chat (Enter to send, Esc to cancel)", autocomplete: "off", spellcheck: "false" });
+  const send = () => {
+    const x = hudIn.value.trim().slice(0, 200);
+    if (x && !sendRaw({ k: "say", x, mid: Math.random().toString(36).slice(2, 10) })) toastFn("Chat isn't connected yet");
+    hudType(false);
+  };
+  hudIn.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); send(); }
+    else if (e.key === "Escape") { e.preventDefault(); hudType(false); }
+  });
+  hudIn.addEventListener("keyup", (e) => e.stopPropagation());
+  hudIn.addEventListener("blur", () => { if (hud && hud.classList.contains("typing")) { hud.classList.remove("typing"); onTypingFn(false); } });
+  const key = binds().chat;
+  hud = h("div", { id: "chatHud" }, hudLog, hudIn, h("div", { class: "chg-hint" }, `Press ${keyName(key)} to chat`));
+  document.body.append(hud);
+  addEventListener("keydown", hudKey, true);
+  hudRender();
+}
