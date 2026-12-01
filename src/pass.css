@@ -1,0 +1,130 @@
+/* ---------- Rally Pass page (full screen: showcase left, two-row track right, missions tab) ---------- */
+.ppage { position: absolute; inset: 0; pointer-events: auto; z-index: 20; display: flex; flex-direction: column; gap: 18px; padding: 22px clamp(16px, 3vw, 44px) 24px;
+  --pg: #ffcf5c; --pg2: #f0a93a; --pline: rgba(255, 220, 150, .16);
+  background: radial-gradient(120% 90% at 18% 40%, rgba(255, 207, 92, .12), transparent 55%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 22px),
+    linear-gradient(160deg, rgba(24, 20, 30, .97), rgba(14, 12, 16, .98));
+  animation: ppin .35s var(--ease); overflow: hidden; }
+@keyframes ppin { from { opacity: 0; transform: scale(1.02); } }
+.pp-head { display: flex; align-items: center; gap: 24px; padding-bottom: 14px; border-bottom: 1px solid var(--pline); }
+.pp-title { min-width: 0; }
+.pp-name { font: clamp(28px, 3vw, 40px)/1 "Lilita One"; letter-spacing: .02em; color: var(--chalk); text-transform: uppercase; }
+.pp-season { font-size: 13px; color: var(--text2); margin-top: 4px; letter-spacing: .04em; }
+.pp-tabs { display: flex; gap: 4px; margin-left: 12px; }
+.pp-tabs button { border: 0; background: none; color: var(--text2); font: 18px "Lilita One"; padding: 10px 18px; position: relative; }
+.pp-tabs button:hover { color: var(--text); }
+.pp-tabs button.on { color: var(--pg); }
+.pp-tabs button.on::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 3px; background: var(--pg); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.pp-lvl { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+.pp-badge { width: 52px; height: 52px; display: grid; place-items: center; transform: rotate(45deg); border: 2px solid var(--pg); background: linear-gradient(135deg, rgba(255, 207, 92, .25), rgba(255, 207, 92, .05)); box-shadow: 0 0 18px rgba(255, 207, 92, .25); }
+.pp-badge b { transform: rotate(-45deg); font: 26px "Lilita One"; color: var(--chalk); }
+.pp-xp { width: clamp(160px, 18vw, 260px); }
+.pp-xpt { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--text2); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+.pp-bar { height: 6px; background: rgba(255, 255, 255, .08); }
+.pp-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--pg2), var(--pg)); box-shadow: 0 0 10px rgba(255, 207, 92, .6); }
+
+.pp-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 32%) 1fr; gap: clamp(16px, 2.5vw, 40px); }
+.pp-show { display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-right: 8px; min-width: 0; }
+.pp-art { position: relative; height: clamp(170px, 32vh, 330px); display: grid; place-items: center; }
+.pp-halo { position: absolute; height: 100%; aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--pline);
+  background: radial-gradient(circle, rgba(255, 207, 92, .22), transparent 62%); animation: pphalo 9s linear infinite; }
+.pp-halo::before { content: ""; position: absolute; inset: 14%; border-radius: 50%; border: 1px dashed rgba(255, 220, 150, .25); }
+@keyframes pphalo { to { transform: rotate(360deg); } }
+.pp-artico { position: relative; font-size: clamp(100px, 17vh, 180px); color: var(--chalk); filter: drop-shadow(0 0 24px rgba(255, 207, 92, .45)); }
+.pp-show.lucky .pp-artico { color: #8ff0a8; filter: drop-shadow(0 0 26px rgba(116, 211, 143, .55)); }
+.yenart { font-family: "Lilita One"; color: var(--pg) !important; line-height: 1; }
+.pp-tag { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text2); }
+.pp-tag.gold { color: var(--pg); }
+.pp-tag span { padding: 2px 8px; border: 1px solid currentColor; }
+.pp-iname { font: clamp(26px, 2.6vw, 36px)/1.1 "Lilita One"; color: var(--chalk); }
+.pp-idesc { color: var(--text2); max-width: 36ch; }
+.pp-state { margin-top: 6px; font-weight: 800; color: var(--muted); font-size: 14px; letter-spacing: .04em; }
+.pp-show .btn { align-self: flex-start; margin-top: 6px; }
+
+.pp-right { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; }
+.pp-goldbox { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border: 1px solid rgba(255, 207, 92, .4);
+  background: linear-gradient(90deg, rgba(255, 207, 92, .14), rgba(255, 207, 92, .02));
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+.pp-goldbox.on { border-color: rgba(116, 211, 143, .4); background: linear-gradient(90deg, rgba(116, 211, 143, .12), transparent); }
+.pp-gname { font: 20px "Lilita One"; color: var(--pg); }
+.pp-goldbox.on .pp-gname { color: var(--win); }
+.pp-gsub { font-size: 13px; color: var(--text2); }
+.pp-trackrow { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.pp-rows { display: grid; grid-template-rows: 26px 112px 112px; gap: 8px; flex: none; }
+.pp-rl { writing-mode: vertical-rl; transform: rotate(180deg); display: grid; place-items: center; font: 14px "Lilita One"; letter-spacing: .12em; text-transform: uppercase; color: var(--text2);
+  border: 1px solid var(--pline); background: rgba(255, 255, 255, .03); width: 30px; }
+.pp-rl.g { color: var(--pg); border-color: rgba(255, 207, 92, .35); background: rgba(255, 207, 92, .08); }
+.pp-rl.tn { border: 0; background: none; }
+.pp-track { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 10px; scrollbar-width: thin; scrollbar-color: rgba(255, 207, 92, .4) transparent;
+  mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+.pp-cols { display: flex; gap: 8px; padding: 0 18px; width: max-content; }
+.pp-col { display: grid; grid-template-rows: 26px 112px 112px; gap: 8px; width: 96px; }
+.pp-tn { position: relative; z-index: 0; display: grid; place-items: center; font: 15px "Lilita One"; color: var(--muted); }
+.pp-tn::before { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 2px; margin-top: -1px; background: rgba(255, 255, 255, .08); z-index: -1; }
+.pp-col.done .pp-tn { color: var(--ink); }
+.pp-col.done .pp-tn::before { background: var(--pg); }
+.pp-col.done .pp-tn::after { content: ""; position: absolute; width: 30px; height: 22px; background: var(--pg); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); z-index: -1; }
+.pp-col.next .pp-tn { color: var(--pg); }
+.pp-col.mile .pp-tn { font-size: 17px; }
+.pp-card { position: relative; display: grid; place-items: center; align-content: center; gap: 6px; padding: 8px; color: var(--chalk); cursor: pointer;
+  border: 1px solid var(--pline); background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); transition: transform .12s var(--ease), border-color .15s, background .15s; }
+.pp-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--muted); }
+.pp-card.spins::after { background: #6fb2ff; }
+.pp-card.lucky::after { background: var(--win); }
+.pp-card.yen::after { background: var(--pg); }
+.pp-card.g { background: linear-gradient(180deg, rgba(255, 207, 92, .16), rgba(255, 207, 92, .03)); border-color: rgba(255, 207, 92, .28); }
+.pp-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .4); }
+.pp-card.sel { border-color: var(--chalk); box-shadow: inset 0 0 0 1px var(--chalk); }
+.pp-cico { font-size: 40px; color: var(--chalk); }
+.pp-card.lucky .pp-cico { color: #8ff0a8; }
+.pp-card .yenart { font-size: 36px; }
+.pp-cnum { font: 16px "Lilita One"; color: var(--text); font-variant-numeric: tabular-nums; }
+.pp-card.ready { border-color: var(--pg); box-shadow: 0 0 0 1px var(--pg) inset, 0 0 16px rgba(255, 207, 92, .35) inset; animation: ppready 1.6s ease-in-out infinite; }
+@keyframes ppready { 50% { box-shadow: 0 0 0 1px var(--pg) inset, 0 0 26px rgba(255, 207, 92, .6) inset; } }
+.pp-card.got > :not(.pp-ok) { opacity: .35; }
+.pp-card.future { opacity: .78; }
+.pp-ok { position: absolute; inset: 0; display: grid; place-items: center; font: 34px "Lilita One"; color: var(--win); background: rgba(10, 8, 12, .35); }
+.pp-lock { position: absolute; top: 6px; left: 6px; font-size: 16px; color: var(--pg); }
+.pp-card.lockd .pp-cico, .pp-card.lockd .pp-cnum, .pp-card.lockd .yenart { opacity: .55; }
+.pp-pin { flex: none; width: 150px; margin-top: 34px; height: 232px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--chalk);
+  border: 1px solid var(--pg); background: radial-gradient(circle at 50% 40%, rgba(255, 207, 92, .28), rgba(255, 207, 92, .05) 70%);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+.pp-pin:hover { background: radial-gradient(circle at 50% 40%, rgba(255, 207, 92, .38), rgba(255, 207, 92, .08) 70%); }
+.pp-pink { font: 14px "Lilita One"; letter-spacing: .1em; text-transform: uppercase; color: var(--pg); }
+.pp-pico { font-size: 64px; color: #8ff0a8; filter: drop-shadow(0 0 14px rgba(116, 211, 143, .5)); }
+.pp-pin .yenart { font-size: 56px; }
+.pp-pinn { font: 15px/1.15 "Lilita One"; text-align: center; padding: 0 10px; }
+.pp-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 13px; }
+
+.pp-missions { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-content: start; }
+.pp-mcol { display: flex; flex-direction: column; gap: 8px; }
+.pp-mhead { display: flex; justify-content: space-between; align-items: baseline; font: 20px "Lilita One"; color: var(--chalk); padding-bottom: 6px; border-bottom: 1px solid var(--pline); margin-bottom: 4px; }
+.pp-mhead .muted { font: 700 13px Nunito; }
+.pp-mis { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 14px; padding: 12px 16px 12px 12px; border: 1px solid var(--pline); background: rgba(255, 255, 255, .035);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.pp-mxp { display: grid; place-items: center; height: 52px; background: rgba(255, 207, 92, .12); border: 1px solid rgba(255, 207, 92, .3); }
+.pp-mxp b { font: 20px/1 "Lilita One"; color: var(--pg); }
+.pp-mxp small { font-size: 10px; font-weight: 800; color: var(--text2); }
+.pp-mtext { display: grid; gap: 8px; font-weight: 800; }
+.pp-mbar { height: 5px; background: rgba(255, 255, 255, .08); }
+.pp-mbar i { display: block; height: 100%; background: var(--pg); }
+.pp-mside { text-align: right; }
+.pp-mnum { font: 17px "Lilita One"; font-variant-numeric: tabular-nums; }
+.pp-myen { font-size: 13px; font-weight: 800; color: var(--pg); }
+.pp-mis.done { opacity: .55; }
+.pp-mis.done .pp-mbar i { background: var(--win); }
+.pp-mis.done .pp-myen { color: var(--win); }
+.pp-mnote { grid-column: 1 / -1; font-size: 13px; }
+#ui.panel-open:has(.ppage) .topbar { opacity: 0; pointer-events: none; }
+
+@media (max-width: 860px) {
+  .ppage { overflow-y: auto; }
+  .pp-head { flex-wrap: wrap; gap: 12px; }
+  .pp-tabs { margin-left: 0; order: 3; width: 100%; }
+  .pp-main { grid-template-columns: 1fr; }
+  .pp-art { height: 150px; }
+  .pp-artico { font-size: 96px; }
+  .pp-pin { display: none; }
+  .pp-missions { grid-template-columns: 1fr; }
+}
