@@ -15,6 +15,7 @@ const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
+const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
 const HOMES = {
@@ -420,8 +421,27 @@ export class Match {
     // serves are flat drives (fixed pace, apex <= 2.5 m) so they pass the receiver below smash height (2.15 m);
     // they used to balloon up to ~4 m and hand the receiver a free smash
     if (serving) speed = 22 * (this.opts.pace ?? 1);
-    const sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: SMASH_DIVE }
+    let sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: SMASH_DIVE }
       : serving ? { clear: 0.2, maxApex: 2.5 } : { clear: 0.3, preferHigh });
+    // anti net-camping: the solver likes the flattest arc, which skims the tape right into a net camper's racket.
+    // If an opponent stands within CAMP_DIST of the net, a normal shot instead crosses above their standing reach
+    // and drops deep behind them (they have to turn and run, or time a jump). Falls back to the normal shot if no
+    // such arc exists (MAX_APEX). Smashes and serves are unchanged.
+    if (!smash && !serving) {
+      let top2 = 0;
+      for (const q of this.players) if (q.team !== p.team && Math.abs(q.pos.x) < CAMP_DIST && q.pos.x * ox > 0) top2 = Math.max(top2, 1.25 + q.d.reach);
+      if (top2) {
+        const deep = ox * Math.max(Math.abs(tx), COURT.halfL - 1.4);
+        // the 5 m apex cap makes exact deep lobs impossible from some spots: any arc that lands in the court well
+        // behind the camper will do; try the shot's own pace first, then a bit harder
+        for (const k of [1, 1.2, 1.4]) {
+          const lob = solveShot(from, [deep, tz], speed * k, spin, 0, { clear: Math.max(0.3, top2 - COURT.netH) });
+          if (lob.err > 50) continue;
+          const L = simulate({ p: [...from], v: lob.v, s: spin * Math.sqrt(lob.speedFrac || 1), t: 0, dv: 0 }).land;
+          if (L[0] * ox >= CAMP_DIST + 2.3 && Math.abs(L[0]) <= COURT.halfL - 0.1 && Math.abs(L[1]) <= COURT.halfW - 0.2) { sol = lob; tx = L[0]; break; }
+        }
+      }
+    }
     const dv = smash ? SMASH_DIVE : 0;
     const s = spin * Math.sqrt(sol.speedFrac || 1);
     // swerve (code: juke, by racket rarity): sometimes the shot swerves (bending from the moment it's hit) AWAY from the receiver, always inside the court.

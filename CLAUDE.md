@@ -70,6 +70,9 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   part of the flight state like spin, so it is deterministic: hits carry `dv`, bots simulate it) → ~40-50° descent.
   Serves are flat drives (22 m/s, apex ≤ 2.5 m) so they pass the receiver below smash height. Hits only count on your
   own side (`at[0] * p.side > 0`). Reach = 1.45 + 0.1·stat. Aim error is small (0.06 + 0.4·closeness² +0.2 dash).
+  Anti net-camping (`CAMP_DIST` 2.2 m, computeShot): if an opponent stands that close to the net, normal shots (not
+  smashes/serves) are re-solved to cross above that player's standing reach (1.25 + reach) and land deep behind them.
+  Owner rejected a net-touch fault rule.
   Pause (vs bots only): P / HUD button / losing pointer lock / tab hidden → `match.setPaused`. Summon: "Skip animation"
   (`lobby.skipSummon`). Title-screen community poll (`poll.js`, relay `Poll` DO: GET/POST /poll/<id>).
 - `net.js` `connect(room, me)` + `Session` (the Match's `net`): 15 Hz player states, ping/pong RTT to host. Relay URL from
