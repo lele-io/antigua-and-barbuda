@@ -65,6 +65,8 @@ export class Chat extends DurableObject {
     this.names[k] = [i, String(n).trim().slice(0, 16), cur ? cur[2] : first];
     await this.ctx.storage.put("names", this.names); return { ok: true };
   }
+  // for the dev page (gate.js "list"): every username with its device and when that device first took a name
+  async nameList() { await this.nameLoad(); return Object.values(this.names).map(([i, n, t]) => ({ i, n, t: t || 0 })); }
 
   async chatLoad() { if (!this.ch) this.ch = (await this.ctx.storage.get("chatH")) || []; }
   chatSend(s, o) { try { s.send(typeof o === "string" ? o : JSON.stringify(o)); } catch (e) {} }
