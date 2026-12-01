@@ -91,8 +91,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   word mask. Connected only while visible + active (15 min idle). First launch shows `nameGate` (username, unique via
   `/names`, keyed by `profile.id`; `profile.named`); renaming in the top bar goes through `setName` too.
 - Password gate + device bans: `gate.js` (client) runs before `Game.start` (`passGate()` in main.js): POST /gate with
-  `profile.id` + token (`localStorage rallyriot.gate`) → ok / need password (`#passGate`, once per device) / banned
-  (`#banGate`, never starts). Re-checks every 3 min while visible (ban mid-session). Relay `relay/gate.js`, DO `Gate`
+  `profile.id` + token (`localStorage rallyriot.gate`) → ok / need password (`#passGate`, once per device) / banned or wrong
+  password → `#gateBlock`, the same browser-style "This page isn't available" page One in a Cupidium uses (Reload). Re-checks every 3 min while visible (ban mid-session). Relay `relay/gate.js`, DO `Gate`
   ("__gate__"): PBKDF2 password hash + version (changing it signs everyone out), device records (name, IP, seen), device
   + IP bans; /ws, /chat and POST /names require `dv`+`t` (`gateQuery()` / `gateToken()`). No password set = open.
   Dev page `dev.html` + `src/dev.js` (second Vite entry, `/rally-riot/dev.html`): set/turn off password, list devices,

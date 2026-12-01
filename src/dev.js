@@ -59,7 +59,7 @@ function pwCard() {
 }
 
 function manualCard() {
-  const id = h("input", { placeholder: "device id or IP address", style: "flex:1" }), why = h("input", { placeholder: "reason (shown to them)", style: "flex:1" });
+  const id = h("input", { placeholder: "device id or IP address", style: "flex:1" }), why = h("input", { placeholder: "reason (only you see it)", style: "flex:1" });
   return h("div", { class: "card" }, h("h2", {}, "Ban by hand"),
     h("div", { class: "sub", style: "margin-bottom:8px" }, "For a device or IP that isn't in the list yet."),
     h("div", { class: "row" }, id, why, h("button", { class: "bad", onclick: () => {
@@ -70,7 +70,7 @@ function manualCard() {
 
 // ban dialog: reason + whether to ban the device's last IP too
 function banDialog(dv) {
-  const why = h("input", { placeholder: "reason (optional, shown to them)" }), ipBox = h("input", { type: "checkbox", checked: !!dv.ip });
+  const why = h("input", { placeholder: "reason (optional, only you see it)" }), ipBox = h("input", { type: "checkbox", checked: !!dv.ip });
   const dlg = h("dialog", {}, h("div", { class: "col" },
     h("h2", { style: "margin:0" }, "Ban " + (dv.n || dv.id)),
     h("div", { class: "mono" }, dv.id + (dv.ip ? " · " + dv.ip : "")),
