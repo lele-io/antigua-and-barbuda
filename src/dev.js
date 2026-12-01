@@ -1,0 +1,147 @@
+// Developer page (dev.html): set the game password and ban / unban devices. Every request is signed with the dev key
+// (devkey.js, the same key used for chat moderation); the relay (relay/gate.js) refuses anything else.
+import { h } from "./ui.js";
+import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
+import "./dev.css";
+
+const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
+const myId = (() => { try { return JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}").id || ""; } catch (e) { return ""; } })();
+const S = { data: null, filter: "all", q: "", busy: false, msg: "", err: false };
+const app = document.getElementById("app");
+
+async function act(p) {
+  if (S.busy) return;
+  S.busy = true; say("Working…");
+  try {
+    const signed = await devSign({ ...p, ts: Date.now() });
+    const r = await fetch(RELAY + "/gate/dev", { method: "POST", body: JSON.stringify(signed) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have the gate yet — redeploy it (cd relay && npx wrangler deploy)." : j.error || "Request failed (" + r.status + ")");
+    S.data = j; S.busy = false; say(p.act === "list" ? "" : "Done."); return true;
+  } catch (e) {
+    S.busy = false; say(e.message === "nokey" ? "No dev key on this device." : e.message || "Couldn't reach the relay.", true); return false;
+  }
+}
+function say(t, err) { S.msg = t; S.err = !!err; render(); }
+
+const ago = (t) => {
+  if (!t) return "never";
+  const s = (Date.now() - t) / 1000;
+  if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago"; return Math.round(s / 86400) + " d ago";
+};
+const fmt = (t) => (t ? new Date(t).toLocaleString() : "—");
+
+function keyCard() {
+  if (devJwk()) return h("div", { class: "card row", style: "justify-content:space-between" },
+    h("div", {}, h("b", {}, "Dev key loaded"), h("div", { class: "sub" }, "Requests from this page are signed with it.")),
+    h("button", { onclick: () => { if (confirm("Remove the dev key from this browser? Chat moderation here stops working too.")) { clearDevKey(); S.data = null; render(); } } }, "Forget key"));
+  const ta = h("textarea", { placeholder: "OIC-DEVKEY:…", spellcheck: "false" });
+  return h("div", { class: "card" }, h("h2", {}, "Dev key"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Paste your developer key (the same one the Cupidium dev page uses). It stays in this browser."),
+    ta, h("div", { class: "row", style: "margin-top:8px" },
+      h("button", { class: "hot", onclick: async () => { if (!setDevKey(ta.value)) return say("That isn't a valid dev key.", true); await act({ act: "list" }); } }, "Save key")));
+}
+
+function pwCard() {
+  const d = S.data, inp = h("input", { type: "text", placeholder: "new password", autocomplete: "off", style: "flex:1" });
+  const set = async () => {
+    const pw = inp.value.trim(); if (pw.length < 3) return say("Use at least 3 characters.", true);
+    if (!confirm(`Set the password to "${pw}"? Every device will have to enter it (again).`)) return;
+    await act({ act: "setpw", pw });
+  };
+  inp.onkeydown = (e) => { if (e.key === "Enter") set(); };
+  return h("div", { class: "card" }, h("h2", {}, "Game password"),
+    h("div", { class: "row", style: "margin-bottom:10px" }, d.pw ? h("span", { class: "chip ok" }, "ON") : h("span", { class: "chip lock" }, "OFF"),
+      h("span", { class: "sub" }, d.pw ? "Players enter it once per device. Changing it asks everyone again." : "No password set: anyone can play (bans still apply).")),
+    h("div", { class: "row" }, inp, h("button", { class: "hot", onclick: set }, d.pw ? "Change" : "Set password"),
+      d.pw ? h("button", { onclick: () => confirm("Turn the password off? Anyone will be able to play.") && act({ act: "setpw", pw: "" }) }, "Turn off") : null));
+}
+
+function manualCard() {
+  const id = h("input", { placeholder: "device id or IP address", style: "flex:1" }), why = h("input", { placeholder: "reason (shown to them)", style: "flex:1" });
+  return h("div", { class: "card" }, h("h2", {}, "Ban by hand"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "For a device or IP that isn't in the list yet."),
+    h("div", { class: "row" }, id, why, h("button", { class: "bad", onclick: () => {
+      const v = id.value.trim(); if (!v) return say("Enter a device id or an IP.", true);
+      const isIp = /[.:]/.test(v); act({ act: "ban", [isIp ? "ip" : "d"]: v, why: why.value.trim() });
+    } }, "Ban")));
+}
+
+// ban dialog: reason + whether to ban the device's last IP too
+function banDialog(dv) {
+  const why = h("input", { placeholder: "reason (optional, shown to them)" }), ipBox = h("input", { type: "checkbox", checked: !!dv.ip });
+  const dlg = h("dialog", {}, h("div", { class: "col" },
+    h("h2", { style: "margin:0" }, "Ban " + (dv.n || dv.id)),
+    h("div", { class: "mono" }, dv.id + (dv.ip ? " · " + dv.ip : "")),
+    why,
+    dv.ip ? h("label", { class: "cb" }, ipBox, "Also ban their IP (stops them clearing the browser to get back in; can catch others on the same network)") : null,
+    h("div", { class: "row", style: "justify-content:flex-end" },
+      h("button", { onclick: () => dlg.close() }, "Cancel"),
+      h("button", { class: "bad", onclick: async () => { dlg.close(); await act({ act: "ban", d: dv.id, why: why.value.trim(), withIp: ipBox.checked }); } }, "Ban"))));
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg); dlg.showModal(); why.focus();
+}
+
+function devicesCard() {
+  const d = S.data, ipBanned = new Set(d.ips.map((x) => x.ip));
+  const status = (dv) => (dv.ban ? "ban" : ipBanned.has(dv.ip) ? "ipban" : dv.ok ? "ok" : "lock");
+  const q = S.q.toLowerCase();
+  const list = d.devices.filter((dv) => {
+    const s = status(dv);
+    if (S.filter === "banned" && s !== "ban" && s !== "ipban") return false;
+    if (S.filter === "recent" && Date.now() - dv.last > 864e5) return false;
+    return !q || [dv.n, dv.id, dv.ip].some((x) => String(x || "").toLowerCase().includes(q));
+  });
+  const search = h("input", { placeholder: "search name, id or IP", value: S.q, style: "flex:1;min-width:180px" });
+  search.oninput = () => { S.q = search.value; const p = search.selectionStart; render(); const s2 = app.querySelector("input[data-s]"); if (s2) { s2.focus(); s2.setSelectionRange(p, p); } };
+  search.dataset.s = "1";
+  const tab = (k, label) => h("button", { class: "tab" + (S.filter === k ? " on" : ""), onclick: () => { S.filter = k; render(); } }, label);
+  const nBan = d.devices.filter((dv) => dv.ban).length;
+  const chip = (s) => s === "ban" ? h("span", { class: "chip ban" }, "Banned") : s === "ipban" ? h("span", { class: "chip ban" }, "IP banned")
+    : s === "ok" ? h("span", { class: "chip ok" }, "Can play") : h("span", { class: "chip lock" }, "Needs password");
+  const rows = list.map((dv) => {
+    const s = status(dv);
+    return h("tr", { class: s === "ban" || s === "ipban" ? "banned" : "" },
+      h("td", {}, h("b", {}, dv.n || "—"), dv.id === myId ? h("span", { class: "me" }, "THIS BROWSER") : null,
+        h("div", { class: "mono" }, dv.id), dv.ban && dv.ban.why ? h("div", { class: "why" }, "Reason: " + dv.ban.why) : null),
+      h("td", { class: "mono hide-sm" }, dv.ip || "—"),
+      h("td", { title: fmt(dv.last) }, ago(dv.last), h("div", { class: "why hide-sm" }, "first " + fmt(dv.first))),
+      h("td", {}, chip(s)),
+      h("td", { style: "text-align:right" }, dv.ban || s === "ipban"
+        ? h("button", { class: "good", onclick: () => act({ act: "unban", d: dv.id, ip: s === "ipban" ? dv.ip : "" }) }, "Unban")
+        : h("button", { class: "bad", onclick: () => banDialog(dv) }, "Ban")));
+  });
+  return h("div", { class: "card" },
+    h("div", { class: "row", style: "justify-content:space-between;margin-bottom:10px" },
+      h("h2", { style: "margin:0" }, `Devices (${d.devices.length})`),
+      h("button", { onclick: () => act({ act: "list" }) }, "Refresh")),
+    h("div", { class: "row", style: "margin-bottom:10px" }, tab("all", "All"), tab("recent", "Last 24 h"), tab("banned", `Banned (${nBan})`), search),
+    list.length ? h("div", { class: "scroll" }, h("table", { class: "tbl" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Player"), h("th", { class: "hide-sm" }, "IP"), h("th", {}, "Last seen"), h("th", {}, "Status"), h("th", {}, ""))),
+      h("tbody", {}, ...rows)))
+      : h("div", { class: "sub" }, d.devices.length ? "Nothing matches." : "No devices yet. They show up here the first time someone opens the game."));
+}
+
+function ipCard() {
+  const d = S.data; if (!d.ips.length) return null;
+  return h("div", { class: "card" }, h("h2", {}, `IP bans (${d.ips.length})`),
+    h("table", { class: "tbl" }, h("tbody", {}, ...d.ips.map((b) => h("tr", {},
+      h("td", { class: "mono" }, b.ip), h("td", {}, b.why || h("span", { class: "sub" }, "no reason"), b.d ? h("div", { class: "why" }, "with device " + b.d) : null),
+      h("td", { class: "hide-sm" }, ago(b.at)),
+      h("td", { style: "text-align:right" }, h("button", { class: "good", onclick: () => act({ act: "unban", ip: b.ip }) }, "Unban")))))));
+}
+
+function render() {
+  app.innerHTML = "";
+  const parts = [
+    h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"), h("span", { class: "sub" }, "Password & device bans")),
+    keyCard(),
+    h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg),
+  ];
+  if (devJwk() && S.data) parts.push(h("div", { class: "grid2" }, pwCard(), manualCard()), devicesCard(), ipCard());
+  app.append(...parts.filter(Boolean));
+}
+
+render();
+if (devJwk()) act({ act: "list" });

@@ -8,9 +8,12 @@
 //     (full lobby, or after a wait in team modes with bots filling the gaps).
 //   GET /poll/<id> -> {yes, no}; POST /poll/<id> {voter, v:"yes"|"no"} -> {yes, no} (one vote per voter id, can change)
 //   GET /chat, /names -> public chat + usernames (chat.js)
+//   POST /gate, /gate/unlock, /gate/dev -> password gate + device bans (gate.js). Game sockets (/ws, /chat) and name
+//   claims need the device id + gate token (?dv=&t=, or {i, t} in the /names body): banned or locked devices are refused.
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";
 import { Chat, chatRoute } from "./chat.js";
+import { Gate, gateRoute, gateAdmit } from "./gate.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*" };
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -26,6 +29,7 @@ export default {
       const room = parts[1] || "", me = url.searchParams.get("me") || "";
       if (!ROOM_RE.test(room) || !ID_RE.test(me)) return json({ error: "bad room" }, 400);
       if ((req.headers.get("Upgrade") || "").toLowerCase() !== "websocket") return json({ error: "expected websocket" }, 426);
+      if (!(await gateAdmit(env, req, url.searchParams.get("dv"), url.searchParams.get("t")))) return json({ error: "locked" }, 403);
       return env.ROOM.get(env.ROOM.idFromName(room)).fetch(req);
     }
     if (parts[0] === "poll") {
@@ -34,12 +38,19 @@ export default {
       const res = await env.POLL.get(env.POLL.idFromName(id)).fetch(req);
       return new Response(res.body, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
     }
+    const gate = await gateRoute(req, env, parts, json);   // /gate (gate.js)
+    if (gate) return gate;
+    if (parts[0] === "chat" && !(await gateAdmit(env, req, url.searchParams.get("dv"), url.searchParams.get("t")))) return json({ error: "locked" }, 403);
+    if (parts[0] === "names" && req.method === "POST") {
+      let j = null; try { j = await req.clone().json(); } catch (e) {}
+      if (!(await gateAdmit(env, req, String(j?.i || ""), String(j?.t || "")))) return json({ error: "locked" }, 403);
+    }
     const chat = await chatRoute(req, env, url, parts, json);   // /chat (public chat WebSocket) and /names (chat.js)
     if (chat) return chat;
     return json({ error: "not found" }, 404);
   },
 };
-export { Chat };
+export { Chat, Gate };
 
 // yes/no poll: counts + each voter's current choice (so re-voting moves the vote instead of adding one)
 export class Poll extends DurableObject {

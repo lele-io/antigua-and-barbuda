@@ -17,7 +17,7 @@ const chatMask = (s) => s.replace(BAD_RE, (w) => w[0] + "*".repeat(w.length - 1)
 const DEV_PUB = { kty: "EC", crv: "P-256", x: "GUnin72STfQA7UfCbR1f-bZ0gl1gcSgVof-IPYYcPaA", y: "ONl_ZN4fD3L-iT8sF9MgFtwt0cOxWl1eo0MwQCMWR1Y" };
 let devKey = null;
 const ub64 = (t) => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); };
-async function devOk(p, sig) {
+export async function devOk(p, sig) {
   try { devKey = devKey || (await crypto.subtle.importKey("jwk", DEV_PUB, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]));
     return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, devKey, ub64(sig), enc.encode(p)); } catch (e) { return false; }
 }
