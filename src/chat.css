@@ -1,0 +1,76 @@
+/* ---------- public chat (chat.js): button bottom right, drawer above it; username gate ---------- */
+#chatBtn { position: fixed; right: clamp(12px, 2vw, 28px); bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 12px 18px;
+  border-radius: 14px; border: 1px solid var(--hair); background: var(--panel); color: var(--text); font: 18px "Lilita One"; box-shadow: 0 8px 24px rgba(20, 14, 10, .25); }
+#chatBtn:hover { background: var(--raised); }
+#chatBtn[hidden] { display: none; }
+#chatBtn .chon { display: inline-flex; align-items: center; gap: 5px; font: 800 13px Nunito; color: var(--text2); }
+#chatBtn em, #chatDrawer em { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--lose); color: #fff; font: 12px/18px "Lilita One"; text-align: center; }
+.sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--win); box-shadow: 0 0 6px var(--win); flex: none; }
+.sdot.off { background: var(--muted); box-shadow: none; }
+
+#chatDrawer { position: fixed; right: clamp(12px, 2vw, 28px); bottom: 84px; z-index: 31; width: min(400px, calc(100vw - 24px)); height: min(540px, calc(100vh - 250px)); min-height: 300px;
+  display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--hair); border-radius: 16px; color: var(--text); box-shadow: 0 16px 40px rgba(10, 8, 6, .4); }
+#chatDrawer[hidden] { display: none; }
+#chatDrawer .chhead { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+#chatDrawer .chhead > b { font: 22px "Lilita One"; }
+#chatDrawer .chhead .grow { font: 18px "Lilita One"; }
+#chatDrawer .chhead small { font: 700 12px Nunito; }
+#chatDrawer .chtabs { margin-bottom: 0; }
+#chatDrawer .chtabs button { display: inline-flex; align-items: center; gap: 6px; }
+.chhint { font-size: 12px; margin: 2px 0; }
+.chlog { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding-right: 4px; scrollbar-width: thin; }
+.chday { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font: 800 11px Nunito; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.chday::before, .chday::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
+.chgap { height: 12px; }
+.chline { position: relative; padding: 4px 6px; border-radius: 8px; margin-top: 6px; }
+.chline.cont { margin-top: 0; padding-top: 1px; }
+.chline:hover { background: rgba(255, 255, 255, .04); }
+.chhd { display: flex; align-items: baseline; gap: 8px; }
+.chhd small { font-size: 11px; color: var(--muted); }
+.chname { border: 0; background: none; padding: 0; color: var(--sun); font: 800 14px Nunito; cursor: pointer; }
+.chname.me { color: var(--teal); cursor: default; }
+.chname:hover { text-decoration: underline; }
+.chtx { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.chact { position: absolute; top: 2px; right: 4px; display: none; align-items: center; gap: 4px; background: var(--raised); border-radius: 6px; padding: 1px 4px; }
+.chline:hover .chact { display: flex; }
+.chact small { font-size: 10px; color: var(--muted); margin-right: 2px; }
+.chact button { border: 0; background: none; color: var(--text2); font-size: 13px; padding: 2px 4px; cursor: pointer; }
+.chact button:hover { color: var(--text); }
+.chre { font-size: 12px; color: var(--text2); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-left: 2px solid var(--hair2); padding-left: 6px; margin-bottom: 2px; }
+.chflash { animation: chflash 1.2s ease-out; }
+@keyframes chflash { from { background: rgba(255, 207, 92, .3); } }
+.chrebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text2); background: var(--raised); border-radius: 8px; padding: 6px 8px; }
+.chrebar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.x.sm { width: 26px; height: 26px; font-size: 12px; flex: none; }
+.chsend { display: flex; gap: 8px; }
+.chin { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 700 14px Nunito; }
+.chin:focus { outline: none; border-color: var(--sun); }
+.chsend .btn { padding: 8px 16px; font-size: 16px; }
+.chlist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.chrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--raised); text-align: left; color: var(--text); border: 0; font: inherit; }
+.chrow .grow { flex: 1; min-width: 0; }
+.chrow b { font-size: 14px; }
+.chrow small { font-size: 12px; }
+.chrow.btnrow:hover { background: var(--raised2); cursor: pointer; }
+.btn.sm { padding: 6px 12px; font-size: 14px; }
+.chlog.dm { gap: 6px; }
+.smsg { align-self: flex-start; max-width: 80%; display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px 12px 12px 4px; background: var(--raised); font-size: 14px; overflow-wrap: anywhere; }
+.smsg.me { align-self: flex-end; border-radius: 12px 12px 4px 12px; background: rgba(95, 214, 196, .16); }
+.smsg small { font-size: 10px; color: var(--muted); }
+#chatNotifs { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 60; display: grid; gap: 6px; width: min(340px, calc(100vw - 24px)); }
+.chnotif { display: grid; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--panel); color: var(--text); box-shadow: 0 10px 24px rgba(0, 0, 0, .3); animation: chin .3s var(--ease); transition: opacity .4s, transform .4s; }
+.chnotif b { font: 15px "Lilita One"; color: var(--sun); }
+.chnotif span { font-size: 13px; color: var(--text2); }
+.chnotif.out { opacity: 0; transform: translateY(-8px); }
+@keyframes chin { from { opacity: 0; transform: translateY(-8px); } }
+
+#nameGate { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(20, 14, 10, .6); backdrop-filter: blur(3px); }
+.ng-card { width: min(380px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; padding: 28px 26px 22px; animation: chin .35s var(--ease); }
+.ng-card .logo { font-size: 44px; }
+.ng-q { font: 22px "Lilita One"; }
+#nameGate input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 800 20px Nunito; text-align: center; }
+#nameGate input:focus { outline: none; border-color: var(--sun); }
+.ng-err { min-height: 18px; font-size: 13px; font-weight: 700; color: var(--lose); }
+.shake { animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (max-width: 720px) { #chatBtn { bottom: auto; top: 140px; } #chatDrawer { bottom: auto; top: 196px; height: calc(100vh - 212px); } }

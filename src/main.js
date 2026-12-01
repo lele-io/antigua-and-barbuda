@@ -23,6 +23,7 @@ import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
 import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
 import { pollCard } from "./poll.js";
+import { initChat, chatVisible, setName } from "./chat.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -69,6 +70,8 @@ class Game {
     this.last = performance.now();
     window.__game = this; // handy for testing in the console
     this.goTitle();
+    // public chat (ported from One in a Cupidium) + the username prompt on first launch
+    initChat({ toast: (t) => this.toast(t), onName: () => this.drawTopbar(), doing: () => !this.lobby && this.matchCfg ? (this.matchCfg.type === "online" ? "playing with friends" : "playing vs bots") : "in the menu" });
     this.renderer.setAnimationLoop((t) => this.frame(t));
   }
 
@@ -106,7 +109,7 @@ class Game {
 
   // ---------------------------------------------------------------- title screen
   goTitle() {
-    this.clearUI(); this.menu = null;
+    this.clearUI(); this.menu = null; chatVisible(true);
     const lobby = new Lobby(this);
     this.lobby = lobby;
     this.setView(lobby);
@@ -138,7 +141,13 @@ class Game {
     if (!this.topbar) return;
     const p = profile(), r = RACKET[p.equipped];
     const name = h("input", { class: "name", value: p.name, maxlength: 16, title: "Your name — click to change",
-      onchange: (e) => update((q) => (q.name = e.target.value.trim().slice(0, 16) || q.name)) });
+      // names are unique (relay /names): a taken one is refused and the old name comes back
+      onchange: async (e) => {
+        const v = e.target.value.trim().slice(0, 16), r = v && v !== p.name ? await setName(v) : "same";
+        if (r === "taken") this.toast("Someone else is already called " + v + ".");
+        else if (r === "short") this.toast("Names need at least 2 letters.");
+        e.target.value = profile().name;
+      } });
     this.topbar.innerHTML = "";
     // one player card: you, your racket, then your currencies
     this.topbar.append(h("div", { class: "pcard" },
@@ -181,7 +190,7 @@ class Game {
 
   startMatch(cfg) {
     const p = profile();
-    this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null;
+    this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; chatVisible(false);
     const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, kind: "local", look: this.look() }, ...this.botPlayers(cfg.size, cfg.level, cfg.size - 1)];
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
@@ -210,6 +219,7 @@ class Game {
     const won = r.won;
     if (!r.aborted) update((q) => { q.stats.matches++; if (won) q.stats.wins++; q.stats.smashes += r.stats.smashes; });
     const reward = matchRewards(r, cfg);
+    chatVisible(true);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
     const stat = (label, v) => h("div", {}, h("span", {}, label), h("b", {}, String(v)));
     this.ui.append(h("div", { class: "screen dim end" },
