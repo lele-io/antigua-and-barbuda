@@ -7,8 +7,10 @@
 //     the room answers {k:"match", room, host, size, players:[{id,name,racket,team}]} once a match is formed
 //     (full lobby, or after a wait in team modes with bots filling the gaps).
 //   GET /poll/<id> -> {yes, no}; POST /poll/<id> {voter, v:"yes"|"no"} -> {yes, no} (one vote per voter id, can change)
+//   GET /chat, /names -> public chat + usernames (chat.js)
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";
+import { Chat, chatRoute } from "./chat.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*" };
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -32,9 +34,12 @@ export default {
       const res = await env.POLL.get(env.POLL.idFromName(id)).fetch(req);
       return new Response(res.body, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
     }
+    const chat = await chatRoute(req, env, url, parts, json);   // /chat (public chat WebSocket) and /names (chat.js)
+    if (chat) return chat;
     return json({ error: "not found" }, 404);
   },
 };
+export { Chat };
 
 // yes/no poll: counts + each voter's current choice (so re-voting moves the vote instead of adding one)
 export class Poll extends DurableObject {
