@@ -140,5 +140,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - [x] Art pass: floating-ruins court, shrine title screen, hooded avatar (Blender v2 builders), toon + outlines, sky/clouds.
 
 ## Next / ideas
-- Relay deployed: https://rally-riot-relay.jacob-liulele.workers.dev (set in `.env.production`). Redeploy: `cd relay && npx wrangler deploy`.
+- Relay deployed: https://rally-riot-relay.jacob-liulele.workers.dev (set in `.env.production`). Auto-deploys on push to main when `relay/` changes (`.github/workflows/relay.yml`, repo secret `CLOUDFLARE_API_TOKEN`); manual: `cd relay && npx wrangler deploy`.
 - Profiles/ratings are local only; a server-side leaderboard would need a DO keyed by player.
