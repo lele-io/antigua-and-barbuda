@@ -86,7 +86,10 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   panel any more: `buySpins` (Spin ¥250, ×10 ¥2250, Lucky ¥1200, daily free Spin) sits inside the Summon panel.
   Lucky spins are Rare or better (common/uncommon `lucky` weight 0).
 - `pass.js` daily (3) / weekly (3) challenges from `POOL` (date-seeded picks) + Rally Pass: free monthly battle pass,
-  30 tiers × 400 XP, `tierReward`, claimed by hand ("Pass" button on the title screen, red badge = claimable).
+  30 tiers × 400 XP, Free `tierReward` + Gold `goldReward` track (Gold unlocked per season for ¥4000 Yen, never real money),
+  claimed by hand. UI = full-screen page (`openPass`, styles in `pass.css`, owner asked for a gacha-game season-pass look):
+  showcase of the selected reward left, tier badge + XP top right, Rewards / Missions tabs, horizontal two-row track with
+  the next milestone pinned at its end. "Pass" button on the title screen, red badge = claimable.
   `recordMatch` (called from `matchRewards`) adds match XP + challenge progress; unclaimed tiers pay out at season rollover.
 - Camera setting (title → Settings, `profile.settings.camera` = "third" | "first"): first person = `Match.firstPerson`,
   camera at the eyes (`renderFirstPerson`), own avatar hidden except the racket, aim falls back to the far back line when

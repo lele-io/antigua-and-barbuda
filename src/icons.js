@@ -6,6 +6,7 @@ export const ICONS = {
   play: `<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>`,
   friends: S(`<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.4-3.4 2.7-5.3 5.5-5.3s5.1 1.9 5.5 5.3"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.6 14.1c2.6.1 4.4 1.8 4.9 4.9"/>`),
   pass: S(`<path d="M4 7.5a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 7.5v2a2.5 2.5 0 0 0 0 5v2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-2a2.5 2.5 0 0 0 0-5z"/><path d="M12 9.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>`),
+  lock: S(`<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>`),
   shop: S(`<path d="M5.5 8.5h13l-1 11h-11z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>`),
   summon: S(`<circle cx="12" cy="11" r="6.5"/><circle cx="12" cy="11" r="2.6"/><path d="M6.5 20.5h11"/><path d="M9 20.5l1-3M15 20.5l-1-3"/>`),          // the shrine portal
   loadout: S(`<ellipse cx="9.5" cy="8.5" rx="5" ry="6" transform="rotate(-35 9.5 8.5)"/><path d="M6.8 5.7l5.4 5.4M5.3 8.6l4.4 4.4M9.4 4.3l4.4 4.4"/><path d="M13.6 13.4l6 6"/>`),   // racket
