@@ -12,7 +12,7 @@
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";
 import { Chat, chatRoute } from "./chat.js";
-import { Store, storeRoute } from "./store.js";
+import { Store, Gate, storeRoute } from "./store.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*" };
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -43,7 +43,7 @@ export default {
     return json({ error: "not found" }, 404);
   },
 };
-export { Chat, Store };
+export { Chat, Store, Gate };
 
 // yes/no poll: counts + each voter's current choice (so re-voting moves the vote instead of adding one)
 export class Poll extends DurableObject {
