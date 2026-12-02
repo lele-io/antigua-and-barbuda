@@ -83,7 +83,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - `account.js` mandatory account (replaced the first-launch username prompt): username + personal password, PBKDF2 key only (salt `rallyriot-acct:<name>`), relay
   `/acct/{ping,new,save,load,pw}` in `relay/store.js` (DO `Store`, migration v4; 8 bad tries = 15 min lock). Create uploads the current profile; autosave 8 s after any
   `save()` (`onSave` hook in save.js), on tab hide and every 5 min. Log in replaces the profile (`replaceProfile`, keeps this device's `profile.id`) and moves the
-  name to this device (`nameTake` in chat.js). Username = account name, so renaming in the top bar is locked. Settings → Account: save now / change password / log out.
+  name to this device (`nameTake` in chat.js). Renaming in the top bar asks for the password and moves the account (`/acct/rename`, `renameAccount`; key is salted with the name, so it is re-derived). Settings → Account: save now / change password / log out.
 - `net.js` `connect(room, me)` + `Session` (the Match's `net`): 15 Hz player states, ping/pong RTT to host. Relay URL from
   `VITE_RELAY_URL` (`.env.production`), defaults to `http://localhost:8787` in dev.
 - `online.js` Play with Friends = private rooms (`p-<CODE>`, the room doubles as the game room). Host sends

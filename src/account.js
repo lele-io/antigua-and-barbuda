@@ -112,4 +112,17 @@ export async function changePassword(oldPw, newPw) {
   if (!r.ok) throw await err(r);
   store.set(KEY, { u: a.u, k: nk, at: a.at });
 }
+// new username (needs the password: the key is derived from it and the name). Throws with a readable message.
+export async function renameAccount(newName, pw) {
+  const a = acct(); if (!a) throw new Error("no account");
+  newName = String(newName || "").trim().slice(0, 16);
+  if (norm(newName).length < 2) throw new Error("Names need at least 2 letters.");
+  const ok = await stretch(a.u, pw); if (ok !== a.k) throw new Error("wrong password");
+  await sync(true);
+  const nk = await stretch(newName, pw);
+  const r = await fetch(RELAY_URL + "/acct/rename", { method: "POST", headers: hdr(a.u, ok, { "x-acct-nu": encodeURIComponent(newName), "x-acct-nk": nk, "x-acct-i": profile().id }) });
+  if (!r.ok) throw await err(r);
+  store.set(KEY, { u: newName, k: nk, at: Date.now() });
+  update((q) => { q.name = newName; q.named = true; });
+}
 export function logOut() { store.set(KEY, null); try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }
