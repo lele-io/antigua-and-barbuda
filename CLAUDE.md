@@ -112,6 +112,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   game keys; Enter sends, Esc / empty Enter returns to the game), delete own, developer delete (signed with the Cupidium dev key `otc.devKey`, same GitHub Pages origin), mute, 6 msgs / 15 s,
   word mask. Connected only while visible + active (15 min idle). First launch shows `nameGate` (username, unique via
   `/names`, keyed by `profile.id`; `profile.named`); renaming in the top bar goes through `setName` too.
+- Blocked pages (approval + ban) show `public/blocked.png` full-screen if that file exists (`blockedImage` in gate.js; device code + Reload stay on top). Owner swaps it by hand.
 - Device bans: `ban.js` (client, runs after the approval gate: `gateBoot().then(banGate)` in main.js) POSTs /gate `{d: profile.id, n}`; banned → `#gateBlock`
   (DEVICE_NOT_ALLOWED), re-checks every 3 min while visible. Relay `relay/gate.js`, DO `Gate` ("__gate__"): device records (name, IP, seen), device + IP bans;
   /chat and POST /names carry `dv` (+ empty `t`, `gateQuery()`) and banned devices are refused. The old password feature is no longer used by the client

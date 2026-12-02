@@ -13,3 +13,10 @@ body.gated > *:not(#gateBlock) { visibility: hidden !important; }
 #gateBlock .nxbtn { font: 14px "Segoe UI", system-ui, Arial, sans-serif; padding: 8px 16px; border-radius: 20px; border: 0; background: #1a73e8; color: #fff; cursor: pointer; box-shadow: none; text-transform: none; letter-spacing: 0; }
 #gateBlock .nxbtn:hover { background: #1765cc; }
 #gateBlock .wfid { position: fixed; right: 6px; bottom: 4px; font: 10px Arial, sans-serif; color: #9aa0a6; }
+
+/* custom image (public/blocked.png): full-screen, text hidden, device code + Reload stay visible on top */
+#gateBlock.hasimg { background: #000; overflow: hidden; }
+#gateBlock .bimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#gateBlock.hasimg .nx > :not(.nxbtn) { display: none; }
+#gateBlock.hasimg .nx { position: fixed; left: 16px; bottom: 16px; margin: 0; }
+#gateBlock.hasimg .wfid { position: fixed; z-index: 1; right: 16px; bottom: 12px; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.65); color: #fff; font: 12px ui-monospace, Consolas, monospace; letter-spacing: .05em; user-select: all; }
