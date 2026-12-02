@@ -156,8 +156,8 @@ export class Player {
     return { id: this.id, p: [r(this.pos.x), r(this.pos.y), r(this.pos.z)], v: [r(this.vel.x + this.dashVel.x), r(this.vel.y), r(this.vel.z + this.dashVel.z)],
       f: [r(this.facing.x), r(this.facing.z)], sw: this.swing.st, c: r(this.swing.charge), d: this.dashT > 0 ? 1 : 0, rk: this.racketId };
   }
-  setRemote(st) {
-    this.remote = { ...st, age: 0 };
+  setRemote(st, lag = 0.05) {
+    this.remote = { ...st, age: lag };   // age starts at the estimated travel time, so prediction covers the lag too
     if (st.rk && st.rk !== this.racketId) this.setRacket(st.rk);
     if (st.sw === "swing" && this.swing.st !== "swing") this.match.onSwing(this);
     this.swing.st = st.sw; this.swing.charge = st.c; this.dashT = st.d ? 0.1 : 0;
@@ -166,11 +166,16 @@ export class Player {
     this.prevPos.copy(this.pos);
     const r = this.remote; if (!r) return;
     r.age += dt;
-    // aim slightly ahead along their velocity, then ease toward it (hides 15 Hz updates)
-    const ahead = Math.min(r.age, 0.12);
-    const tx = r.p[0] + r.v[0] * ahead, ty = Math.max(0, r.p[1] + r.v[1] * ahead), tz = r.p[2] + r.v[2] * ahead;
-    this.pos.x += (tx - this.pos.x) * 0.35; this.pos.y += (ty - this.pos.y) * 0.35; this.pos.z += (tz - this.pos.z) * 0.35;
-    this.facing.lerp(new THREE.Vector3(r.f[0], 0, r.f[1]), 0.3).normalize();
+    // dead reckoning: predict where they are NOW (state age + travel time) along their velocity, then ease toward it.
+    // Vertical uses gravity so jumps arc instead of overshooting; a big error (missed packets, respawn) snaps.
+    const ahead = Math.min(r.age, 0.25);
+    const tx = r.p[0] + r.v[0] * ahead, tz = r.p[2] + r.v[2] * ahead;
+    const ty = r.p[1] > 0.02 || r.v[1] > 0 ? Math.max(0, r.p[1] + r.v[1] * ahead - 0.5 * GRAV * ahead * ahead) : 0;
+    const err = Math.hypot(tx - this.pos.x, ty - this.pos.y, tz - this.pos.z);
+    const k = err > 4 ? 1 : 0.3;
+    this.pos.x += (tx - this.pos.x) * k; this.pos.y += (ty - this.pos.y) * k; this.pos.z += (tz - this.pos.z) * k;
+    if (k === 1) this.prevPos.copy(this.pos);
+    this.facing.lerp(new THREE.Vector3(r.f[0], 0, r.f[1]), 0.35).normalize();
     this.onGround = this.pos.y < 0.03;
     this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + CAP_Y, z: this.pos.z });
   }
