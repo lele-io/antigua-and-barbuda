@@ -71,16 +71,12 @@ export class Gate extends DurableObject {
   async check(d, t, ip, n) {
     const r = await this.seen(d, ip, n), ban = await this.banFor(r, ip);
     if (ban) return { ok: false, ban };
-    const c = await this.cfg();
-    if (!c || !c.h) return { ok: true, open: true };
-    return TOK_RE.test(t) && r.t === t && r.v === c.v ? { ok: true } : { ok: false, need: true };
+    return { ok: true, open: true };   // the client has no password screen any more (device approval replaced it): bans only
   }
   async admit(d, t, ip) {
     const r = await this.rec(d);
-    if (await this.banFor(r, ip)) return false;
-    const c = await this.cfg();
-    if (!c || !c.h) return true;
-    return !!(r && TOK_RE.test(t) && r.t === t && r.v === c.v);
+    // bans only: a password left set from the old password gate used to lock every device out of chat and online play
+    return !(await this.banFor(r, ip));
   }
   async unlock(d, pw, ip, n) {
     const r = await this.seen(d, ip, n), ban = await this.banFor(r, ip);
@@ -125,7 +121,7 @@ export class Gate extends DurableObject {
     // every action answers with the current state, so the dev page just redraws
     const c = await this.cfg();
     const devices = [...(await st.list({ prefix: "d:" })).values()].sort((a, b) => b.last - a.last).slice(0, 1000)
-      .map(({ t, v, ...r }) => ({ ...r, ok: !!(c && c.h ? t && v === c.v : true) }));
+      .map(({ t, v, ...r }) => ({ ...r, ok: true }));
     const ips = [...(await st.list({ prefix: "ip:" }))].map(([k, b]) => ({ ip: k.slice(3), ...b }));
     // usernames from the chat registry (people who set a name, including before the gate existed)
     let names = [];
