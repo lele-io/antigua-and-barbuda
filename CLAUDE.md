@@ -102,7 +102,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Device bans: `ban.js` (client, runs after the approval gate: `gateBoot().then(banGate)` in main.js) POSTs /gate `{d: profile.id, n}`; banned → `#gateBlock`
   (DEVICE_NOT_ALLOWED), re-checks every 3 min while visible. Relay `relay/gate.js`, DO `Gate` ("__gate__"): device records (name, IP, seen), device + IP bans;
   /chat and POST /names carry `dv` (+ empty `t`, `gateQuery()`) and banned devices are refused. The old password feature is no longer used by the client
-  (no password UI; `setpw`/`unlock` still exist in the relay, harmless).
+  (no password UI). The relay ignores any stored password: `check`/`admit` only look at bans (a leftover password used to
+  lock everyone out of chat and online play). `setpw`/`unlock` still exist but do nothing useful.
   Dev page `dev.html` + `src/dev.js` (second Vite entry, `lele-io.github.io/antigua-and-barbuda/dev.html`): Approved devices (paste a device code → Admit → Save and apply),
   Usernames (Joined today), devices, ban (optionally their IP) / unban. Signed with the dev key (`devkey.js`, shared with chat devdel).
 - `economy.js` Yen payouts (`payout`, every match pays): win 100 + 12/point margin + 60 shutout (loss 30 + 5/point), small
