@@ -1,8 +1,10 @@
 // Device gate: only approved devices (or devices holding the developer key) get into the game.
 // The "not approved" page is put up first thing, before anything else loads, and only comes down once
-// the developer's signed allow-list (relay /gate, signed with the dev key) names this device.
-// Developer page (#dev): paste a player's device code to admit them. Needs the dev key on this device (no passcode).
+// the developer's signed allow-list (relay /approved, signed with the dev key) names this device.
+// Developer page (dev.html): paste a player's device code to admit them. Needs the dev key on this device (no passcode).
 import { RELAY_URL } from "./net.js";
+import { devJwk } from "./devkey.js";
+import "./gate.css";
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -21,17 +23,10 @@ export function deviceId() {
   return id;
 }
 export const deviceCode = (id) => String(id || "").toUpperCase().replace(/(.{4})(?=.)/g, "$1-");
-const cleanId = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+export const cleanId = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
 
-// ---- developer key (shared with the Cupidium dev page: same GitHub Pages origin)
-function devJwk() { try { const raw = store.get("otc.devKey", ""); const j = JSON.parse(atob(String(raw || "").replace(/^\s*OIC-DEVKEY:/, "").trim())); return j && j.d ? j : null; } catch (e) { return null; } }
+// ---- developer key (devkey.js: shared with the Cupidium dev page, same origin)
 export const isDev = () => !!devJwk();
-async function devSign(obj) {
-  const j = devJwk(); if (!j) throw new Error("nokey");
-  const k = await crypto.subtle.importKey("jwk", { kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const p = JSON.stringify(obj);
-  return { p, sig: b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, te.encode(p))) };
-}
 let pub = null;
 async function verify(p, sig) {
   try { pub = pub || (await crypto.subtle.importKey("jwk", DEV_PUB, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]));
@@ -49,7 +44,7 @@ async function take(m) {
 }
 const allowed = () => isDev() || (!!LIST && LIST.allow.some((a) => a[0] === deviceId()));
 async function fetchList() {
-  try { const r = await fetch(RELAY_URL + "/gate", { cache: "no-store" }); if (!r.ok) return false; const j = await r.json(); return j && j.p ? take(j) : false; } catch (e) { return false; }
+  try { const r = await fetch(RELAY_URL + "/approved", { cache: "no-store" }); if (!r.ok) return false; const j = await r.json(); return j && j.p ? take(j) : false; } catch (e) { return false; }
 }
 
 // ---- the "not approved" page
@@ -64,12 +59,12 @@ function block(msg) {
       <p>If you should have access, send the site owner the device code below.</p>
       <p class="nxcode">DEVICE_NOT_APPROVED</p>
       <button class="nxbtn" id="gbRe">Reload</button><p class="nxmsg" id="gbMsg"></p></div><div class="wfid">${esc(deviceCode(deviceId()))}</div>`;
-    document.body.append(el);
+    document.body.classList.add("gated"); document.body.append(el);
     el.querySelector("#gbRe").onclick = async () => { const m = el.querySelector("#gbMsg"); m.textContent = "Checking…"; await fetchList(); if (allowed()) location.reload(); else m.textContent = "Still not approved."; };
   }
   if (msg) el.querySelector("#gbMsg").textContent = msg;
 }
-const unblock = () => document.getElementById("gateBlock")?.remove();
+const unblock = () => { document.getElementById("gateBlock")?.remove(); document.body.classList.remove("gated"); };
 
 // Resolves once this device is approved. The blocked page is already on screen by then and never goes away otherwise.
 export function gateBoot() {
@@ -86,47 +81,5 @@ export function gateBoot() {
   });
 }
 
-// ---- developer page (#dev)
-let draft = null;
-function drawDev(box, note) {
-  const d = draft, cur = LIST && LIST.at ? new Date(LIST.at).toLocaleString() : "never";
-  box.innerHTML = `<div class="devcard"><h2>Approved devices</h2>
-    <p class="devhint">Only devices on this list (and devices with the developer key) can open the game. Ask a player for the code shown on their “This page isn’t available” screen.</p>
-    <div class="devadd"><input id="dvId" placeholder="device code" autocomplete="off" spellcheck="false"><input id="dvLbl" placeholder="label (optional)" maxlength="20" autocomplete="off"><button id="dvAdd">Admit</button></div>
-    <div class="devlist">${d.length ? d.map(([i, l]) => `<div class="devrow"><b>${esc(l || "(no label)")}</b><span>${esc(deviceCode(i))}${i === deviceId() ? " · this device" : ""}</span><button data-rm="${esc(i)}">Remove</button></div>`).join("") : `<p class="devhint">Nobody admitted yet.</p>`}</div>
-    <div class="devsave"><button id="dvSave">Save and apply</button><span id="dvMsg">${esc(note || "Last saved: " + cur)}</span></div></div>`;
-  const msg = (t) => { box.querySelector("#dvMsg").textContent = t; };
-  const add = () => {
-    const i = cleanId(box.querySelector("#dvId").value), l = box.querySelector("#dvLbl").value.trim();
-    if (i.length !== 12) return msg("Device codes have 12 letters/digits (like ABCD-EFGH-1234).");
-    const hit = draft.find((a) => a[0] === i); if (hit) hit[1] = l || hit[1]; else draft.push([i, l]);
-    drawDev(box, "Not saved yet.");
-  };
-  box.querySelector("#dvAdd").onclick = add;
-  for (const inp of box.querySelectorAll("input")) { inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") add(); }; inp.onkeyup = (e) => e.stopPropagation(); }
-  for (const b of box.querySelectorAll("[data-rm]")) b.onclick = () => { draft = draft.filter((a) => a[0] !== b.dataset.rm); drawDev(box, "Not saved yet."); };
-  box.querySelector("#dvSave").onclick = async () => {
-    msg("Saving…");
-    try {
-      const m = await devSign({ t: "gate", at: Date.now(), mode: "list", allow: draft.slice(0, 300).map(([i, l]) => [String(i).slice(0, 12), String(l || "").slice(0, 20)]) });
-      const r = await fetch(RELAY_URL + "/gate", { method: "POST", body: JSON.stringify(m) });
-      if (!r.ok) throw new Error("relay said " + r.status);
-      LIST = null; await take(m); draft = LIST.allow.map((a) => a.slice()); drawDev(box, "Saved. Devices pick it up within a minute.");
-    } catch (e) { msg("Couldn't save: " + (e.message || e)); }
-  };
-}
-async function openDev() {
-  if (document.getElementById("devPage")) return;
-  const page = document.createElement("div"); page.id = "devPage";
-  document.body.append(page);
-  if (!isDev()) { page.innerHTML = `<div class="devcard"><h2>Developer page</h2><p class="devhint">No developer key on this device. Add it in the Cupidium developer page (same site), then come back.</p><button id="dvX">Close</button></div>`; page.querySelector("#dvX").onclick = closeDev; return; }
-  page.innerHTML = `<div class="devcard"><h2>Approved devices</h2><p class="devhint">Loading…</p></div>`;
-  await fetchList();
-  draft = LIST ? LIST.allow.map((a) => a.slice()) : [];
-  const box = document.createElement("div"); page.innerHTML = ""; page.append(box); drawDev(box);
-  const x = document.createElement("button"); x.id = "dvX"; x.textContent = "Close"; x.onclick = closeDev; page.append(x);
-}
-function closeDev() { document.getElementById("devPage")?.remove(); if (location.hash === "#dev") history.replaceState(null, "", location.pathname + location.search); }
-const route = () => { if (location.hash === "#dev") openDev(); };
-addEventListener("hashchange", route);
-setTimeout(route, 300);
+// for dev.js: the current signed list (fetched fresh) and a way to publish a new one
+export async function approvedList() { await fetchList(); return LIST ? { at: LIST.at, allow: LIST.allow.map((a) => a.slice()) } : { at: 0, allow: [] }; }

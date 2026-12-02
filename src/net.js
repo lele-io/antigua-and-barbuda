@@ -1,8 +1,9 @@
+import { gateQuery } from "./ban.js";
 // WebSocket connection to the Rally Riot relay (relay/index.js). Rooms at /ws/<room>?me=<id>.
 export const RELAY_URL = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
 
 export function connect(room, me) {
-  const url = RELAY_URL.replace(/^http/, "ws") + `/ws/${encodeURIComponent(room)}?me=${encodeURIComponent(me)}`;
+  const url = RELAY_URL.replace(/^http/, "ws") + `/ws/${encodeURIComponent(room)}?me=${encodeURIComponent(me)}` + gateQuery();
   const ws = new WebSocket(url);
   const handlers = new Set();
   let closed = false, keep = null;
