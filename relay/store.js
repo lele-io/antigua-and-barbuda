@@ -121,3 +121,6 @@ export class Store extends DurableObject {
     const k = hour + ":" + ip; if ((r[k] || 0) >= 10) return false; r[k] = (r[k] || 0) + 1; await this.ctx.storage.put("r", r); return true;
   }
 }
+
+// The deployed worker already has Durable Objects of this class from an earlier deploy; exporting it keeps them (and their data) alive.
+export class Gate extends DurableObject {}
