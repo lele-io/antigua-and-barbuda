@@ -91,3 +91,11 @@
 #chatHud.typing .chg-hint { display: none; }
 
 @media (max-width: 720px) { #chatBtn { bottom: auto; top: 140px; } #chatDrawer { bottom: auto; top: 196px; height: calc(100vh - 212px); } }
+
+/* account gate (create / log in) */
+#acctGate { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(20, 14, 10, .72); backdrop-filter: blur(4px); }
+.ag-card { width: min(400px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; padding: 28px 26px 22px; animation: chin .35s var(--ease); }
+.ag-card .logo { font-size: 44px; }
+#acctGate input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 800 20px Nunito; text-align: center; }
+#acctGate input:focus { outline: none; border-color: var(--sun); }
+.ag-sw { font-size: 13px; color: var(--sun); }

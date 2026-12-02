@@ -8,6 +8,7 @@ import { h } from "./ui.js";
 import { profile, update } from "./save.js";
 import { RELAY_URL } from "./net.js";
 import { sfx } from "./sfx.js";
+import { hasAccount, accountGate } from "./account.js";
 import { binds, keyName } from "./keybinds.js";
 import "./chat.css";
 
@@ -40,6 +41,7 @@ export async function nameClaim(n) {
 // set a new name (claims it first); returns false if someone else has it
 export async function setName(v) {
   v = String(v || "").trim().slice(0, 16);
+  if (hasAccount()) return "locked";   // the username is the account name
   if (v.length < 2) return "short";
   if ((await nameClaim(v)) === false) return "taken";
   update((p) => { p.name = v; p.named = true; });
@@ -323,7 +325,7 @@ export function initChat({ doing, toast, onName }) {
     if (CH.ws && CH.ws.readyState === 1) { try { CH.ws.send("ping"); } catch (e) {} status(); } else if (!CH.ws) chatConnect();
   }, 30e3);
   badge();
-  if (!named()) nameGate();
+  if (!hasAccount()) accountGate(() => { onNameFn(profile().name); setTimeout(chatConnect, 500); });   // everyone makes an account (or logs in) first
   else {
     // players who picked a name before names were unique: claim it now, and ask for a new one if someone got there first
     setTimeout(async () => { if ((await nameClaim(profile().name)) === false) nameGate(`Someone else is already called "${profile().name}". Pick a new username.`); }, 3000);

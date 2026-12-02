@@ -3,6 +3,6 @@
   "main": "index.js",
   "workers_dev": true,
   "compatibility_date": "2025-06-01",
-  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "POLL", "class_name": "Poll" }, { "name": "CHAT", "class_name": "Chat" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Poll"] }, { "tag": "v3", "new_sqlite_classes": ["Chat"] }]
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "POLL", "class_name": "Poll" }, { "name": "CHAT", "class_name": "Chat" }, { "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Poll"] }, { "tag": "v3", "new_sqlite_classes": ["Chat"] }, { "tag": "v4", "new_sqlite_classes": ["Store"] }]
 }

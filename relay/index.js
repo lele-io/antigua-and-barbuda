@@ -8,9 +8,11 @@
 //     (full lobby, or after a wait in team modes with bots filling the gaps).
 //   GET /poll/<id> -> {yes, no}; POST /poll/<id> {voter, v:"yes"|"no"} -> {yes, no} (one vote per voter id, can change)
 //   GET /chat, /names -> public chat + usernames (chat.js)
+//   GET/POST /gate, /acct/* -> device allow-list + password accounts (store.js)
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";
 import { Chat, chatRoute } from "./chat.js";
+import { Store, storeRoute } from "./store.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*" };
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -36,10 +38,12 @@ export default {
     }
     const chat = await chatRoute(req, env, url, parts, json);   // /chat (public chat WebSocket) and /names (chat.js)
     if (chat) return chat;
+    const st = await storeRoute(req, env, url, parts, json, CORS);   // /gate and /acct (store.js)
+    if (st) return st;
     return json({ error: "not found" }, 404);
   },
 };
-export { Chat };
+export { Chat, Store };
 
 // yes/no poll: counts + each voter's current choice (so re-voting moves the vote instead of adding one)
 export class Poll extends DurableObject {

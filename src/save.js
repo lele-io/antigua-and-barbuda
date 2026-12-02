@@ -19,5 +19,9 @@ export function profile() {
   try { data = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) { data = fresh(); }
   return data;
 }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+const listeners = [];
+export function onSave(fn) { listeners.push(fn); }   // the account module uploads the profile after changes
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} for (const f of listeners) try { f(); } catch (e) {} }
+// an account login replaces the whole profile (this device keeps its own id)
+export function replaceProfile(obj) { const id = profile().id; data = { ...fresh(), ...obj, id }; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} return data; }
 export function update(fn) { fn(profile()); save(); return data; }
