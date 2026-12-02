@@ -209,7 +209,7 @@ class Game {
     const hud = new MatchHUD(this.ui, names, localTeam === 1);
     const m = new Match(this, {
       teamSize: cfg.size, localId: cfg.localId || "me", pointsToWin: cfg.points || (cfg.size === 1 ? 11 : 15), ui: hud, players,
-      net: cfg.net, isHost: cfg.isHost, pace: cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace,   // Easy / Normal: the whole game is a bit slower
+      net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace,   // Easy / Normal: the whole game is a bit slower
       onEnd: (r) => setTimeout(() => this.endScreen(r, cfg), 1200),
     });
     const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };
@@ -229,6 +229,7 @@ class Game {
 
   endScreen(r, cfg) {
     const won = r.won;
+    if (cfg.spectate) return this.spectateEnd(r, cfg);
     if (!r.aborted) update((q) => { q.stats.matches++; if (won) q.stats.wins++; q.stats.smashes += r.stats.smashes; });
     const reward = matchRewards(r, cfg);
     chatVisible(true); chatInGame(false);
@@ -244,6 +245,21 @@ class Game {
         h("div", { class: "row" },
           cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg) }, "Play again") : null,
           h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); } }, "Menu")))));
+  }
+
+  // spectators get no rewards: just the result, and they follow the host into a rematch
+  spectateEnd(r, cfg) {
+    chatVisible(true); chatInGame(false);
+    this.ui.classList.add("ending");
+    const names = cfg.names || ["Left", "Right"];
+    const title = r.aborted ? "Match ended" : r.winner != null ? `${names[r.winner]} win${names[r.winner].endsWith("s") ? "" : "s"}` : "Match over";
+    this.ui.append(h("div", { class: "screen dim end" },
+      h("div", { class: "card" },
+        h("div", { class: "big" }, title),
+        h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),
+        h("div", { class: "muted" }, "You were spectating."),
+        !r.aborted ? rematchBox(this, cfg) : null,
+        h("div", { class: "row" }, h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); } }, "Menu")))));
   }
 }
 

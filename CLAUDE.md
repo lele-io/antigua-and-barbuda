@@ -84,9 +84,22 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   `/acct/{ping,new,save,load,pw,rename}` in `relay/store.js` (DO `Store`, migration v5; 8 bad tries = 15 min lock). Create uploads the current profile; autosave 8 s after any
   `save()` (`onSave` hook in save.js), on tab hide and every 5 min. Log in replaces the profile (`replaceProfile`, keeps this device's `profile.id`) and moves the
   name to this device (`nameTake` in chat.js). Renaming in the top bar asks for the password and moves the account (`/acct/rename`, `renameAccount`; key is salted with the name, so it is re-derived). Settings → Account: save now / change password / log out.
-- `net.js` `connect(room, me)` + `Session` (the Match's `net`): 15 Hz player states, ping/pong RTT to host. Relay URL from
+- `net.js` `connect(room, me)` + `Session` (the Match's `net`): 30 Hz player states carrying the sender's rtt (`rt`); `lagFrom(rt)`
+  ≈ one-way delay ((sender rtt + my rtt) / 4; host rtt = clients' average) drives remote dead reckoning (`Player.setRemote(st, lag)`,
+  gravity on jumps, snap if > 4 m off) and hit fast-forward; `Match.shErr` eases the shuttle's catch-up jump. Ping/pong RTT to host. Relay URL from
   `VITE_RELAY_URL` (`.env.production`), defaults to `http://localhost:8787` in dev.
-- `online.js` Play with Friends = private rooms (`p-<CODE>`, the room doubles as the game room). Host sends
+- Parties (owner's ask): Play with Friends shows **Active parties** (public ones; relay `relay/parties.js`, DO `Parties` "__parties__",
+  stored with a 90 s TTL, `GET/POST /parties`, POST gated like /names). Create party has a Public / Private toggle (also in the lobby);
+  the host re-posts every 15 s and posts `gone` on leave / private / pagehide. `makeParty` (one per room connection, survives rematches)
+  also answers anyone who joins mid-match with `{k:"spec", start, s: syncState()}`.
+  Spectators = flying ghosts (`Match.spectate`, no local player, `renderGhostCam`: WASD flat along the view, E up, Q down, dash = fast,
+  menu ×2 leaves); they send `{k:"gh"}` at 10 Hz and everyone renders `makeGhost` (translucent sheet + name tag). Spectators get no
+  rewards (`Game.spectateEnd`) and follow the host into rematches. A party holds 6 players; extra joiners spectate.
+- Online freeze fix (hit out of bounds in a party): a client could hit a shuttle the host had already scored, pushing its flight count
+  (`hitId`) ahead so every later hit was ignored. Now clients stop a shuttle that leaves the arena, `point`/`serve` carry the host's
+  `hitId`, a serve hit always counts while waiting for it, and `Match.watchdog` asks the host for a `sync` if a rally/point looks stuck
+  (host settles a rally with no shuttle in the air after 2.5 s).
+- `online.js` Play with Friends = parties (`p-<CODE>`, the room doubles as the game room). Host sends
   `{k:"start", roster}`; bots fill empty seats and run on the host. Sync model: each client owns its player;
   hits are events (`base` = flight number; clash → lower id wins) and every client re-simulates the deterministic shuttle,
   fast-forwarding by ~RTT; host alone awards points/serves/game over. Host leaving ends the match; a leaving client becomes a bot.

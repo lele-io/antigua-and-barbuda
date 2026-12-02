@@ -188,6 +188,21 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .roomcode { font-family: "Lilita One"; font-size: 18px; color: var(--text2); }
 .roomcode b { color: var(--chalk); font-size: 34px; letter-spacing: .12em; margin-left: 8px; }
 .member { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+/* Active parties list (Play with Friends) */
+.partyhead { margin-top: 6px; }
+.partylist { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; padding-right: 4px; }
+.partyrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--raised); border: 1px solid var(--hair); border-radius: 12px; padding: 10px 12px; }
+.partyrow .pinfo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.partyrow > .row { flex-wrap: nowrap; flex-shrink: 0; }
+.partyrow .pinfo b { font-family: "Lilita One"; font-size: 18px; color: var(--text); }
+.chip.live { color: var(--ink); background: var(--clay); border-color: transparent; }
+.btn.sm { font-size: 15px; padding: 6px 14px; }
+/* ghost spectator HUD */
+.hud.spectating .crosshair, .hud.spectating .meters, .hud.spectating .servehint, .hud.spectating .keys, .hud.spectating .rallychip { display: none; }
+.spectag { position: absolute; top: 86px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; color: #e8f3ff; text-shadow: 0 2px 0 var(--ink), 0 0 10px rgba(0, 0, 0, .5); pointer-events: none; }
+.spectag b { font-family: "Lilita One"; font-size: 20px; letter-spacing: .08em; }
+.spectag span { font-weight: 700; font-size: 13px; opacity: .85; }
+@media (max-width: 560px) { .partyrow { flex-direction: column; align-items: stretch; } }
 .dot { width: 10px; height: 10px; border-radius: 50%; } .dot.t0 { background: var(--t0); } .dot.t1 { background: var(--t1); }
 .toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 40; background: var(--panel); border: 1px solid var(--hair); color: var(--text); font-weight: 700; padding: 12px 20px; border-radius: 12px; box-shadow: 0 12px 32px rgba(20, 17, 14, .35); transition: opacity .4s var(--ease); }
 .toast.out { opacity: 0; }

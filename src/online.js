@@ -1,7 +1,9 @@
-// Online play with friends: private rooms (share a 5-letter code). The room doubles as the game room:
+// Online play with friends: parties (share a 5-letter code; public ones are listed under Active parties, anyone can
+// spectate as a ghost). The room doubles as the game room:
 // the host sends {k:"start", roster} and everyone builds the same Match.
 import { h } from "./ui.js";
 import { connect, Session, RELAY_URL } from "./net.js";
+import { gateToken } from "./ban.js";
 import { profile } from "./save.js";
 import { randomRacket } from "./rackets.js";
 import { normalizeLook, randomLook } from "./looks.js";
@@ -11,48 +13,139 @@ const BOTN = ["Netbot", "Auto-Ace", "Shuttle-9", "RoboRally", "Circuit", "Servo"
 const myId = () => profile().id + Math.random().toString(36).slice(2, 5); // unique per tab/session
 
 // ---------------------------------------------------------------- Play with Friends panel body
+// Create a party (public = listed under Active parties, private = code only), join by code, or pick one from the list
+// to join (while it's in the lobby) or spectate as a flying ghost (any time).
 export function privateTab(game) {
-  const box = h("div", { class: "col", style: "align-items:flex-start;gap:12px" });
+  const box = h("div", { class: "col", style: "align-items:stretch;gap:12px" });
   const code = h("input", { class: "codein", maxlength: 5, placeholder: "CODE" });
+  let pub = true;
+  const vis = h("div", { class: "seg" });
+  const drawVis = () => { vis.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) vis.append(h("button", { class: pub === v ? "on" : "", title: v ? "Shows up under Active parties" : "Only people with the code can join", onclick: () => { pub = v; drawVis(); } }, n)); };
+  drawVis();
+  const list = h("div", { class: "partylist" }, h("div", { class: "muted" }, "Looking for parties…"));
   box.append(
-    h("div", { class: "muted" }, "Play with friends: create a room and share its code."),
-    h("div", { class: "row", style: "justify-content:flex-start" },
-      h("button", { class: "btn hot", onclick: () => room(game, box, makeCode(), true) }, "Create room"),
-      code, h("button", { class: "btn cool", onclick: () => code.value.trim() && room(game, box, code.value.trim().toUpperCase(), false) }, "JOIN")));
+    h("div", { class: "muted" }, "Play with friends: create a party and share its code, or jump into one below."),
+    h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" },
+      h("button", { class: "btn hot", onclick: () => room(game, box, makeCode(), true, { pub }) }, "Create party"), vis),
+    h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" },
+      code, h("button", { class: "btn cool", onclick: () => code.value.trim() && room(game, box, code.value.trim().toUpperCase(), false) }, "JOIN"),
+      h("button", { class: "btn", onclick: () => code.value.trim() && room(game, box, code.value.trim().toUpperCase(), false, { spectate: true }) }, "Spectate")),
+    h("div", { class: "lbl partyhead" }, "Active parties"), list);
+  // poll the public list while this panel is on screen
+  const load = async () => {
+    if (!box.isConnected && load.started) return;
+    load.started = true;
+    let parties = null;
+    try { const r = await fetch(RELAY_URL + "/parties"); parties = (await r.json()).parties; } catch (e) {}
+    if (!box.isConnected) return;
+    // only redraw when something changed (a rebuild mid-click would swallow the click)
+    const sig = JSON.stringify(parties && parties.map(({ at, ...q }) => q));
+    if (sig === load.sig) return;
+    load.sig = sig;
+    list.innerHTML = "";
+    if (!parties) list.append(h("div", { class: "muted" }, "Can't reach the online server right now."));
+    else if (!parties.length) list.append(h("div", { class: "muted" }, "No public parties right now. Create one!"));
+    else for (const q of parties) {
+      const playing = q.status === "playing";
+      list.append(h("div", { class: "partyrow" },
+        h("div", { class: "pinfo" },
+          h("b", {}, `${q.host}'s party`),
+          h("span", { class: "muted" }, `${q.size}v${q.size} · ${q.players} player${q.players === 1 ? "" : "s"}` + (q.specs ? ` · ${q.specs} watching` : "")),
+          h("span", { class: "chip " + (playing ? "live" : "") }, playing ? (q.score ? `Playing ${q.score[0]}–${q.score[1]}` : "Playing") : "In lobby")),
+        h("div", { class: "row", style: "gap:6px" },
+          playing ? null : h("button", { class: "btn hot sm", onclick: () => room(game, box, q.code, false) }, "Join"),
+          h("button", { class: "btn cool sm", onclick: () => room(game, box, q.code, false, { spectate: true }) }, "Spectate"))));
+    }
+  };
+  setTimeout(load, 0);
+  const iv = setInterval(() => { if (load.started && !box.isConnected) clearInterval(iv); else load(); }, 5000);
   return box;
 }
 const makeCode = () => Array.from({ length: 5 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
 
-// a private room is also the game room: the creator is host and starts when ready
-async function room(game, box, code, isHost) {
+// ---------------------------------------------------------------- party (one per room connection, lives across rematches)
+// The host keeps the public listing fresh and welcomes anyone who joins mid-match as a spectator.
+function makeParty(game, conn, code, me, isHost, pub) {
+  const party = { conn, code, me, isHost, pub: !!pub, specs: new Set(), players: 1, cfg: null, size: 1, name: profile().name };
+  const match = () => { const v = game.view; return v && v.net && v.net.conn === conn ? v : null; };
+  const post = (body) => fetch(RELAY_URL + "/parties", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, dv: profile().id, t: gateToken(), ...body }) }).catch(() => {});
+  party.bump = () => {
+    if (!isHost) return;
+    if (!conn.open || !party.pub) { if (party.listed) { party.listed = false; post({ gone: true }); } return; }
+    const m = match(), live = m && m.state !== "over";
+    const players = party.cfg ? party.cfg.roster.filter((p) => !p.bot).length : party.players;
+    party.listed = true;
+    post({ host: party.name, size: party.cfg?.size || party.size, players, specs: party.specs.size, status: live ? "playing" : "lobby", score: live ? m.score : null });
+  };
+  party.setPublic = (on) => { party.pub = on; party.bump(); };
+  if (isHost) {
+    const iv = setInterval(() => { party.bump(); if (!conn.open) { clearInterval(iv); removeEventListener("pagehide", bye); } }, 15000);
+    const bye = () => { if (party.listed) post({ gone: true }); };
+    addEventListener("pagehide", bye);
+    // the host answers newcomers for the whole life of the room (lobby, match, end screen)
+    conn.on((m) => {
+      if (m.k === "leave") { if (party.specs.delete(m.id)) party.bump(); }
+      if (m.k !== "hi" || !m.from || m.from === me) return;
+      const started = !!party.cfg;
+      if (m.spec || started) {
+        if (!party.specs.has(m.from)) { party.specs.add(m.from); party.bump(); }
+        if (started) {
+          const v = match();
+          conn.send({ k: "spec", start: party.cfg, s: v && v.state !== "over" ? v.syncState() : null }, m.from);
+        }
+      }
+    });
+  }
+  return party;
+}
+
+// a party room is also the game room: the creator is host and starts when ready
+async function room(game, box, code, isHost, { pub = true, spectate = false } = {}) {
   sfx.ui();
   const me = myId(), p = profile();
   const conn = connect("p-" + code, me);
+  const party = makeParty(game, conn, code, me, isHost, pub);
   const myLook = normalizeLook(p.look);
-  const members = new Map([[me, { name: p.name, racket: p.equipped, look: myLook }]]);
-  let hostId = isHost ? me : null, size = 1;
+  const members = new Map(), specs = new Map();
+  if (spectate) specs.set(me, { name: p.name }); else members.set(me, { name: p.name, racket: p.equipped, look: myLook });
+  let hostId = isHost ? me : null, size = 1, done = false;
   box.innerHTML = "";
-  const list = h("div", { class: "col", style: "gap:6px" }), info = h("div", { class: "muted" });
+  const list = h("div", { class: "col", style: "gap:6px" }), info = h("div", { class: "muted" }), specLine = h("div", { class: "muted" });
   const sizeSeg = h("div", { class: "seg" });
-  const drawSize = () => { sizeSeg.innerHTML = ""; for (const n of [1, 2, 3]) sizeSeg.append(h("button", { class: n === size ? "on" : "", onclick: () => { size = n; drawSize(); } }, `${n}v${n}`)); };
+  const drawSize = () => { sizeSeg.innerHTML = ""; for (const n of [1, 2, 3]) sizeSeg.append(h("button", { class: n === size ? "on" : "", onclick: () => { size = n; party.size = n; drawSize(); party.bump(); } }, `${n}v${n}`)); };
+  const visSeg = h("div", { class: "seg" });
+  const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };
   const start = h("button", { class: "btn hot", onclick: () => go() }, "Start");
-  const leave = h("button", { class: "btn", onclick: () => { conn.close(); box.replaceWith(privateTab(game)); } }, "Leave");
-  box.append(h("div", { class: "roomcode" }, "ROOM ", h("b", {}, code)), list, info,
-    isHost ? h("div", { class: "row", style: "justify-content:flex-start" }, sizeSeg, start, leave) : h("div", { class: "row" }, leave));
-  drawSize();
+  const leave = h("button", { class: "btn", onclick: () => { done = true; conn.close(); party.bump(); box.replaceWith(privateTab(game)); } }, "Leave");
+  box.append(h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), list, specLine, info,
+    isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, sizeSeg, visSeg, start, leave) : h("div", { class: "row" }, leave));
+  drawSize(); drawVis();
   const draw = () => {
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null)));
-    info.textContent = isHost ? `Teams alternate in join order. Empty seats are bots. Share the code: ${code}` : "Waiting for the host to start…";
-    if (isHost && size * 2 < members.size) { size = Math.min(3, Math.ceil(members.size / 2)); drawSize(); }
+    specLine.textContent = specs.size ? "👻 Watching: " + [...specs.values()].map((s) => s.name).join(", ") : "";
+    info.textContent = isHost ? `Teams alternate in join order. Empty seats are bots. ${party.pub ? "Listed under Active parties." : "Private: only people with the code"} · code ${code}`
+      : spectate ? "You'll watch as a ghost when the match starts (WASD, E up, Q down)." : "Waiting for the host to start…";
+    if (isHost && size * 2 < members.size) { size = Math.min(3, Math.ceil(members.size / 2)); party.size = size; drawSize(); }
+    party.players = members.size;
   };
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
-  const hi = (to) => conn.send({ k: "hi", from: me, name: p.name, racket: p.equipped, look: myLook, host: isHost }, to);
+  if (isHost) party.bump();
+  const hi = (to) => conn.send({ k: "hi", from: me, name: p.name, racket: p.equipped, look: myLook, host: isHost, spec: spectate }, to);
   const off = conn.on((m) => {
-    if (m.k === "hello") { if (!isHost && !m.members.length) info.textContent = "No room with that code (yet)."; hi(); }
+    if (m.k === "hello") { if (!isHost && !m.members.length) info.textContent = "No party with that code (yet)."; hi(); }
     if (m.k === "join") hi(m.id);
-    if (m.k === "hi" && m.from) { members.set(m.from, { name: m.name, racket: m.racket, look: normalizeLook(m.look) }); if (m.host) hostId = m.from; draw(); }
-    if (m.k === "leave") { members.delete(m.id); if (m.id === hostId) info.textContent = "The host left."; draw(); }
+    if (m.k === "hi" && m.from) {
+      if (m.host) hostId = m.from;
+      // a party holds 6 players; anyone past that (or asking to watch) spectates
+      if (m.spec || (!members.has(m.from) && members.size >= 6)) specs.set(m.from, { name: m.name });
+      else members.set(m.from, { name: m.name, racket: m.racket, look: normalizeLook(m.look) });
+      draw(); if (isHost) party.bump();
+    }
+    if (m.k === "leave") { members.delete(m.id); specs.delete(m.id); if (m.id === hostId) info.textContent = "The host left."; draw(); if (isHost) party.bump(); }
+    if (m.k === "spec" && !isHost && m.start) { off(); watch(m.start, m.s); }
+    if (m.k === "spec" && !isHost && !m.start) info.textContent = "A match just ended. You'll watch the next one.";
     if (m.k === "start") { off(); begin(m); }
   });
   draw();
@@ -61,7 +154,17 @@ async function room(game, box, code, isHost) {
     const msg = { k: "start", size, roster: roster(humans, size), host: me, points: size === 1 ? 11 : 15 };
     conn.send(msg); off(); begin(msg);
   }
-  function begin(m) { startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points }); }
+  function begin(m) {
+    if (done) return;
+    const watching = spectate || !m.roster.some((q) => q.id === me);
+    startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, spectate: watching, party });
+  }
+  // joined mid-match: build the same match with no player of our own, then jump to the host's snapshot
+  function watch(start, snap) {
+    if (done) return;
+    const mt = startOnline(game, { conn, me, hostId: start.host, size: start.size, roster: start.roster, points: start.points, spectate: true, party });
+    if (snap) mt.applySync(snap);
+  }
 }
 
 // fill empty seats with bots, deterministic for everyone because only the host builds it
@@ -74,16 +177,18 @@ function roster(humans, size) {
   return out;
 }
 
-export function startOnline(game, { conn, me, hostId, size, roster, points }) {
-  const net = new Session(conn, { me, hostId });
+export function startOnline(game, { conn, me, hostId, size, roster, points, spectate = false, party = null }) {
+  const net = new Session(conn, { me, hostId, spectator: spectate });
   const isHost = me === hostId;
+  if (party) { party.cfg = { k: "start", host: hostId, size, roster, points }; setTimeout(() => party.bump(), 0); }
   const players = roster.map((p) => ({
     id: p.id, name: p.name, team: p.team, racket: p.racket, look: normalizeLook(p.look),
     kind: p.id === me ? "local" : p.bot && isHost ? "bot" : "remote", level: 0.45,
   }));
   const meP = roster.find((p) => p.id === me);
-  const tn = (t) => (size === 1 ? roster.find((p) => p.team === t)?.name : t === meP.team ? "Your team" : "Rivals");
-  game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, online: { conn, me, hostId, size, roster, points } });
+  const first = (t) => roster.find((p) => p.team === t && !p.bot) || roster.find((p) => p.team === t);
+  const tn = (t) => (size === 1 ? roster.find((p) => p.team === t)?.name : spectate ? `${first(t)?.name || "Team " + (t + 1)}'s team` : t === meP.team ? "Your team" : "Rivals");
+  return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, online: { conn, me, hostId, size, roster, points, spectate, party } });
 }
 
 // end-screen rematch: the host restarts the same room with the same teams (anyone who left is a bot now);
@@ -92,7 +197,7 @@ export function rematchBox(game, cfg) {
   const o = cfg.online, net = cfg.net, conn = o.conn, isHost = o.me === o.hostId;
   if (!conn?.open) return null;
   const wants = h("div", { class: "wants" }), voters = new Set();
-  const begin = (m) => { off(); net.off(); startOnline(game, { conn, me: o.me, hostId: m.host, size: m.size, roster: m.roster, points: m.points }); };
+  const begin = (m) => { off(); net.off(); startOnline(game, { conn, me: o.me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, spectate: o.spectate || !m.roster.some((q) => q.id === o.me), party: o.party }); };
   const btn = h("button", { class: "btn hot", onclick: () => {
     sfx.ui();
     if (isHost) {
@@ -107,6 +212,7 @@ export function rematchBox(game, cfg) {
     if (!isHost && ((m.k === "leave" && m.id === o.hostId) || m.k === "closed")) { wants.textContent = "The host left the room."; btn.disabled = true; }
   });
   if (!isHost && net.pendingStart) { const m = net.pendingStart; net.pendingStart = null; setTimeout(() => begin(m), 0); }
+  if (o.spectate) { btn.disabled = true; btn.textContent = "Watching for a rematch…"; }
   return h("div", { class: "col", style: "align-items:center;gap:6px;margin-top:4px" }, btn, wants);
 }
 

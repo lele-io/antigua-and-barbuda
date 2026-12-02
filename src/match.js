@@ -33,6 +33,10 @@ export class Match {
     this.world = new this.RAPIER.World({ x: 0, y: 0, z: 0 });
     this.net = opts.net || null;
     this.authority = !this.net || opts.isHost; // decides points
+    this.spectate = !!opts.spectate;            // online ghost spectator: no player of our own, free-fly camera
+    this.ghosts = new Map();                    // id -> other spectators' ghosts (everyone sees them)
+    this.shErr = new THREE.Vector3();           // visual-only shuttle offset that eases out after a network correction
+    this.stuckT = 0;                            // watchdog: how long the rally/point looks stuck (online)
     this.pointsToWin = opts.pointsToWin || 11;
     this.score = [0, 0];
     this.state = "intro"; this.stateT = 0; this.flightT = 0; this.time = 0;
@@ -115,7 +119,14 @@ export class Match {
     addEventListener("keydown", this.onKeyDown); document.addEventListener("visibilitychange", this.onHidden);
     const pb = this.ui?.pauseBtn;
     if (pb) { if (this.net) pb.remove(); else pb.onclick = (e) => { e.stopPropagation(); sfx.ui(); this.setPaused(true); }; }
-    if (this.local) inp.setWantLock(true);
+    if (this.spectate) {
+      // ghost camera: start high behind the near baseline, looking at the court
+      this.ghostCam = { pos: new THREE.Vector3(0, 9, 19), yaw: -Math.PI / 2, pitch: 0.42 };
+      this.ui?.root.classList.add("spectating");
+      this.ui?.root.append(h("div", { class: "spectag" }, h("b", {}, "SPECTATING"),
+        h("span", {}, "WASD move · E up · Q down · ", keyNameOf("dash"), " fast · ", keyNameOf("menu"), " ×2 leave")));
+    }
+    if (this.local || this.spectate) inp.setWantLock(true);
     this.ui?.lockState(inp.locked);
     this.resetPositions();
     this.setState("intro");
@@ -171,7 +182,7 @@ export class Match {
     const input = this.game.input;
     if (this.state === "intro" && this.stateT > 1.6) this.setState("serve");
     if (this.state === "point" && this.stateT > 1.8 && this.authority) {
-      if (this.winner() != null) this.finish(); else { this.setState("serve"); this.net?.send({ k: "serve", serveTeam: this.serveTeam, serveIdx: this.serveIdx, score: this.score }); }
+      if (this.winner() != null) this.finish(); else { this.setState("serve"); this.net?.send({ k: "serve", serveTeam: this.serveTeam, serveIdx: this.serveIdx, score: this.score, hitId: this.shuttle.hitId }); }
     }
 
     // inputs
@@ -182,7 +193,8 @@ export class Match {
       else if (p.kind === "remote") p.tickRemote(dt);
       if (inp) p.update(dt, inp);
     }
-    if (this.local && input.actPressed("menu")) this.requestLeave();
+    if ((this.local || this.spectate) && input.actPressed("menu")) this.requestLeave();
+    this.watchdog(dt);
     input.endTick();
     this.world.step();
 
@@ -210,8 +222,14 @@ export class Match {
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
-    if (this.state !== "rally" || !this.authority) { if (sh.p[1] <= 0) { sh.p[1] = 0; sh.v = [0, 0, 0]; sh.flying = false; } return; }
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
+    if (this.state !== "rally" || !this.authority) {
+      // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
+      // the host's point is on its way (that hit used to push this client's flight count ahead of the host's and
+      // every later hit got ignored, freezing the game)
+      if (sh.p[1] <= 0 || out) { sh.p[1] = Math.max(0, sh.p[1]); sh.v = [0, 0, 0]; sh.flying = false; }
+      return;
+    }
     if (sh.p[1] <= 0 || out) {
       sh.p[1] = Math.max(0, sh.p[1]);
       const [x, , z] = sh.p;
@@ -230,7 +248,7 @@ export class Match {
     this.score[team]++;
     if (team !== this.serveTeam) { this.serveTeam = team; } else this.serveIdx[team]++;
     this.stats.longest = Math.max(this.stats.longest, this.stats.rally);
-    this.net?.send({ k: "point", team, reason, at, score: this.score, serveTeam: this.serveTeam, serveIdx: this.serveIdx });
+    this.net?.send({ k: "point", team, reason, at, score: this.score, serveTeam: this.serveTeam, serveIdx: this.serveIdx, hitId: this.shuttle.hitId });
     this.onPoint(team, reason, at);
   }
 
@@ -243,7 +261,7 @@ export class Match {
     this.fx.ring(where, reason === "in" ? "#ffe36b" : "#ff5c5c", 2.5);
     const label = reason === "in" ? "IN!" : reason === "out" ? "OUT!" : "FAULT!";
     const st = this.ptStreak; if (st.team === team) st.n++; else { st.team = team; st.n = 1; }
-    const sub = (mine ? "Point to you" : "Point to them") + (st.n >= 3 ? ` · ${st.n} in a row` : "") + (this.stats.rally >= 8 ? ` · ${this.stats.rally}-shot rally` : "");
+    const sub = (this.spectate ? `Point to ${this.opts.names?.[team] ?? (team ? "the right side" : "the left side")}` : mine ? "Point to you" : "Point to them") + (st.n >= 3 ? ` · ${st.n} in a row` : "") + (this.stats.rally >= 8 ? ` · ${this.stats.rally}-shot rally` : "");
     this.ui?.banner(label, mine ? "#7dffb0" : "#ff7d9b", 1.4, sub);
     this.ui?.score(this.score, this.serveTeam);
     this.ui?.bumpScore(team, mine);
@@ -346,7 +364,7 @@ export class Match {
     const hit = this.computeShot(p, aim, serving, Math.min(1, d / p.d.reach));
     hit.base = sh.hitId;
     this.applyHit(hit);
-    this.net?.send({ k: "hit", ...hit });
+    this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
   }
 
   // effective reach: fast incoming shots (smashes) get a generous defensive reach so they can always be blocked back
@@ -529,31 +547,121 @@ export class Match {
   onNet(m) {
     const sh = this.shuttle;
     if (m.k === "st") {
-      for (const s of m.list || []) { const p = this.players.find((q) => q.id === s.id); if (p && p.kind === "remote") p.setRemote(s); }
+      const lag = this.net.lagFrom(m.rt);
+      for (const s of m.list || []) { const p = this.players.find((q) => q.id === s.id); if (p && p.kind === "remote") p.setRemote(s, lag); }
+    } else if (m.k === "gh") {
+      this.onGhost(m);
     } else if (m.k === "hit") {
-      if (this.state === "over") return;
+      if (this.state === "over" || this.state === "point") return;
       // two teammates can hit the same flight at once: everyone keeps the hit from the lower id
       const fresh = m.base === sh.hitId, clash = this.lastHit && m.base === this.lastHit.base && m.by < this.lastHit.by;
-      if (!fresh && !clash) return;
-      if (this.state === "point") return;
+      // a serve always counts while we're waiting for it (re-syncs a flight count that drifted)
+      const serve = m.kind === "serve" && this.state === "serve" && !sh.flying;
+      if (!fresh && !clash && !serve) return;
+      const before = this.shuttleObj.position.clone();
       this.applyHit(m);
       // catch up on the time the message spent in flight
-      const ff = Math.min(0.15, this.net.rtt * 0.75);
+      const ff = this.net.lagFrom(m.rt) + 1 / 60;
       for (let t = 0; t < ff; t += PHYS.dt) this.stepShuttle(PHYS.dt);
       this.flightT += ff;
+      // ease the catch-up jump instead of teleporting (visual only)
+      this.prevShuttle.set(...sh.p);
+      const jump = before.sub(this.prevShuttle);
+      this.shErr.copy(jump.length() < 6 ? jump : new THREE.Vector3());
     } else if (m.k === "point" && !this.authority) {
       this.score = m.score; this.serveTeam = m.serveTeam; this.serveIdx = m.serveIdx;
+      if (m.hitId != null) { sh.hitId = m.hitId; this.lastHit = null; }
       this.state = "rally"; this.onPoint(m.team, m.reason, m.at);
     } else if (m.k === "serve" && !this.authority) {
-      this.score = m.score; this.serveTeam = m.serveTeam; this.serveIdx = m.serveIdx; this.setState("serve");
+      this.score = m.score; this.serveTeam = m.serveTeam; this.serveIdx = m.serveIdx;
+      if (m.hitId != null) { sh.hitId = m.hitId; this.lastHit = null; }
+      this.setState("serve");
     } else if (m.k === "over" && !this.authority) {
       this.score = m.score; this.onOver(m.winner);
+    } else if (m.k === "sync?" && this.authority) {
+      this.net.send({ k: "sync", s: this.syncState() }, m.from);
+    } else if (m.k === "sync" && !this.authority) {
+      this.applySync(m.s);
     } else if (m.k === "leave" || m.k === "closed") {
       const id = m.k === "closed" ? this.net.hostId : m.id;
+      if (this.ghosts.has(id)) { this.dropGhost(id); return; }
       if (id === this.net.hostId && !this.authority) { this.game.input.setWantLock(false); this.ui?.banner("HOST LEFT", "#ff7d9b", 3); this.state = "over"; setTimeout(() => this.opts.onEnd?.({ won: null, aborted: true, score: [...this.score], stats: { ...this.stats } }), 1500); return; }
       const p = this.players.find((q) => q.id === id);
       if (p && p.kind === "remote" && this.authority) { p.kind = "bot"; p.name += " (bot)"; this.brains.set(p, new BotBrain(this, p, 0.4)); this.ui?.pop("A player left — a bot takes over", "#ffd23d", true); }
     }
+  }
+
+  // full snapshot from the host: used by spectators joining mid-match and by the stuck-game watchdog
+  syncState() {
+    const sh = this.shuttle;
+    return {
+      state: this.state, score: [...this.score], serveTeam: this.serveTeam, serveIdx: [...this.serveIdx], flightT: this.flightT,
+      sh: { p: sh.p, v: sh.v, s: sh.s, t: sh.t, dv: sh.dv || 0, j: sh.j || null, jt: sh.jt || 0, flying: sh.flying, lastTeam: sh.lastTeam, lastHitter: sh.lastHitter, hitId: sh.hitId },
+      rt: Math.round((this.net?.rtt || 0) * 1000) / 1000,
+    };
+  }
+  applySync(s) {
+    if (!s || this.state === "over") return;
+    this.score = s.score; this.serveTeam = s.serveTeam; this.serveIdx = s.serveIdx; this.lastHit = null; this.stuckT = 0;
+    if (s.state === "serve" || s.state === "intro") { this.shuttle.hitId = s.sh.hitId; this.setState(s.state); return; }
+    const sh = this.shuttle;
+    Object.assign(sh, { ...s.sh, p: [...s.sh.p], v: [...s.sh.v], netted: false });
+    this.flightT = s.flightT || 0;
+    this.state = s.state === "point" ? "point" : "rally"; this.stateT = 0;
+    this.ui?.serve(false); for (const p of this.players) p.locked = false;
+    if (sh.flying) { const ff = this.net.lagFrom(s.rt); for (let t = 0; t < ff; t += PHYS.dt) this.stepShuttle(PHYS.dt); this.flightT += ff; }
+    this.prevShuttle.set(...sh.p);
+    this.ui?.score(this.score, this.serveTeam);
+  }
+
+  // online safety net: if the game looks frozen (a rally with no shuttle in the air, or a point that never moves on to
+  // the next serve), clients ask the host for a full sync and the host settles a dead rally itself
+  watchdog(dt) {
+    if (!this.net || this.state === "over" || this.state === "intro") { this.stuckT = 0; return; }
+    const sh = this.shuttle;
+    const stuck = (this.state === "rally" && !sh.flying) || (this.state === "point" && !this.authority);
+    this.stuckT = stuck ? this.stuckT + dt : 0;
+    if (this.authority) {
+      if (this.state === "rally" && this.stuckT > 2.5) { this.stuckT = 0; this.awardPoint(sh.lastTeam == null ? 1 - this.serveTeam : 1 - sh.lastTeam, "out", [sh.p[0], sh.p[2]]); }
+    } else if (this.stuckT > (this.state === "point" ? 5 : 3)) {
+      this.stuckT = 0; this.net.send({ k: "sync?", from: this.net.me }, this.net.hostId);
+    }
+  }
+
+  // ---------------------------------------------------------------- spectator ghosts
+  ghostState() { const g = this.ghostCam; return { id: this.net.me, n: this.opts.myName || "Ghost", p: [g.pos.x, g.pos.y, g.pos.z].map((v) => Math.round(v * 100) / 100), y: Math.round(g.yaw * 100) / 100 }; }
+  onGhost(m) {
+    if (!m.id || !Array.isArray(m.p)) return;
+    let g = this.ghosts.get(m.id);
+    if (!g) { g = { obj: makeGhost(String(m.n || "Ghost").slice(0, 16)), t: 0 }; g.obj.position.set(...m.p); this.scene.add(g.obj); this.ghosts.set(m.id, g); }
+    g.target = new THREE.Vector3(...m.p); g.yaw = +m.y || 0; g.t = 0;
+  }
+  dropGhost(id) { const g = this.ghosts.get(id); if (!g) return; this.scene.remove(g.obj); g.obj.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); this.ghosts.delete(id); }
+  renderGhosts(dt) {
+    for (const [id, g] of this.ghosts) {
+      g.t += dt;
+      if (g.t > 5) { this.dropGhost(id); continue; }
+      g.obj.position.lerp(g.target, 1 - Math.exp(-dt * 8));
+      const body = g.obj.userData.body;
+      body.position.y = Math.sin(this.time * 2.4 + id.length) * 0.12;
+      const ty = -g.yaw + Math.PI / 2; body.rotation.y += Math.atan2(Math.sin(ty - body.rotation.y), Math.cos(ty - body.rotation.y)) * Math.min(1, dt * 8);
+    }
+  }
+  // free-fly camera for spectators: WASD along where you look (flat), E up, Q down, dash key = fast
+  renderGhostCam(dt) {
+    const c = this.ghostCam, inp = this.game.input, look = inp.takeLook();
+    c.yaw += look.dx * 0.0035; c.pitch = THREE.MathUtils.clamp(c.pitch + look.dy * 0.0035, -1.45, 1.45);
+    let fwd = 0, right = 0, up = 0;
+    if (inp.act("forward")) fwd += 1; if (inp.act("back")) fwd -= 1;
+    if (inp.act("right")) right += 1; if (inp.act("left")) right -= 1;
+    if (inp.down("KeyE")) up += 1; if (inp.down("KeyQ")) up -= 1;
+    const sp = (inp.act("dash") ? 22 : 9) * dt, fx = Math.cos(c.yaw), fz = Math.sin(c.yaw);
+    const n = Math.hypot(fwd, right) || 1;
+    c.pos.x += ((fx * fwd - fz * right) / n) * sp; c.pos.z += ((fz * fwd + fx * right) / n) * sp; c.pos.y += up * sp;
+    c.pos.x = THREE.MathUtils.clamp(c.pos.x, -45, 45); c.pos.z = THREE.MathUtils.clamp(c.pos.z, -35, 35); c.pos.y = THREE.MathUtils.clamp(c.pos.y, 0.4, 30);
+    const fov = 62; if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    this.camera.position.copy(c.pos);
+    this.camera.lookAt(c.pos.clone().add(new THREE.Vector3(fx * Math.cos(c.pitch), -Math.sin(c.pitch), fz * Math.cos(c.pitch))));
   }
 
   // ---------------------------------------------------------------- local player controls
@@ -591,7 +699,8 @@ export class Match {
   render(dt, alpha) {
     for (const p of this.players) p.render(dt, alpha);
     const sh = this.shuttle;
-    const sp = this.prevShuttle.clone().lerp(new THREE.Vector3(...sh.p), alpha);
+    const sp = this.prevShuttle.clone().lerp(new THREE.Vector3(...sh.p), alpha).add(this.shErr);
+    this.shErr.multiplyScalar(Math.exp(-dt * 14));
     this.shuttleObj.position.copy(sp);
     const v = new THREE.Vector3(...sh.v);
     if (v.lengthSq() > 0.5) this.shuttleObj.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize().negate()), 0.5);
@@ -601,6 +710,7 @@ export class Match {
     this.blob.scale.setScalar(1 + Math.min(sp.y, 8) * 0.05);
     this.fx.update(dt, sp, sh.flying);
     this.env.update(dt);
+    this.renderGhosts(dt);
 
     // landing marker for shots coming at the local player's side
     {
@@ -629,6 +739,7 @@ export class Match {
     }
 
     // third-person orbit camera (Roblox-style): right-drag to turn, wheel to zoom, follows your player
+    if (this.spectate) { this.renderGhostCam(dt); return this.offscreenArrow(sp, sh); }
     const c = this.cam, look = this.game.input.takeLook();
     c.yaw += look.dx * 0.0035;
     c.pitch = THREE.MathUtils.clamp(c.pitch + look.dy * 0.0035, this.firstPerson ? -1.3 : -0.1, this.firstPerson ? 1.35 : 1.2);
@@ -684,8 +795,33 @@ export class Match {
     removeEventListener("keydown", this.onKeyDown); document.removeEventListener("visibilitychange", this.onHidden);
     this.pauseEl?.remove();
     for (const p of this.players) p.dispose();
+    for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose();
     this.world.free();
     this.scene.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   }
+}
+
+// a spectator's ghost: a soft glowing sheet with a wavy hem, two eyes and a name tag (fades in, always faces its camera yaw)
+function makeGhost(name) {
+  const g = new THREE.Group(), body = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: "#e8f3ff", transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+  const pts = [];
+  for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector2(0.42 * Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) * (1 + 0.15 * t), 0.75 - t * 1.3)); }
+  const sheet = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), mat);
+  const pos = sheet.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y < -0.4) { const a = Math.atan2(pos.getZ(i), pos.getX(i)); pos.setY(i, y + Math.sin(a * 6) * 0.07); } }
+  pos.needsUpdate = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat); head.position.y = 0.75;
+  const eyeM = new THREE.MeshBasicMaterial({ color: "#1b2240" });
+  for (const x of [-0.14, 0.14]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), eyeM); e.scale.set(1, 1.5, 0.6); e.position.set(x, 0.86, 0.38); body.add(e); }
+  body.add(sheet, head); g.add(body); g.userData.body = body;
+  // name tag
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
+  const cx = cv.getContext("2d"); cx.font = "bold 34px 'Lilita One', sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+  cx.lineWidth = 6; cx.strokeStyle = "rgba(20,24,50,0.8)"; cx.strokeText(name, 128, 32); cx.fillStyle = "#e8f3ff"; cx.fillText(name, 128, 32);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, toneMapped: false }));
+  tag.scale.set(1.6, 0.4, 1); tag.position.y = 1.55; g.add(tag);
+  g.renderOrder = 7;
+  return g;
 }
