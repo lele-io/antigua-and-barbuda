@@ -145,10 +145,16 @@ class Game {
     const name = h("input", { class: "name", value: p.name, maxlength: 16, title: "Your name — click to change",
       // names are unique (relay /names): a taken one is refused and the old name comes back
       onchange: async (e) => {
-        const v = e.target.value.trim().slice(0, 16), r = v && v !== p.name ? await setName(v) : "same";
+        const v = e.target.value.trim().slice(0, 16);
+        let r = "same";
+        if (v && v !== p.name) {
+          r = await setName(v);
+          if (r === "needpw") { const pw = prompt("Password (needed to change your username):"); r = pw ? await setName(v, pw) : "same"; }
+        }
         if (r === "taken") this.toast("Someone else is already called " + v + ".");
         else if (r === "short") this.toast("Names need at least 2 letters.");
-        else if (r === "locked") this.toast("Your username is your account name.");
+        else if (r.startsWith("err:")) this.toast(r.slice(4));
+        else if (r === "ok") this.toast("Username changed to " + v + ".");
         e.target.value = profile().name;
       } });
     this.topbar.innerHTML = "";

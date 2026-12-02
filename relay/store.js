@@ -55,6 +55,20 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       if (/^[A-Za-z0-9_-]{4,40}$/.test(dev)) await names.nameTake(dev, u.trim());
       return new Response(d, { headers: { ...CORS, "content-type": "application/octet-stream", "cache-control": "no-store" } });
     }
+    if (op === "rename" && req.method === "POST") {
+      // new username: move the whole account (save + password key, derived with the new name) to the new name
+      let nu = ""; try { nu = decodeURIComponent(req.headers.get("x-acct-nu") || ""); } catch (e) {}
+      const nkey = nu.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16), nk = req.headers.get("x-acct-nk") || "";
+      if (nkey.length < 2 || !/^[0-9a-f]{64}$/.test(nk) || !/^[A-Za-z0-9_-]{4,40}$/.test(dev)) return json({ error: "bad request" }, 400);
+      const c = await names.nameClaim(dev, nu.trim());
+      if (!c.ok) return json({ error: "that username is taken" }, 409);
+      if (nkey === key) { await acct.acctPw(nk); return json({ ok: true }); }   // only the capitals changed
+      const na = env.STORE.get(env.STORE.idFromName("__acct__" + nkey));
+      if (await na.acctExists()) return json({ error: "that username is taken" }, 409);
+      const data = await acct.acctGet(); if (!data) return json({ error: "no saved data yet" }, 404);
+      const r = await na.acctNew(nk, data); if (!r.ok) return json({ error: "that username is taken" }, 409);
+      await acct.acctDelete(); return json({ ok: true });
+    }
     if (op === "pw" && req.method === "POST") {
       const nk = req.headers.get("x-acct-nk") || ""; if (!/^[0-9a-f]{64}$/.test(nk)) return json({ error: "bad request" }, 400);
       await acct.acctPw(nk); return json({ ok: true });
@@ -100,6 +114,7 @@ export class Store extends DurableObject {
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
     const a = await this.ctx.storage.get("a"); await this.ctx.storage.put("a", { ...a, s: salt, h: await this.acctHash(salt, k) });
   }
+  async acctDelete() { await this.ctx.storage.deleteAll(); }
   async rate(ip) {
     const hour = Math.floor(Date.now() / 36e5), r = (await this.ctx.storage.get("r")) || {};
     for (const k in r) if (!k.startsWith(hour + ":")) delete r[k];

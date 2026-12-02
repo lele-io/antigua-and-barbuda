@@ -8,7 +8,7 @@ import { h } from "./ui.js";
 import { profile, update } from "./save.js";
 import { RELAY_URL } from "./net.js";
 import { sfx } from "./sfx.js";
-import { hasAccount, accountGate } from "./account.js";
+import { hasAccount, accountGate, renameAccount } from "./account.js";
 import { binds, keyName } from "./keybinds.js";
 import "./chat.css";
 
@@ -39,12 +39,16 @@ export async function nameClaim(n) {
   } catch (e) { return null; }
 }
 // set a new name (claims it first); returns false if someone else has it
-export async function setName(v) {
+export async function setName(v, pw) {
   v = String(v || "").trim().slice(0, 16);
-  if (hasAccount()) return "locked";   // the username is the account name
   if (v.length < 2) return "short";
-  if ((await nameClaim(v)) === false) return "taken";
-  update((p) => { p.name = v; p.named = true; });
+  if (hasAccount()) {   // the username is the account name: moving it needs the password
+    if (!pw) return "needpw";
+    try { await renameAccount(v, pw); } catch (e) { return /taken/.test(e.message) ? "taken" : "err:" + e.message; }
+  } else {
+    if ((await nameClaim(v)) === false) return "taken";
+    update((p) => { p.name = v; p.named = true; });
+  }
   onNameFn(v);
   if (CH.ws) { chatClose(); setTimeout(chatConnect, 300); }   // a new name reconnects so everyone sees it
   return "ok";
