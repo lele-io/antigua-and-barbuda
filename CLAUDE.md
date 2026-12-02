@@ -75,6 +75,15 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Owner rejected a net-touch fault rule.
   Pause (vs bots only): P / HUD button / losing pointer lock / tab hidden → `match.setPaused`. Summon: "Skip animation"
   (`lobby.skipSummon`). Title-screen community poll (`poll.js`, relay `Poll` DO: GET/POST /poll/<id>).
+- `gate.js` device gate (runs FIRST: `gateBoot()` in main.js; the "This page isn't available / DEVICE_NOT_APPROVED" page is up before anything loads and only
+  comes down for approved devices). Allow-list = dev-signed `{t:"gate",at,allow:[[id,label]]}` on the relay (`GET/POST /gate`, `relay/store.js`), cached in
+  `rallyriot.gate`, signature re-checked on load. Fail closed (no list / relay down = blocked). Dev key (`otc.devKey`, shared with Cupidium's dev page, same origin)
+  always passes. Device code = `rallyriot.device` (12 chars, shown as XXXX-XXXX-XXXX, survives account logins). `npm run dev` skips the gate.
+  Dev page = `#dev` (needs the dev key on the device, no passcode): paste a player's device code → Admit → Save and apply.
+- `account.js` mandatory account (replaced the first-launch username prompt): username + personal password, PBKDF2 key only (salt `rallyriot-acct:<name>`), relay
+  `/acct/{ping,new,save,load,pw}` in `relay/store.js` (DO `Store`, migration v4; 8 bad tries = 15 min lock). Create uploads the current profile; autosave 8 s after any
+  `save()` (`onSave` hook in save.js), on tab hide and every 5 min. Log in replaces the profile (`replaceProfile`, keeps this device's `profile.id`) and moves the
+  name to this device (`nameTake` in chat.js). Username = account name, so renaming in the top bar is locked. Settings → Account: save now / change password / log out.
 - `net.js` `connect(room, me)` + `Session` (the Match's `net`): 15 Hz player states, ping/pong RTT to host. Relay URL from
   `VITE_RELAY_URL` (`.env.production`), defaults to `http://localhost:8787` in dev.
 - `online.js` Play with Friends = private rooms (`p-<CODE>`, the room doubles as the game room). Host sends

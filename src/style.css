@@ -322,3 +322,25 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .poll .popt span, .poll .popt b { position: relative; font-weight: 400; }
 .poll .pfoot { margin-top: 8px; font: 700 12px Nunito; color: var(--muted); }
 @media (max-width: 760px) { .poll { left: 16px; right: 16px; width: auto; top: auto; bottom: 96px; } }
+
+/* device gate: "not approved" page (z-index above everything) and the developer page */
+#gateBlock { position: fixed; inset: 0; z-index: 2147483000; background: #fff; color: #202124; display: grid; place-items: center; padding: 24px; font-family: Arial, Helvetica, sans-serif; text-align: left; }
+#gateBlock .nx { width: min(560px, 100%); }
+#gateBlock .nxico { display: block; margin-bottom: 18px; }
+#gateBlock h1 { font: 400 24px Arial, sans-serif; margin: 0 0 14px; }
+#gateBlock p { font-size: 15px; line-height: 1.5; color: #5f6368; margin: 0 0 10px; }
+#gateBlock .nxurl { color: #202124; word-break: break-all; }
+#gateBlock .nxcode { font-size: 12px; color: #80868b; margin: 18px 0; }
+#gateBlock .nxbtn { background: #1a73e8; color: #fff; border: 0; border-radius: 4px; padding: 9px 20px; font-size: 14px; cursor: pointer; }
+#gateBlock .nxmsg { margin-top: 12px; font-size: 13px; }
+#gateBlock .wfid { position: fixed; right: 16px; bottom: 12px; font: 12px ui-monospace, Consolas, monospace; color: #5f6368; letter-spacing: .05em; user-select: all; }
+#devPage { position: fixed; inset: 0; z-index: 2147483100; background: rgba(20, 14, 10, .92); display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; overflow: auto; }
+#devPage .devcard { width: min(560px, calc(100vw - 32px)); background: var(--panel, #241a14); color: var(--text, #f3ede2); border: 1px solid var(--hair2); border-radius: 16px; padding: 22px; display: grid; gap: 12px; }
+#devPage h2 { margin: 0; font: 26px "Lilita One"; }
+#devPage .devhint { margin: 0; font-size: 13px; opacity: .75; }
+#devPage .devadd, #devPage .devsave { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#devPage input { flex: 1 1 140px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--bg, #15100c); color: inherit; font: 700 15px Nunito, sans-serif; }
+#devPage button { padding: 9px 16px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--sun, #ffcf5c); color: #1c140e; font: 16px "Lilita One"; cursor: pointer; }
+#devPage .devrow button { background: transparent; color: inherit; font-size: 13px; padding: 5px 10px; }
+#devPage .devrow { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--hair); }
+#devPage .devrow b { flex: 1; } #devPage .devrow span { font: 12px ui-monospace, Consolas, monospace; opacity: .7; }

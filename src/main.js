@@ -24,6 +24,8 @@ import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
 import { pollCard } from "./poll.js";
 import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
+import { gateBoot } from "./gate.js";
+import { acct, sync, changePassword, logOut } from "./account.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -146,6 +148,7 @@ class Game {
         const v = e.target.value.trim().slice(0, 16), r = v && v !== p.name ? await setName(v) : "same";
         if (r === "taken") this.toast("Someone else is already called " + v + ".");
         else if (r === "short") this.toast("Names need at least 2 letters.");
+        else if (r === "locked") this.toast("Your username is your account name.");
         e.target.value = profile().name;
       } });
     this.topbar.innerHTML = "";
@@ -246,10 +249,30 @@ function settings() {
     const seg = h("div", { class: "seg" }, ...[["Third person", "third"], ["First person", "first"]].map(([n, v]) =>
       h("button", { class: cur === v ? "on" : "", onclick: () => { update((q) => (q.settings.camera = v)); sfx.ui(); draw(); } }, n)));
     box.append(h("div", { class: "lbl" }, "Camera"), seg,
-      h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms)."));
+      h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms)."),
+      accountBox(draw));
   };
   draw();
   return box;
+}
+
+// account: who you are logged in as, save now, change password, log out
+function accountBox(redraw) {
+  const a = acct(); if (!a) return null;
+  const note = h("div", { class: "muted", style: "font-size:13px" },
+    a.err ? "Last save failed: " + a.err : a.at ? "Last saved " + new Date(a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ". Progress saves to your account automatically." : "Saving…");
+  const say = (t) => (note.textContent = t);
+  return h("div", { class: "col", style: "gap:8px;margin-top:14px" },
+    h("div", { class: "lbl" }, "Account"), h("div", {}, "Logged in as ", h("b", {}, a.u)), note,
+    h("div", { class: "seg" },
+      h("button", { onclick: async () => { say("Saving…"); const ok = await sync(true); sfx.ui(); redraw(); if (!ok) say("Couldn't save. Try again later."); } }, "Save now"),
+      h("button", { onclick: async () => {
+        const o = prompt("Current password:"); if (!o) return;
+        const n = prompt("New password (at least 6 characters):"); if (!n) return;
+        if (prompt("Type the new password again:") !== n) return say("They didn't match.");
+        say("Working…"); try { await changePassword(o, n); say("Password changed."); } catch (e) { say(e.message); }
+      } }, "Change password"),
+      h("button", { onclick: () => { if (confirm("Log out? You'll need your password to get back in.")) logOut(); } }, "Log out")));
 }
 
 // rebind screen: click a key box, then press any key or mouse button (Esc cancels)
@@ -304,4 +327,5 @@ function howTo() {
       h("li", {}, "Rarer rackets have better stats; Spin bends the shuttle in mid-air.")));
 }
 
-new Game().start();
+// the device gate comes first: nothing else loads until this device is approved
+gateBoot().then(() => new Game().start());
