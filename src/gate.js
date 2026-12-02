@@ -47,6 +47,14 @@ async function fetchList() {
   try { const r = await fetch(RELAY_URL + "/approved", { cache: "no-store" }); if (!r.ok) return false; const j = await r.json(); return j && j.p ? take(j) : false; } catch (e) { return false; }
 }
 
+// If public/blocked.png exists, the blocked pages (this one and the ban page in ban.js) show it full-screen instead of the text.
+// The device code and a Reload button stay on top of it.
+export function blockedImage(el) {
+  const img = new Image();
+  img.onload = () => { img.className = "bimg"; el.prepend(img); el.classList.add("hasimg"); };
+  img.src = import.meta.env.BASE_URL + "blocked.png";
+}
+
 // ---- the "not approved" page
 function block(msg) {
   let el = document.getElementById("gateBlock");
@@ -59,7 +67,7 @@ function block(msg) {
       <p>If you should have access, send the site owner the device code below.</p>
       <p class="nxcode">DEVICE_NOT_APPROVED</p>
       <button class="nxbtn" id="gbRe">Reload</button><p class="nxmsg" id="gbMsg"></p></div><div class="wfid">${esc(deviceCode(deviceId()))}</div>`;
-    document.body.classList.add("gated"); document.body.append(el);
+    document.body.classList.add("gated"); document.body.append(el); blockedImage(el);
     el.querySelector("#gbRe").onclick = async () => { const m = el.querySelector("#gbMsg"); m.textContent = "Checking…"; await fetchList(); if (allowed()) location.reload(); else m.textContent = "Still not approved."; };
   }
   if (msg) el.querySelector("#gbMsg").textContent = msg;
