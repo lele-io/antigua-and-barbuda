@@ -1,6 +1,6 @@
 # Rally Riot — notes for Claude
 Chaotic badminton × tennis browser game (1v1 / 2v2 / 3v3). Three.js + Rapier (compat build) + Vite.
-Repo `lele-io/rally-riot` → GitHub Pages via `.github/workflows/pages.yml` (base path `/rally-riot/` in `vite.config.js`).
+Repo `lele-io/antigua-and-barbuda` (renamed from rally-riot) → GitHub Pages via `.github/workflows/pages.yml` (base path = `/<repo name>/`, from `GITHUB_REPOSITORY` in `vite.config.js`).
 Online relay: `relay/` (Cloudflare Worker + Durable Object, same pattern as `lele-io/cupidium-relay`, but a separate worker).
 Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 
@@ -76,12 +76,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Pause (vs bots only): P / HUD button / losing pointer lock / tab hidden → `match.setPaused`. Summon: "Skip animation"
   (`lobby.skipSummon`). Title-screen community poll (`poll.js`, relay `Poll` DO: GET/POST /poll/<id>).
 - `gate.js` device gate (runs FIRST: `gateBoot()` in main.js; the "This page isn't available / DEVICE_NOT_APPROVED" page is up before anything loads and only
-  comes down for approved devices). Allow-list = dev-signed `{t:"gate",at,allow:[[id,label]]}` on the relay (`GET/POST /gate`, `relay/store.js`), cached in
+  comes down for approved devices). Allow-list = dev-signed `{t:"gate",at,allow:[[id,label]]}` on the relay (`GET/POST /approved`, `relay/store.js`), cached in
   `rallyriot.gate`, signature re-checked on load. Fail closed (no list / relay down = blocked). Dev key (`otc.devKey`, shared with Cupidium's dev page, same origin)
   always passes. Device code = `rallyriot.device` (12 chars, shown as XXXX-XXXX-XXXX, survives account logins). `npm run dev` skips the gate.
-  Dev page = `#dev` (needs the dev key on the device, no passcode): paste a player's device code → Admit → Save and apply.
+  Approving devices happens on `dev.html` (see Device bans); needs the dev key on that browser, no passcode.
 - `account.js` mandatory account (replaced the first-launch username prompt): username + personal password, PBKDF2 key only (salt `rallyriot-acct:<name>`), relay
-  `/acct/{ping,new,save,load,pw}` in `relay/store.js` (DO `Store`, migration v5; empty `Gate` class exported because the deployed worker already had one (migration v4); 8 bad tries = 15 min lock). Create uploads the current profile; autosave 8 s after any
+  `/acct/{ping,new,save,load,pw,rename}` in `relay/store.js` (DO `Store`, migration v5; 8 bad tries = 15 min lock). Create uploads the current profile; autosave 8 s after any
   `save()` (`onSave` hook in save.js), on tab hide and every 5 min. Log in replaces the profile (`replaceProfile`, keeps this device's `profile.id`) and moves the
   name to this device (`nameTake` in chat.js). Renaming in the top bar asks for the password and moves the account (`/acct/rename`, `renameAccount`; key is salted with the name, so it is re-derived). Settings → Account: save now / change password / log out.
 - `net.js` `connect(room, me)` + `Session` (the Match's `net`): 15 Hz player states, ping/pong RTT to host. Relay URL from
@@ -99,6 +99,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   game keys; Enter sends, Esc / empty Enter returns to the game), delete own, developer delete (signed with the Cupidium dev key `otc.devKey`, same GitHub Pages origin), mute, 6 msgs / 15 s,
   word mask. Connected only while visible + active (15 min idle). First launch shows `nameGate` (username, unique via
   `/names`, keyed by `profile.id`; `profile.named`); renaming in the top bar goes through `setName` too.
+- Device bans: `ban.js` (client, runs after the approval gate: `gateBoot().then(banGate)` in main.js) POSTs /gate `{d: profile.id, n}`; banned → `#gateBlock`
+  (DEVICE_NOT_ALLOWED), re-checks every 3 min while visible. Relay `relay/gate.js`, DO `Gate` ("__gate__"): device records (name, IP, seen), device + IP bans;
+  /chat and POST /names carry `dv` (+ empty `t`, `gateQuery()`) and banned devices are refused. The old password feature is no longer used by the client
+  (no password UI; `setpw`/`unlock` still exist in the relay, harmless).
+  Dev page `dev.html` + `src/dev.js` (second Vite entry, `lele-io.github.io/antigua-and-barbuda/dev.html`): Approved devices (paste a device code → Admit → Save and apply),
+  Usernames (Joined today), devices, ban (optionally their IP) / unban. Signed with the dev key (`devkey.js`, shared with chat devdel).
 - `economy.js` Yen payouts (`payout`, every match pays): win 100 + 12/point margin + 60 shutout (loss 30 + 5/point), small
   smash/rally bonus, × difficulty (`difficultyMult`: Easy 0.6 / Normal 1 / Hard 1.6 / Expert 2.5 / online 1.5). No Shop
   panel any more: `buySpins` (Spin ¥250, ×10 ¥2250, Lucky ¥1200, daily free Spin) sits inside the Summon panel.
@@ -142,5 +148,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - [x] Art pass: floating-ruins court, shrine title screen, hooded avatar (Blender v2 builders), toon + outlines, sky/clouds.
 
 ## Next / ideas
-- Relay deployed: https://rally-riot-relay.jacob-liulele.workers.dev (set in `.env.production`). Redeploy: `cd relay && npx wrangler deploy`.
+- Relay deployed: https://rally-riot-relay.jacob-liulele.workers.dev (set in `.env.production`). Auto-deploys on push to main when `relay/` changes (`.github/workflows/relay.yml`, repo secret `CLOUDFLARE_API_TOKEN`); manual: `cd relay && npx wrangler deploy`.
 - Profiles/ratings are local only; a server-side leaderboard would need a DO keyed by player.

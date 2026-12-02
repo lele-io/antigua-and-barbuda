@@ -26,6 +26,7 @@ import { pollCard } from "./poll.js";
 import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
 import { acct, sync, changePassword, logOut } from "./account.js";
+import { banGate } from "./ban.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -333,5 +334,5 @@ function howTo() {
       h("li", {}, "Rarer rackets have better stats; Spin bends the shuttle in mid-air.")));
 }
 
-// the device gate comes first: nothing else loads until this device is approved
-gateBoot().then(() => new Game().start());
+// the approval gate comes first (gate.js): nothing else loads until this device is approved; then the ban check (ban.js)
+gateBoot().then(banGate).then(() => new Game().start());

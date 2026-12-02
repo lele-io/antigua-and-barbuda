@@ -10,6 +10,8 @@ import { RELAY_URL } from "./net.js";
 import { sfx } from "./sfx.js";
 import { hasAccount, accountGate, renameAccount } from "./account.js";
 import { binds, keyName } from "./keybinds.js";
+import { devJwk, devSign } from "./devkey.js";
+import { gateQuery, gateToken } from "./ban.js";
 import "./chat.css";
 
 const store = {
@@ -31,7 +33,7 @@ const named = () => !!profile().named;
 export async function nameClaim(n) {
   try {
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(RELAY_URL + "/names", { method: "POST", body: JSON.stringify({ i: profile().id, n }), signal: ctl.signal });
+    const r = await fetch(RELAY_URL + "/names", { method: "POST", body: JSON.stringify({ i: profile().id, t: gateToken(), n }), signal: ctl.signal });
     clearTimeout(to);
     const j = await r.json();
     if (j && j.ok) return true;
@@ -103,7 +105,7 @@ function want() {
 export function chatConnect() {
   if (CH.ws || !want()) return;
   clearTimeout(CH.retry); CH.state = "connecting";
-  const u = RELAY_URL.replace(/^http/, "ws") + "/chat?k=" + chatKey() + "&n=" + encodeURIComponent(profile().name) + "&d=" + encodeURIComponent(CH.doing());
+  const u = RELAY_URL.replace(/^http/, "ws") + "/chat?k=" + chatKey() + "&n=" + encodeURIComponent(profile().name) + "&d=" + encodeURIComponent(CH.doing()) + gateQuery();
   let ws; try { ws = new WebSocket(u); } catch (e) { CH.state = "off"; return; }
   CH.ws = ws; CH.st = CH.doing(); CH.stAt = Date.now();
   let opened = false;
@@ -167,14 +169,6 @@ function notify(title, body, go) {
 
 // ---------------------------------------------------------------- developer delete (the dev's signing key on this device)
 // Same key the Cupidium dev page stores (both games are on the same GitHub Pages origin, so it's shared).
-function devJwk() { try { const raw = store.get("otc.devKey", ""); const j = JSON.parse(atob(String(raw || "").replace(/^\s*OIC-DEVKEY:/, "").trim())); return j && j.d ? j : null; } catch (e) { return null; } }
-const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-async function devSign(obj) {
-  const j = devJwk(); if (!j) throw new Error("nokey");
-  const k = await crypto.subtle.importKey("jwk", { kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const p = JSON.stringify(obj), sg = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, new TextEncoder().encode(p));
-  return { p, sig: b64u(sg) };
-}
 
 // ---------------------------------------------------------------- UI
 function badge() {

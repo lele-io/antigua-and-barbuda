@@ -1,5 +1,5 @@
 // Device gate + accounts for Rally Riot (same protocol as the Cupidium relay's /gate and /acct, own Durable Object).
-//   GET  /gate            the developer's signed allow-list {p, sig, at} (everyone); POST /gate {p, sig} replaces it (signed with the dev key)
+//   GET  /approved           the developer's signed allow-list {p, sig, at} (everyone); POST /approved {p, sig} replaces it (signed with the dev key)
 //   Accounts: the browser stretches the password (PBKDF2) and sends only that key. Headers: x-acct-u (username, URL-encoded),
 //   x-acct-k (64 hex), x-acct-i (device id: /new and /load), x-acct-nk (new key: /pw).
 //   GET  /acct/ping       accounts are available
@@ -14,16 +14,16 @@ const enc = new TextEncoder();
 const cat = (parts) => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 
 export async function storeRoute(req, env, url, parts, json, CORS) {
-  if (parts[0] === "gate") {
-    const gate = env.STORE.get(env.STORE.idFromName("__gate__"));
-    if (req.method === "GET") return new Response(JSON.stringify((await gate.gateGet()) || {}), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+  if (parts[0] === "approved") {
+    const gate = env.STORE.get(env.STORE.idFromName("__approved__"));
+    if (req.method === "GET") return new Response(JSON.stringify((await gate.approvedGet()) || {}), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
     if (req.method !== "POST") return json({ error: "method" }, 405);
     const body = await req.text(); if (body.length > 40000) return json({ error: "too large" }, 413);
     let j; try { j = JSON.parse(body); } catch (e) { return json({ error: "bad json" }, 400); }
     if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
     let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
     if (p.t !== "gate" || typeof p.at !== "number") return json({ error: "bad payload" }, 400);
-    return json(await gate.gateSet({ p: j.p, sig: j.sig, at: p.at }));
+    return json(await gate.approvedSet({ p: j.p, sig: j.sig, at: p.at }));
   }
   if (parts[0] === "acct") {
     const op = parts[1] || "";
@@ -78,11 +78,11 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
   return null;
 }
 
-// "__gate__": { gate: {p, sig, at} }.  "__acct__<name>": { a: {s: salt, h: sha256(salt+key)}, f: failures, s0.. / sn: gzipped save pieces }.
+// "__approved__": { gate: {p, sig, at} }.  "__acct__<name>": { a: {s: salt, h: sha256(salt+key)}, f: failures, s0.. / sn: gzipped save pieces }.
 // "__rate__": at most 10 new accounts per hour per network.
 export class Store extends DurableObject {
-  async gateGet() { return (await this.ctx.storage.get("gate")) || null; }
-  async gateSet(g) { const cur = await this.ctx.storage.get("gate"); if (cur && cur.at >= g.at) return { ok: false, error: "older" }; await this.ctx.storage.put("gate", g); return { ok: true }; }
+  async approvedGet() { return (await this.ctx.storage.get("gate")) || null; }
+  async approvedSet(g) { const cur = await this.ctx.storage.get("gate"); if (cur && cur.at >= g.at) return { ok: false, error: "older" }; await this.ctx.storage.put("gate", g); return { ok: true }; }
 
   async acctHash(salt, k) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(salt + k)))); }
   async acctExists() { return !!(await this.ctx.storage.get("a")); }
@@ -121,6 +121,3 @@ export class Store extends DurableObject {
     const k = hour + ":" + ip; if ((r[k] || 0) >= 10) return false; r[k] = (r[k] || 0) + 1; await this.ctx.storage.put("r", r); return true;
   }
 }
-
-// The deployed worker already has Durable Objects of this class from an earlier deploy; exporting it keeps them (and their data) alive.
-export class Gate extends DurableObject {}
