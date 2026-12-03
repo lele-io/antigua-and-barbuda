@@ -4,12 +4,16 @@ const fresh = () => ({
   id: Math.random().toString(36).slice(2, 12),
   name: "Player" + Math.floor(1000 + Math.random() * 9000),
   yen: 0, spins: 3, lucky: 1,      // starter summons
+  dspins: 0,                       // Daily Spins (the free daily summon: Uncommon or better)
+  scrolls: 2,                      // Technique Scrolls (summon skills)
   inv: { practice: 1 }, equipped: "practice",
+  ranks: {},                       // racket fuse ranks {id: 0..4} (R1..R5)
+  skills: {}, skill: "",           // owned skills {id: count}, equipped skill id
   pity: 0,                         // summons since the last Legendary+
   codes: [],                       // redeemed codes
   rating: 1000, ranked: { w: 0, l: 0 },
   league: { season: 0, pts: 0, w: 0, l: 0 },
-  stats: { matches: 0, wins: 0, smashes: 0 },
+  stats: { matches: 0, wins: 0, smashes: 0 },   // + best (longest rally), perfects, swerves, skills, bossWins, nightmareWins
   settings: { bot: 0.5 },
 });
 

@@ -1,12 +1,15 @@
 // Racket catalog, rarities and how the seven stats turn into gameplay numbers.
 // Stats run 1..12. Rarer rackets get a bigger total budget. All names/art are original to Rally Riot.
+// weight = Spin odds (%), lucky = Lucky Spin odds, daily = Daily Spin odds (Uncommon or better). Transcendent: 0.8% (1.6% on a
+// Lucky Spin), the Wuthering Waves 5-star rate, and never from pity.
 export const RARITIES = [
-  { id: "common", name: "Common", color: "#b8c0cc", weight: 52, lucky: 0 },
-  { id: "uncommon", name: "Uncommon", color: "#5be37d", weight: 27, lucky: 0 },
-  { id: "rare", name: "Rare", color: "#4aa8ff", weight: 13, lucky: 25 },
-  { id: "epic", name: "Epic", color: "#b45cff", weight: 5.5, lucky: 15 },
-  { id: "legendary", name: "Legendary", color: "#ffc23d", weight: 2.1, lucky: 7.5 },
-  { id: "mythical", name: "Mythical", color: "#ff3d6e", weight: 0.4, lucky: 2.5 },
+  { id: "common", name: "Common", color: "#b8c0cc", weight: 50.4, lucky: 0, daily: 0 },
+  { id: "uncommon", name: "Uncommon", color: "#5be37d", weight: 27, lucky: 0, daily: 54 },
+  { id: "rare", name: "Rare", color: "#4aa8ff", weight: 13, lucky: 50.4, daily: 28 },
+  { id: "epic", name: "Epic", color: "#b45cff", weight: 5.5, lucky: 30, daily: 11 },
+  { id: "legendary", name: "Legendary", color: "#ffc23d", weight: 2.1, lucky: 14, daily: 4 },
+  { id: "mythical", name: "Mythical", color: "#ff3d6e", weight: 1.2, lucky: 4, daily: 2.2 },
+  { id: "transcendent", name: "Transcendent", color: "#8ffcff", weight: 0.8, lucky: 1.6, daily: 0.8, prism: true },
 ];
 export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, tier: i }]));
 export const STAT_KEYS = ["movement", "dash", "jump", "power", "speed", "reach", "spin"];
@@ -36,10 +39,14 @@ export const RACKETS = [
   R("starfall", "Starfall Requiem", "mythical", "wing", "#ffffff", "#ff5ce1", [8, 8, 10, 11, 8, 8, 6], "The sky falls with it."),
   R("eclipse", "Eclipse Monarch", "mythical", "wing", "#120a1f", "#ff3d3d", [8, 8, 8, 8, 9, 9, 10], "Bends light. Bends shuttles."),
   R("seraph", "Voidwing Seraph", "mythical", "wing", "#e8e2ff", "#5cfff0", [10, 10, 9, 8, 9, 8, 7], "Never touches the floor."),
+  // a pickleball paddle: solid face, all spin and swerve, little power or reach (juke override below)
+  R("pickle", "Dink Dynasty Paddle", "mythical", "paddle", "#2fd4a0", "#ffe14d", [8, 8, 7, 4, 10, 4, 12], "Solid face, sneaky wrist. Nothing flies straight."),
+  R("aurora", "Aurora Paradox", "transcendent", "wing", "#f4f0ff", "#8ffcff", [10, 10, 10, 11, 10, 10, 10], "Every color at once. Every answer at once."),
+  R("genesis", "Genesis Prism", "transcendent", "wing", "#1a1030", "#ff9df5", [11, 11, 9, 10, 11, 9, 10], "The first light, split into a weapon."),
 ];
 // Looks: frame family by rarity (blender/rackets.py), a second color and a paint pattern for the frame shader (assets.js).
 // pattern: solid | gradient | stripes | carbon | flames | stars | split | rings
-export const FAMILY_BY_RARITY = { common: "classic", uncommon: "aero", rare: "blade", epic: "storm", legendary: "seraph", mythical: "celestial" };
+export const FAMILY_BY_RARITY = { common: "classic", uncommon: "aero", rare: "blade", epic: "storm", legendary: "seraph", mythical: "celestial", transcendent: "celestial" };
 const PAINT = {
   practice: ["#8a93a3", "rings"], birch: ["#8a5a32", "gradient"], rec: ["#ff9d5c", "stripes"],
   gale: ["#2f9e8a", "gradient"], copper: ["#7a3b1d", "rings"], pebble: ["#4a4f5a", "carbon"],
@@ -47,6 +54,7 @@ const PAINT = {
   storm: ["#8a9bff", "flames"], venom: ["#b6ff3d", "stripes"], comet: ["#ffd23d", "flames"],
   solar: ["#fff1a8", "gradient"], abyss: ["#6b5cff", "stars"], thunderhook: ["#4ef2ff", "split", "storm"],
   starfall: ["#ff5ce1", "stars"], eclipse: ["#ff3d3d", "split"], seraph: ["#5cfff0", "gradient"],
+  pickle: ["#ffe14d", "solid", "paddle"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
 };
 for (const r of RACKETS) {
   const [frame2, pattern, fam] = PAINT[r.id] || ["#ffffff", "solid"];
@@ -76,36 +84,53 @@ export const JUKE = {
   epic:      { chance: 0.28, dist: 2.5, late: 0.03 },
   legendary: { chance: 0.36, dist: 3.0, late: 0.02 },
   mythical:  { chance: 0.45, dist: 3.5, late: 0 },
+  transcendent: { chance: 0.5, dist: 3.5, late: 0 },
 };
-export const jukeFor = (id) => JUKE[(RACKET[id] || RACKET.practice).rarity];
+const JUKE_OVERRIDE = { pickle: { chance: 0.72, dist: 3.5, late: 0 } };   // the paddle swerves most shots
+// rank = fuse rank (0 = R1 .. 4 = R5): every rank adds +3% swerve chance
+export const jukeFor = (id, rank = 0) => {
+  const r = RACKET[id] || RACKET.practice, J = JUKE_OVERRIDE[r.id] || JUKE[r.rarity];
+  return rank ? { ...J, chance: Math.min(0.9, J.chance + 0.03 * rank) } : J;
+};
 
-export function racketStats(id) {
+// ---- fusing (like syntonizing in Wuthering Waves): feed a duplicate into a racket to raise its rank R1 -> R5.
+// Every rank adds +1 to the racket's two best stats (can go past 12, up to 14) and +3% swerve.
+export const MAX_RANK = 4;
+export const rankName = (n) => "R" + (1 + (n || 0));
+export function fuseBoost(id) {
+  const r = RACKET[id] || RACKET.practice;
+  return [...STAT_KEYS].sort((a, b) => r.stats[b] - r.stats[a] || STAT_KEYS.indexOf(a) - STAT_KEYS.indexOf(b)).slice(0, 2);
+}
+export function racketStats(id, rank = 0) {
   const r = RACKET[id] || RACKET.practice;
   const adj = PATCH.adjust[r.id] || {};
   const s = {};
   for (const k of STAT_KEYS) s[k] = Math.max(1, Math.min(12, r.stats[k] + (adj[k] || 0)));
+  rank = Math.max(0, Math.min(MAX_RANK, rank | 0));
+  if (rank) for (const k of fuseBoost(id)) s[k] = Math.min(14, s[k] + rank);
   return s;
 }
 
 // ---- summoning. Lucky spins use the `lucky` table (Rare or better only: no Commons or Uncommons). Pity: 40 summons without a
 // Legendary or better guarantees one.
 export const PITY = 40;
+// kind: false/"spin" = Spin, true/"lucky" = Lucky Spin, "daily" = Daily Spin. Pity never gives a Transcendent.
 export function rollRarity(lucky, pity) {
-  if (pity >= PITY - 1) return Math.random() < 0.85 ? "legendary" : "mythical";
-  const key = lucky ? "lucky" : "weight";
+  if (pity >= PITY - 1) return Math.random() < 0.8 ? "legendary" : "mythical";
+  const key = lucky === "daily" ? "daily" : lucky === true || lucky === "lucky" ? "lucky" : "weight";
   const total = RARITIES.reduce((a, r) => a + r[key], 0);
   let x = Math.random() * total;
   for (const r of RARITIES) { if (!r[key]) continue; x -= r[key]; if (x <= 0) return r.id; }
-  return lucky ? "rare" : "common";
+  return key === "lucky" ? "rare" : key === "daily" ? "uncommon" : "common";
 }
 export function summon(lucky, pity) {
   const rarity = rollRarity(lucky, pity);
   const pool = RACKETS.filter((r) => r.rarity === rarity);
   return pool[Math.floor(Math.random() * pool.length)];
 }
-export const statTotal = (id) => Object.values(racketStats(id)).reduce((a, b) => a + b, 0);
+export const statTotal = (id, rank = 0) => Object.values(racketStats(id, rank)).reduce((a, b) => a + b, 0);
 export function randomRacket(maxTier) {
-  const pool = RACKETS.filter((r) => RARITY[r.rarity].tier <= maxTier);
+  const pool = RACKETS.filter((r) => RARITY[r.rarity].tier <= Math.min(5, maxTier));
   return pool[Math.floor(Math.random() * pool.length)].id;
 }
 

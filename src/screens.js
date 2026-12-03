@@ -1,8 +1,12 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
 import { h } from "./ui.js";
-import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY } from "./rackets.js";
+import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
 import { profile, update } from "./save.js";
 import { buySpins } from "./economy.js";
+import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph } from "./skills.js";
+import { item, yenAmt } from "./tickets.js";
+import { questEvent } from "./pass.js";
+import { binds, keyName } from "./keybinds.js";
 import { sfx } from "./sfx.js";
 import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
 
@@ -20,18 +24,18 @@ export function panel(host, title, onClose, ...body) {
   return api;
 }
 
-export const rarityBadge = (r) => h("span", { class: "rbadge", style: `--rc:${RARITY[r].color}` }, RARITY[r].name);
+export const rarityBadge = (r) => h("span", { class: "rbadge" + (RARITY[r].prism ? " prism" : ""), style: `--rc:${RARITY[r].color}` }, RARITY[r].name);
 
-export function statBars(id, compareTo) {
-  const s = racketStats(id), c = compareTo ? racketStats(compareTo) : null;
-  const J = jukeFor(id);
+export function statBars(id, compareTo, rank = 0, compareRank = 0) {
+  const s = racketStats(id, rank), c = compareTo ? racketStats(compareTo, compareRank) : null;
+  const J = jukeFor(id, rank);
   const juke = h("div", { class: "stat juke", title: "Chance a shot swerves late to the far sideline from the receiver (stays in the court)" },
     h("span", { class: "sl" }, "Swerve"), h("span", { class: "jk" }, `${Math.round(J.chance * 100)}% chance`));
   return h("div", { class: "stats" }, ...STAT_KEYS.map((k) => {
     const d = c ? s[k] - c[k] : 0;
     return h("div", { class: "stat" },
       h("span", { class: "sl" }, STAT_LABEL[k]),
-      h("div", { class: "sb" }, h("i", { style: `width:${(s[k] / 12) * 100}%` })),
+      h("div", { class: "sb" }, h("i", { style: `width:${Math.min(1, s[k] / 12) * 100}%` + (s[k] > 12 ? ";background:var(--sun)" : "") })),
       h("b", {}, s[k]),
       h("span", { class: "sd " + (d > 0 ? "up" : d < 0 ? "down" : "") }, d ? (d > 0 ? "+" : "") + d : ""));
   }), juke);
@@ -48,6 +52,7 @@ export function racketIcon(r, owned = true) {
     storm: `<ellipse cx="20" cy="20" rx="12" ry="15"/>`,
     seraph: `<ellipse cx="20" cy="20" rx="12.5" ry="15.5"/>`,
     celestial: `<circle cx="20" cy="20" r="13"/>`,
+    paddle: `<rect x="7" y="4" width="26" height="31" rx="9" fill="url(#${id})" fill-opacity=".9"/>`,
   }[r.model] || `<ellipse cx="20" cy="20" rx="12" ry="15"/>`;
   const extra = {
     blade: `<path d="M33 11 L41 2 L35 14 Z M7 11 L-1 2 L5 14 Z" fill="${A}"/>`,
@@ -60,88 +65,203 @@ export function racketIcon(r, owned = true) {
     <path d="M14 13h12M12.5 19h15M13 25h14M15 31h10M16 8v26M20 6v29M24 8v26" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>
     <rect x="18.6" y="36" width="2.8" height="9" fill="${F}"/><circle cx="20" cy="38" r="2.2" fill="${A}"/>
     <rect x="17.3" y="45" width="5.4" height="15" rx="2" fill="#222"/><path d="M17.3 48l5.4 -2M17.3 52l5.4 -2M17.3 56l5.4 -2" stroke="${A}" stroke-width="1.2"/></svg>`;
-  const e = h("div", { class: "ricon" + (owned ? "" : " locked") }); e.innerHTML = svg; return e;
+  const e = h("div", { class: "ricon" + (owned ? "" : " locked") + (r.pattern === "prism" ? " prism" : "") }); e.innerHTML = r.model === "paddle" ? svg.replace(/<path d="M14 13h12[^>]*\/>/, `<circle cx="14" cy="14" r="1.3" fill="${A}"/><circle cx="20" cy="22" r="1.3" fill="${A}"/><circle cx="26" cy="14" r="1.3" fill="${A}"/><path d="M10 30h20" stroke="${A}" stroke-width="1.4"/>`) : svg; return e;
 }
 
 // ---------------------------------------------------------------- loadout
+// Two sections: Rackets (equip, and a separate Fuse button like Wuthering Waves' Syntonize) and Techniques (equip a skill).
+const fuseCost = (id) => { const r = RACKET[id]; return 100 * (RARITY[r.rarity].tier + 1) * (1 + (profile().ranks?.[id] || 0)); };
 export function openLoadout(host, lobby, onChange) {
   const p = profile();
-  let sel = p.equipped;
+  let sel = p.equipped, section = "rackets", fusing = false, skSel = p.skill || Object.keys(p.skills || {})[0] || null;
   const detail = h("div", { class: "detail" });
   const grid = h("div", { class: "rgrid" });
+  const bar = h("div", { class: "tabs" });
+  const rank = (id) => profile().ranks?.[id] || 0;
+  const drawBar = () => {
+    bar.innerHTML = "";
+    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"]])
+      bar.append(h("button", { class: section === k ? "on" : "", onclick: () => { section = k; fusing = false; sfx.ui(); draw(); } }, n));
+  };
   const drawGrid = () => {
     grid.innerHTML = "";
+    if (section === "skills") {
+      const own = profile().skills || {};
+      for (const sk of SKILLS) {
+        const n = own[sk.id] || 0;
+        grid.append(h("button", {
+          class: "rcard skcard" + (n ? "" : " locked") + (sk.id === skSel ? " sel" : "") + (sk.id === profile().skill ? " eq" : ""), style: `--rc:${RARITY[sk.rarity].color}`,
+          onclick: () => { if (!n) return; skSel = sk.id; sfx.ui(); draw(); },
+        }, skillGlyph(sk.id, 40), h("div", { class: "rn" }, n ? sk.name : "???"), sk.pass ? h("div", { class: "cnt" }, "PASS") : null));
+      }
+      return;
+    }
     for (const r of RACKETS) {
-      const n = p.inv[r.id] || 0;
+      const n = p.inv[r.id] || 0, rk = rank(r.id);
       const c = h("button", {
-        class: "rcard" + (n ? "" : " locked") + (r.id === sel ? " sel" : "") + (r.id === p.equipped ? " eq" : ""), style: `--rc:${RARITY[r.rarity].color}`,
-        onclick: () => { if (!n) return; sel = r.id; sfx.ui(); lobby.setRacket(sel); drawGrid(); drawDetail(); },
-      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), n > 1 ? h("div", { class: "cnt" }, "×" + n) : null);
+        class: "rcard" + (n ? "" : " locked") + (r.id === sel ? " sel" : "") + (r.id === p.equipped ? " eq" : "") + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}`,
+        onclick: () => { if (!n) return; sel = r.id; fusing = false; sfx.ui(); lobby.setRacket(sel); draw(); },
+      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, n && rk ? h("div", { class: "rank" }, rankName(rk)) : null);
       grid.append(c);
     }
   };
-  const drawDetail = () => {
-    const r = RACKET[sel];
-    detail.innerHTML = "";
+  const drawSkill = () => {
+    const sk = SKILL[skSel];
+    if (!sk) { detail.append(h("div", { class: "muted" }, "No techniques yet. Summon them with Technique Scrolls in the Summon Altar (Techniques section). Overclock comes from the Rally Pass.")); return; }
+    const eq = profile().skill === sk.id;
     detail.append(
-      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dname", style: `color:${RARITY[r.rarity].color}` }, r.name), rarityBadge(r.rarity)),
-        sel === p.equipped ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", onclick: () => { update((q) => (q.equipped = sel)); sfx.ui(); onChange && onChange(); drawGrid(); drawDetail(); } }, "Equip")),
+      h("div", { class: "dhead" }, h("div", { class: "row", style: "gap:12px;justify-content:flex-start" }, skillGlyph(sk.id, 44),
+        h("div", {}, h("div", { class: "dname", style: `color:${RARITY[sk.rarity].color}` }, sk.name), rarityBadge(sk.rarity), sk.pass ? h("span", { class: "chip", style: "margin-left:6px" }, "Pass exclusive") : null)),
+        eq ? h("button", { class: "btn", onclick: () => { update((q) => (q.skill = "")); sfx.ui(); draw(); } }, "Unequip")
+          : h("button", { class: "btn hot", onclick: () => { update((q) => (q.skill = sk.id)); sfx.ui(); onChange && onChange(); draw(); } }, "Equip")),
+      h("div", { class: "muted", style: "margin:8px 0" }, sk.text),
+      h("div", { class: "row", style: "justify-content:flex-start;gap:8px" }, h("span", { class: "chip" }, `Cooldown ${sk.cd} s`), sk.dur ? h("span", { class: "chip" }, `Lasts ${sk.dur} s`) : null,
+        h("span", { class: "chip" }, `Key: ${keyName(binds().skill)}`)));
+  };
+  const drawFuse = () => {
+    const r = RACKET[sel], rk = rank(sel), n = p.inv[sel] || 0, cost = fuseCost(sel), max = rk >= MAX_RANK;
+    const cur = racketStats(sel, rk), nxt = racketStats(sel, Math.min(MAX_RANK, rk + 1)), boost = fuseBoost(sel);
+    const ok = !max && n >= 2 && profile().yen >= cost;
+    detail.append(
+      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dname" }, "Fuse"), h("div", { class: "muted", style: "font-size:13px" }, "Feed a duplicate into this racket to raise its rank.")),
+        h("button", { class: "btn", onclick: () => { fusing = false; sfx.ui(); draw(); } }, "Back")),
+      h("div", { class: "fuse" },
+        h("div", { class: "fuse-side" }, racketIcon(r), h("b", {}, rankName(rk))),
+        h("div", { class: "fuse-arrow" }, "➜"),
+        h("div", { class: "fuse-side next" }, racketIcon(r), h("b", {}, max ? "MAX" : rankName(rk + 1)))),
+      h("div", { class: "fuse-pips" }, ...Array.from({ length: MAX_RANK + 1 }, (_, i) => h("i", { class: i <= rk ? "on" : "" }))),
+      max ? h("div", { class: "muted" }, "This racket is at its highest rank (R5).")
+        : h("div", { class: "col", style: "gap:6px" },
+          ...boost.map((k) => h("div", { class: "fuse-row" }, h("span", {}, STAT_LABEL[k]), h("b", {}, `${cur[k]} ➜ `, h("span", { class: "up" }, String(nxt[k]))))),
+          h("div", { class: "fuse-row" }, h("span", {}, "Swerve"), h("b", {}, `${Math.round(jukeFor(sel, rk).chance * 100)}% ➜ `, h("span", { class: "up" }, `${Math.round(jukeFor(sel, rk + 1).chance * 100)}%`))),
+          h("div", { class: "fuse-row cost" }, h("span", {}, "Needs"), h("b", {}, `1 duplicate (you have ${Math.max(0, n - 1)}) + `, yenAmt(cost, 16))),
+          h("button", { class: "btn hot", disabled: !ok, onclick: () => {
+            update((q) => { q.inv[sel]--; q.yen -= cost; q.ranks = q.ranks || {}; q.ranks[sel] = (q.ranks[sel] || 0) + 1; });
+            questEvent("fuse", 1); sfx.summon(3); onChange && onChange(); draw();
+          } }, n < 2 ? "Needs a duplicate" : "Fuse")));
+  };
+  const drawDetail = () => {
+    detail.innerHTML = "";
+    if (section === "skills") return drawSkill();
+    if (fusing) return drawFuse();
+    const r = RACKET[sel], rk = rank(sel);
+    detail.append(
+      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dname", style: `color:${RARITY[r.rarity].color}` }, r.name), rarityBadge(r.rarity), h("span", { class: "chip rankchip" }, rankName(rk))),
+        h("div", { class: "row", style: "gap:8px" },
+          h("button", { class: "btn cool", onclick: () => { fusing = true; sfx.ui(); draw(); } }, "Fuse"),
+          sel === p.equipped ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", onclick: () => { update((q) => (q.equipped = sel)); sfx.ui(); onChange && onChange(); draw(); } }, "Equip"))),
       h("div", { class: "muted", style: "margin:4px 0 10px;" }, r.blurb),
-      statBars(sel, sel === p.equipped ? null : p.equipped));
+      statBars(sel, sel === p.equipped ? null : p.equipped, rk, rank(p.equipped)));
     if (sel !== p.equipped) detail.append(h("div", { class: "muted", style: "font-size:12px;margin-top:6px" }, "Green/red numbers compare with your equipped racket."));
   };
+  const draw = () => { drawBar(); drawGrid(); drawDetail(); };
   const owned = RACKETS.filter((r) => p.inv[r.id]).length;
-  drawGrid(); drawDetail();
-  return panel(host, `Loadout · ${owned}/${RACKETS.length} collected`, () => lobby.setRacket(profile().equipped), h("div", { class: "loadout" }, detail, grid));
+  draw();
+  return panel(host, `Loadout · ${owned}/${RACKETS.length} collected`, () => lobby.setRacket(profile().equipped), bar, h("div", { class: "loadout" }, detail, grid));
 }
 
 // ---------------------------------------------------------------- summon
+// Two sections, like separate banners: Rackets (Spin / Lucky Spin / Daily Spin tickets, each with its own look) and Techniques
+// (Technique Scrolls -> skills). "All" spends every ticket of that kind at once.
+const KINDS = {
+  spin: { key: "spins", label: "Spin", item: "spin", lucky: false },
+  lucky: { key: "lucky", label: "Lucky Spin", item: "lucky", lucky: true },
+  daily: { key: "dspins", label: "Daily Spin", item: "daily", lucky: "daily" },
+};
 export function openSummon(host, lobby, hud) {
-  const ui = { };
-  const counts = h("div", { class: "row" });
-  const redraw = () => {
+  let section = "rackets";
+  const body = h("div", {});
+  const bar = h("div", { class: "tabs" });
+  const pn = panel(host, "Summon Altar", null, bar, body);
+  const draw = () => {
     const p = profile();
-    counts.innerHTML = "";
-    counts.append(
-      h("button", { class: "btn cool", disabled: p.spins < 1, onclick: () => go(false, 1) }, h("div", {}, "Spin"), h("small", {}, `Uses 1 · you have ${p.spins}`)),
-      h("button", { class: "btn cool", disabled: p.spins < 10, onclick: () => go(false, 10) }, h("div", {}, "10 spins"), h("small", {}, "Uses 10")),
-      h("button", { class: "btn gold", disabled: p.lucky < 1, onclick: () => go(true, 1) }, h("div", {}, "Lucky spin"), h("small", {}, `Uses 1 · you have ${p.lucky}`)));
+    bar.innerHTML = "";
+    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"]]) bar.append(h("button", { class: section === k ? "on" : "", onclick: () => { section = k; sfx.ui(); draw(); } }, n));
+    body.innerHTML = "";
+    const btn = (kind, n, label, cls) => {
+      const have = kind === "scroll" ? p.scrolls || 0 : p[KINDS[kind].key] || 0;
+      const use = n === "all" ? have : n;
+      return h("button", { class: "btn sumbtn " + (cls || "cool"), disabled: !use || have < use, onclick: () => (kind === "scroll" ? goSkill(use) : go(kind, use)) },
+        item(kind === "scroll" ? "scroll" : KINDS[kind].item, 30), h("div", {}, h("div", {}, label), h("small", {}, n === "all" ? `Uses all ${have}` : `Uses ${n} · have ${have}`)));
+    };
+    if (section === "skills") {
+      const rates = h("table", { class: "rates" }, h("tr", {}, h("th", {}, "Rarity"), h("th", {}, "Scroll")),
+        ...Object.entries(SKILL_RATES).map(([r, w]) => h("tr", {}, h("td", { style: `color:${RARITY[r].color}` }, RARITY[r].name), h("td", {}, w + "%"))));
+      const shop = buySpins(() => { draw(); hud && hud(); }, "skill");
+      body.append(
+        h("div", { class: "banner-card skill" }, h("div", { class: "bc-t" }, "Techniques"),
+          h("div", { class: "muted" }, "Anime-style powers. Equip one in the Loadout and use it in matches with ", h("b", {}, keyName(binds().skill)), ". Duplicates turn into Yen.")),
+        h("div", { class: "row sumrow" }, btn("scroll", 1, "Scroll ×1"), btn("scroll", 10, "Scroll ×10"), btn("scroll", "all", "Use all", "hot")),
+        h("details", {}, h("summary", {}, "Drop rates"), rates, h("div", { class: "muted", style: "font-size:12px;margin-top:6px" }, "Overclock is not in the pool: it is the Rally Pass's tier-30 reward.")),
+        h("div", { class: "sep" }), shop);
+      return;
+    }
+    const rates = h("table", { class: "rates" }, h("tr", {}, h("th", {}, "Rarity"), h("th", {}, "Spin"), h("th", {}, "Lucky"), h("th", {}, "Daily")),
+      ...RARITIES.map((r) => {
+        const t = (k) => RARITIES.reduce((a, x) => a + x[k], 0), pc = (k) => (r[k] ? (r[k] / t(k) * 100).toFixed(1) + "%" : "—");
+        return h("tr", {}, h("td", { style: `color:${r.color}` }, r.name), h("td", {}, pc("weight")), h("td", {}, pc("lucky")), h("td", {}, pc("daily")));
+      }));
+    const shop = buySpins(() => { draw(); hud && hud(); });
+    body.append(
+      h("div", { class: "muted", style: "margin-bottom:12px" }, "Spend tickets to summon rackets. Lucky Spins are always Rare or better, Daily Spins Uncommon or better."),
+      h("div", { class: "row sumrow" }, btn("spin", 1, "Spin ×1"), btn("spin", 10, "Spin ×10"), btn("spin", "all", "Spin all", "hot")),
+      h("div", { class: "row sumrow" }, btn("lucky", 1, "Lucky ×1", "gold"), btn("lucky", "all", "Lucky all", "gold"), btn("daily", "all", "Daily Spins", "daily")),
+      h("div", { class: "muted", style: "font-size:13px;margin-top:12px" }, `Legendary or better guaranteed within ${PITY - p.pity} summons. Transcendent (0.8%) never comes from pity.`),
+      h("details", {}, h("summary", {}, "Drop rates"), rates),
+      h("div", { class: "sep" }), shop);
   };
-  const rates = h("table", { class: "rates" }, h("tr", {}, h("th", {}, "Rarity"), h("th", {}, "Spin"), h("th", {}, "Lucky")),
-    ...RARITIES.map((r) => {
-      const t = (k) => RARITIES.reduce((a, x) => a + x[k], 0);
-      return h("tr", {}, h("td", { style: `color:${r.color}` }, r.name), h("td", {}, (r.weight / t("weight") * 100).toFixed(1) + "%"), h("td", {}, r.lucky ? (r.lucky / t("lucky") * 100).toFixed(1) + "%" : "—"));
-    }));
-  const pityLine = h("div", { class: "muted", style: "font-size:13px" });
-  const redrawPity = () => (pityLine.textContent = `Legendary or better guaranteed within ${PITY - profile().pity} summons.`);
-  // buying spins lives here too (no separate Shop): buy, then summon without switching panels
-  const shop = buySpins(() => { redraw(); hud && hud(); });
-  const pn = panel(host, "Summon Altar", null,
-    h("div", { class: "muted", style: "margin-bottom:12px" }, "Spend Spins to summon rackets. Lucky Spins are always Rare or better."),
-    counts, h("div", { style: "height:14px" }), pityLine, h("details", {}, h("summary", {}, "Drop rates"), rates),
-    h("div", { class: "sep" }), shop);
-  redraw(); redrawPity();
+  draw();
 
-  function go(lucky, n) {
-    const results = [];
+  function go(kind, n) {
+    const K = KINDS[kind], results = [];
     update((p) => {
-      if (lucky) p.lucky -= n; else p.spins -= n;
+      p[K.key] = (p[K.key] || 0) - n;
       for (let i = 0; i < n; i++) {
-        const r = summon(lucky, p.pity);
+        const r = summon(K.lucky, p.pity);
         p.pity = RARITY[r.rarity].tier >= 4 ? 0 : p.pity + 1;
         const isNew = !p.inv[r.id];
         p.inv[r.id] = (p.inv[r.id] || 0) + 1;
-        // duplicates refund some Yen (phase 4 economy)
-        const refund = isNew ? 0 : [20, 40, 80, 160, 400, 1000][RARITY[r.rarity].tier];
+        // duplicates refund some Yen (and can be fused in the Loadout)
+        const refund = isNew ? 0 : [20, 40, 80, 160, 400, 1000, 2000][RARITY[r.rarity].tier];
         p.yen += refund;
         results.push({ r, isNew, refund });
       }
     });
+    questEvent("summon", n);
     hud && hud();
     pn.wrap.style.display = "none";
-    reveal(host, lobby, results, () => { pn.wrap.style.display = ""; lobby.endSummon(); redraw(); redrawPity(); shop.redraw(); hud && hud(); });
+    reveal(host, lobby, results, () => { pn.wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
+  }
+  function goSkill(n) {
+    const results = [];
+    update((p) => {
+      p.scrolls -= n; p.skills = p.skills || {};
+      for (let i = 0; i < n; i++) {
+        const sk = summonSkill(), isNew = !p.skills[sk.id];
+        p.skills[sk.id] = (p.skills[sk.id] || 0) + 1;
+        const refund = isNew ? 0 : SKILL_DUPE_YEN[sk.rarity];
+        p.yen += refund;
+        if (!p.skill) p.skill = sk.id;
+        results.push({ sk, isNew, refund });
+      }
+    });
+    questEvent("scroll", n);
+    hud && hud();
+    pn.wrap.style.display = "none";
+    revealSkills(host, results, () => { pn.wrap.style.display = ""; draw(); hud && hud(); });
   }
   return pn;
+}
+
+// the summary grid: identical rackets grouped (a Spin all can be hundreds), rarest first
+function summaryGrid(results) {
+  const by = new Map();
+  for (const x of results) { const g = by.get(x.r.id) || { r: x.r, n: 0, isNew: false, refund: 0 }; g.n++; g.isNew ||= x.isNew; g.refund += x.refund; by.set(x.r.id, g); }
+  const list = [...by.values()].sort((a, b) => RARITY[b.r.rarity].tier - RARITY[a.r.rarity].tier || b.n - a.n);
+  const yen = results.reduce((a, x) => a + x.refund, 0);
+  return [h("div", { class: "rgrid sumgrid" }, ...list.map(({ r, n, isNew }) => h("div", { class: "rcard" + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}` },
+    racketIcon(r), h("div", { class: "rn" }, r.name), n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, isNew ? h("div", { class: "new" }, "New") : null))),
+    yen ? h("div", { class: "muted", style: "margin-top:8px" }, "Duplicates: +", yenAmt(yen, 16)) : null];
 }
 
 function reveal(host, lobby, results, done) {
@@ -150,10 +270,17 @@ function reveal(host, lobby, results, done) {
   const finish = () => { box.remove(); host.classList.remove("cine"); done(); };
   const summary = () => {
     box.innerHTML = "";
-    box.append(h("div", { class: "card", style: "max-width:640px" }, h("h2", {}, "Summon results"),
-      h("div", { class: "rgrid" }, ...results.map(({ r, isNew }) => h("div", { class: "rcard", style: `--rc:${RARITY[r.rarity].color}` }, racketIcon(r), h("div", { class: "rn" }, r.name), isNew ? h("div", { class: "new" }, "New") : null))),
+    box.append(h("div", { class: "card", style: "max-width:680px;max-height:calc(100vh - 48px);overflow:auto" }, h("h2", {}, `Summon results · ${results.length}`),
+      ...summaryGrid(results),
       h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn hot", onclick: finish }, "Done"))));
   };
+  // a big batch (Spin all): one cutscene for the best pull, then the summary
+  if (results.length > 10) {
+    const best = results.reduce((a, x) => (RARITY[x.r.rarity].tier > RARITY[a.r.rarity].tier ? x : a), results[0]);
+    box.append(h("div", { class: "row", style: "position:absolute;bottom:24px;left:0;right:0" }, h("button", { class: "btn hot", onclick: () => { sfx.ui(); lobby.skipSummon(); } }, "Skip animation")));
+    lobby.playSummon(best.r, () => { sfx.summon(RARITY[best.r.rarity].tier); lobby.endSummon(); summary(); });
+    return;
+  }
   const next = () => {
     if (i >= results.length) return results.length > 1 ? summary() : finish();
     const { r, isNew, refund } = results[i++];
@@ -164,9 +291,9 @@ function reveal(host, lobby, results, done) {
     lobby.playSummon(r, () => {
       sfx.summon(RARITY[r.rarity].tier);
       box.innerHTML = "";
-      box.append(h("div", { class: "revealcard", style: `--rc:${RARITY[r.rarity].color}` },
+      box.append(h("div", { class: "revealcard" + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}` },
         rarityBadge(r.rarity),
-        h("div", { class: "dname" }, r.name), isNew ? h("div", { class: "new big" }, "New racket") : h("div", { class: "muted" }, `Duplicate · +${refund} Yen`),
+        h("div", { class: "dname" }, r.name), isNew ? h("div", { class: "new big" }, "New racket") : h("div", { class: "muted" }, `Duplicate · +${refund} Yen · can be fused`),
         statBars(r.id),
         h("div", { class: "row", style: "margin-top:12px" },
           h("button", { class: "btn hot", onclick: next }, i < results.length ? `Next ${i}/${results.length}` : "Continue"),
@@ -174,6 +301,22 @@ function reveal(host, lobby, results, done) {
     });
   };
   next();
+}
+
+// skill reveal: scroll cards flip open one by one (no 3D cutscene)
+function revealSkills(host, results, done) {
+  const box = h("div", { class: "reveal skreveal" }); host.append(box); host.classList.add("cine");
+  const finish = () => { box.remove(); host.classList.remove("cine"); done(); };
+  const by = new Map();
+  for (const x of results) { const g = by.get(x.sk.id) || { ...x, n: 0, refund: 0 }; g.n++; g.refund += x.refund; g.isNew ||= x.isNew; by.set(x.sk.id, g); }
+  const list = [...by.values()].sort((a, b) => RARITY[b.sk.rarity].tier - RARITY[a.sk.rarity].tier);
+  const best = RARITY[list[0].sk.rarity].tier;
+  sfx.summon(best);
+  box.append(h("div", { class: "card", style: "max-width:720px" }, h("h2", {}, results.length > 1 ? `Techniques learned · ${results.length}` : "Technique learned"),
+    h("div", { class: "skgrid" }, ...list.map((g, k) => h("div", { class: "skcardr", style: `--rc:${RARITY[g.sk.rarity].color};animation-delay:${k * 0.12}s` },
+      skillGlyph(g.sk.id, 56), h("div", { class: "skn" }, g.sk.name), rarityBadge(g.sk.rarity),
+      h("div", { class: "skd" }, g.sk.text), g.isNew ? h("div", { class: "new" }, "New") : h("div", { class: "muted", style: "font-size:12px" }, `Duplicate · +¥${g.refund}`), g.n > 1 ? h("div", { class: "cnt" }, "×" + g.n) : null))),
+    h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "btn hot", onclick: finish }, "Done"))));
 }
 
 // ---------------------------------------------------------------- play
@@ -186,10 +329,16 @@ export function openPlay(host, start, extraTabs = []) {
     const draw = () => { s.innerHTML = ""; for (const [n, v] of opts) s.append(h("button", { class: get() === v ? "on" : "", onclick: () => { set(v); sfx.ui(); draw(); } }, n)); };
     draw(); return s;
   };
+  const note = h("div", { class: "muted", style: "font-size:13px;max-width:44ch" });
+  const drawNote = () => (note.textContent = level >= 0.95 ? "Nightmare: every shot goes to the hardest spot to return from where you stand. Pays ×5 Yen (+¥200 per win)." : "");
   const casual = h("div", { class: "col", style: "align-items:flex-start;gap:12px" },
     h("div", { class: "lbl" }, "Mode"), seg([["1v1", 1], ["2v2", 2], ["3v3", 3]], () => size, (v) => (size = v)),
-    h("div", { class: "lbl" }, "Bot skill"), seg([["Easy", 0.2], ["Normal", 0.3], ["Hard", 0.4], ["Expert", 0.85]], () => level, (v) => { level = v; update((q) => (q.settings.bot = v)); }),
-    h("button", { class: "btn hot", style: "margin-top:6px;font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"));
+    h("div", { class: "lbl" }, "Bot skill"), seg([["Easy", 0.2], ["Normal", 0.3], ["Hard", 0.4], ["Expert", 0.85], ["Nightmare", 1]], () => level, (v) => { level = v; update((q) => (q.settings.bot = v)); drawNote(); }),
+    note,
+    h("div", { class: "row", style: "justify-content:flex-start;margin-top:6px" },
+      h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
+      h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: 0.85, boss: "ironclad", bossPick: true }) }, h("div", {}, "Fight Ironclad"), h("small", {}, "1v1 · smashes only · Yen ×3"))));
+  drawNote();
   const tabs = [["Casual", casual], ...extraTabs];
   const body = h("div", {});
   const bar = h("div", { class: "tabs" });

@@ -47,7 +47,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Hits use a swept test over the last tick (`closestOnPath`) and `reachFor` (+45% reach vs fast shots, so smashes are returnable).
   Bot skill comes from `opts.players[i].level` (Player itself doesn't store it). White ring under the shuttle; HUD arrow when off-screen.
   Landing marker: `applyHit` simulates the flight (deterministic) into `this.landing`; shown only for opponents' SMASHES (red ring).
-  Bots: four tiers in `bot.js` TIERS (Easy 0.2 / Normal 0.3 / Hard 0.4 / Expert 0.85, `tierOf(level)`): reaction, smash chance,
+  Bots: five tiers in `bot.js` TIERS (Easy 0.2 / Normal 0.3 / Hard 0.4 / Expert 0.85 / Nightmare 1, `tierOf(level)`): reaction, smash chance,
   placement error, space hunting, softer/lofted/receiver-pulled shots, smash speed + aim, match pace, racket rarity. Expert is
   `steady` (less random aim / drive power). Saved 0.5 maps to Normal 0.3.
   Team 0 plays x<0, team 1 x>0; the orbit camera starts behind the local player facing the net.
@@ -57,7 +57,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - `env.js` shared golden-hour world: gradient sky shader, painted cloud sprites (+ sea of clouds below), backdrop.glb
   silhouettes/islets, warm sun + cool fill, motes and petals.
 - `save.js` localStorage profile (`rallyriot.profile.v1`): yen, spins, lucky, inv, equipped, pity, codes, rating, league, stats.
-- `main.js` Game: renderer + bloom + grade pass, views (Lobby | Match), title screen (PLAY, PLAY WITH FRIENDS, How to
+- `main.js` Game: renderer + bloom + grade pass, views (Lobby | Match), title screen (PLAY, PARTY, How to
   play; bottom SHOP / SUMMON / LOADOUT), `startMatch(cfg)`, end screen.
 - `bot.js` predicts flight, picks reachable intercept, jumps/charges for smashes, releases at closest approach, aims away from opponents.
 - `fx.js` additive particles, shuttle trail, rings, shake. `sfx.js` synthesized WebAudio. `ui.js` HUD + `h()` DOM helper.
@@ -136,6 +136,25 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Swerve (player-facing name; code still says juke: `JUKE` in rackets.js, by rarity): chance a hit swerves sideways, starting right at the hit
   to land at the far sideline from the receiver (opponent nearest the landing; crosses the whole court if needed, `dist` is unused now), ending ≥2.2 m off centre; can't = carry the roll to the next shot (`p.swerveDue`). Smooth curve: sine-eased push from the hit (`late` × flight, ≥0.03 s) over 80% of the flight, refused if shift > `SWERVE_SPEED` (8 m) per second left. Own colors: `SWERVE_COLOR`/`SWERVE_TRAIL` (match.js), gradient text via `ui.popGlow`. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
   state `j`/`jt` so it stays deterministic online. Bots and the smash marker predict WITHOUT it (fooled) until `onJuke` fires.
+- Skills / Techniques (`skills.js` defs + `skillGlyph`, effects in `match.useSkill`/`computeShot`, buffs in `player.refreshD`/`tickBuffs`, `skill` bind = Q):
+  summoned with Technique Scrolls (Summon → Techniques, `SKILL_RATES`), equipped in Loadout → Techniques (`profile.skill`). Overclock (original
+  name, owner asked for a sandevistan) is Rally Pass exclusive (free tier 30): offline = `match.warp` (sim ×0.3, its owner gets 3 sub-steps), green
+  grade (`uWarp` in main.js GradeShader) + `Afterimages` (skillfx.js); online it can't slow others → speed burst. Remote buffs ride in netState `sk`.
+- Fuse (Loadout → Fuse): 1 duplicate + Yen (`fuseCost`) → rank R1..R5 (`profile.ranks`, `MAX_RANK` 4); +1 to the racket's top-2 stats per rank
+  (`racketStats(id, rank)`, cap 14) and +3% swerve (`jukeFor`). Rank is sent online (`rr`).
+- Rarities: 7th tier Transcendent (0.8% spin / 1.6% lucky / 0.8% daily, never from pity, prism look: PAINT pattern "prism" + `.prism` CSS).
+  Ticket kinds: Spin / Lucky (Rare+) / Daily Spin (`dspins`, Uncommon+, from the daily claim) / Technique Scroll (`scrolls`). Physical currency art
+  = `tickets.js` `item(kind)` (Yen Crystal etc.). Pickleball paddle `pickle` is built in code (`makePaddle` in assets.js, `model: "paddle"`).
+- IRONCLAD (original boss, owner asked for an "only smashes" bot): `cfg.boss`, `bossPlayer` in main.js, 4% surprise in casual matches; armor =
+  `armorUp` (skillfx.js), scale 1.3, always smashes; entrance cutscene = `match.startBossIntro`/`renderBoss` (DOM `.bossintro`). Pays ×3.
+  Nightmare difficulty (level 1, `TIERS.nightmare`): `hardestAim` picks the spot hardest to reach from the receiver; pays ×5.
+- Players page (`players.js`): relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
+- Account sync is VERSIONED (fixes rackets missing on another device): saves carry `x-acct-at`; upload sends `x-acct-base` (409 if another device
+  saved since → pull + `onRemoteProfile` toast); boot + tab-visible pull with `x-acct-since` (204 = unchanged). A device never uploads before it
+  has pulled once. First pull after the update merges local+remote (max) once (`mergeOld`).
+- Blocked-page image: dev.html → "Blocked page image" card uploads it to the relay (`POST /bimg`, dev-signed `{t:"bimg",at,h,ct}`, ≤4 MB);
+  `blockedImage` (gate.js) tries `RELAY/bimg` first, then `public/blocked.png`.
+- Pass: Claim all in the header, missions/event steps claimed by hand, weekly Event tab (`EVENTS` in pass.js), `questEvent(type)` for summon/fuse/scroll.
 - Meta shifts: edit `PATCH` in rackets.js (version, notes, per-racket stat `adjust`).
 - Blender mesh cut-outs use `cut_verts` (world-space, origin-independent) — local v.co checks silently failed before.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.
@@ -160,6 +179,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - [x] Phase 3 — online via Cloudflare Durable Object relay (tested locally with wrangler dev: 1v1 quick match in sync,
   2v2 private room with bots). Relay deployed and verified with tools/relay-test.mjs.
 - [x] Phase 4 — Yen + shop + spins. (Ranked, leagues, codes and quick match were built, then removed on request.)
+- [x] Phase 5 — Techniques + Overclock, fuse ranks, Transcendent rarity, paddle, Ironclad boss, Nightmare, Players page, pass events, synced saves.
 - [x] Art pass: floating-ruins court, shrine title screen, hooded avatar (Blender v2 builders), toon + outlines, sky/clouds.
 
 ## Next / ideas

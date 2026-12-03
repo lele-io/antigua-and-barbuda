@@ -41,5 +41,14 @@ export const sfx = {
   land() { noise(0.1, 300, 1, 0.5, "lowpass"); },
   point(good) { if (good) { tone(660, 990, 0.18, 0.25, "triangle"); setTimeout(() => tone(990, 1320, 0.25, 0.25, "triangle"), 120); } else tone(400, 200, 0.35, 0.25, "triangle"); },
   ui() { tone(800, 1000, 0.06, 0.12, "square"); },
+  // skills: a rising chime in the skill's register; Overclock = a heartbeat thump + a falling "time drag" sweep
+  skill(id) {
+    if (id === "overclock") { tone(90, 40, 0.5, 0.6, "sine"); tone(1800, 120, 0.9, 0.12, "sawtooth"); noise(0.6, 400, 0.5, 0.6, "lowpass"); setTimeout(() => tone(70, 40, 0.3, 0.5, "sine"), 380); return; }
+    if (id === "blink") { tone(2400, 600, 0.12, 0.12, "square"); noise(0.08, 5000, 2, 0.4, "highpass"); return; }
+    tone(520, 1040, 0.18, 0.14, "triangle"); tone(780, 1560, 0.22, 0.1, "sine", 0.06); noise(0.15, 3000, 1, 0.25, "highpass");
+  },
+  alarm() { for (let i = 0; i < 4; i++) { tone(880, 660, 0.32, 0.13, "square", i * 0.42); tone(660, 880, 0.1, 0.08, "square", i * 0.42 + 0.3); } },
+  boom() { noise(0.9, 160, 0.4, 2.2, "lowpass"); tone(110, 28, 0.9, 0.9, "sine"); tone(60, 25, 1.2, 0.6, "sawtooth"); },
+  growl() { tone(70, 50, 1.1, 0.35, "sawtooth"); tone(105, 72, 1.1, 0.25, "square"); noise(1, 300, 0.8, 0.6, "lowpass"); },
   summon(tier) { for (let i = 0; i <= tier; i++) setTimeout(() => tone(400 + i * 180, 800 + i * 240, 0.3, 0.2, "triangle"), i * 140); },
 };
