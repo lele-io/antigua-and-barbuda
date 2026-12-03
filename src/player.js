@@ -4,6 +4,7 @@ import { racketStats, derive, jukeFor } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
 import { attachBossModel } from "./bossmodel.js";
+import { AWAKEN } from "./skills.js";
 
 const GRAV = 24;            // player gravity (snappier than the shuttle)
 const CAP_HALF = 0.5, CAP_R = 0.32, CAP_Y = CAP_HALF + CAP_R; // capsule centre height above feet
@@ -26,7 +27,7 @@ export class Player {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
     this.side = team === 0 ? -1 : 1; // which half of the court (sign of x)
     this.boss = boss;                 // "ironclad": smashes only (match.computeShot), bigger, armored
-    this.skill = skill || ""; this.skillCd = 0; this.buffs = {}; this.arm = {};   // skills.js: cooldown, timed buffs {id: s left}, next-shot effects
+    this.skill = skill || ""; this.awk = 0; this.skillCd = 0; this.buffs = {}; this.arm = {};   // skills.js: cooldown, timed buffs {id: s left}, next-shot effects
     this.setRacket(racket, rank);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.prevPos = new THREE.Vector3();
     this.dashVel = new THREE.Vector3(); this.dashT = 0; this.dashCd = 0; this.airDash = false;
@@ -84,6 +85,8 @@ export class Player {
     if (b.demon) { d.move *= 1.2; d.jump *= 1.15; d.reach *= 1.15; d.shot *= 1.1; }
     if (b.pressed) { d.move *= 0.15; d.jump *= 0.5; d.dashCd *= 4; }   // King's Pressure
     if (b.domain) { d.reach *= 0.7; d.chargeTime *= 1.6; }            // Domain Expansion
+    const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
+    if (aw) for (const k in aw.m) d[k] *= aw.m[k];
     this.d = d;
   }
   // tick buff timers (sim time); returns true if one ran out

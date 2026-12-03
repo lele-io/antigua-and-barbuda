@@ -144,6 +144,11 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   sandevistan) is Rally Pass exclusive (free tier 30): `match.warp` slows EVERY client's sim ×0.3 (online too) while its owner gets 3 sub-steps
   (3 `tickRemote`s on other clients), green grade (`uWarp`) + `Afterimages`. VFX: `SkillVFX` (skillfx.js: canvas-texture sigils, light pillars,
   lightning tubes, auras, armed racket glow, skill-shot halo + landing impact) + DOM cut-in `.skcut` (`match.cutIn`).
+- Awakenings (`AWAKEN` in skills.js, keyed by technique id; bind `awaken` default G): `p.awk` 0..1 fills from hits (+0.06, PERFECT +0.04,
+  smash +0.03), points (+0.1 won / +0.04 lost), using the technique (+0.05) (`match.gainAwk`, owner client only). Full → `match.awaken`: fires the
+  technique, `buffs.awaken` = dur (rare 6 / epic 8 / legendary 10 / Overclock 8 s, uncommon none); `keepAwake` keeps timed buffs on, re-arms
+  next-shot ones, caps instant cooldowns at `AWAKEN_INSTANT_CD` 3 s; `AWAKEN[id].m` multiplies stats in `refreshD`. Overclock's warp lasts the whole
+  awakening. Online `{k:"aw"}` → `awakenGoes` (VFX + "AWAKENING" cut-in). HUD `.meter.awaken`.
 - Fuse (Loadout → Fuse): 1 duplicate + Yen (`fuseCost`) → rank R1..R5 (`profile.ranks`, `MAX_RANK` 4); +1 to the racket's top-2 stats per rank
   (`racketStats(id, rank)`, cap 14) and +3% swerve (`jukeFor`). Rank is sent online (`rr`).
 - Rarities: 7th tier Transcendent (0.8% spin / 1.6% lucky / 0.8% daily, never from pity, prism look: PAINT pattern "prism" + `.prism` CSS).

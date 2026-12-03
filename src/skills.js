@@ -38,6 +38,37 @@ export const DEBUFF = {
 };
 // which technique puts which debuff on the other team
 export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain" };
+// Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
+// (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
+// shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
+// ones; uncommon techniques have none. Keys = technique ids (never rename); `name` / `text` are display only.
+export const AWAKEN_INSTANT_CD = 3;
+export const AWAKEN = {
+  // rare: 6 s, small extras
+  blink: { name: "Bankai Step", dur: 6, m: { move: 1.15 }, text: "Blink Step every 3 s and run 15% faster." },
+  wall: { name: "Guess Monster", dur: 6, m: { reach: 1.15 }, text: "Iron Wall never drops, and 15% more reach on top." },
+  thunder: { name: "Sixfold Flash", dur: 6, m: { move: 1.15, dashCd: 0.6 }, text: "Every shot is a Thunder Clap, run 15% faster, dash sooner." },
+  bolt: { name: "Whirlwind", dur: 6, m: { jump: 1.1, move: 1.05 }, text: "Nonstop Lightning Step and higher jumps." },
+  // epic: 8 s
+  mirage: { name: "Drive Tiger", dur: 8, m: { shot: 1.08 }, text: "Every shot is a Mirage Curve and 8% faster." },
+  meteor: { name: "Inferno Ascent", dur: 8, m: { shot: 1.08, jump: 1.08 }, text: "Meteor Drive on every smash, even higher jumps, harder shots." },
+  phantom: { name: "Vanishing Mode", dur: 8, m: { move: 1.12 }, text: "Every shot is a Phantom Shot and you move 12% faster." },
+  cyclone: { name: "Twin Tornado", dur: 8, m: { shot: 1.08, chargeTime: 0.75 }, text: "Every shot is a Cyclone Drive, charges faster and flies harder." },
+  rubber: { name: "Sun God Form", dur: 8, m: { jump: 1.35, move: 1.15 }, text: "Double reach the whole time, bouncy giant jumps and 15% more speed." },
+  spark: { name: "Black Zone", dur: 8, m: { chargeTime: 0.6, move: 1.1 }, text: "Every hit is a Black Spark; you charge 40% faster and move 10% faster." },
+  demon: { name: "Demon Union", dur: 8, m: { reach: 1.1, move: 1.1 }, text: "Demon Form the whole time, with even more reach and speed." },
+  // legendary: 10 s, big extras
+  gravity: { name: "Meteor Fall", dur: 10, m: { shot: 1.1, reach: 1.15 }, text: "Every shot is a Gravity Well; +15% reach, 10% harder shots." },
+  flow: { name: "Ego Awakened", dur: 10, m: { move: 1.2, dashCd: 0.5 }, text: "Flow State the whole time, 20% faster, dash twice as often." },
+  frost: { name: "Glacial Domain", dur: 10, m: { reach: 1.15 }, text: "Frost Lock recharges every 3 s, +15% reach." },
+  splitter: { name: "Final Release", dur: 10, m: { shot: 1.12, move: 1.12 }, text: "Every hit is a Heaven Splitter smash; 12% faster and harder." },
+  haki: { name: "Supreme King", dur: 10, m: { shot: 1.12, reach: 1.2 }, text: "King's Pressure every 3 s; +20% reach, 12% harder shots." },
+  domain: { name: "Unlimited Void", dur: 10, m: { reach: 1.25, move: 1.1 }, text: "Domain Expansion recharges every 3 s; +25% reach, 10% faster." },
+  anti: { name: "Black Divider", dur: 10, m: { move: 1.2, reach: 1.15, shot: 1.1 }, text: "Anti-Magic Slash every 3 s, plus a demon-powered body." },
+  // mythical: Overclock's world-slow lasts the whole awakening
+  overclock: { name: "Full Overdrive", dur: 8, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 8 s while your chrome body goes past its limits: more speed, reach and power." },
+};
+export const AWAKEN_COLOR = "#fff2b0";
 export const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 export const SKILL_RATES = { uncommon: 52, rare: 32, epic: 12, legendary: 4 };   // Technique Scroll odds (%)
 

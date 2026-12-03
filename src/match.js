@@ -11,7 +11,7 @@ import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
 import { profile } from "./save.js";
-import { SKILL, DEBUFF, DEBUFF_BY, skillGlyph } from "./skills.js";
+import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skillGlyph } from "./skills.js";
 import { Afterimages, SkillVFX } from "./skillfx.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
@@ -240,6 +240,8 @@ export class Match {
       else if (p.kind === "bot") inp = this.brains.get(p).think(dt);
       else if (p.kind === "remote") { p.tickRemote(dt); if (this.warp?.p === p) { p.tickRemote(dt); p.tickRemote(dt); } }   // (their Overclock: real-time motion)
       p.tickBuffs(dt);
+      if (p.buffs.awaken && (p === this.local || p.kind === "bot")) this.keepAwake(p);
+      if (inp && inp.awaken) this.awaken(p);
       if (inp && inp.skill) this.useSkill(p);
       if (!inp) continue;
       if (this.warp && this.warp.p === p) {
@@ -311,6 +313,7 @@ export class Match {
     this.state = "point"; this.stateT = 0;
     this.shuttle.flying = false;
     const mine = this.local ? team === this.local.team : team === 0;
+    for (const q of this.players) this.gainAwk(q, q.team === team ? 0.1 : 0.04);   // points (a little for the team that lost it, too)
     const where = at ? new THREE.Vector3(at[0], 0.05, at[1]) : new THREE.Vector3(...this.shuttle.p);
     if (this.skShot && this.skShot.id === this.shuttle.hitId) this.vfx.impact(where, this.skShot.S);
     this.skShot = null;
@@ -395,6 +398,7 @@ export class Match {
     if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
     p.skillCd = S.cd;
     if (p === this.local) this.stats.skills++;
+    this.gainAwk(p, 0.05);
     // gameplay on the player who used it (each client runs its own player; the host runs the bots)
     if (S.id === "overclock") p.buffs.overclock = 999;   // ends with the warp (real time)
     else if (S.id === "wind") { p.dashCd = 0; p.buffs.wind = S.dur; }
@@ -413,6 +417,41 @@ export class Match {
     p.refreshD();
     this.skillGoes(p, S);
     if (this.net && (p === this.local || p.kind === "bot")) this.net.send({ k: "sk", id: p.id, s: S.id });
+  }
+  // ---------------------------------------------------------------- awakenings (skills.js AWAKEN)
+  gainAwk(p, x) {
+    if (!p || !AWAKEN[p.skill] || p.buffs.awaken || !(p === this.local || p.kind === "bot")) return;
+    const was = p.awk; p.awk = Math.min(1, p.awk + x);
+    if (p === this.local && was < 1 && p.awk >= 1) { this.ui?.popGlowC?.("AWAKENING READY", AWAKEN_COLOR); sfx.ui(); }
+  }
+  awaken(p) {
+    const A = AWAKEN[p.skill], S = SKILL[p.skill];
+    if (!A || !S || p.awk < 1 || p.buffs.awaken || (this.state !== "rally" && this.state !== "serve")) return;
+    p.awk = 0; p.buffs.awaken = A.dur; p.skillCd = 0;
+    this.useSkill(p);              // the technique goes off at once (and is sent online as usual)
+    p.buffs.awaken = A.dur; p.refreshD();
+    this.awakenGoes(p);
+    if (this.net && (p === this.local || p.kind === "bot")) this.net.send({ k: "aw", id: p.id, s: p.skill });
+  }
+  // while awake: the technique never runs out (on the clients that own the player)
+  keepAwake(p) {
+    const S = SKILL[p.skill]; if (!S) return;
+    let ch = false;
+    if (S.dur && S.id !== "overclock") { if (!p.buffs[S.id]) ch = true; p.buffs[S.id] = Math.max(p.buffs[S.id] || 0, 0.25); }
+    if (S.arm && !p.arm[S.id]) p.arm[S.id] = true;
+    if (!S.dur && !S.arm) p.skillCd = Math.min(p.skillCd, AWAKEN_INSTANT_CD);
+    if (ch) p.refreshD();
+  }
+  // everyone sees it (also run for other clients' players on the "aw" message)
+  awakenGoes(p) {
+    const A = AWAKEN[p.skill], S = SKILL[p.skill]; if (!A || !S) return;
+    const mine = p === this.local, base = p.pos.clone().setY(0.05);
+    this.vfx.activate(p, S, mine); this.vfx.sigil(base, AWAKEN_COLOR, 6, 1.6, 2); this.vfx.pillar(base, AWAKEN_COLOR, 1.2, 14, 1.2);
+    this.fx.ring(base, AWAKEN_COLOR, 11, 1); this.fx.emit(p.pos.clone().setY(1.2), AWAKEN_COLOR, 200, 12, 1.2, 3, 2);
+    this.fx.shake(mine ? 1 : 0.4); if (mine) this.fovKick = Math.max(this.fovKick, 16);
+    this.cutIn(p, { ...S, name: A.name }, "AWAKENING");
+    if (S.id === "overclock") this.warp = { p, t: A.dur };   // the slow-down lasts the whole awakening
+    if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
   }
   // what everyone sees / feels when a technique goes off (also run for other clients' players on the "sk" message)
   skillGoes(p, S) {
@@ -441,12 +480,12 @@ export class Match {
     }
   }
   // anime cut-in: a slanted color band with the technique's emblem and name (big for you, small for others)
-  cutIn(p, S) {
+  cutIn(p, S, tag = "TECHNIQUE") {
     const root = this.ui?.root; if (!root) return;
     const mine = p === this.local, foe = this.local && p.team !== this.local.team;
     const el = h("div", { class: "skcut " + (mine ? "mine" : foe ? "foe" : "ally"), style: `--sk:${S.color}` },
       h("div", { class: "sc-band" }), h("div", { class: "sc-lines" }), skillGlyph(S.id, mine ? 110 : 40),
-      h("div", { class: "sc-text" }, h("small", {}, mine ? "TECHNIQUE" : p.name), h("b", {}, S.name)));
+      h("div", { class: "sc-text" }, h("small", {}, mine ? tag : p.name + (tag === "AWAKENING" ? " · AWAKENING" : "")), h("b", {}, S.name)));
     root.append(el); setTimeout(() => el.remove(), mine ? 1300 : 1700);
     if (mine) { const f = h("div", { class: "skflash", style: `--sk:${S.color}` }); root.append(f); setTimeout(() => f.remove(), 600); }
   }
@@ -660,6 +699,8 @@ export class Match {
     const seeAll = !!this.local?.buffs.vision;
     const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0, j: seeAll ? h.j || null : null, jt: 0 }, 6);
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
+    // Awakening bar: every hit fills it, PERFECTs and smashes more
+    if (h.kind !== "serve") this.gainAwk(p, 0.06 + (h.pf ? 0.04 : 0) + (h.kind === "smash" ? 0.03 : 0));
     if (this.state === "serve") { this.state = "rally"; this.stateT = 0; this.ui?.serve(false); if (this.server) this.server.locked = false; }
     this.stats.rally++;
     if (p === this.local) { this.stats.hits++; if (h.kind === "smash") this.stats.smashes++; if (h.pf) this.stats.perfects++; }
@@ -714,6 +755,9 @@ export class Match {
     } else if (m.k === "sk") {
       const p = this.players.find((q) => q.id === m.id), S = SKILL[m.s];
       if (p && S && p !== this.local && p.kind !== "bot" && (this.state === "rally" || this.state === "serve")) this.skillGoes(p, S);
+    } else if (m.k === "aw") {
+      const p = this.players.find((q) => q.id === m.id);
+      if (p && p !== this.local && p.kind !== "bot" && AWAKEN[m.s] && (this.state === "rally" || this.state === "serve")) { p.skill = m.s; this.awakenGoes(p); }
     } else if (m.k === "gh") {
       this.onGhost(m);
     } else if (m.k === "hit") {
@@ -855,7 +899,7 @@ export class Match {
     }
     return {
       mx, mz, jump: input.actPressed("jump"), dash: input.actPressed("dash"),
-      swing: input.act("swing") || input.actPressed("swing"), tap: input.actPressed("swing"), assist: true, aim: this.aim, skill: input.actPressed("skill"),
+      swing: input.act("swing") || input.actPressed("swing"), tap: input.actPressed("swing"), assist: true, aim: this.aim, skill: input.actPressed("skill"), awaken: input.actPressed("awaken"),
       face: [fx, fz], // always face where the camera looks
     };
   }
@@ -886,7 +930,7 @@ export class Match {
     this.vfx.update(dt, this.players.filter((q) => !(fp && q === me)),
       (q) => (q.kind === "remote" ? q.remoteBuffs || [] : Object.keys(q.buffs)),
       (q) => (q.kind === "remote" ? q.remoteArm || [] : Object.keys(q.arm).filter((k) => q.arm[k])),
-      (b) => SKILL[b]?.color || DEBUFF[b]?.color,
+      (b) => SKILL[b]?.color || DEBUFF[b]?.color || (b === "awaken" ? AWAKEN_COLOR : undefined),
       sks && sh.flying && sks.id === sh.hitId && !hidden ? { pos: sp, color: sks.S.color } : null);
     this.env.update(dt);
     this.renderGhosts(dt);
