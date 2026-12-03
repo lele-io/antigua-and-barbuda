@@ -176,6 +176,9 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   dev key) or is remembered as banned (`rallyriot.banned`, set by ban.js); gate.js reuses that element. Uses %MODE%/%BASE_URL%/%VITE_RELAY_URL%.
 - Pass: Claim all in the header, missions/event steps claimed by hand, weekly Event tab (`EVENTS` in pass.js), `questEvent(type)` for summon/fuse/scroll.
 - Meta shifts: edit `PATCH` in rackets.js (version, notes, per-racket stat `adjust`).
+- Load speed: models are exported meshopt-compressed (`export_meshopt_compression_enable` in build_models.py / avatar_rig.py; 11 MB → 4.4 MB),
+  so every GLTFLoader needs `.setMeshoptDecoder(MeshoptDecoder)` (assets.js, bossmodel.js). Rapier + models load in parallel (main.js);
+  vite.config.js splits `three` and `rapier` (4.3 MB, base64 wasm) into their own chunks so deploys don't re-download them.
 - Blender mesh cut-outs use `cut_verts` (world-space, origin-independent) — local v.co checks silently failed before.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.
 

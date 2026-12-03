@@ -6,6 +6,7 @@
 // Scaled to the avatar's height (1.62 m, then ×1.7 like the default Ironclad), feet on the floor, facing +Z.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { RELAY_URL } from "./net.js";
 import { toonRamp } from "./assets.js";
@@ -17,7 +18,7 @@ export async function preloadBossModel() {
     if (!r.ok) return;
     const { at } = await r.json();
     const buf = await (await fetch(RELAY_URL + "/bmodel?v=" + at)).arrayBuffer();
-    const gltf = await new GLTFLoader().parseAsync(buf, "");
+    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "");
     model = prepare(gltf.scene);
   } catch (e) { console.warn("custom Ironclad model not loaded", e); }
 }
