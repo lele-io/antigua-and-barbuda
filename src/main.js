@@ -26,7 +26,7 @@ import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
-import { preloadBossModel } from "./bossmodel.js";
+import { preloadBossModel, CREDITS } from "./bossmodel.js";
 import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
@@ -411,7 +411,9 @@ function howTo() {
       h("li", {}, "Jump and charge a power swing on high shuttles for a SMASH."),
       h("li", {}, "Tap-swing short to the net for a soft drop shot."),
       h("li", {}, "In 2v2 / 3v3, spread out with your team to cover the whole court."),
-      h("li", {}, "Rarer rackets have better stats; Spin bends the shuttle in mid-air.")));
+      h("li", {}, "Rarer rackets have better stats; Spin bends the shuttle in mid-air.")),
+    h("div", { class: "lbl", style: "margin-top:8px" }, "Credits"),
+    h("ul", { class: "notes" }, ...CREDITS.map((c) => h("li", {}, c))));
 }
 
 // the approval gate comes first (gate.js): nothing else loads until this device is approved; then the ban check (ban.js)

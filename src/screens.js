@@ -67,6 +67,14 @@ export function racketIcon(r, owned = true) {
     <rect x="18.6" y="36" width="2.8" height="9" fill="${F}"/><circle cx="20" cy="38" r="2.2" fill="${A}"/>
     <rect x="17.3" y="45" width="5.4" height="15" rx="2" fill="#222"/><path d="M17.3 48l5.4 -2M17.3 52l5.4 -2M17.3 56l5.4 -2" stroke="${A}" stroke-width="1.2"/></svg>`;
   const e = h("div", { class: "ricon" + (owned ? "" : " locked") + (r.pattern === "prism" ? " prism" : "") });
+  if (r.model === "gavel") {
+    e.innerHTML = `<svg viewBox="-5 -3 50 67" width="40" height="54"><rect x="6" y="4" width="28" height="14" rx="5" fill="${F2}" stroke="${A}" stroke-width="1.2"/><path d="M13 4v14M27 4v14" stroke="${A}" stroke-width="1.6"/><rect x="18" y="18" width="4" height="40" rx="2" fill="${F}"/><circle cx="20" cy="59" r="2.6" fill="${F}"/></svg>`;
+    return e;
+  }
+  if (r.model === "kamutoke") {
+    e.innerHTML = `<svg viewBox="-5 -3 50 67" width="40" height="54"><g fill="none" stroke="${A}" stroke-width="2"><path d="M20 12V2M20 12Q11 7 14 0M20 12Q29 7 26 0M20 50v10M20 50Q11 55 14 62M20 50Q29 55 26 62"/></g><rect x="18" y="12" width="4" height="38" fill="${F}"/><rect x="17" y="26" width="6" height="10" fill="${F2}"/><circle cx="20" cy="12" r="3" fill="${A}"/><circle cx="20" cy="50" r="3" fill="${A}"/></svg>`;
+    return e;
+  }
   if (r.model === "bisento") {   // Whitebeard's polearm: pole + golden collar + curved blade
     e.innerHTML = `<svg viewBox="-5 -3 50 67" width="40" height="54"><path d="M18 2 L18 22 L26 22 Q32 10 18 2 Z" fill="${F2}" stroke="#fff" stroke-width=".8"/><rect x="17" y="22" width="4" height="4" fill="${A}"/><rect x="18" y="26" width="2" height="34" fill="${F}"/><circle cx="19" cy="61" r="1.8" fill="${A}"/></svg>`;
     return e;

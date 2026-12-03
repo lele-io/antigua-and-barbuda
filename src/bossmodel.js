@@ -11,18 +11,24 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { RELAY_URL } from "./net.js";
 import { toonRamp } from "./assets.js";
 
-let model = null;
+// Per boss id. Ironclad: the owner's upload on the relay. Others: shipped files in public/models (only freely licensed
+// models: credit them in CREDITS below and in CLAUDE.md), rigged in Blender with the game's bone names.
+const models = {};
+const FILES = { hisoka: "boss_hisoka.glb" };
+export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game"];
+const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
 export async function preloadBossModel() {
+  for (const [id, f] of Object.entries(FILES)) {
+    fetch(import.meta.env.BASE_URL + "models/" + f).then((r) => r.arrayBuffer()).then(loadGlb).then((m) => (models[id] = m)).catch((e) => console.warn("boss model not loaded", id, e));
+  }
   try {
     const r = await fetch(RELAY_URL + "/bmodel?info", { cache: "no-store" });
     if (!r.ok) return;
     const { at } = await r.json();
-    const buf = await (await fetch(RELAY_URL + "/bmodel?v=" + at)).arrayBuffer();
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "");
-    model = prepare(gltf.scene);
+    models.ironclad = await loadGlb(await (await fetch(RELAY_URL + "/bmodel?v=" + at)).arrayBuffer());
   } catch (e) { console.warn("custom Ironclad model not loaded", e); }
 }
-export const hasBossModel = () => !!model;
+export const hasBossModel = (id = "ironclad") => !!models[id];
 
 function prepare(scene) {
   scene.updateMatrixWorld(true);
@@ -51,7 +57,8 @@ function prepare(scene) {
 // the same way as the game's (so a T-posed model follows an A-posed rig). Unmatched bones ride along with their parents.
 const BONES = ["Hips", "Spine", "Chest", "Neck", "Head", "ArmL", "ForearmL", "HandL", "ArmR", "ForearmR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR"];
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
-export function attachBossModel(player) {
+export function attachBossModel(player, id = "ironclad") {
+  const model = models[id];
   if (!model) return null;
   const av = player.avatar, keep = new Set();
   player.racketObj?.traverse((o) => keep.add(o));

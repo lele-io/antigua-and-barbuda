@@ -22,7 +22,8 @@ const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
-const QUAKE_STOP = 1;     // s (real time): Whitebeard's air crack freezes the game while it spreads (0.4 s while he's awakened)
+const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game in extreme slow motion while it spreads (0.5 s while he's awakened)
+const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
 const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
@@ -233,7 +234,7 @@ export class Match {
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
     if (this.clash) this.tickClash(dt);
     this.quakeStop = Math.max(0, (this.quakeStop || 0) - dt);
-    const scale = this.cine || this.clash ? 0.03 : this.quakeStop > 0 ? 0.02 : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
+    const scale = this.cine || this.clash ? 0.03 : this.quakeStop > 0 ? QUAKE_SLOW : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
     this.acc += Math.min(dt, 0.1) * scale;
     while (this.acc >= TICK) { this.tick(TICK); this.acc -= TICK; }
     this.render(dt, this.acc / TICK);
@@ -593,7 +594,7 @@ export class Match {
   // Whitebeard's air crack at `at` (the contact point): 3D fracture billboards + a screen-glass crack overlay, a freeze,
   // then the quake knocks the other team off balance
   quakeCrack(p, at) {
-    const stop = p?.buffs.awaken || (p?.remoteBuffs || []).includes("awaken") ? 0.4 : QUAKE_STOP;
+    const stop = p?.buffs.awaken || (p?.remoteBuffs || []).includes("awaken") ? 0.5 : QUAKE_STOP;
     this.quakeStop = Math.max(this.quakeStop || 0, stop);
     (this.cracks ||= []).push(airCrack(this.scene, at, stop));
     this.fx.shake(1.8); this.ui?.flash(); sfx.boom();

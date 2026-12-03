@@ -200,6 +200,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   billboards (`quakefx.js`, canvas fracture textures) + screen crack `.qcrack`, sim frozen ×0.02 for `QUAKE_STOP` 1 s (0.4 s while awake),
   then `quaked` on foes. Clash hides the in-game chat (`body:has(.clash)`). The Wall HUD: `.wallbar` rally + time (`match.wallT`) replaces the
   score. Bosses tab = compact one-line cards (blurb = tooltip). Community poll card removed from the title (poll.js / relay Poll kept).
+- Real boss models (`bossmodel.js`): `models[id]`; Ironclad from the relay upload, others shipped in `public/models` (`FILES`, ONLY freely
+  licensed ones, credited in `CREDITS` = How to play → Credits). Hisoka = Sketchfab "Hisoka HxH" by CriticalMammal (CC BY 4.0), rigged in
+  Blender (scene "hisoka_import": Rig bones placed by hand, auto weights, outline weights via Data Transfer; Hair/Character outline hulls
+  dropped: they streaked in game), meshopt + 1k JPEG → `boss_hisoka.glb` 1.9 MB. Player: `attachBossModel(this, boss)` for any boss.
+- Boss weapons built in assets.js: `gavel` (Higuruma; `awakenModel: "execsword"` → Player swaps the mesh while awakened, `attachRacket(model)`),
+  `kamutoke` (Sukuna), `bisento` (Whitebeard). All exclusive + `racketReward`. Air crack = slow motion `QUAKE_SLOW` 0.04 for 1.4 s, not a freeze.
 - Whitebeard boss (`quake` → `quaked`, domain theme "quake"); his weapon Murakumogiri (`murakumo`, model "bisento" built by
   `assets.makeBisento`, custom racketIcon) is his `racketReward`; perk `tremor`: smashes put `quaked` 0.6 s on foes (applyHit).
   Adam Smasher: scale 2.0, racket `edgerunner` (rackets.js `exclusive: "ironclad"`, never summoned / given to bots, `racketReward`
