@@ -10,7 +10,7 @@
 //   GET /chat, /names -> public chat + usernames (chat.js)
 //   POST /gate, /gate/unlock, /gate/dev -> password gate + device bans (gate.js). Game sockets (/ws, /chat) and name
 //   claims need the device id + gate token (?dv=&t=, or {i, t} in the /names body): banned or locked devices are refused.
-//   GET/POST /approved (device allow-list), /acct/* (password accounts), GET /board (leaderboard), GET/POST /bimg (blocked-page image): store.js
+//   GET/POST /approved (device allow-list), /acct/* (password accounts), GET /board (leaderboard), GET/POST /bimg (blocked-page image), GET/POST /bmodel (custom Ironclad model): store.js
 //   GET/POST /parties -> public party list (parties.js)
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";

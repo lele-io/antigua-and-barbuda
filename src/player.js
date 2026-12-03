@@ -3,6 +3,7 @@ import { makeAvatar, makeRacket } from "./assets.js";
 import { racketStats, derive, jukeFor } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
+import { attachBossModel } from "./bossmodel.js";
 
 const GRAV = 24;            // player gravity (snappier than the shuttle)
 const CAP_HALF = 0.5, CAP_R = 0.32, CAP_Y = CAP_HALF + CAP_R; // capsule centre height above feet
@@ -52,6 +53,7 @@ export class Player {
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
     this.attachRacket();
+    if (boss) this.custom = attachBossModel(this);   // the owner's uploaded Ironclad model, if any (dev.html)
     // team ring on the floor (the scarf is optional now, so this is what always shows the team)
     this.teamRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40),
       new THREE.MeshBasicMaterial({ color: TEAM_COLORS[team], transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
@@ -65,14 +67,15 @@ export class Player {
     this.refreshD();
     if (this.hand) this.attachRacket();
   }
-  // gameplay numbers = racket numbers changed by active skill buffs (Second Wind, Iron Wall, Flow State, Meteor Drive, online Overclock)
+  // gameplay numbers = racket numbers changed by active skill buffs (Second Wind, Iron Wall, Flow State, Meteor Drive, Lightning Step, Frozen)
   refreshD() {
     const d = { ...this.d0 }, b = this.buffs || {};
     if (b.wind) d.move *= 1.25;
     if (b.wall) d.reach *= 1.5;
     if (b.flow) { d.reach *= 1.35; d.chargeTime *= 0.5; }
     if (b.meteor) d.jump *= 1.22;   // apex height ~1.5x
-    if (b.overclock && this.match.net) { d.move *= 1.7; d.dashSpeed *= 1.35; d.dashCd *= 0.5; }
+    if (b.bolt) { d.move *= 1.1; d.dashSpeed *= 1.3; d.dashCd *= 0.12; }
+    if (b.frozen) { d.move *= 0.55; d.jump *= 0.8; d.dashCd *= 2; }   // Frost Lock (another player's skill)
     this.d = d;
   }
   // tick buff timers (sim time); returns true if one ran out
@@ -179,12 +182,13 @@ export class Player {
     const r = (v) => Math.round(v * 100) / 100;
     return { id: this.id, p: [r(this.pos.x), r(this.pos.y), r(this.pos.z)], v: [r(this.vel.x + this.dashVel.x), r(this.vel.y), r(this.vel.z + this.dashVel.z)],
       f: [r(this.facing.x), r(this.facing.z)], sw: this.swing.st, c: r(this.swing.charge), d: this.dashT > 0 ? 1 : 0, rk: this.racketId, rr: this.rank,
-      sk: Object.keys(this.buffs).join(",") };
+      sk: [...Object.keys(this.buffs), ...Object.keys(this.arm).map((k) => "+" + k)].join(",") };   // buffs, "+armed" next-shot skills
   }
   setRemote(st, lag = 0.05) {
     this.remote = { ...st, age: lag };   // age starts at the estimated travel time, so prediction covers the lag too
     if (st.rk && (st.rk !== this.racketId || (st.rr || 0) !== this.rank)) this.setRacket(st.rk, st.rr || 0);
-    this.remoteBuffs = st.sk ? st.sk.split(",") : [];
+    const sk = st.sk ? st.sk.split(",") : [];
+    this.remoteBuffs = sk.filter((k) => k[0] !== "+"); this.remoteArm = sk.filter((k) => k[0] === "+").map((k) => k.slice(1));
     if (st.sw === "swing" && this.swing.st !== "swing") this.match.onSwing(this);
     this.swing.st = st.sw; this.swing.charge = st.c; this.dashT = st.d ? 0.1 : 0;
   }
@@ -233,6 +237,7 @@ export class Player {
     else if (s.st === "recover") { target = ARM_IDLE; k = 10; }
     this.armA += (target - this.armA) * Math.min(1, k * dt);
     poseAthlete(this.rig, { run, phase: this.animT * 1.2, air: !this.onGround, dash: this.dashT > 0, swing: s.st, charge: s.charge, armA: this.armA - Math.PI * 2 });
+    this.custom?.sync();   // custom Ironclad model (bossmodel.js) copies the pose
     const m = this.racketObj.userData.accentMat;
     if (m) m.emissiveIntensity = 2.2 + (s.st === "charge" ? s.charge * 10 * (0.8 + 0.2 * Math.sin(this.animT * 8)) : 0);
     // charge tiers: announce each new tier once, spit sparks in the tier's color while holding

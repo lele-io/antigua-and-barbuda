@@ -13,6 +13,8 @@
 //   GET  /board            public stats of every account (leaderboard / players page)
 //   GET  /bimg             the custom image for the blocked pages (404 = none); POST /bimg (raw bytes, headers x-dev-p / x-dev-sig:
 //                          dev-signed {t:"bimg", at, h: sha256 hex of the bytes, ct} or {t:"bimg", at, del:true}) replaces / removes it
+//   GET  /bmodel           the custom Ironclad model (.glb, same upload format with t:"bmodel", 12 MB max);
+//                          ?info -> {at, size} (404 = none); ?v=<at> -> the file, cached for good (the at changes on every upload)
 import { DurableObject } from "cloudflare:workers";
 import { devOk } from "./chat.js";
 
@@ -38,23 +40,29 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     const b = env.STORE.get(env.STORE.idFromName("__board__"));
     return new Response(JSON.stringify({ list: await b.boardList() }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
   }
-  if (parts[0] === "bimg") {
-    const b = env.STORE.get(env.STORE.idFromName("__bimg__"));
+  if (parts[0] === "bimg" || parts[0] === "bmodel") {
+    const kind = parts[0], model = kind === "bmodel";
+    const b = env.STORE.get(env.STORE.idFromName("__" + kind + "__"));
     if (req.method === "GET") {
+      const u = new URL(req.url);
+      if (u.searchParams.has("info")) { const m = await b.bimgMeta(); return m ? json(m) : json({ error: "none" }, 404); }
       const g = await b.bimgGet(); if (!g) return json({ error: "none" }, 404);
-      return new Response(g.data, { headers: { ...CORS, "content-type": g.ct, "cache-control": "no-store" } });
+      const keep = model && u.searchParams.has("v");
+      return new Response(g.data, { headers: { ...CORS, "content-type": g.ct, "cache-control": keep ? "public, max-age=31536000, immutable" : "no-store" } });
     }
     if (req.method !== "POST") return json({ error: "method" }, 405);
     const p = req.headers.get("x-dev-p") || "", sig = req.headers.get("x-dev-sig") || "";
     let pd = ""; try { pd = decodeURIComponent(p); } catch (e) { return json({ error: "bad payload" }, 400); }
     if (!pd || !sig || !(await devOk(pd, sig))) return json({ error: "not allowed" }, 403);
     let q; try { q = JSON.parse(pd); } catch (e) { return json({ error: "bad payload" }, 400); }
-    if (q.t !== "bimg" || typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
+    if (q.t !== kind || typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
     if (q.del) return json(await b.bimgSet(q.at, null, ""));
     const buf = new Uint8Array(await req.arrayBuffer());
-    if (!buf.length || buf.length > 4e6) return json({ error: "image too large (4 MB max)" }, 413);
+    const max = model ? 12e6 : 4e6;
+    if (!buf.length || buf.length > max) return json({ error: `file too large (${max / 1e6} MB max)` }, 413);
     if ((await sha256hex(buf)) !== q.h) return json({ error: "hash mismatch" }, 400);
-    const ct = /^image\/(png|jpeg|webp|gif)$/.test(q.ct) ? q.ct : "image/png";
+    if (model && !(buf[0] === 0x67 && buf[1] === 0x6c && buf[2] === 0x54 && buf[3] === 0x46)) return json({ error: "not a .glb file" }, 400);
+    const ct = model ? "model/gltf-binary" : /^image\/(png|jpeg|webp|gif)$/.test(q.ct) ? q.ct : "image/png";
     return json(await b.bimgSet(q.at, buf, ct));
   }
   if (parts[0] === "approved") {
@@ -186,19 +194,20 @@ export class Store extends DurableObject {
   }
   async boardList() { return [...(await this.ctx.storage.list({ prefix: "b:" })).values()]; }
 
-  // "__bimg__": the blocked-page image in 100 kB pieces
+  // "__bimg__" / "__bmodel__": the blocked-page image / the custom Ironclad model in 100 kB pieces
   async bimgGet() {
     const m = await this.ctx.storage.get("im"); if (!m || !m.n) return null;
     const parts = []; for (let i = 0; i < m.n; i++) parts.push(await this.ctx.storage.get("i" + i));
     return { data: cat(parts), ct: m.ct };
   }
+  async bimgMeta() { const m = await this.ctx.storage.get("im"); return m && m.n ? { at: m.at, size: m.size || 0 } : null; }
   async bimgSet(at, buf, ct) {
     const m = (await this.ctx.storage.get("im")) || { n: 0, at: 0 };
     if (at <= m.at) return { ok: false, error: "older" };
     const n = buf ? Math.ceil(buf.length / 1e5) : 0;
     for (let i = 0; i < n; i++) await this.ctx.storage.put("i" + i, buf.slice(i * 1e5, (i + 1) * 1e5));
     for (let i = n; i < m.n; i++) await this.ctx.storage.delete("i" + i);
-    await this.ctx.storage.put("im", { n, at, ct });
+    await this.ctx.storage.put("im", { n, at, ct, size: buf ? buf.length : 0 });
     return { ok: true };
   }
   async acctGet() {

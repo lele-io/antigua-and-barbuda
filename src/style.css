@@ -447,3 +447,33 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .pl-st { display: grid; gap: 2px; padding: 8px; border-radius: 10px; background: var(--raised); }
 .pl-st span { font-size: 11px; font-weight: 800; color: var(--muted); } .pl-st b { font: 19px "Lilita One"; font-weight: 400; color: var(--text); }
 @media (max-width: 640px) { .pl-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- technique cut-in (match.cutIn) ---------- */
+.skcut { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+.skcut .sc-band { position: absolute; left: -10%; right: -10%; top: 27%; height: 158px; transform: skewY(-5deg);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sk) 55%, #0b0b12) 12%, var(--sk) 48%, color-mix(in srgb, var(--sk) 55%, #0b0b12) 88%, transparent);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--sk) 70%, transparent); animation: scband 1.3s cubic-bezier(.2, .9, .2, 1) both; }
+.skcut .sc-band::before, .skcut .sc-band::after { content: ""; position: absolute; left: 0; right: 0; height: 6px; background: #fff; }
+.skcut .sc-band::before { top: -12px; } .skcut .sc-band::after { bottom: -12px; }
+.skcut .sc-lines { position: absolute; left: -10%; right: -10%; top: 27%; height: 158px; transform: skewY(-5deg); mix-blend-mode: screen; opacity: .55;
+  background: repeating-linear-gradient(90deg, transparent 0 34px, rgba(255, 255, 255, .9) 34px 36px, transparent 36px 80px, rgba(255, 255, 255, .5) 80px 81px);
+  animation: sclines 1.3s linear both; }
+.skcut .skglyph { position: absolute; left: 16%; top: calc(27% + 24px); filter: drop-shadow(0 0 18px #fff) drop-shadow(0 4px 0 rgba(0, 0, 0, .5)); color: #fff !important; animation: scglyph 1.3s cubic-bezier(.2, 1.4, .3, 1) both; }
+.skcut .sc-text { position: absolute; left: calc(16% + 140px); top: calc(27% + 34px); animation: sctext 1.3s cubic-bezier(.2, .9, .2, 1) both; }
+.skcut .sc-text small { display: block; font: 900 15px Nunito; letter-spacing: .4em; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
+.skcut .sc-text b { display: block; font: 400 clamp(48px, 6.5vw, 84px)/1 "Lilita One"; color: #fff; -webkit-text-stroke: .06em #111; paint-order: stroke fill; text-shadow: 5px 5px 0 rgba(0, 0, 0, .35); font-style: italic; }
+@keyframes scband { 0% { clip-path: inset(0 100% 0 0); } 14% { clip-path: inset(0 0 0 0); } 78% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 100%); opacity: .6; } }
+@keyframes sclines { from { background-position: 0 0; } to { background-position: -600px 0; } }
+@keyframes scglyph { 0% { transform: scale(2.6) rotate(-25deg); opacity: 0; } 18% { transform: scale(1) rotate(0); opacity: 1; } 80% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+@keyframes sctext { 0% { transform: translateX(80px); opacity: 0; } 18% { transform: none; opacity: 1; } 80% { transform: translateX(-10px); opacity: 1; } 100% { transform: translateX(-60px); opacity: 0; } }
+/* someone else's technique: a small band in the top right */
+.skcut.foe .sc-band, .skcut.ally .sc-band, .skcut.foe .sc-lines, .skcut.ally .sc-lines { left: auto; right: -20px; width: 430px; top: 92px; height: 62px; transform: skewX(-14deg); }
+.skcut.foe .sc-band::before, .skcut.foe .sc-band::after, .skcut.ally .sc-band::before, .skcut.ally .sc-band::after { height: 3px; }
+.skcut.foe .sc-band::before, .skcut.ally .sc-band::before { top: -6px; } .skcut.foe .sc-band::after, .skcut.ally .sc-band::after { bottom: -6px; }
+.skcut.foe .skglyph, .skcut.ally .skglyph { left: auto; right: 330px; top: 103px; }
+.skcut.foe .sc-text, .skcut.ally .sc-text { left: auto; right: 40px; top: 98px; width: 280px; }
+.skcut.foe .sc-text small, .skcut.ally .sc-text small { font-size: 11px; letter-spacing: .15em; }
+.skcut.foe .sc-text b, .skcut.ally .sc-text b { font-size: 28px; }
+.skcut.foe .sc-text small::before { content: "RIVAL · "; color: #ffd0d6; }
+.skflash { position: absolute; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, #fff 40%, transparent), color-mix(in srgb, var(--sk) 45%, transparent) 45%, color-mix(in srgb, var(--sk) 70%, transparent)); animation: skflash .6s ease-out both; }
+@keyframes skflash { from { opacity: 1; } to { opacity: 0; } }

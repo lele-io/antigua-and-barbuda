@@ -27,6 +27,7 @@ import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
+import { preloadBossModel } from "./bossmodel.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 
@@ -152,7 +153,7 @@ class Game {
         small("summon", "summon", "Summon", "summon"),
         small("loadout", "loadout", "Loadout", "loadout"),
         small("custom", "custom", "Customize", "customize"),
-        small("players", "players", "Players", "players")));
+        small("players", "players", "Leaderboards", "players")));
     this.drawTopbar();
   }
 
@@ -394,6 +395,7 @@ function howTo() {
 // then, with an account, the newest save from the relay (another device may have saved since this one last ran)
 gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
   const g = new Game();
+  preloadBossModel();   // the owner's custom Ironclad model (dev.html), if one was uploaded
   // a save from another device replaced this one mid-session: show it (in a match: after it ends)
   onRemoteProfile(() => { g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
   g.start();

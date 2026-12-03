@@ -10,8 +10,8 @@ import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
 import { profile } from "./save.js";
-import { SKILL } from "./skills.js";
-import { Afterimages } from "./skillfx.js";
+import { SKILL, DEBUFF, skillGlyph } from "./skills.js";
+import { Afterimages, SkillVFX } from "./skillfx.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -19,6 +19,8 @@ const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
+const NET_TOUCH = 0.6;    // m: a player this close to the net (centre to net plane) is "touching" it...
+const NET_SMASH = 0.08;   // ...and their smash only comes off this often (the rest become normal shots)
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
@@ -51,7 +53,7 @@ export class Match {
     this.prevShuttle = new THREE.Vector3();
     this.serveTeam = 0; this.serveIdx = [0, 0]; this.server = null;
     this.stats = { smashes: 0, hits: 0, longest: 0, rally: 0, perfects: 0, swerves: 0, skills: 0, dashes: 0 };
-    this.warp = null; this.warpK = 0; this.ghosts = new Map();
+    this.warp = null; this.warpK = 0; this.afterimg = new Map();   // Overclock: {p, t real s}, green grade 0..1, player -> Afterimages
     this.build();
   }
 
@@ -91,6 +93,7 @@ export class Match {
     for (const o of [this.landRing, this.landFill]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 6; this.landMark.add(o); }
     this.landMark.position.y = 0.075; this.landMark.visible = false; s.add(this.landMark);
     this.fx = new FX(s);
+    this.vfx = new SkillVFX(s, this.fx);
 
     this.players = this.opts.players.map((pd, i) => new Player(this, { ...pd, slot: i }));
     this.local = this.players.find((p) => p.id === this.opts.localId) || null;
@@ -150,14 +153,17 @@ export class Match {
       h("div", { class: "bi-tape t1" }, h("span", {}, "⚠ WARNING · HOSTILE UNIT ON COURT · ".repeat(8))),
       h("div", { class: "bi-tape t2" }, h("span", {}, "SMASHES ONLY · NO MERCY PROTOCOL · ".repeat(8))),
       h("div", { class: "bi-name" }, h("div", { class: "bi-tag" }, "ROGUE ENFORCER UNIT"), h("div", { class: "bi-big" }, B?.name || "IRONCLAD"), h("div", { class: "bi-sub" }, "It doesn't rally. It only smashes.")),
-      h("div", { class: "bi-skip" }, "Click to skip"));
+      this.net ? null : h("div", { class: "bi-skip" }, "Click to skip"));
     this.ui?.root.append(this.bossEl);
-    this.bossSkip = (e) => { if (this.state === "boss" && this.stateT > 0.5) this.stateT = Math.max(this.stateT, BOSS_INTRO - 0.3); };
-    addEventListener("mousedown", this.bossSkip); addEventListener("keydown", this.bossSkip);
+    // (online it can't be skipped: every client plays the same intro, then serves together)
+    if (!this.net) {
+      this.bossSkip = (e) => { if (this.state === "boss" && this.stateT > 0.5) this.stateT = Math.max(this.stateT, BOSS_INTRO - 0.3); };
+      addEventListener("mousedown", this.bossSkip); addEventListener("keydown", this.bossSkip);
+    }
     sfx.alarm();
   }
   endBossIntro() {
-    removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip);
+    if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
     this.bossEl?.remove(); this.bossEl = null; this.ui?.root.classList.remove("cinema");
     this.setState("intro");
   }
@@ -199,7 +205,7 @@ export class Match {
   update(dt) {
     if (this.paused) { this.render(0, this.acc / TICK); return; }
     this.slowmo = Math.max(0, this.slowmo - dt);
-    // Overclock (offline): counted in real time; the world slows, the user keeps moving (see tick)
+    // Overclock (anyone's, online too): counted in real time; the world slows, the user keeps moving (see tick)
     if (this.warp) { this.warp.t -= dt; if (this.warp.t <= 0 || this.state !== "rally" && this.state !== "serve") this.endWarp(); }
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
@@ -223,7 +229,7 @@ export class Match {
       let inp = null;
       if (p === this.local) inp = this.localInput(input);
       else if (p.kind === "bot") inp = this.brains.get(p).think(dt);
-      else if (p.kind === "remote") p.tickRemote(dt);
+      else if (p.kind === "remote") { p.tickRemote(dt); if (this.warp?.p === p) { p.tickRemote(dt); p.tickRemote(dt); } }   // (their Overclock: real-time motion)
       p.tickBuffs(dt);
       if (inp && inp.skill) this.useSkill(p);
       if (!inp) continue;
@@ -297,6 +303,8 @@ export class Match {
     this.shuttle.flying = false;
     const mine = this.local ? team === this.local.team : team === 0;
     const where = at ? new THREE.Vector3(at[0], 0.05, at[1]) : new THREE.Vector3(...this.shuttle.p);
+    if (this.skShot && this.skShot.id === this.shuttle.hitId) this.vfx.impact(where, this.skShot.S);
+    this.skShot = null;
     this.fx.emit(where, reason === "in" ? "#ffe36b" : "#ff5c5c", 40, 5, 0.8, 3);
     this.fx.ring(where, reason === "in" ? "#ffe36b" : "#ff5c5c", 2.5);
     const label = reason === "in" ? "IN!" : reason === "out" ? "OUT!" : "FAULT!";
@@ -377,28 +385,48 @@ export class Match {
     const S = SKILL[p.skill];
     if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
     p.skillCd = S.cd;
-    const at = p.pos.clone().setY(1.2), mine = p === this.local;
-    if (mine) this.stats.skills++;
-    this.fx.emit(at, S.color, 40, 5, 0.6, 1, 2); this.fx.ring(p.pos.clone().setY(0.1), S.color, 2.4, 0.45);
-    if (mine) this.ui?.popGlowC?.(S.name.toUpperCase() + "!", S.color);
-    sfx.skill(S.id);
-    if (S.id === "overclock") {
-      p.buffs.overclock = S.dur;
-      if (!this.net) { this.warp = { p, t: S.dur }; p.buffs.overclock = 999; }   // ends with the warp (real time)
-      if (mine) this.fovKick = Math.max(this.fovKick, 12);
-    } else if (S.id === "wind") { p.dashCd = 0; p.buffs.wind = S.dur; }
+    if (p === this.local) this.stats.skills++;
+    // gameplay on the player who used it (each client runs its own player; the host runs the bots)
+    if (S.id === "overclock") p.buffs.overclock = 999;   // ends with the warp (real time)
+    else if (S.id === "wind") { p.dashCd = 0; p.buffs.wind = S.dur; }
     else if (S.id === "blink") {
       let dx = p.lastInput?.mx || 0, dz = p.lastInput?.mz || 0;
       if (Math.hypot(dx, dz) < 0.1) { dx = p.facing.x; dz = p.facing.z; }
       const l = Math.hypot(dx, dz) || 1;
       let x = p.pos.x + dx / l * 3.5, z = p.pos.z + dz / l * 3.5;
       x = p.side * THREE.MathUtils.clamp(x * p.side, 0.5, COURT.halfL + 2); z = THREE.MathUtils.clamp(z, -COURT.halfW - 1.5, COURT.halfW + 1.5);
-      this.fx.emit(p.pos.clone().setY(1), S.color, 30, 3, 0.5);
+      const from = p.pos.clone();
       const y = p.pos.y, sw = p.swing; p.place(x, z); p.pos.y = y; p.swing = sw;
-      this.fx.emit(p.pos.clone().setY(1), "#ffffff", 30, 4, 0.4);
+      this.vfx.bolt(from.setY(1), p.pos.clone().setY(1), S.color, 0.25);
+      this.fx.emit(p.pos.clone().setY(1), "#ffffff", 40, 5, 0.4);
     } else if (S.dur) p.buffs[S.id] = S.dur;
     if (S.arm) p.arm[S.id] = true;
     p.refreshD();
+    this.skillGoes(p, S);
+    if (this.net && (p === this.local || p.kind === "bot")) this.net.send({ k: "sk", id: p.id, s: S.id });
+  }
+  // what everyone sees / feels when a technique goes off (also run for other clients' players on the "sk" message)
+  skillGoes(p, S) {
+    const mine = p === this.local;
+    this.vfx.activate(p, S, mine); sfx.skill(S.id); this.cutIn(p, S);
+    if (mine) this.fovKick = Math.max(this.fovKick, S.id === "overclock" ? 14 : 7);
+    // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
+    if (S.id === "overclock") this.warp = { p, t: S.dur };
+    if (S.id === "frost") for (const q of this.players) if (q.team !== p.team) {
+      this.vfx.frostHit(q);
+      if (q === this.local || q.kind === "bot") { q.buffs.frozen = DEBUFF.frozen.dur; q.refreshD(); }
+      if (q === this.local) this.ui?.popGlowC?.("FROZEN!", DEBUFF.frozen.color);
+    }
+  }
+  // anime cut-in: a slanted color band with the technique's emblem and name (big for you, small for others)
+  cutIn(p, S) {
+    const root = this.ui?.root; if (!root) return;
+    const mine = p === this.local, foe = this.local && p.team !== this.local.team;
+    const el = h("div", { class: "skcut " + (mine ? "mine" : foe ? "foe" : "ally"), style: `--sk:${S.color}` },
+      h("div", { class: "sc-band" }), h("div", { class: "sc-lines" }), skillGlyph(S.id, mine ? 110 : 40),
+      h("div", { class: "sc-text" }, h("small", {}, mine ? "TECHNIQUE" : p.name), h("b", {}, S.name)));
+    root.append(el); setTimeout(() => el.remove(), mine ? 1300 : 1700);
+    if (mine) { const f = h("div", { class: "skflash", style: `--sk:${S.color}` }); root.append(f); setTimeout(() => f.remove(), 600); }
   }
   endWarp() {
     const p = this.warp?.p; this.warp = null;
@@ -469,7 +497,10 @@ export class Match {
     const boss = p.boss === "ironclad" && !serving, A = p.arm, flow = !!p.buffs.flow;
     const c = serving ? 0 : boss ? 1 : p.swing.power;
     // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
-    const smash = !serving && (boss || (c >= 0.5 && from[1] >= (A.meteor ? 1.9 : 2.15)));
+    let smash = !serving && (boss || A.splitter || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
+    // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
+    const atNet = Math.abs(p.pos.x) < NET_TOUCH && Math.abs(p.pos.z) < COURT.halfW + 0.6;
+    if (smash && atNet && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
     let sk = null;             // which skill shaped this shot (for the effects)
     const ox = -p.side;
@@ -487,9 +518,14 @@ export class Match {
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
     if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }
+    if (smash && A.splitter) { speed *= 1.15; sk = "splitter"; delete A.splitter; }
+    const cyc = !serving && A.cyclone;
+    if (cyc) { speed *= 1.1; sk = sk || "cyclone"; delete A.cyclone; }
+    const ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
+    if (ph) delete A.phantom;
     const lateral = tz - from[2];
     const sideSign = Math.sign(lateral * ox) || (Math.random() < 0.5 ? 1 : -1);
-    const spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3);
+    const spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3) * (cyc ? 2.4 : 1);
     const top = smash ? 0.6 : 0;
     // a smash goes DOWN: the aim depth is squeezed to 2..5 m past the net, it never climbs, and once it crosses the
     // net it dives hard (SMASH_DIVE, deterministic so bots / online clients predict it) -> lands at a steep ~35-50° angle
@@ -521,7 +557,11 @@ export class Match {
     // Gravity Well: aimed just past the net, crawls over the tape, then dives
     const grav = !serving && !smash && A.gravity;
     if (grav) { tx = ox * 1.5; sk = "gravity"; delete A.gravity; }
-    let sol = solveShot(from, [tx, tz], grav ? speed * 0.7 : speed, spin, top, grav ? { clear: 0.12, dive: 45 }
+    // Feather Touch: a soft floater that drops just past the net
+    const feather = !serving && !smash && !grav && A.feather;
+    if (feather) { tx = ox * 1.25; sk = sk || "feather"; delete A.feather; }
+    let sol = solveShot(from, [tx, tz], grav ? speed * 0.7 : feather ? speed * 0.5 : speed, spin, top, grav ? { clear: 0.12, dive: 45 }
+      : feather ? { clear: 0.15, preferHigh: true }
       : smash && from[1] < 2.15 ? { clear: 0.2, dive: SMASH_DIVE }   // a low smash (Ironclad / Meteor) may rise a little first
       : smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: SMASH_DIVE }
       : serving ? { clear: 0.2, maxApex: 2.5 } : { clear: 0.3, preferHigh });
@@ -529,7 +569,7 @@ export class Match {
     // If an opponent stands within CAMP_DIST of the net, a normal shot instead crosses above their standing reach
     // and drops deep behind them (they have to turn and run, or time a jump). Falls back to the normal shot if no
     // such arc exists (MAX_APEX). Smashes and serves are unchanged.
-    if (!smash && !serving && !grav) {
+    if (!smash && !serving && !grav && !feather) {
       let top2 = 0;
       for (const q of this.players) if (q.team !== p.team && Math.abs(q.pos.x) < CAMP_DIST && q.pos.x * ox > 0) top2 = Math.max(top2, 1.25 + q.d.reach);
       if (top2) {
@@ -566,8 +606,8 @@ export class Match {
       p.swerveDue = !j && !mirage;
     }
     if (flow && !sk) sk = "flow";
-    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, dv, kind: smash ? "smash" : drop || grav ? "drop" : c > 0.4 || sk === "thunder" ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
-      pf: !serving && closeness < 0.55 ? 1 : 0, sk };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
+    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, dv, kind: smash ? "smash" : drop || grav || feather ? "drop" : c > 0.4 || sk === "thunder" ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
+      pf: !serving && closeness < 0.55 ? 1 : 0, sk, ph };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
   }
 
   // the shuttle starts its swerve: a pastel-yellow puff + peach trail (its own colors, not the team's), and the landing marker moves
@@ -598,10 +638,13 @@ export class Match {
     if (this.state === "serve") { this.state = "rally"; this.stateT = 0; this.ui?.serve(false); if (this.server) this.server.locked = false; }
     this.stats.rally++;
     if (p === this.local) { this.stats.hits++; if (h.kind === "smash") this.stats.smashes++; if (h.pf) this.stats.perfects++; }
-    if (h.sk && SKILL[h.sk]) {   // a skill-shaped shot: its color bursts off the racket and colors the trail
-      const sc = SKILL[h.sk].color, at0 = new THREE.Vector3(...h.p);
-      this.fx.emit(at0, sc, 50, 7, 0.6, 0, 2); this.fx.ring(at0, sc, 2.6, 0.4, false);
-      if (p === this.local && h.sk !== "flow") this.ui?.popGlowC?.(SKILL[h.sk].name.toUpperCase(), sc);
+    // a skill-shaped shot: it bursts off the racket, flies with a halo + spiral, and explodes where it lands (onPoint)
+    this.skShot = null;
+    for (const id of [h.sk, h.ph ? "phantom" : null]) if (id && SKILL[id]) {
+      const S = SKILL[id];
+      this.vfx.launch(new THREE.Vector3(...h.p), S);
+      if (p === this.local && id !== "flow") this.ui?.popGlowC?.(S.name.toUpperCase(), S.color);
+      if (id !== "flow" && !this.skShot) this.skShot = { id: sh.hitId, S };
     }
     const at = new THREE.Vector3(...h.p), col = p ? "#" + p.accent.getHexString() : "#ffffff";
     if (p) p.swing.hit = true;
@@ -643,6 +686,9 @@ export class Match {
     if (m.k === "st") {
       const lag = this.net.lagFrom(m.rt);
       for (const s of m.list || []) { const p = this.players.find((q) => q.id === s.id); if (p && p.kind === "remote") p.setRemote(s, lag); }
+    } else if (m.k === "sk") {
+      const p = this.players.find((q) => q.id === m.id), S = SKILL[m.s];
+      if (p && S && p !== this.local && p.kind !== "bot" && (this.state === "rally" || this.state === "serve")) this.skillGoes(p, S);
     } else if (m.k === "gh") {
       this.onGhost(m);
     } else if (m.k === "hit") {
@@ -655,7 +701,7 @@ export class Match {
       const before = this.shuttleObj.position.clone();
       this.applyHit(m);
       // catch up on the time the message spent in flight
-      const ff = this.net.lagFrom(m.rt) + 1 / 60;
+      const ff = this.net.lagFrom(m.rt) * (this.warp ? WARP : 1) + 1 / 60;   // (inside an Overclock the world runs slower)
       for (let t = 0; t < ff; t += PHYS.dt) this.stepShuttle(PHYS.dt);
       this.flightT += ff;
       // ease the catch-up jump instead of teleporting (visual only)
@@ -801,10 +847,22 @@ export class Match {
     const v = new THREE.Vector3(...sh.v);
     if (v.lengthSq() > 0.5) this.shuttleObj.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize().negate()), 0.5);
     else this.shuttleObj.quaternion.slerp(new THREE.Quaternion(), 0.2);
+    // Phantom Shot: gone for the other team through the middle of its flight
+    const lh = this.lastHit, ld0 = this.landing;
+    const fr = lh?.ph && sh.flying && ld0 ? this.flightT / Math.max(0.2, ld0.t) : 0;
+    const hidden = fr > 0.18 && fr < 0.8 && !!this.local && this.local.team !== lh.team;
+    if (hidden !== this.shHidden) { this.shHidden = hidden; this.fx.emit(sp, SKILL.phantom.color, 30, 3, 0.4); }
+    this.shuttleObj.visible = !hidden;
     this.blob.position.set(sp.x, 0.07, sp.z);
-    this.blob.visible = sh.flying || this.state === "serve";
+    this.blob.visible = (sh.flying || this.state === "serve") && !hidden;
     this.blob.scale.setScalar(1 + Math.min(sp.y, 8) * 0.05);
-    this.fx.update(dt, sp, sh.flying);
+    this.fx.update(dt, sp, sh.flying && !hidden);
+    const sks = this.skShot, me = this.local, fp = this.firstPerson;
+    this.vfx.update(dt, this.players.filter((q) => !(fp && q === me)),
+      (q) => (q.kind === "remote" ? q.remoteBuffs || [] : Object.keys(q.buffs)),
+      (q) => (q.kind === "remote" ? q.remoteArm || [] : Object.keys(q.arm).filter((k) => q.arm[k])),
+      (b) => SKILL[b]?.color || DEBUFF[b]?.color,
+      sks && sh.flying && sks.id === sh.hitId && !hidden ? { pos: sp, color: sks.S.color } : null);
     this.env.update(dt);
     this.renderGhosts(dt);
 
@@ -859,15 +917,14 @@ export class Match {
     this.offscreenArrow(sp, sh);
   }
 
-  // skill visuals: Overclock afterimages + green grade, auras for timed buffs (also for remote players' buffs)
+  // skill visuals: Overclock afterimages + green grade (auras / armed glows / skill shots: this.vfx, see render)
   renderSkills(dt) {
     for (const p of this.players) {
       const buffs = p.kind === "remote" ? p.remoteBuffs || [] : Object.keys(p.buffs);
-      const oc = buffs.includes("overclock");
-      let g = this.ghosts.get(p);
-      if (oc && !g) this.ghosts.set(p, (g = new Afterimages(this.scene, p)));
+      const oc = buffs.includes("overclock") || (this.warp?.p === p);
+      let g = this.afterimg.get(p);
+      if (oc && !g) this.afterimg.set(p, (g = new Afterimages(this.scene, p)));
       if (g) g.update(dt, oc && !(p === this.local && this.firstPerson));
-      for (const b of buffs) if (b !== "overclock" && SKILL[b] && Math.random() < dt * 30) this.fx.emit(p.pos.clone().setY(0.2 + Math.random() * 1.6), SKILL[b].color, 1, 1.2, 0.5, 1.5, 0);
     }
     if (this.boss?.armor?.visor) this.boss.armor.visor.material.color.setHSL(0.99, 1, 0.5 + 0.12 * Math.sin(this.time * 9));
     const want = this.local && this.local.buffs.overclock ? 1 : 0;
@@ -937,7 +994,8 @@ export class Match {
     this.pauseEl?.remove();
     if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
     this.bossEl?.remove(); this.game.setWarp?.(0);
-    for (const g of this.ghosts.values()) g.dispose();
+    for (const g of this.afterimg.values()) g.dispose();
+    this.vfx.dispose();
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose();

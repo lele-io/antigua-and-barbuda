@@ -92,7 +92,7 @@ async function shrink(file) {
 }
 async function bimgPost(body, payload) {
   const m = await devSign(payload);
-  const r = await fetch(RELAY + "/bimg", { method: "POST", headers: { "x-dev-p": encodeURIComponent(m.p), "x-dev-sig": m.sig }, body });
+  const r = await fetch(RELAY + "/" + payload.t, { method: "POST", headers: { "x-dev-p": encodeURIComponent(m.p), "x-dev-sig": m.sig }, body });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
 }
@@ -120,6 +120,40 @@ function imageCard() {
     h("div", { class: "sub", style: "margin-bottom:8px" }, "Shown full-screen to devices that aren't approved or are banned (their device code and Reload button stay on top)."),
     h("div", { class: "bwrap" }, prev),
     h("div", { class: "row", style: "margin-top:10px" }, file, h("button", { class: "hot", onclick: upload }, "Upload"), h("button", { class: "bad", onclick: remove }, "Remove"), note));
+}
+
+// the custom Ironclad model (relay /bmodel): a .glb that replaces his default armored look in every match
+function modelCard() {
+  const status = h("span", { class: "sub" }, S.bmNote || "Checking…");
+  if (!S.bmNote) fetch(RELAY + "/bmodel?info", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+    S.bmNote = m ? `Custom model live: ${(m.size / 1e6).toFixed(2)} MB, uploaded ${new Date(m.at).toLocaleString()}.` : "No custom model: Ironclad uses his default armored look.";
+    status.textContent = S.bmNote;
+  }).catch(() => { status.textContent = "Couldn't reach the relay."; });
+  const file = h("input", { type: "file", accept: ".glb,model/gltf-binary" });
+  const upload = async () => {
+    const f = file.files && file.files[0]; if (!f) { S.bmNote = "Pick a .glb file first."; return render(); }
+    if (f.size > 12e6) { S.bmNote = "That file is over 12 MB. Decimate it or shrink its textures first."; return render(); }
+    S.bmNote = "Uploading…"; render();
+    try {
+      const buf = await f.arrayBuffer();
+      await bimgPost(buf, { t: "bmodel", at: Date.now(), h: await sha256hex(buf), ct: "model/gltf-binary" });
+      S.bmNote = "Saved. Ironclad uses it in matches started after a page reload.";
+    } catch (e) { S.bmNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't upload: " + (e.message || e); }
+    render();
+  };
+  const remove = async () => {
+    if (!confirm("Remove the custom Ironclad model? He goes back to his default armored look.")) return;
+    try { await bimgPost("", { t: "bmodel", at: Date.now(), del: true }); S.bmNote = "Removed."; } catch (e) { S.bmNote = "Couldn't remove: " + (e.message || e); }
+    render();
+  };
+  return h("div", { class: "card" }, h("h2", {}, "Ironclad model"),
+    h("div", { class: "sub", style: "margin-bottom:8px;line-height:1.5" },
+      "Upload a .glb (12 MB max). It's scaled to Ironclad's height, feet on the floor, facing +Z (Blender: facing -Y, the glTF exporter's default). ",
+      "Any model works and moves with him as one piece. To make it animate, skin it to the game's skeleton: import public/models/avatar.glb in Blender, ",
+      "parent your mesh to its \"Rig\" armature (bones Hips, Spine, Chest, Neck, Head, ArmL/R, ForearmL/R, HandL/R, LegL/R, ShinL/R, FootL/R; keep those names), ",
+      "delete the original body and export as glTF Binary."),
+    h("div", { class: "row" }, file, h("button", { class: "hot", onclick: upload }, "Upload"), h("button", { class: "bad", onclick: remove }, "Remove")),
+    h("div", { style: "margin-top:8px" }, status));
 }
 
 function manualCard() {
@@ -227,11 +261,11 @@ function ipCard() {
 function render() {
   app.innerHTML = "";
   const parts = [
-    h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"), h("span", { class: "sub" }, "Approved devices, blocked-page image & bans")),
+    h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"), h("span", { class: "sub" }, "Approved devices, blocked-page image, Ironclad model & bans")),
     keyCard(),
     h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg),
   ];
-  if (devJwk()) parts.push(approvedCard(), imageCard());
+  if (devJwk()) parts.push(approvedCard(), imageCard(), modelCard());
   if (devJwk() && S.data) parts.push(manualCard(), namesCard(), devicesCard(), ipCard());
   app.append(...parts.filter(Boolean));
 }
