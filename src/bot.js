@@ -29,7 +29,9 @@ export class BotBrain {
     this.react = T.react[0] - T.react[1] * level;   // Easy 0.38 s, Normal 0.36 s, Hard 0.29 s, Expert 0.15 s
     this.speedMul = Math.min(1, 0.72 + 0.4 * level);
     this.smashOnly = !!(player.boss && bossDef(player.boss).smashOnly);
-    this.smashChance = this.smashOnly ? 1 : T.smash ?? Math.min(0.92, level * 1.05);   // Easy 5%, Normal / Hard 20%, Expert ~90%, Ironclad always
+    this.wall = !!player.wall;   // The Wall: never smashes, instant reactions (match.wallSave catches whatever it still can't reach)
+    if (this.wall) this.react = 0.05;
+    this.smashChance = this.wall ? 0 : this.smashOnly ? 1 : T.smash ?? Math.min(0.92, level * 1.05);   // Easy 5%, Normal / Hard 20%, Expert ~90%, Ironclad always
     this.dashes = level >= 0.3;
   }
 
@@ -73,7 +75,7 @@ export class BotBrain {
         if (this.tier.hardest && tLeft < 0.32 && this.hardFor !== sh.hitId) { this.hardFor = sh.hitId; this.hardestAim(pl); }
         // power swing: smash high balls (how often depends on skill), charge in advance
         this.wantSmash = ((pl.y > 2.1 || this.smashOnly) && this.smashRoll) || !!p.arm.verdict || !!p.arm.splitter;
-        inp.maxPower = this.wantSmash ? 1 : this.power; // a bot that didn't plan a smash can't stumble into one by over-charging
+        inp.maxPower = this.wall ? Math.min(0.45, this.power) : this.wantSmash ? 1 : this.power; // a bot that didn't plan a smash can't stumble into one by over-charging
         if (p.swing.st === "idle" || p.swing.st === "charge") {
           const chargeLead = this.wantSmash ? p.d.chargeTime * (0.6 + 0.4 * this.level) : 0.12 + p.d.chargeTime * (this.power || 0);
           if (tLeft < chargeLead + 0.1) inp.swing = true;

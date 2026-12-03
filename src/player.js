@@ -38,9 +38,10 @@ function brighten(root, k = 0.55) {
 }
 
 export class Player {
-  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null }) {
+  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false }) {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
     this.side = team === 0 ? -1 : 1; // which half of the court (sign of x)
+    this.wall = !!wall;               // The Wall (bot): returns everything, never smashes (match.wallSave / computeShot)
     this.boss = boss;                 // "ironclad": smashes only (match.computeShot), bigger, armored
     this.skill = skill || ""; this.awk = 0; this.skillCd = 0; this.buffs = {}; this.arm = {};   // skills.js: cooldown, timed buffs {id: s left}, next-shot effects
     this.setRacket(racket, rank);
@@ -64,9 +65,11 @@ export class Player {
     // visuals
     this.root = new THREE.Group();
     this.avatar = makeAvatar(look, TEAM_COLORS[team]);
+    this.titanK = 1;   // Attack Titan form: the avatar grows (render)
     const B = boss ? bossDef(boss) : null;
     if (B) { if (B.armor) this.armor = armorUp(this.avatar); this.avatar.scale.multiplyScalar(B.scale); }   // bosses tower over everyone
     this.root.add(this.avatar);
+    this.avatarBase = this.avatar.scale.clone();
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
     this.attachRacket();
@@ -86,6 +89,7 @@ export class Player {
       const ck = this.match.courtK || 1;
       this.d0.jump *= 1.12; this.d0.reach *= 1.1 * (1 + (ck - 1) * 0.6); this.d0.move *= ck; this.d0.dashSpeed *= ck;
     }
+    if (this.wall) { this.d0.reach *= 1.3; this.d0.move *= 1.25; }
     this.refreshD();
     if (this.hand) this.attachRacket();
   }
@@ -105,6 +109,9 @@ export class Player {
     if (b.confiscated) d.reach *= 0.85;                                 // Deadly Sentencing (Higuruma)
     if (b.gummed) { d.move *= 0.65; d.dashCd *= 1.5; }                  // Bungee Gum (Hisoka)
     if (b.infinity) d.reach *= 1.6;                                     // Infinity (Gojo)
+    if (b.scorched) d.move *= 0.65;                                     // Colossal Titan's steam
+    if (b.titan) { d.reach *= 1.6; d.jump *= 1.15; d.shot *= 1.1; d.move *= 0.9; }   // Attack Titan form
+    if (b.armored) { d.reach *= 1.25; d.shot *= 1.1; }                  // Armored Titan
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
     if (aw) for (const k in aw.m) d[k] *= aw.m[k];
     this.d = d;
@@ -253,6 +260,10 @@ export class Player {
     this.wasGround = this.onGround;
     this.squashV += (-this.squash * 260 - this.squashV * 14) * dt; this.squash += this.squashV * dt;
     const sq = THREE.MathUtils.clamp(this.squash, -0.3, 0.35);
+    // Attack Titan: grow to ~1.9x while the shift lasts (remote players: from their sent buff list)
+    const tit = this.kind === "remote" ? (this.remoteBuffs || []).includes("titan") : !!this.buffs.titan;
+    const tk = this.titanK + ((tit ? 1.9 : 1) - this.titanK) * Math.min(1, dt * (tit ? 9 : 5));
+    if (Math.abs(tk - this.titanK) > 1e-4 && this.avatarBase) { this.titanK = tk; this.avatar.scale.copy(this.avatarBase).multiplyScalar(tk); }
     this.root.scale.set(1 + sq * 0.55, 1 - sq, 1 + sq * 0.55);
     this.teamRing.position.y = 0.072 - p.y; // stays on the floor while jumping
     this.root.rotation.y = Math.atan2(this.facing.x, this.facing.z);

@@ -220,12 +220,12 @@ class Game {
   }
 
   // ---------------------------------------------------------------- matches
-  botPlayers(size, level, myTeamBots) {
+  botPlayers(size, level, myTeamBots, wall = false) {
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     const tier = tierFor(level).rackets;
     const out = [];
     for (let i = 0; i < myTeamBots; i++) out.push({ id: "bt" + i, name: names.pop(), team: 0, racket: randomRacket(tier), kind: "bot", level, look: randomLook() });
-    for (let i = 0; i < size; i++) out.push({ id: "bo" + i, name: names.pop(), team: 1, racket: randomRacket(tier), kind: "bot", level, look: randomLook() });
+    for (let i = 0; i < size; i++) out.push({ id: "bo" + i, name: wall ? (size > 1 ? `The Wall ${i + 1}` : "The Wall") : names.pop(), team: 1, racket: randomRacket(tier), kind: "bot", level, look: randomLook(), wall });
     return out;
   }
   // bosses (bosses.js): Adam Smasher, Higuruma, Hisoka, Gojo
@@ -235,13 +235,13 @@ class Game {
     const p = profile();
     // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
     const base = cfg.base || cfg;
-    if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && Math.random() < 0.04) cfg = { ...cfg, boss: BOSS_IDS[Math.floor(Math.random() * BOSS_IDS.length)], bossSurprise: true, base };
+    if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && Math.random() < 0.04) cfg = { ...cfg, boss: BOSS_IDS[Math.floor(Math.random() * BOSS_IDS.length)], bossSurprise: true, base };
     else cfg = { ...cfg, base };
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; chatVisible(false);
     // in-game chat (press / to type); typing releases the game's held keys so your player stops
     chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
     const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, rank: (p.ranks || {})[p.equipped] || 0, skill: p.skill || "", kind: "local", look: this.look() },
-      ...this.botPlayers(cfg.size, cfg.level, cfg.solo ? 0 : cfg.size - 1)];
+      ...this.botPlayers(cfg.size, cfg.level, cfg.solo ? 0 : cfg.size - 1, !!cfg.wall)];
     if (cfg.boss && !cfg.players) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id, cfg.boss); }
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
