@@ -351,16 +351,17 @@ export function openPlay(host, start, extraTabs = []) {
   const beat = p.bossBeat || {}, own = p.skills || {};
   const bosses = h("div", { class: "bossgrid" }, ...BOSS_IDS.map((id) => {
     const B = BOSSES[id], S = SKILL[B.skill], n = beat[id] || 0;
-    return h("div", { class: "bosscard", style: `--bc:${B.color}` },
-      h("div", { class: "bk-top" }, h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 40)),
-        h("div", {}, h("div", { class: "bk-title" }, B.title), h("div", { class: "bk-name" }, B.name))),
-      h("div", { class: "bk-blurb" }, B.blurb),
-      h("div", { class: "bk-chips" }, h("span", { class: "chip" }, B.level >= 0.95 ? "Nightmare" : "Expert"), h("span", { class: "chip" }, `Yen ×${B.mult}`),
-        B.smashOnly ? h("span", { class: "chip" }, "Smashes only") : null, n ? h("span", { class: "chip ok" }, `Beaten ×${n}`) : null),
-      S ? h("div", { class: "bk-tech" + (own[S.id] ? " got" : "") }, skillGlyph(S.id, 22), h("div", {}, h("small", {}, own[S.id] ? "Technique (unlocked)" : "First win unlocks"), h("b", {}, S.name))) : h("div", { class: "bk-tech" }, h("div", {}, h("small", {}, "Arena"), h("b", {}, "Neon rooftop"))),
+    // compact card: emblem, name, one line of facts (tier · Yen · reward), Fight. The blurb is the hover tooltip.
+    const rw = S ? S.name : B.racketReward ? RACKET[B.racketReward]?.name : "";
+    return h("div", { class: "bosscard", style: `--bc:${B.color}`, title: B.blurb },
+      h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 30)),
+      h("div", { class: "bk-mid" },
+        h("div", { class: "bk-name" }, B.name, n ? h("span", { class: "bk-won" }, "✓") : null),
+        h("div", { class: "bk-facts" }, h("b", {}, B.level >= 0.95 ? "Nightmare" : "Expert"), ` · ¥×${B.mult}`),
+        rw ? h("div", { class: "bk-rw" + (own[S?.id] ? " got" : "") }, (own[S?.id] ? "✓ " : "🔒 ") + rw) : null),
       h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));
   }));
-  const tabs = [["Casual", casual], ["Bosses", h("div", {}, h("div", { class: "muted", style: "margin-bottom:10px" }, "1v1 against a boss. Each one has its own technique, uses it on you and awakens when its bar fills."), bosses)], ...extraTabs];
+  const tabs = [["Casual", casual], ["Bosses", bosses], ...extraTabs];
   const body = h("div", {});
   const bar = h("div", { class: "tabs" });
   const show = (k) => { body.innerHTML = ""; body.append(tabs[k][1]); bar.querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === k)); };

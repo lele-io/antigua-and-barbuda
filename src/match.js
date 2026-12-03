@@ -8,6 +8,7 @@ import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke, setCourtScale, releaseCourt } from "./shuttle.js";
 import { buildCyberArena } from "./cyberarena.js";
 import { startDomain, DOMAIN_OF } from "./domain.js";
+import { airCrack, crackDataURL } from "./quakefx.js";
 import { techGuide } from "./techguide.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
@@ -21,6 +22,7 @@ const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
+const QUAKE_STOP = 1;     // s (real time): Whitebeard's air crack freezes the game while it spreads (0.4 s while he's awakened)
 const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
@@ -230,16 +232,19 @@ export class Match {
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
     if (this.clash) this.tickClash(dt);
-    const scale = this.cine || this.clash ? 0.03 : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
+    this.quakeStop = Math.max(0, (this.quakeStop || 0) - dt);
+    const scale = this.cine || this.clash ? 0.03 : this.quakeStop > 0 ? 0.02 : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
     this.acc += Math.min(dt, 0.1) * scale;
     while (this.acc >= TICK) { this.tick(TICK); this.acc -= TICK; }
     this.render(dt, this.acc / TICK);
     if (this.cine) this.renderCine(dt);
     else if (this.clash) this.renderClash(dt);
+    if (this.cracks?.length) this.cracks = this.cracks.filter((c) => c.update(dt, this.camera));
   }
 
   tick(dt) {
     this.time += dt; this.stateT += dt;
+    if (this.opts.oneRally && this.state === "rally") this.wallT = (this.wallT || 0) + dt;   // The Wall: time in the rally (HUD)
     const input = this.game.input;
     if (this.state === "boss") { if (this.stateT > BOSS_INTRO) this.endBossIntro(); input.endTick(); return; }
     if (this.state === "intro" && this.stateT > 1.6) this.setState("serve");
@@ -585,6 +590,23 @@ export class Match {
     this.ui?.banner(won ? `${won.p.name.toUpperCase()}'S DOMAIN WINS` : "BOTH DOMAINS SHATTER", won ? SKILL[won.p.skill]?.color || "#fff" : "#fff", 1.6);
     if (lost === this.local || !won && (this.local === c.L.p || this.local === c.R.p)) this.ui?.popGlowC?.("BURNOUT: TECHNIQUE SEALED", DEBUFF.burnout.color);
   }
+  // Whitebeard's air crack at `at` (the contact point): 3D fracture billboards + a screen-glass crack overlay, a freeze,
+  // then the quake knocks the other team off balance
+  quakeCrack(p, at) {
+    const stop = p?.buffs.awaken || (p?.remoteBuffs || []).includes("awaken") ? 0.4 : QUAKE_STOP;
+    this.quakeStop = Math.max(this.quakeStop || 0, stop);
+    (this.cracks ||= []).push(airCrack(this.scene, at, stop));
+    this.fx.shake(1.8); this.ui?.flash(); sfx.boom();
+    this.fx.emit(at, "#e8f4ff", 80, 10, 0.6, 3, 2);
+    if (p) this.debuffFoes(p, "quaked");
+    if (this.ui?.root) {
+      const v = at.clone().project(this.camera);
+      if (v.z < 1) {
+        const el = h("div", { class: "qcrack", style: `left:${((v.x + 1) / 2 * 100).toFixed(1)}%;top:${((1 - v.y) / 2 * 100).toFixed(1)}%;background-image:url(${this.crackURL ||= crackDataURL(3)});--qs:${stop}s` });
+        this.ui.root.append(el); setTimeout(() => el.remove(), (stop + 0.8) * 1000);
+      }
+    }
+  }
   // lost a domain clash: awakening over, technique sealed for BURNOUT s (owner client applies it; others just drop the aura)
   burnout(q) {
     q.buffs.awaken = 0;
@@ -655,8 +677,8 @@ export class Match {
     if (mine) this.fovKick = Math.max(this.fovKick, S.id === "overclock" ? 14 : 7);
     // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
     if (S.id === "overclock") this.warp = { p, t: S.dur };
-    // Gura Gura no Mi: the air cracks around them, the whole court shakes
-    if (S.id === "quake") { this.fx.shake(1.6); for (let k = 0; k < 3; k++) this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 6 + k * 5, 0.6 + k * 0.25); this.ui?.flash(); }
+    // Gura Gura no Mi (armed): a low rumble now, the real crack comes on the next hit (quakeCrack)
+    if (S.id === "quake") { this.fx.shake(0.5); this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 5, 0.6); }
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
     if (db) this.debuffFoes(p, db);
@@ -865,6 +887,7 @@ export class Match {
     let ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
     if (ph) delete A.phantom;
     if (!serving && A.darkness) { delete A.darkness; ph = 1; speed *= 1.15; sk = sk || "darkness"; }   // (legacy) Dimension Slash
+    if (!serving && A.quake) { delete A.quake; speed *= 1.15; sk = sk || "quake"; }                  // Whitebeard: the air cracks on contact
     if (!serving && A.deathbeam) { delete A.deathbeam; speed *= 1.35; sk = sk || "deathbeam"; }       // Frieza: Death Beam
     const hyp = !serving && !!A.hypnosis;                                                          // Aizen: forced swerve + hidden
     if (hyp) { delete A.hypnosis; ph = 1; sk = sk || "hypnosis"; }
@@ -984,6 +1007,8 @@ export class Match {
     sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t; sh.dv = h.dv || 0; sh.j = h.j || null; sh.jt = 0;
     sh.flying = true; sh.lastTeam = h.team; sh.lastHitter = h.by; sh.netted = false;
     sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h; this.lastHitFlight = sh.hitId;
+    // Gura Gura no Mi: the air cracks like glass where it was hit and the game stops while the crack spreads (every client)
+    if (h.sk === "quake") this.quakeCrack(p, new THREE.Vector3(...h.p));
     // Murakumogiri's Tremor perk: smashes shake the court (each client slows its own player / the host's bots)
     if (p && h.kind === "smash" && RACKET[p.racketId]?.perk?.id === "tremor") { this.debuffFoes(p, "quaked", 0.6); this.fx.shake(0.6); }
     this.flightT = 0;

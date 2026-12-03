@@ -61,8 +61,8 @@ export const SKILLS = [
     text: "ZA WARUDO! Time stops for the other team: they are frozen in place for 1.4 s." },
   { id: "compass", name: "Destructive Death: Compass Needle", rarity: "mythical", cd: 20, dur: 7, color: "#ff4a7a", boss: "akaza",
     text: "Senses every shot for 7 s: 25% faster, +20% reach and charges in half the time." },
-  { id: "quake", name: "Gura Gura no Mi", rarity: "mythical", cd: 18, dur: 0, color: "#cfe8ff", boss: "whitebeard",
-    text: "Cracks the air like glass: the other team is knocked off balance for 2 s (50% slower, can barely jump or dash)." },
+  { id: "quake", name: "Gura Gura no Mi", rarity: "mythical", cd: 18, dur: 0, arm: true, color: "#cfe8ff", boss: "whitebeard",
+    text: "Your next hit cracks the air like glass: time stops for a second while the crack spreads, then the other team is knocked off balance for 2 s (50% slower, can barely jump or dash) and the shot flies 15% faster." },
   { id: "decay", name: "Decay", rarity: "mythical", cd: 20, dur: 0, color: "#9aa3ad", boss: "shigaraki",
     text: "Everything he touches crumbles: the other team gets 25% less reach and 15% weaker shots for 4 s." },
   // legacy boss techniques (their bosses were removed; kept so saves that own them still work)
@@ -87,7 +87,7 @@ export const DEBUFF = {
   cleaved: { name: "Cleaved", color: "#c8102e", dur: 4 },          // Sukuna      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", quake: "quaked" };
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -135,7 +135,7 @@ export const AWAKEN = {
   susanoo: { name: "Perfect Susanoo", dur: 10, m: { reach: 1.1, shot: 1.05 }, text: "Susanoo the whole time, even bigger." },
   zawarudo: { name: "The World: Over Heaven", dur: 9, m: { move: 1.15 }, text: "Time stops again every 3 s; 15% faster." },
   compass: { name: "Destructive Death: Annihilation Type", dur: 10, m: { shot: 1.1 }, text: "Compass Needle the whole time, 10% harder shots." },
-  quake: { name: "Island Shaker", ref: 1.25, dur: 10, m: { shot: 1.12, reach: 1.1 }, text: "Quakes every 3 s; harder shots, more reach." },
+  quake: { name: "Island Shaker", ref: 1.25, dur: 10, m: { shot: 1.12, reach: 1.1 }, text: "Every hit cracks the air (shorter freezes); harder shots, more reach." },
   decay: { name: "Catastrophe", dur: 10, m: { reach: 1.1 }, debuff: "decayed", text: "The court crumbles: the other team stays decayed the whole time." },
   darkness: { name: "Black Moon", dur: 10, m: { move: 1.12, shot: 1.08 }, text: "Every shot is a Dimension Slash; faster feet, harder shots." },
   infinity: { name: "Unlimited Void", ref: 1.35, dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
