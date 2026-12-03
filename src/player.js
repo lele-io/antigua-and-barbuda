@@ -109,7 +109,11 @@ export class Player {
     if (b.confiscated) d.reach *= 0.85;                                 // Deadly Sentencing (Higuruma)
     if (b.gummed) { d.move *= 0.65; d.dashCd *= 1.5; }                  // Bungee Gum (Hisoka)
     if (b.infinity) d.reach *= 1.6;                                     // Infinity (Gojo)
-    if (b.scorched) d.move *= 0.65;                                     // Colossal Titan's steam
+    if (b.scorched) d.move *= 0.65;
+    if (b.rooted) { d.move *= 0.75; d.dashCd *= 4; }                    // Plant Magic: Thorny Bind
+    if (b.cleaved) { d.move *= 0.8; d.reach *= 0.8; }                   // Sukuna: Cleave & Dismantle
+    if (b.valkyrie) { d.reach *= 1.3; d.move *= 1.15; }                 // Water Magic: Valkyrie Armor
+    if (b.zephyr) { d.move *= 1.2; d.jump *= 1.12; d.dashCd *= 0.5; }   // Wind Magic: Spirit of Zephyr                                     // Colossal Titan's steam
     if (b.titan) { d.reach *= 1.6; d.jump *= 1.15; d.shot *= 1.1; d.move *= 0.9; }   // Attack Titan form
     if (b.armored) { d.reach *= 1.25; d.shot *= 1.1; }                  // Armored Titan
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)

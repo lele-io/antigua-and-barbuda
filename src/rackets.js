@@ -41,6 +41,10 @@ export const RACKETS = [
   R("seraph", "Voidwing Seraph", "mythical", "wing", "#e8e2ff", "#5cfff0", [10, 10, 9, 8, 9, 8, 7], "Never touches the floor."),
   // a pickleball paddle: solid face, all spin and swerve, little power or reach (juke override below)
   R("pickle", "Dink Dynasty Paddle", "mythical", "paddle", "#2fd4a0", "#ffe14d", [8, 8, 7, 4, 10, 4, 12], "Solid face, sneaky wrist. Nothing flies straight."),
+  // boss exclusive (never summoned, bots never get it): Adam Smasher's racket, yours after you beat him (bosses.js racketReward).
+  // Mythical-level stats (below every Transcendent) plus a small passive `perk`.
+  { ...R("edgerunner", "Edgerunner Chrome", "mythical", "wing", "#ffe600", "#00f0ff", [9, 9, 8, 10, 9, 8, 7], "Chrome, neon and a reflex chip. Stay preem, choom."),
+    exclusive: "ironclad", perk: { id: "kiroshi", name: "Kiroshi Optics", text: "the landing marker shows for every enemy shot, not just smashes." } },
   R("aurora", "Aurora Paradox", "transcendent", "wing", "#f4f0ff", "#8ffcff", [10, 10, 10, 11, 10, 10, 10], "Every color at once. Every answer at once."),
   R("genesis", "Genesis Prism", "transcendent", "wing", "#1a1030", "#ff9df5", [11, 11, 9, 10, 11, 9, 10], "The first light, split into a weapon."),
 ];
@@ -54,7 +58,7 @@ const PAINT = {
   storm: ["#8a9bff", "flames"], venom: ["#b6ff3d", "stripes"], comet: ["#ffd23d", "flames"],
   solar: ["#fff1a8", "gradient"], abyss: ["#6b5cff", "stars"], thunderhook: ["#4ef2ff", "split", "storm"],
   starfall: ["#ff5ce1", "stars"], eclipse: ["#ff3d3d", "split"], seraph: ["#5cfff0", "gradient"],
-  pickle: ["#ffe14d", "solid", "paddle"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
+  pickle: ["#ffe14d", "solid", "paddle"], edgerunner: ["#ff2d6e", "split"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
 };
 for (const r of RACKETS) {
   const [frame2, pattern, fam] = PAINT[r.id] || ["#ffffff", "solid"];
@@ -125,12 +129,12 @@ export function rollRarity(lucky, pity) {
 }
 export function summon(lucky, pity) {
   const rarity = rollRarity(lucky, pity);
-  const pool = RACKETS.filter((r) => r.rarity === rarity);
+  const pool = RACKETS.filter((r) => r.rarity === rarity && !r.exclusive);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 export const statTotal = (id, rank = 0) => Object.values(racketStats(id, rank)).reduce((a, b) => a + b, 0);
 export function randomRacket(maxTier) {
-  const pool = RACKETS.filter((r) => RARITY[r.rarity].tier <= Math.min(5, maxTier));
+  const pool = RACKETS.filter((r) => RARITY[r.rarity].tier <= Math.min(5, maxTier) && !r.exclusive);
   return pool[Math.floor(Math.random() * pool.length)].id;
 }
 
