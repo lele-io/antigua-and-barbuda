@@ -152,7 +152,7 @@ export class Match {
       h("div", { class: "bi-bar top" }), h("div", { class: "bi-bar bot" }),
       h("div", { class: "bi-tape t1" }, h("span", {}, "⚠ WARNING · HOSTILE UNIT ON COURT · ".repeat(8))),
       h("div", { class: "bi-tape t2" }, h("span", {}, "SMASHES ONLY · NO MERCY PROTOCOL · ".repeat(8))),
-      h("div", { class: "bi-name" }, h("div", { class: "bi-tag" }, "ROGUE ENFORCER UNIT"), h("div", { class: "bi-big" }, B?.name || "IRONCLAD"), h("div", { class: "bi-sub" }, "It doesn't rally. It only smashes.")),
+      h("div", { class: "bi-name" }, h("div", { class: "bi-tag" }, "ROGUE ENFORCER UNIT"), h("div", { class: "bi-big" }, B?.name || "ADAM SMASHER"), h("div", { class: "bi-sub" }, "It doesn't rally. It only smashes.")),
       this.net ? null : h("div", { class: "bi-skip" }, "Click to skip"));
     this.ui?.root.append(this.bossEl);
     // (online it can't be skipped: every client plays the same intro, then serves together)
@@ -494,7 +494,7 @@ export class Match {
 
   computeShot(p, aim, serving, closeness) {
     const sh = this.shuttle, from = [...sh.p];
-    const boss = p.boss === "ironclad" && !serving, A = p.arm, flow = !!p.buffs.flow;
+    const boss = p.boss === "adam smasher" && !serving, A = p.arm, flow = !!p.buffs.flow;
     const c = serving ? 0 : boss ? 1 : p.swing.power;
     // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
     let smash = !serving && (boss || A.splitter || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
