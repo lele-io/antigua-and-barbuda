@@ -4,3 +4,6 @@ dist
 relay/node_modules
 *.blend1
 .playwright-mcp
+
+# ripped boss models: uploaded to the relay on dev.html, never committed
+local-bosses/

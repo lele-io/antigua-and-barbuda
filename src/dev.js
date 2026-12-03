@@ -3,6 +3,7 @@
 import { h } from "./ui.js";
 import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
+import { BOSS_IDS } from "./bosses.js";
 import "./dev.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
@@ -122,38 +123,46 @@ function imageCard() {
     h("div", { class: "row", style: "margin-top:10px" }, file, h("button", { class: "hot", onclick: upload }, "Upload"), h("button", { class: "bad", onclick: remove }, "Remove"), note));
 }
 
-// the custom Ironclad model (relay /bmodel): a .glb that replaces his default armored look in every match
+// boss models (relay /bmodel/<id>, index /bmodels): a .glb per boss that replaces its default look in every match. Models
+// ripped from games live only here, never in the repo. Several files at once: each file named <boss id>.glb goes to that boss.
+const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand"];
 function modelCard() {
-  const status = h("span", { class: "sub" }, S.bmNote || "Checking…");
-  if (!S.bmNote) fetch(RELAY + "/bmodel?info", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-    S.bmNote = m ? `Custom model live: ${(m.size / 1e6).toFixed(2)} MB, uploaded ${new Date(m.at).toLocaleString()}.` : "No custom model: Ironclad uses his default armored look.";
-    status.textContent = S.bmNote;
-  }).catch(() => { status.textContent = "Couldn't reach the relay."; });
-  const file = h("input", { type: "file", accept: ".glb,model/gltf-binary" });
+  const status = h("div", { class: "sub", style: "line-height:1.6" }, S.bmNote || "Checking…");
+  if (!S.bmIdx) fetch(RELAY + "/bmodels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((m) => { S.bmIdx = m; render(); }).catch(() => { status.textContent = "Couldn't reach the relay."; });
+  const list = S.bmIdx ? BOSS_MODEL_IDS.map((id) => `${id}: ${S.bmIdx[id] ? "custom model (" + new Date(S.bmIdx[id]).toLocaleDateString() + ")" : "default look"}`).join(" · ") : "";
+  const pick = h("select", {}, ...BOSS_MODEL_IDS.map((id) => h("option", { value: id }, id)));
+  const file = h("input", { type: "file", accept: ".glb,model/gltf-binary", multiple: true });
+  const send = async (id, buf, del) => {
+    const pay = del ? { t: "bmodel", id, at: Date.now(), del: true } : { t: "bmodel", id, at: Date.now(), h: await sha256hex(buf), ct: "model/gltf-binary" };
+    const m = await devSign(pay);
+    const r = await fetch(RELAY + "/bmodel" + (id === "ironclad" ? "" : "/" + id), { method: "POST", headers: { "x-dev-p": encodeURIComponent(m.p), "x-dev-sig": m.sig }, body: del ? "" : buf });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || "relay said " + r.status);
+  };
   const upload = async () => {
-    const f = file.files && file.files[0]; if (!f) { S.bmNote = "Pick a .glb file first."; return render(); }
-    if (f.size > 12e6) { S.bmNote = "That file is over 12 MB. Decimate it or shrink its textures first."; return render(); }
-    S.bmNote = "Uploading…"; render();
-    try {
-      const buf = await f.arrayBuffer();
-      await bimgPost(buf, { t: "bmodel", at: Date.now(), h: await sha256hex(buf), ct: "model/gltf-binary" });
-      S.bmNote = "Saved. Ironclad uses it in matches started after a page reload.";
-    } catch (e) { S.bmNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't upload: " + (e.message || e); }
-    render();
+    const fs = [...(file.files || [])]; if (!fs.length) { S.bmNote = "Pick .glb files first."; return render(); }
+    const done = [];
+    for (const f of fs) {
+      const base = f.name.replace(/\.glb$/i, "").toLowerCase(), id = BOSS_MODEL_IDS.includes(base) ? base : fs.length === 1 ? pick.value : null;
+      if (!id) { done.push(`${f.name}: name it <boss id>.glb`); continue; }
+      if (f.size > 12e6) { done.push(`${f.name}: over 12 MB`); continue; }
+      S.bmNote = `Uploading ${f.name} as ${id}…`; status.textContent = S.bmNote;
+      try { await send(id, await f.arrayBuffer()); done.push(`${id}: saved`); } catch (e) { done.push(`${id}: ${e.message === "nokey" ? "no dev key on this device" : e.message || e}`); }
+    }
+    S.bmNote = done.join(" · ") + ". Matches started after a page reload use them."; S.bmIdx = null; render();
   };
   const remove = async () => {
-    if (!confirm("Remove the custom Ironclad model? He goes back to his default armored look.")) return;
-    try { await bimgPost("", { t: "bmodel", at: Date.now(), del: true }); S.bmNote = "Removed."; } catch (e) { S.bmNote = "Couldn't remove: " + (e.message || e); }
-    render();
+    if (!confirm(`Remove the custom model of ${pick.value}? It goes back to its default look.`)) return;
+    try { await send(pick.value, null, true); S.bmNote = "Removed."; } catch (e) { S.bmNote = "Couldn't remove: " + (e.message || e); }
+    S.bmIdx = null; render();
   };
-  return h("div", { class: "card" }, h("h2", {}, "Ironclad model"),
+  return h("div", { class: "card" }, h("h2", {}, "Boss models"),
     h("div", { class: "sub", style: "margin-bottom:8px;line-height:1.5" },
-      "Upload a .glb (12 MB max). It's scaled to Ironclad's height, feet on the floor, facing +Z (Blender: facing -Y, the glTF exporter's default). ",
-      "Any model works and moves with him as one piece. To make it animate, skin it to the game's skeleton: import public/models/avatar.glb in Blender, ",
-      "parent your mesh to its \"Rig\" armature (bones Hips, Spine, Chest, Neck, Head, ArmL/R, ForearmL/R, HandL/R, LegL/R, ShinL/R, FootL/R; keep those names), ",
-      "delete the original body and export as glTF Binary."),
-    h("div", { class: "row" }, file, h("button", { class: "hot", onclick: upload }, "Upload"), h("button", { class: "bad", onclick: remove }, "Remove")),
-    h("div", { style: "margin-top:8px" }, status));
+      "Upload .glb files (12 MB max each). Pick several at once if they are named after the boss (akaza.glb, dio.glb, dio_stand.glb…), or one file for the boss picked here. ",
+      "Scaled to the boss's height, feet on the floor, facing +Z (Blender: -Y). To animate, the skeleton needs the game's bone names: ",
+      "Hips, Spine, Chest, Neck, Head, ArmL/R, ForearmL/R, HandL/R, LegL/R, ShinL/R, FootL/R."),
+    h("div", { class: "row" }, pick, file, h("button", { class: "hot", onclick: upload }, "Upload"), h("button", { class: "bad", onclick: remove }, "Remove")),
+    h("div", { style: "margin-top:8px" }, status), h("div", { class: "sub", style: "margin-top:6px;font-size:12px" }, list));
 }
 
 function manualCard() {

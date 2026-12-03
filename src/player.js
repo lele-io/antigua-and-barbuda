@@ -3,7 +3,7 @@ import { makeAvatar, makeRacket } from "./assets.js";
 import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
-import { attachBossModel } from "./bossmodel.js";
+import { attachBossModel, attachStand } from "./bossmodel.js";
 import { AWAKEN } from "./skills.js";
 import { bossDef } from "./bosses.js";
 
@@ -72,8 +72,10 @@ export class Player {
     this.avatarBase = this.avatar.scale.clone();
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
+    this.hands = B?.hands || null;   // bosses that fight without a weapon (fists / stand / finger beam): the racket stays, invisible
     this.attachRacket();
-    if (boss) this.custom = attachBossModel(this, boss);   // a real model for this boss, if there is one (bossmodel.js: uploaded Ironclad, shipped Hisoka)
+    if (boss) this.custom = attachBossModel(this, boss, { still: B.still });   // a real model for this boss, if there is one (bossmodel.js)
+    if (B?.stand) this.stand = attachStand(this, B.stand);                      // DIO's The World
     if (B?.arena === "cyber") brighten(this.avatar);   // he stood out too little against the night city: self-lit so he always reads
     // team ring on the floor (the scarf is optional now, so this is what always shows the team)
     this.teamRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40),
@@ -141,6 +143,7 @@ export class Player {
     mountRacket(this.racketObj);
     this.hand.add(this.racketObj);
     this.accent = this.racketObj.userData.accent;
+    if (this.hands) { this.racketObj.visible = false; this.accent = new THREE.Color(bossDef(this.boss).color); }
   }
 
   place(x, z) {
@@ -295,7 +298,8 @@ export class Player {
       const aw = this.kind === "remote" ? (this.remoteBuffs || []).includes("awaken") : this.buffs.awaken > 0;
       if (aw !== !!this.racketModel) this.attachRacket(aw ? alt : null);
     }
-    this.custom?.sync();   // custom Ironclad model (bossmodel.js) copies the pose
+    this.custom?.sync();   // custom boss model (bossmodel.js) copies the pose
+    this.stand?.sync(dt);
     const m = this.racketObj.userData.accentMat;
     if (m) m.emissiveIntensity = 2.2 + (s.st === "charge" ? s.charge * 10 * (0.8 + 0.2 * Math.sin(this.animT * 8)) : 0);
     // charge tiers: announce each new tier once, spit sparks in the tier's color while holding

@@ -192,6 +192,15 @@ export class SkillVFX {
     this.fx.emit(b, color, 30, 6, 0.5, 2, 4);
     return this.add(g, life, (k) => { const f = k < 0.15 || (k > 0.35 && k < 0.5) ? 1 : 0.35 * (1 - k); core.material.opacity = f; glow.material.opacity = 0.6 * f; });
   }
+  // a straight thin energy beam a -> b (Frieza's finger beam): white core, colored glow, flicker out
+  beam(a, b, color, life = 0.3) {
+    const curve = new THREE.LineCurve3(a.clone(), b.clone());
+    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 2, 0.025, 6), addMat("#ffffff"));
+    const glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 2, 0.11, 8), addMat(color, null, { opacity: 0.7 }));
+    const g = new THREE.Group(); g.add(glow, core);
+    this.fx.emit(a, color, 12, 2, 0.25, 0, 0);
+    return this.add(g, life, (k) => { core.material.opacity = 1 - k; glow.material.opacity = 0.7 * (1 - k); glow.scale.set(1, 1, 1); });
+  }
   // a rising helix of sparks around a point for `life` seconds
   spiral(at, color, life = 0.7, r = 1.1) {
     const o = new THREE.Object3D(); let ang = Math.random() * 6;

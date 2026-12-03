@@ -204,6 +204,17 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   licensed ones, credited in `CREDITS` = How to play → Credits). Hisoka = Sketchfab "Hisoka HxH" by CriticalMammal (CC BY 4.0), rigged in
   Blender (scene "hisoka_import": Rig bones placed by hand, auto weights, outline weights via Data Transfer; Hair/Character outline hulls
   dropped: they streaked in game), meshopt + 1k JPEG → `boss_hisoka.glb` 1.9 MB. Player: `attachBossModel(this, boss)` for any boss.
+- Boss models from downloads (owner's files, mostly game rips): rigged with `blender/boss_prep.py` (bm_rig: rebuilds the mesh on a
+  fresh game-named skeleton; rigged sources merge weights by bone ancestry, unrigged get `bm_prox_weights`), exported to gitignored
+  `local-bosses/<id>.glb` (dev server loads these first) and uploaded by the owner on dev.html → Boss models (relay `/bmodel/<id>`,
+  index `GET /bmodels`; ironclad keeps the old `/bmodel` slot). Never commit them. DIO's stand = model id `dio_stand` (`attachStand`:
+  floats behind him, lunges forward and copies the swing; DIO's arms are `still`).
+- Weaponless bosses (`hands` in bosses.js; racket stays, invisible, for hit maths): ironclad chrome fists, dio stand, akaza compass,
+  frieza finger beam, shigaraki decay; `match.handHit` draws their hits. Signature weapons built in assets.js: gunbai (Madara),
+  katana Kyoka Suigetsu (Aizen), joker card (Hisoka), plus gavel / kamutoke / bisento; all exclusive + `racketReward`.
+- Domain set pieces: `domainprops.js` `buildProps(theme, ownerX)` (procedural: Malevolent Shrine on skulls, courtroom + Judgeman,
+  DIO clocks + road roller, Akaza compass floor, Namek + Frieza's ship, Susanoo + meteor, Marineford, ruined city, Las Noches,
+  Infinite Void galaxy, AoT Wall...). Centerpiece sits behind the domain owner; props rise with the dome, split in clashes.
 - Boss weapons built in assets.js: `gavel` (Higuruma; `awakenModel: "execsword"` → Player swaps the mesh while awakened, `attachRacket(model)`),
   `kamutoke` (Sukuna), `bisento` (Whitebeard). All exclusive + `racketReward`. Air crack = slow motion `QUAKE_SLOW` 0.04 for 1.4 s, not a freeze.
 - Whitebeard boss (`quake` → `quaked`, domain theme "quake"); his weapon Murakumogiri (`murakumo`, model "bisento" built by

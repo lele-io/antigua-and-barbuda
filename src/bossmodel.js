@@ -11,22 +11,38 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { RELAY_URL } from "./net.js";
 import { toonRamp } from "./assets.js";
 
-// Per boss id. Ironclad: the owner's upload on the relay. Others: shipped files in public/models (only freely licensed
-// models: credit them in CREDITS below and in CLAUDE.md), rigged in Blender with the game's bone names.
+// Per boss id. Shipped files in public/models (FILES: only freely licensed models, credited in CREDITS below and in CLAUDE.md);
+// everything else is uploaded by the owner on dev.html (relay /bmodel/<id>, index /bmodels: models ripped from games never go
+// in the repo). In `npm run dev` the gitignored local-bosses/<id>.glb files win, so they can be tried before uploading.
+// "dio_stand" = The World, DIO's stand (attachStand).
 const models = {};
 const FILES = { hisoka: "boss_hisoka.glb" };
+const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki"];
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game"];
 const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
 export async function preloadBossModel() {
   for (const [id, f] of Object.entries(FILES)) {
     fetch(import.meta.env.BASE_URL + "models/" + f).then((r) => r.arrayBuffer()).then(loadGlb).then((m) => (models[id] = m)).catch((e) => console.warn("boss model not loaded", id, e));
   }
-  try {
-    const r = await fetch(RELAY_URL + "/bmodel?info", { cache: "no-store" });
-    if (!r.ok) return;
-    const { at } = await r.json();
-    models.ironclad = await loadGlb(await (await fetch(RELAY_URL + "/bmodel?v=" + at)).arrayBuffer());
-  } catch (e) { console.warn("custom Ironclad model not loaded", e); }
+  const local = new Set();
+  if (import.meta.env.DEV) {
+    await Promise.all(LOCAL.map((id) => fetch("/local-bosses/" + id + ".glb").then((r) => {
+      if (!r.ok || !(r.headers.get("content-type") || "").includes("gltf") && !(r.headers.get("content-type") || "").includes("octet")) return;
+      return r.arrayBuffer().then(loadGlb).then((m) => { models[id] = m; local.add(id); });
+    }).catch(() => {})));
+  }
+  let idx = null;
+  try { const r = await fetch(RELAY_URL + "/bmodels", { cache: "no-store" }); if (r.ok) idx = await r.json(); } catch (e) { /* old relay: Ironclad only */ }
+  if (!idx) {
+    try { const r = await fetch(RELAY_URL + "/bmodel?info", { cache: "no-store" }); if (r.ok) idx = { ironclad: (await r.json()).at }; } catch (e) { idx = {}; }
+  }
+  await Promise.all(Object.entries(idx || {}).map(async ([id, at]) => {
+    if (local.has(id) || !at) return;
+    try {
+      const url = RELAY_URL + "/bmodel" + (id === "ironclad" ? "" : "/" + id) + "?v=" + at;
+      models[id] = await loadGlb(await (await fetch(url)).arrayBuffer());
+    } catch (e) { console.warn("boss model not loaded", id, e); }
+  }));
 }
 export const hasBossModel = (id = "ironclad") => !!models[id];
 
@@ -57,7 +73,8 @@ function prepare(scene) {
 // the same way as the game's (so a T-posed model follows an A-posed rig). Unmatched bones ride along with their parents.
 const BONES = ["Hips", "Spine", "Chest", "Neck", "Head", "ArmL", "ForearmL", "HandL", "ArmR", "ForearmR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR"];
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
-export function attachBossModel(player, id = "ironclad") {
+// opts.still: bone names that keep the game's rest pose instead of following (DIO stands with his arms down: his stand swings)
+export function attachBossModel(player, id = "ironclad", opts = {}) {
   const model = models[id];
   if (!model) return null;
   const av = player.avatar, keep = new Set();
@@ -65,8 +82,42 @@ export function attachBossModel(player, id = "ironclad") {
   av.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && !keep.has(o)) o.visible = false; });
   const m = cloneSkinned(model);
   av.add(m);
+  return retarget(player, m, opts, true);
+}
+
+// DIO's stand: The World floats behind his shoulder and copies the swing pose; while he swings it lunges out in front of him
+// and throws the punch (racket contact point), with a fast rush jitter while charging. Returns { obj, sync(dt) } or null.
+export function attachStand(player, id) {
+  const model = models[id];
+  if (!model) return null;
+  const av = player.avatar, m = cloneSkinned(model);
+  m.scale.multiplyScalar(1.12);
+  m.traverse((o) => { if (o.isMesh) { o.castShadow = false; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const x of ms) { x.emissive = new THREE.Color("#ffcf40"); x.emissiveIntensity = 0.25; } } });
+  av.add(m);
+  const R = retarget(player, m, {}, false);
+  if (!R.rigged) { av.remove(m); return null; }
+  const tgt = new THREE.Vector3();
+  let t = 0, out = 0;
+  return {
+    obj: m,
+    sync(dt) {
+      t += dt;
+      const st = player.swing?.st, hitting = st === "charge" || st === "swing";
+      out += ((hitting ? 1 : 0) - out) * Math.min(1, (hitting ? 16 : 5) * dt);
+      const rush = st === "charge" ? Math.sin(t * 70) * 0.06 : 0;
+      tgt.set(-0.42 + 0.3 * out, 0.15 - 0.05 * out + Math.sin(t * 2.2) * 0.04 * (1 - out), -0.45 + (0.95 + rush) * out);
+      m.position.copy(tgt);
+      R.sync();
+    },
+  };
+}
+
+function retarget(player, m, opts, moveRacket) {
+  const av = player.avatar, still = new Set(opts.still || []);
   av.updateMatrixWorld(true);
-  const src = {}; av.traverse((o) => { if (o.isBone && !m.getObjectById(o.id)) src[o.name] = o; });
+  // the avatar's own bones (not the ones of a custom model / stand also parented to it)
+  const src = {}, walk = (o) => { if (o.name === "CustomBoss") return; if (o.isBone) src[o.name] = o; for (const c of o.children) walk(c); };
+  walk(av);
   const avQi = () => av.getWorldQuaternion(new THREE.Quaternion()).invert();
   const rel = (o, inv) => inv.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
   const pos = (o) => av.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
@@ -85,7 +136,7 @@ export function attachBossModel(player, id = "ironclad") {
       const sd = pos(sc).sub(pos(s)).normalize(), dd = pos(dc).sub(pos(d)).normalize();
       if (sd.lengthSq() > 0.5 && dd.lengthSq() > 0.5) fix.setFromUnitVectors(dd, sd);
     }
-    info.set(d, { s, sq0i: sq0.invert(), base: fix.multiply(dq0) });
+    info.set(d, { s, sq0i: sq0.invert(), base: fix.multiply(dq0), still: still.has(n) });
   }
   // the model's static (non-bone) parents never move relative to the avatar
   const bones = []; m.traverse((o) => { if (o.isBone) bones.push(o); });
@@ -102,12 +153,13 @@ export function attachBossModel(player, id = "ironclad") {
         const pq = b.parent.isBone ? cur.get(b.parent) : staticRel.get(b.parent);
         const I = info.get(b);
         if (I) {
-          _q.copy(rel(I.s, inv)).multiply(I.sq0i).multiply(I.base);            // world target
+          if (I.still) _q.copy(I.base);                                        // keeps the game's rest pose
+          else _q.copy(rel(I.s, inv)).multiply(I.sq0i).multiply(I.base);       // world target
           b.quaternion.copy(_q2.copy(pq).invert().multiply(_q));
           cur.set(b, _q.clone());
         } else cur.set(b, pq.clone().multiply(b.quaternion));
       }
-      if (mHand && hand && player.racketObj) {
+      if (moveRacket && mHand && hand && player.racketObj) {
         m.updateMatrixWorld(true);
         player.racketObj.position.copy(rBase).add(hand.worldToLocal(mHand.getWorldPosition(_v)));
       }

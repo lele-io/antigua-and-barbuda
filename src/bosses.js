@@ -4,12 +4,15 @@
 //   skill: its technique (skills.js; boss techniques have `boss: <id>` and are won by beating that boss once)
 //   smashOnly: every hit is a smash (Adam Smasher)   arena: "cyber" = the neon rooftop (cyberarena.js), else the island court
 //   scale: avatar size   mult: Yen multiplier   level: bot brain level   tapes / tag / sub: the entrance cutscene
+//   hands: fights without a weapon (racket hidden, match.handHit draws the hit): "chrome" fists, "stand" (DIO: `stand` model
+//   does the hitting, `still` bones keep DIO himself at rest), "compass" (Akaza's demon art), "beam" (finger), "decay"
+//   racket: the weapon he swings (rackets.js `exclusive`, built in assets.makeRacket), racketReward: yours after the first win
 import { normalizeLook } from "./looks.js";
 
 export const BOSSES = {
   ironclad: {
     name: "ADAM SMASHER", title: "Rogue Enforcer Unit", color: "#ff2238", scale: 2.0, armor: true, arena: "cyber", smashOnly: true,
-    level: 0.85, mult: 3, racket: "edgerunner", racketReward: "edgerunner", skill: "",
+    level: 0.85, mult: 3, racket: "edgerunner", racketReward: "edgerunner", skill: "", hands: "chrome",
     tag: "ROGUE ENFORCER UNIT", sub: "It doesn't rally. It only smashes.", tapes: ["⚠ WARNING · HOSTILE UNIT ON COURT · ", "SMASHES ONLY · NO MERCY PROTOCOL · "],
     blurb: "A chrome enforcer that smashes every single shot. Stay deep, keep your racket up.",
     look: { skin: "#7b8290", hair: "crew", hairColor: "#16161a", outfit: "tank", c1: "#16161c", c2: "#ff2d3d", eyes: "#ff2d3d", eyeStyle: "fierce", brows: "angry",
@@ -23,7 +26,7 @@ export const BOSSES = {
       mouth: "neutral", face: "none", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#e8c35a" },
   },
   hisoka: {
-    name: "HISOKA", title: "The Magician", color: "#ff5fb4", scale: 1.2, level: 0.85, mult: 3.5, racket: "eclipse", skill: "bungee",
+    name: "HISOKA", title: "The Magician", color: "#ff5fb4", scale: 1.2, level: 0.85, mult: 3.5, racket: "joker", racketReward: "joker", skill: "bungee",
     tag: "THE MAGICIAN · TRANSMUTER", sub: "Bungee Gum has the properties of both rubber and gum.", tapes: ["♠ ♥ ♣ ♦ IT'S SHOWTIME · ", "BUNGEE GUM · STRETCH AND SNAP · "],
     blurb: "Sticks Bungee Gum to the shuttle: it flies one way, then snaps back across the court. Your shoes get gummed too.",
     look: { skin: "#ffe6d2", hair: "spiky", hairColor: "#ff5a7a", outfit: "polo", c1: "#f2f0ec", c2: "#ff7fbf", eyes: "#f2a33a", eyeStyle: "narrow", brows: "raised",
@@ -40,21 +43,21 @@ Object.assign(BOSSES, {
       mouth: "grin", face: "eyeblack", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#c8102e" },
   },
   aizen: {
-    name: "AIZEN", title: "The Traitor Captain", color: "#8a63e0", scale: 1.2, level: 0.85, mult: 3.5, racket: "abyss", skill: "hypnosis",
+    name: "AIZEN", title: "The Traitor Captain", color: "#8a63e0", scale: 1.2, level: 0.85, mult: 3.5, racket: "kyoka", racketReward: "kyoka", skill: "hypnosis",
     tag: "BLEACH · SHINIGAMI CAPTAIN", sub: "Since when were you under the impression that you were seeing the real shuttle?", tapes: ["❖ ALL ACCORDING TO PLAN · ", "KYOKA SUIGETSU · COMPLETE HYPNOSIS · "],
     blurb: "Kyoka Suigetsu: his shots curve one way and vanish, so you never see where they really go.",
     look: { skin: "#f5d9c0", hair: "middle", hairColor: "#5a3a2a", outfit: "cloak", c1: "#f2f0ec", c2: "#1f1b24", eyes: "#5a3a2a", eyeStyle: "narrow", brows: "soft",
       mouth: "smirk", face: "none", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#8a63e0" },
   },
   frieza: {
-    name: "FRIEZA", title: "Emperor of the Universe", color: "#c77dff", scale: 1.0, level: 0.85, mult: 3, racket: "comet", skill: "deathbeam",
+    name: "FRIEZA", title: "Emperor of the Universe", color: "#c77dff", scale: 1.0, level: 0.85, mult: 3, racket: "comet", skill: "deathbeam", hands: "beam",
     tag: "DRAGON BALL · GALACTIC TYRANT", sub: "I'll make you regret it with every shot.", tapes: ["✦ GALACTIC EMPIRE · ", "DEATH BEAM · GOLDEN FORM · "],
     blurb: "Fires Death Beam drives that fly 35% faster. His awakening turns him golden.",
     look: { skin: "#f2f0ec", hair: "crew", hairColor: "#f2f0ec", outfit: "tank", c1: "#f2f0ec", c2: "#8a63e0", eyes: "#d83a3f", eyeStyle: "sharp", brows: "raised",
       mouth: "smirk", face: "none", build: "slim", hat: "halo", eyewear: "none", neck: "none", wrist: "none", hatColor: "#8a63e0", hatBand: "#8a63e0" },
   },
   madara: {
-    name: "MADARA", title: "Ghost of the Uchiha", color: "#6a3ad8", scale: 1.3, level: 0.85, mult: 3.5, racket: "eclipse", skill: "susanoo",
+    name: "MADARA", title: "Ghost of the Uchiha", color: "#6a3ad8", scale: 1.3, level: 0.85, mult: 3.5, racket: "gunbai", racketReward: "gunbai", skill: "susanoo",
     tag: "NARUTO · UCHIHA LEGEND", sub: "Wake up to reality.", tapes: ["◉ SHARINGAN · RINNEGAN · ", "SUSANOO · INFINITE TSUKUYOMI · "],
     blurb: "Summons a Susanoo whose giant arms reach the whole court. Make him move before it comes out.",
     look: { skin: "#f0d0b8", hair: "long", hairColor: "#1f1b24", outfit: "cloak", c1: "#8a2a2a", c2: "#1f1b24", eyes: "#d83a3f", eyeStyle: "fierce", brows: "angry",
@@ -62,13 +65,14 @@ Object.assign(BOSSES, {
   },
   dio: {
     name: "DIO", title: "The Vampire Lord", color: "#ffd23d", scale: 1.25, level: 0.85, mult: 3.5, racket: "storm", skill: "zawarudo",
+    hands: "stand", stand: "dio_stand", still: ["ArmL", "ForearmL", "HandL", "ArmR", "ForearmR", "HandR"],
     tag: "JOJO · STAND USER", sub: "You thought your opponent was a bot? It was me, DIO!", tapes: ["⏱ TOKI WO TOMARE · ", "THE WORLD · ZA WARUDO · "],
     blurb: "The World stops time for you: frozen in place for over a second while his shot flies on.",
     look: { skin: "#ffe6d2", hair: "middle", hairColor: "#f4e2a1", outfit: "jacket", c1: "#f2cf3d", c2: "#3f9e6e", eyes: "#d83a3f", eyeStyle: "sharp", brows: "raised",
       mouth: "grin", face: "none", build: "strong", hat: "headband", eyewear: "none", neck: "none", wrist: "none", hatColor: "#3f9e6e", hatBand: "#3f9e6e" },
   },
   akaza: {
-    name: "AKAZA", title: "Upper Rank Three", color: "#ff4a7a", scale: 1.1, level: 0.85, mult: 3.5, racket: "storm", skill: "compass",
+    name: "AKAZA", title: "Upper Rank Three", color: "#ff4a7a", scale: 1.1, level: 0.85, mult: 3.5, racket: "storm", skill: "compass", hands: "compass",
     tag: "DEMON SLAYER · UPPER MOON", sub: "Become a demon and rally with me forever!", tapes: ["❄ UPPER RANK THREE · ", "DESTRUCTIVE DEATH · COMPASS NEEDLE · "],
     blurb: "Compass Needle senses every shot: he gets faster, reaches further and charges in half the time.",
     look: { skin: "#f0c8c0", hair: "spiky", hairColor: "#ff7fbf", outfit: "tank", c1: "#2d4a9e", c2: "#f2f0ec", eyes: "#f2a33a", eyeStyle: "fierce", brows: "angry",
@@ -82,7 +86,7 @@ Object.assign(BOSSES, {
       mouth: "grin", face: "scar", build: "strong", hat: "bandana", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#1f1b24" },
   },
   shigaraki: {
-    name: "SHIGARAKI", title: "Leader of the League", color: "#9aa3ad", scale: 1.15, level: 0.85, mult: 3.5, racket: "abyss", skill: "decay",
+    name: "SHIGARAKI", title: "Leader of the League", color: "#9aa3ad", scale: 1.15, level: 0.85, mult: 3.5, racket: "abyss", skill: "decay", hands: "decay",
     tag: "MY HERO ACADEMIA · VILLAIN", sub: "Everything I touch turns to dust.", tapes: ["✋ LEAGUE OF VILLAINS · ", "DECAY · CATASTROPHE · "],
     blurb: "Decay crumbles your racket and footing: less reach and weaker shots while it lasts.",
     look: { skin: "#e8dcd0", hair: "messy", hairColor: "#c8d0d8", outfit: "hoodie", c1: "#1f1b24", c2: "#33263d", eyes: "#d83a3f", eyeStyle: "narrow", brows: "soft",

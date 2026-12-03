@@ -3,13 +3,14 @@
 // particles) until their awakening ends, then it shrinks away. Only the court surface, lines and net stay.
 // THEME = look per world; DOMAIN_OF = which world each technique (AWAKEN key) opens.
 import * as THREE from "three";
+import { buildProps } from "./domainprops.js";
 
 // top / bot: sky gradient, floor / floor2: floor colors, pat: sky + floor pattern (0 none, 1 rays, 2 grid, 3 rings, 4 stripes, 5 cracks)
 // part: particle kind, pc: particle color, n: particle count, fog: fog color
 export const THEME = {
   void:     { top: "#05030f", bot: "#3a2a8a", floor: "#0a0820", floor2: "#5a7dff", pat: 3, part: "stars", pc: "#ffffff", n: 900, fog: "#140c34" },
-  shrine:   { top: "#1a0000", bot: "#6e0a12", floor: "#2a0306", floor2: "#c8102e", pat: 1, part: "slashes", pc: "#ff4a5a", n: 220, fog: "#3a0508" },
-  court:    { top: "#0a0806", bot: "#3a2a10", floor: "#120e08", floor2: "#e8c35a", pat: 4, part: "motes", pc: "#ffd77a", n: 260, fog: "#2a2010" },
+  shrine:   { top: "#0a0000", bot: "#5a0a10", floor: "#3a0408", floor2: "#c8102e", pat: 0, part: "slashes", pc: "#ff4a5a", n: 220, fog: "#2a0306" },
+  court:    { top: "#020202", bot: "#141008", floor: "#2a1a10", floor2: "#e8c35a", pat: 0, part: "motes", pc: "#ffd77a", n: 160, fog: "#0c0a06" },
   circus:   { top: "#2a0630", bot: "#ff5fb4", floor: "#1c0420", floor2: "#ff9fd8", pat: 4, part: "cards", pc: "#ffd0ec", n: 160, fog: "#4a0f48" },
   cyber:    { top: "#020a06", bot: "#0f4a2a", floor: "#03100a", floor2: "#3dff8a", pat: 2, part: "sparks", pc: "#7dffb8", n: 400, fog: "#06261a" },
   ice:      { top: "#cfefff", bot: "#5fb8e8", floor: "#e8f8ff", floor2: "#8fd8ff", pat: 5, part: "snow", pc: "#ffffff", n: 700, fog: "#bfe6ff" },
@@ -25,12 +26,12 @@ export const THEME = {
   abyss:    { top: "#000000", bot: "#2a0a3a", floor: "#06020a", floor2: "#9a7bff", pat: 1, part: "ash", pc: "#b89aff", n: 320, fog: "#12041c" },
   cartoon:  { top: "#ffffff", bot: "#e8e0ff", floor: "#ffffff", floor2: "#c9a2ff", pat: 1, part: "bubbles", pc: "#ffffff", n: 200, fog: "#f4f0ff", moon: "#ffffff" },
   blackflash: { top: "#000000", bot: "#300008", floor: "#050002", floor2: "#ff3355", pat: 5, part: "sparks", pc: "#ff2244", n: 420, fog: "#1a0004" },
-  mirror:   { top: "#f4f2ff", bot: "#8a78c8", floor: "#e8e6f6", floor2: "#5a3dff", pat: 5, part: "butterflies", pc: "#3a2a8a", n: 160, fog: "#d8d0f0" },
+  mirror:   { top: "#000000", bot: "#1c1a2a", floor: "#d8d2c4", floor2: "#ffffff", pat: 0, part: "butterflies", pc: "#8a63e0", n: 120, fog: "#2a2838", moon: "#f4f2ff" },
   namek:    { top: "#1a6a3a", bot: "#9dffb0", floor: "#2a5a6a", floor2: "#c77dff", pat: 3, part: "motes", pc: "#e8d0ff", n: 260, fog: "#5aa88a" },
   susanoo:  { top: "#0a0418", bot: "#5a2aa8", floor: "#120626", floor2: "#9a6aff", pat: 1, part: "embers", pc: "#c9a2ff", n: 500, fog: "#200c40" },
   timestop: { top: "#2a2a1a", bot: "#d8c86a", floor: "#2a2618", floor2: "#ffe86a", pat: 3, part: "motes", pc: "#fff6c8", n: 200, fog: "#6a6440", invert: true },
-  compass:  { top: "#020818", bot: "#2a3a8a", floor: "#050a20", floor2: "#7a9aff", pat: 3, part: "snow", pc: "#c8d8ff", n: 300, fog: "#0c1640" },
-  quake:    { top: "#f4f8ff", bot: "#7aa8d8", floor: "#16304a", floor2: "#ffffff", pat: 5, part: "streaks", pc: "#e8f4ff", n: 260, fog: "#9ac0e8" },
+  compass:  { top: "#020818", bot: "#1a2a5a", floor: "#050a20", floor2: "#7a9aff", pat: 0, part: "snow", pc: "#c8d8ff", n: 300, fog: "#0c1640", moon: "#f2f4ff" },
+  quake:    { top: "#f4f8ff", bot: "#7aa8d8", floor: "#1a5a8a", floor2: "#bfe6ff", pat: 3, part: "streaks", pc: "#e8f4ff", n: 260, fog: "#9ac0e8" },
   ruins:    { top: "#1a1a1e", bot: "#6a6a70", floor: "#222226", floor2: "#9aa3ad", pat: 5, part: "ash", pc: "#c8c8d0", n: 500, fog: "#3a3a40" },
 };
 export const DOMAIN_OF = {
@@ -104,7 +105,7 @@ void main(){
 }`;
 
 // Build a domain for `theme` centered at (x, z). Returns { update(dt), close(), done }. hide(true/false) hides the normal arena.
-export function startDomain(scene, themeId, x, z, hide) {
+export function startDomain(scene, themeId, x, z, hide, ownerX = x) {
   const T = THEME[themeId] || THEME.void, R = 80;
   const group = new THREE.Group(); group.position.set(x, 0, z); scene.add(group);
   const acc = new THREE.Color(T.floor2);
@@ -120,6 +121,8 @@ export function startDomain(scene, themeId, x, z, hide) {
     vertexShader: `varying vec2 vU; void main(){ vU = (modelMatrix * vec4(position,1.0)).xz - vec2(${x.toFixed(2)}, ${z.toFixed(2)}); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: FLOOR_FS }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.005; floor.renderOrder = -9; group.add(floor);
+  // the set pieces of this world (domainprops.js), around the court centre, rising out of the ground
+  const props = buildProps(themeId, ownerX); scene.add(props.group);
   // particles inside the dome (world space, around the court)
   const N = T.n, pos = new Float32Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 70 - x; pos[i * 3 + 1] = Math.random() * 22; pos[i * 3 + 2] = (Math.random() - 0.5) * 50 - z; seed[i] = Math.random() * 100; }
@@ -132,7 +135,7 @@ export function startDomain(scene, themeId, x, z, hide) {
     done: false, theme: themeId, fog: T.fog, color: T.floor2,
     get ending() { return closing >= 0; },
     // domain clash: show only one side of the seam (keep +1 / -1), or the whole dome again (keep 0)
-    split(keep, seam) { for (const m of [sky.material, floor.material]) { m.uniforms.keep.value = keep; m.uniforms.seam.value = seam; } },
+    split(keep, seam) { for (const m of [sky.material, floor.material]) { m.uniforms.keep.value = keep; m.uniforms.seam.value = seam; } props.split(keep, seam); },
     // lost a clash: the dome cracks and falls apart fast (flicker, then gone)
     shatter() { if (shatterT < 0) { shatterT = 0; closing = 0.5; } },
     update(dt) {
@@ -146,6 +149,7 @@ export function startDomain(scene, themeId, x, z, hide) {
       sky.material.uniforms.t.value = t;
       floor.material.uniforms.op.value = grow; floor.material.uniforms.t.value = t;
       pts.material.opacity = grow * 0.9;
+      props.update(t, grow);
       // once the dome is past the arena, the normal world goes away (and comes back as it shrinks)
       const want = grow > 0.45;
       if (want !== hidden) { hidden = want; hide(want, api); }
@@ -162,6 +166,7 @@ export function startDomain(scene, themeId, x, z, hide) {
     close(now) {
       if (api.done) return; api.done = true;
       if (hidden) hide(false, api);
+      props.dispose();
       scene.remove(group); sky.geometry.dispose(); sky.material.dispose(); floor.geometry.dispose(); floor.material.dispose(); pg.dispose(); pts.material.dispose();
       void now;
     },
