@@ -154,6 +154,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   online). Pays ×3. Name: `bossPlayer` in main.js. Party mode "vs Ironclad" (online.js `mode`): up to 3 humans on team 0 vs the boss bot (host
   runs it; roster entries carry `boss`/`level`). Custom model: dev.html "Ironclad model" uploads a .glb to relay `/bmodel` (12 MB);
   `bossmodel.js` preloads it at boot and `attachBossModel` hides the avatar (racket stays); bones named like the Rig copy the pose each frame.
+  Ironclad arena = `cyberarena.js` `buildCyberArena` (rainy neon rooftop city at night, original signs only; used instead of
+  buildEnv + island court whenever a player has `boss`; colors kept muted at the owner's ask). Party vs Ironclad takes up to 4
+  humans; 3 / 4 players get `courtK` 1.2 / 1.35 (online.js `courtFor`): `setCourtScale` (shuttle.js) scales COURT x/z, homes,
+  serve spots, court model; Ironclad's move/dash/reach scale with it; `releaseCourt` on dispose. Ironclad ignores the net-touch rule.
+  Custom model retargeting (`bossmodel.js`): bones named like the Rig follow by world-space rotation delta from rest + a rest
+  direction fix (so T-pose / 3ds Max Biped rigs work); racket moves to the model's HandR. Ripped game assets stay OUT of the repo.
   Nightmare difficulty (level 1, `TIERS.nightmare`): `hardestAim` picks the spot hardest to reach from the receiver; pays ×5.
 - Leaderboards page (`players.js`, menu id "players"): relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
 - Account sync is VERSIONED (fixes rackets missing on another device): saves carry `x-acct-at`; upload sends `x-acct-base` (409 if another device

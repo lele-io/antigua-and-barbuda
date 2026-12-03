@@ -115,7 +115,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const list = h("div", { class: "col", style: "gap:6px" }), info = h("div", { class: "muted" }), specLine = h("div", { class: "muted" });
   const sizeSeg = h("div", { class: "seg" });
   const drawSize = () => { sizeSeg.innerHTML = ""; for (const n of [1, 2, 3]) sizeSeg.append(h("button", { class: n === size ? "on" : "", onclick: () => { size = n; party.size = n; drawSize(); party.bump(); } }, `${n}v${n}`)); };
-  // mode: normal teams, or everyone in the party (up to 3) on one side against Ironclad
+  // mode: normal teams, or everyone in the party (up to 4) on one side against Ironclad (3-4 players: a bigger court)
   let mode = "teams";
   const modeSeg = h("div", { class: "seg" });
   const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Ironclad", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
@@ -129,7 +129,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null)));
     specLine.textContent = specs.size ? "👻 Watching: " + [...specs.values()].map((s) => s.name).join(", ") : "";
-    info.textContent = isHost && mode === "boss" ? `Everyone teams up against IRONCLAD (${Math.min(3, members.size)}v1, smashes only, Yen ×3)${members.size > 3 ? ". Only the first 3 play, the rest watch" : ""}. · code ${code}`
+    info.textContent = isHost && mode === "boss" ? `Everyone teams up against IRONCLAD (${Math.min(4, members.size)}v1, smashes only, Yen ×3${members.size >= 3 ? ", bigger court" : ""})${members.size > 4 ? ". Only the first 4 play, the rest watch" : ""}. · code ${code}`
       : isHost ? `Teams alternate in join order. Empty seats are bots. ${party.pub ? "Listed under Active parties." : "Private: only people with the code"} · code ${code}`
       : spectate ? "You'll watch as a ghost when the match starts (WASD, E up, Q down)." : "Waiting for the host to start…";
     if (isHost && size * 2 < members.size) { size = Math.min(3, Math.ceil(members.size / 2)); party.size = size; drawSize(); }
@@ -158,7 +158,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   draw();
   function go() {
     const boss = mode === "boss";
-    const humans = [...members].slice(0, boss ? 3 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, team: boss ? 0 : i % 2 }));
+    const humans = [...members].slice(0, boss ? 4 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, team: boss ? 0 : i % 2 }));
     const n = boss ? humans.length : size;
     const ros = boss ? [...humans, { ...game.bossPlayer("boss"), team: 1, bot: true }] : roster(humans, size);
     const msg = { k: "start", size: n, roster: ros, host: me, points: n === 1 ? 11 : 15 };
@@ -187,6 +187,9 @@ function roster(humans, size) {
   return out;
 }
 
+// vs Ironclad: 3 players get a 20% bigger court, 4 players 35% (same for every client: it comes from the roster)
+const courtFor = (n) => (n >= 4 ? 1.35 : n === 3 ? 1.2 : 1);
+
 export function startOnline(game, { conn, me, hostId, size, roster, points, spectate = false, party = null }) {
   const net = new Session(conn, { me, hostId, spectator: spectate });
   const isHost = me === hostId;
@@ -199,7 +202,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, spec
   const meP = roster.find((p) => p.id === me);
   const first = (t) => roster.find((p) => p.team === t && !p.bot) || roster.find((p) => p.team === t);
   const tn = (t) => (boss && t === boss.team ? boss.name : size === 1 ? roster.find((p) => p.team === t)?.name : spectate ? `${first(t)?.name || "Team " + (t + 1)}'s team` : t === meP.team ? "Your team" : "Rivals");
-  return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, boss: boss ? boss.boss : undefined, online: { conn, me, hostId, size, roster, points, spectate, party } });
+  return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, boss: boss ? boss.boss : undefined, courtK: boss ? courtFor(roster.filter((p) => !p.boss).length) : 1, online: { conn, me, hostId, size, roster, points, spectate, party } });
 }
 
 // end-screen rematch: the host restarts the same room with the same teams (anyone who left is a bot now);

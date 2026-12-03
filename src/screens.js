@@ -107,7 +107,7 @@ export function openLoadout(host, lobby, onChange) {
   };
   const drawSkill = () => {
     const sk = SKILL[skSel];
-    if (!sk) { detail.append(h("div", { class: "muted" }, "No techniques yet. Summon them with Technique Scrolls in the Summon Altar (Techniques section). Overclock comes from the Rally Pass.")); return; }
+    if (!sk) { detail.append(h("div", { class: "muted" }, "No techniques yet. Summon them with Technique Scrolls in the Summon Altar (Techniques section). " + SKILL.overclock.name + " comes from the Rally Pass.")); return; }
     const eq = profile().skill === sk.id;
     detail.append(
       h("div", { class: "dhead" }, h("div", { class: "row", style: "gap:12px;justify-content:flex-start" }, skillGlyph(sk.id, 44),
@@ -192,7 +192,7 @@ export function openSummon(host, lobby, hud) {
         h("div", { class: "banner-card skill" }, h("div", { class: "bc-t" }, "Techniques"),
           h("div", { class: "muted" }, "Anime-style powers. Equip one in the Loadout and use it in matches with ", h("b", {}, keyName(binds().skill)), ". Duplicates turn into Yen.")),
         h("div", { class: "row sumrow" }, btn("scroll", 1, "Scroll ×1"), btn("scroll", 10, "Scroll ×10"), btn("scroll", "all", "Use all", "hot")),
-        h("details", {}, h("summary", {}, "Drop rates"), rates, h("div", { class: "muted", style: "font-size:12px;margin-top:6px" }, "Overclock is not in the pool: it is the Rally Pass's tier-30 reward.")),
+        h("details", {}, h("summary", {}, "Drop rates"), rates, h("div", { class: "muted", style: "font-size:12px;margin-top:6px" }, SKILL.overclock.name + " is not in the pool: it is the Rally Pass's tier-30 reward.")),
         h("div", { class: "sep" }), shop);
       return;
     }

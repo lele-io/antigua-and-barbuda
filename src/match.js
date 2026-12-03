@@ -5,7 +5,8 @@ import { BotBrain, tierFor } from "./bot.js";
 import { FX } from "./fx.js";
 import { buildEnv } from "./env.js";
 import { sfx } from "./sfx.js";
-import { COURT, PHYS, step, solveShot, simulate, solveJuke } from "./shuttle.js";
+import { COURT, PHYS, step, solveShot, simulate, solveJuke, setCourtScale, releaseCourt } from "./shuttle.js";
+import { buildCyberArena } from "./cyberarena.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
@@ -54,13 +55,16 @@ export class Match {
     this.serveTeam = 0; this.serveIdx = [0, 0]; this.server = null;
     this.stats = { smashes: 0, hits: 0, longest: 0, rally: 0, perfects: 0, swerves: 0, skills: 0, dashes: 0 };
     this.warp = null; this.warpK = 0; this.afterimg = new Map();   // Overclock: {p, t real s}, green grade 0..1, player -> Afterimages
+    this.courtK = opts.courtK || 1;   // > 1: a bigger court (3-4 players vs Ironclad)
+    setCourtScale(this.courtK, this);
     this.build();
   }
 
   build() {
     const s = this.scene, R = this.RAPIER, w = this.world;
-    s.add(getModel("court"));
-    this.env = buildEnv(s, { shadowSize: 14 });
+    // Ironclad fights happen on a neon rooftop in a rainy megacity at night (cyberarena.js); everything else on the floating island
+    if (this.opts.players.some((p) => p.boss)) this.env = buildCyberArena(s, this.courtK);
+    else { s.add(getModel("court")); this.env = buildEnv(s, { shadowSize: 14 }); }
 
     // static colliders: floor, arena walls, and an invisible divider so nobody crosses the net
     const fixed = (hx, hy, hz, x, y, z) => w.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z));
@@ -172,8 +176,12 @@ export class Match {
   homeFor(p) {
     const team = this.players.filter((q) => q.team === p.team);
     const size = Math.min(3, Math.max(1, team.length));
-    const h = HOMES[size][team.indexOf(p) % HOMES[size].length];
-    return [p.side * h[0], h[1] * (p.side < 0 ? 1 : -1)];
+    const h = HOMES[size][team.indexOf(p) % HOMES[size].length], k = this.courtK;
+    if (team.length >= 4) {   // 4 vs Ironclad: a 2x2 box
+      const i = team.indexOf(p), q = [[6.6, -2.6], [6.6, 2.6], [3.2, -2.6], [3.2, 2.6]][i % 4];
+      return [p.side * q[0] * k, q[1] * k * (p.side < 0 ? 1 : -1)];
+    }
+    return [p.side * h[0] * k, h[1] * k * (p.side < 0 ? 1 : -1)];
   }
 
   resetPositions() {
@@ -181,8 +189,9 @@ export class Match {
     this.server = team[this.serveIdx[this.serveTeam] % team.length] || null;
     for (const p of this.players) {
       const h = this.homeFor(p);
-      if (p === this.server) p.place(p.side * 6.5, this.serveZ());
-      else if (p.team === this.serveTeam && Math.hypot(h[0] - p.side * 6.5, h[1] - this.serveZ()) < 2) p.place(p.side * 3.6, -Math.sign(this.serveZ()) * 2.6);
+      const k = this.courtK;
+      if (p === this.server) p.place(p.side * 6.5 * k, this.serveZ());
+      else if (p.team === this.serveTeam && Math.hypot(h[0] - p.side * 6.5 * k, h[1] - this.serveZ()) < 2) p.place(p.side * 3.6 * k, -Math.sign(this.serveZ()) * 2.6 * k);
       else p.place(h[0], h[1]);
       p.locked = false;
     }
@@ -192,7 +201,7 @@ export class Match {
     this.stats.rally = 0;
   }
 
-  serveZ() { return (this.score[this.serveTeam] % 2 ? -1.8 : 1.8) * (this.serveTeam === 0 ? 1 : -1); }
+  serveZ() { return (this.score[this.serveTeam] % 2 ? -1.8 : 1.8) * this.courtK * (this.serveTeam === 0 ? 1 : -1); }
 
   setState(st, data) {
     this.state = st; this.stateT = 0;
@@ -500,7 +509,7 @@ export class Match {
     let smash = !serving && (boss || A.splitter || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
     const atNet = Math.abs(p.pos.x) < NET_TOUCH && Math.abs(p.pos.z) < COURT.halfW + 0.6;
-    if (smash && atNet && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
+    if (smash && atNet && !boss && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
     let sk = null;             // which skill shaped this shot (for the effects)
     const ox = -p.side;
@@ -999,6 +1008,7 @@ export class Match {
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose();
+    releaseCourt(this);
     this.world.free();
     this.scene.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   }
