@@ -1,5 +1,5 @@
 // Skills (player-facing: "Techniques"): anime-style powers, one equipped at a time, used with the Skill key (default Q).
-// Summoned with Technique Scrolls in their own section of the Summon Altar. Sandevistan is Rally Pass exclusive (never in the pool).
+// Summoned with Technique Scrolls in their own section of the Summon Altar. Overclock is Rally Pass exclusive (never in the pool).
 // Names and effects are original to Rally Riot (the genre nods at Roblox sports games' awakenings/abilities).
 //   cd: cooldown (s)  dur: active time (s, 0 = instant / next shot)  arm: the effect waits for your next shot / jump
 import { RARITY } from "./rackets.js";
@@ -20,7 +20,7 @@ export const SKILLS = [
   { id: "cyclone", name: "Cyclone Drive", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#57ffc8", text: "Your next shot spins like a storm: over twice the curve and 10% faster." },
   { id: "frost", name: "Frost Lock", rarity: "legendary", cd: 26, dur: 0, color: "#9ff3ff", fx: "frost", text: "Freeze the other team for 3 s: they run 45% slower, jump lower and their dash recharges half as fast." },
   { id: "splitter", name: "Heaven Splitter", rarity: "legendary", cd: 24, dur: 0, arm: true, color: "#ffcf3d", fx: "bolt", text: "Your next hit is a smash from any height, 15% faster, and the sky splits open behind it." },
-  { id: "sandevistan", name: "Sandevistan", rarity: "mythical", cd: 30, dur: 3.5, color: "#3dff8a", pass: true, fx: "bolt",
+  { id: "overclock", name: "Sandevistan", rarity: "mythical", cd: 30, dur: 3.5, color: "#3dff8a", pass: true, fx: "bolt",
     text: "Your nervous system redlines: everyone else slows to a crawl (online too) while you move at full speed, leaving a trail of afterimages." },
 ];
 // debuffs other players' skills put on you (not skills themselves): aura color + name
@@ -55,7 +55,7 @@ const G = {
   cyclone: `<path d="M3 6h14a3 3 0 0 1 0 6H7"/><path d="M5 12h11a3 3 0 0 1 0 6H9"/><path d="M8 18h5"/>`,
   frost: `<path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>`,
   splitter: `<path d="M12 2l1.5 7.5L20 6l-4.5 6L22 14l-7.5.5L16 22l-4-6-4 6 1.5-7.5L2 14l6.5-2L4 6l6.5 3.5z"/>`,
-  sandevistan: `<circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l4 2.5"/><path d="M2 12h2M20 12h2M12 2v1.5" /><path d="M5 5l1.3 1.3M17.7 17.7L19 19"/>`,
+  overclock: `<circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l4 2.5"/><path d="M2 12h2M20 12h2M12 2v1.5" /><path d="M5 5l1.3 1.3M17.7 17.7L19 19"/>`,
 };
 export function skillGlyph(id, size = 24) {
   const s = document.createElement("span");
