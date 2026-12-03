@@ -44,7 +44,12 @@ function prepare(scene) {
   return wrap;
 }
 
-// put the model on a player (Ironclad); returns { sync() } to call after the pose each frame, or null
+// put the model on a player (Ironclad); returns { sync() } to call after the pose each frame, or null.
+// Retargeting: the model's skeleton may have other rest axes / rest pose (T-pose, 3ds Max Biped, ...). Each matched bone takes
+// the source bone's rotation change from ITS rest pose, in avatar space, after first turning the model's rest bone so it points
+// the same way as the game's (so a T-posed model follows an A-posed rig). Unmatched bones ride along with their parents.
+const BONES = ["Hips", "Spine", "Chest", "Neck", "Head", "ArmL", "ForearmL", "HandL", "ArmR", "ForearmR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR"];
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
 export function attachBossModel(player) {
   if (!model) return null;
   const av = player.avatar, keep = new Set();
@@ -52,8 +57,52 @@ export function attachBossModel(player) {
   av.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && !keep.has(o)) o.visible = false; });
   const m = cloneSkinned(model);
   av.add(m);
+  av.updateMatrixWorld(true);
   const src = {}; av.traverse((o) => { if (o.isBone && !m.getObjectById(o.id)) src[o.name] = o; });
-  const pairs = []; m.traverse((o) => { if (o.isBone && src[o.name]) pairs.push([src[o.name], o]); });
-  const rigged = pairs.length >= 6;
-  return { obj: m, rigged, sync() { if (rigged) for (const [s, d] of pairs) d.quaternion.copy(s.quaternion); } };
+  const avQi = () => av.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const rel = (o, inv) => inv.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
+  const pos = (o) => av.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+  const inv0 = avQi(), dst = {};
+  m.traverse((o) => { if (o.isBone && src[o.name] && BONES.includes(o.name)) dst[o.name] = o; });
+  const names = Object.keys(dst), rigged = names.length >= 6;
+  if (!rigged) return { obj: m, rigged, sync() {} };
+  // rest data (the avatar is still in its rest pose here)
+  const info = new Map();
+  const firstChild = (b, map) => { let f = null; b.traverse((o) => { if (!f && o !== b && o.isBone && map[o.name] && BONES.includes(o.name)) f = o; }); return f; };
+  for (const n of names) {
+    const s = src[n], d = dst[n], sq0 = rel(s, inv0), dq0 = rel(d, inv0);
+    const sc = firstChild(s, dst), dc = sc && dst[sc.name];
+    let fix = new THREE.Quaternion();
+    if (sc && dc && n !== "Hips") {
+      const sd = pos(sc).sub(pos(s)).normalize(), dd = pos(dc).sub(pos(d)).normalize();
+      if (sd.lengthSq() > 0.5 && dd.lengthSq() > 0.5) fix.setFromUnitVectors(dd, sd);
+    }
+    info.set(d, { s, sq0i: sq0.invert(), base: fix.multiply(dq0) });
+  }
+  // the model's static (non-bone) parents never move relative to the avatar
+  const bones = []; m.traverse((o) => { if (o.isBone) bones.push(o); });
+  const staticRel = new Map(); for (const b of bones) if (!b.parent.isBone) staticRel.set(b.parent, rel(b.parent, inv0));
+  const cur = new Map();
+  // the racket goes to the model's right hand (keeps the game hand's angle)
+  const hand = player.hand, mHand = dst.HandR, rBase = new THREE.Vector3(0, 0.02, 0);
+  return {
+    obj: m, rigged,
+    sync() {
+      av.updateMatrixWorld(true);
+      const inv = avQi();
+      for (const b of bones) {
+        const pq = b.parent.isBone ? cur.get(b.parent) : staticRel.get(b.parent);
+        const I = info.get(b);
+        if (I) {
+          _q.copy(rel(I.s, inv)).multiply(I.sq0i).multiply(I.base);            // world target
+          b.quaternion.copy(_q2.copy(pq).invert().multiply(_q));
+          cur.set(b, _q.clone());
+        } else cur.set(b, pq.clone().multiply(b.quaternion));
+      }
+      if (mHand && hand && player.racketObj) {
+        m.updateMatrixWorld(true);
+        player.racketObj.position.copy(rBase).add(hand.worldToLocal(mHand.getWorldPosition(_v)));
+      }
+    },
+  };
 }

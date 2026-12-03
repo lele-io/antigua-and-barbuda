@@ -63,7 +63,11 @@ export class Player {
 
   setRacket(id, rank = 0) {
     this.racketId = id; this.rank = rank || 0; this.stats = racketStats(id, this.rank); this.d0 = derive(this.stats); this.juke = jukeFor(id, this.rank);
-    if (this.boss) { this.d0.jump *= 1.12; this.d0.reach *= 1.1; }
+    if (this.boss) {
+      // on a bigger court (3-4 players vs Ironclad) he covers the extra ground: faster and longer-armed in step with it
+      const ck = this.match.courtK || 1;
+      this.d0.jump *= 1.12; this.d0.reach *= 1.1 * (1 + (ck - 1) * 0.6); this.d0.move *= ck; this.d0.dashSpeed *= ck;
+    }
     this.refreshD();
     if (this.hand) this.attachRacket();
   }

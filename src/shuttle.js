@@ -2,6 +2,15 @@
 // tools/tune.mjs can all run the exact same simulation. Units: metres, seconds. y is up,
 // x runs along the court (net at x = 0), z across it.
 export const COURT = { halfL: 9, halfW: 5, netH: 1.55, arenaX: 21.6, arenaZ: 14.6, ceiling: 18 };
+// bigger court for big parties vs Ironclad: scales the court + arena in x/z (net height and ceiling stay). The match that set
+// it puts it back when it ends (owner check: a new match can be built before the old one is disposed).
+const COURT0 = { ...COURT };
+let courtOwner = null;
+export function setCourtScale(k, owner) {
+  courtOwner = owner;
+  COURT.halfL = COURT0.halfL * k; COURT.halfW = COURT0.halfW * k; COURT.arenaX = COURT0.arenaX * k; COURT.arenaZ = COURT0.arenaZ * k;
+}
+export function releaseCourt(owner) { if (courtOwner === owner) setCourtScale(1, null); }
 export const PHYS = {
   g: 13,          // a bit more than real gravity: snappier rallies
   drag: 0.05,     // quadratic drag k in a = -k|v|v  (terminal speed ~16 m/s)
