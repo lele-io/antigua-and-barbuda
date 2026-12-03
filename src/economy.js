@@ -15,7 +15,7 @@ export function difficultyMult(cfg) {
   if (cfg.type === "online") return { mult: 1.5, label: "Online" };
   const l = cfg.level ?? 0.3;
   if (l >= 0.95) return { mult: 5, label: "Nightmare" };
-  if (cfg.boss) return { mult: 3, label: "Ironclad" };
+  if (cfg.boss) return { mult: 3, label: "Adam Smasher" };
   if (l >= 0.85) return { mult: 2.5, label: "Expert" };
   if (l >= 0.4) return { mult: 1.6, label: "Hard" };
   if (l >= 0.3) return { mult: 1, label: "Normal" };
