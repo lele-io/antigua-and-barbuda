@@ -53,6 +53,13 @@ export const RACKETS = [
     exclusive: "higuruma", awakenModel: "execsword" },
   { ...R("kamutoke", "Kamutoke", "mythical", "kamutoke", "#1f1b24", "#e8c35a", [10, 9, 8, 10, 9, 8, 6], "The King of Curses' lightning. It hums before every swing."),
     exclusive: "sukuna" },
+  // Madara's war fan, Aizen's zanpakuto, Hisoka's joker card (all built in code like the gavel)
+  { ...R("gunbai", "Uchiha Gunbai", "mythical", "gunbai", "#7a1e1e", "#f2f0ec", [9, 9, 8, 9, 10, 9, 7], "The war fan that turns any jutsu right back at its owner."),
+    exclusive: "madara" },
+  { ...R("kyoka", "Kyoka Suigetsu", "mythical", "katana", "#2a2440", "#c9b8ff", [9, 10, 8, 9, 9, 8, 8], "Since when were you under the impression this was a racket?"),
+    exclusive: "aizen" },
+  { ...R("joker", "Joker's Card", "mythical", "card", "#f4f0ec", "#ff5fb4", [8, 9, 9, 8, 10, 8, 9], "A playing card thrown hard enough to cut steel."),
+    exclusive: "hisoka" },
   R("aurora", "Aurora Paradox", "transcendent", "wing", "#f4f0ff", "#8ffcff", [10, 10, 10, 11, 10, 10, 10], "Every color at once. Every answer at once."),
   R("genesis", "Genesis Prism", "transcendent", "wing", "#1a1030", "#ff9df5", [11, 11, 9, 10, 11, 9, 10], "The first light, split into a weapon."),
 ];
@@ -66,7 +73,7 @@ const PAINT = {
   storm: ["#8a9bff", "flames"], venom: ["#b6ff3d", "stripes"], comet: ["#ffd23d", "flames"],
   solar: ["#fff1a8", "gradient"], abyss: ["#6b5cff", "stars"], thunderhook: ["#4ef2ff", "split", "storm"],
   starfall: ["#ff5ce1", "stars"], eclipse: ["#ff3d3d", "split"], seraph: ["#5cfff0", "gradient"],
-  pickle: ["#ffe14d", "solid", "paddle"], edgerunner: ["#ff2d6e", "split"], murakumo: ["#c9ccd6", "solid", "bisento"], gavel: ["#3a2214", "solid", "gavel"], kamutoke: ["#c8102e", "solid", "kamutoke"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
+  pickle: ["#ffe14d", "solid", "paddle"], edgerunner: ["#ff2d6e", "split"], murakumo: ["#c9ccd6", "solid", "bisento"], gavel: ["#3a2214", "solid", "gavel"], kamutoke: ["#c8102e", "solid", "kamutoke"], gunbai: ["#f2f0ec", "solid", "gunbai"], kyoka: ["#8a63e0", "solid", "katana"], joker: ["#1f1b24", "solid", "card"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
 };
 for (const r of RACKETS) {
   const [frame2, pattern, fam] = PAINT[r.id] || ["#ffffff", "solid"];

@@ -305,6 +305,54 @@ function makeKamutoke(r) {
   return wFinish(g, [shaft], top.material, r.accent);
 }
 
+// Madara's gunbai (war fan): a big round fan on a short handle, red over white like the Uchiha crest, dark iron rim
+function makeGunbai(r) {
+  const g = new THREE.Group(), R0 = 0.2, cy = 0.44;
+  const half = (a0, col) => { const m = new THREE.Mesh(new THREE.CircleGeometry(R0, 32, a0, Math.PI), wToon(col)); m.position.y = cy; return m; };
+  const top = half(0, r.frame), bot = half(Math.PI, r.frame2); top.material.name = "Frame"; top.material.side = bot.material.side = THREE.DoubleSide;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R0, 0.012, 6, 40), wToon("#2a2626")); rim.position.y = cy;
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(R0 * 2, 0.014, 0.018), wToon("#2a2626")); bar.position.y = cy;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.3, 8), wToon("#3a2418")); handle.position.y = 0.15; handle.material.name = "Grip";
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), wToon(r.accent, 0.2)); cap.position.y = 0.0; cap.material.name = "Accent";
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 14), wToon("#8a8a92")); ring.position.y = -0.04;
+  g.add(top, bot, rim, bar, handle, cap, ring);
+  return wFinish(g, [rim, handle], cap.material, r.accent);
+}
+// Aizen's zanpakuto (Kyoka Suigetsu): dark wrapped hilt, round gold guard, a long slim curved blade
+function makeKatana(r) {
+  const g = new THREE.Group();
+  const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.24, 8), wToon(r.frame)); hilt.position.y = 0.12; hilt.material.name = "Grip";
+  for (let k = 0; k < 6; k++) { const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 0), wToon(r.accent)); d.position.set(0, 0.02 + k * 0.04, 0); d.scale.set(1.3, 0.6, 1.3); g.add(d); }
+  const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 16), wToon("#c9a24a", 0.2)); guard.position.y = 0.25;
+  const s = new THREE.Shape(); s.moveTo(-0.016, 0); s.quadraticCurveTo(-0.02, 0.5, 0.02, 0.86); s.lineTo(0.03, 0.88); s.quadraticCurveTo(0.012, 0.5, 0.016, 0); s.lineTo(-0.016, 0);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1, curveSegments: 16 }), wToon("#e8ecf4", 0.25));
+  blade.geometry.translate(0, 0.256, -0.002); blade.material.name = "Strings";
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 0.01), new THREE.MeshBasicMaterial({ color: r.accent, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  glow.position.y = 0.69; glow.material.name = "Accent";
+  g.add(hilt, guard, blade, glow);
+  return wFinish(g, [hilt, guard], guard.material, r.accent);
+}
+// Hisoka's joker card: a playing card the size of a paddle face (canvas texture), held at its corner
+let jokerTex = null;
+function makeCard(r) {
+  if (!jokerTex) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 360; const x = c.getContext("2d");
+    x.fillStyle = "#f8f4ee"; x.fillRect(0, 0, 256, 360); x.strokeStyle = r.accent; x.lineWidth = 10; x.strokeRect(12, 12, 232, 336);
+    x.fillStyle = "#1f1b24"; x.font = "bold 46px serif"; x.textAlign = "center"; x.fillText("♠", 40, 62); x.save(); x.translate(216, 300); x.rotate(Math.PI); x.fillText("♠", 0, 0); x.restore();
+    x.fillStyle = r.accent; x.font = "bold 120px serif"; x.fillText("♦", 128, 168); x.fillStyle = "#1f1b24"; x.font = "bold 40px sans-serif"; x.fillText("JOKER", 128, 250);
+    x.fillStyle = r.accent; x.font = "bold 46px serif"; x.fillText("♥", 128, 318);
+    jokerTex = new THREE.CanvasTexture(c); jokerTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const g = new THREE.Group();
+  const card = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.006), [0, 1, 2, 3].map(() => wToon("#f8f4ee")).concat([new THREE.MeshToonMaterial({ map: jokerTex, gradientMap: toonRamp() }), new THREE.MeshToonMaterial({ map: jokerTex, gradientMap: toonRamp() })]));
+  card.position.y = 0.33; card.rotation.z = 0.12;
+  const pinch = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.006), wToon("#f8f4ee")); pinch.position.y = 0.07; pinch.material.name = "Grip";
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.43, 0.002), new THREE.MeshBasicMaterial({ color: r.accent, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  edge.position.copy(card.position); edge.rotation.z = 0.12; edge.material.name = "Accent";
+  g.add(card, pinch, edge);
+  return wFinish(g, [card], edge.material, r.accent);
+}
+
 export function makeRacket(id, model) {
   let r = RACKET[id] || RACKET.practice;
   if (model) r = { ...r, model };
@@ -313,6 +361,9 @@ export function makeRacket(id, model) {
   if (r.model === "gavel") return makeGavel(r);
   if (r.model === "execsword") return makeExecSword(r);
   if (r.model === "kamutoke") return makeKamutoke(r);
+  if (r.model === "gunbai") return makeGunbai(r);
+  if (r.model === "katana") return makeKatana(r);
+  if (r.model === "card") return makeCard(r);
   const light = new THREE.Color(r.accent).lerp(new THREE.Color("#ffffff"), 0.7);
   const o = cloneWith("racket_" + r.model, {
     Frame: { color: r.frame }, Trim: { color: r.frame2 }, GripTape: { color: r.accent },

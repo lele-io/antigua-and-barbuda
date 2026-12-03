@@ -498,7 +498,7 @@ export class Match {
     this.domain = this.makeDomain(p);
   }
   makeDomain(p) {
-    const D = startDomain(this.scene, DOMAIN_OF[p.skill] || "void", 0, 0, (on, d) => this.hideArena(on, d));
+    const D = startDomain(this.scene, DOMAIN_OF[p.skill] || "void", 0, 0, (on, d) => this.hideArena(on, d), p.pos.x || 1);
     D.owner = p; D.age = 0; return D;
   }
   // hide the island / city (lights stay), keep only the court surface, lines, net and posts. Counts open domains
@@ -605,6 +605,44 @@ export class Match {
       if (v.z < 1) {
         const el = h("div", { class: "qcrack", style: `left:${((v.x + 1) / 2 * 100).toFixed(1)}%;top:${((1 - v.y) / 2 * 100).toFixed(1)}%;background-image:url(${this.crackURL ||= crackDataURL(3)});--qs:${stop}s` });
         this.ui.root.append(el); setTimeout(() => el.remove(), (stop + 0.8) * 1000);
+      }
+    }
+  }
+  // bosses that fight without a weapon (bosses.js `hands`): what their hit looks like at the contact point `at`
+  handHit(p, at, h) {
+    const smash = h.kind === "smash", hand = p.racketObj.getWorldPosition(new THREE.Vector3());
+    const dir = new THREE.Vector3(...h.v).normalize();
+    switch (p.hands) {
+      case "chrome": {   // Adam Smasher: chrome fist, red-hot sparks; smashes fire the arm like a cannon
+        this.fx.emit(at, "#ff2d3d", smash ? 60 : 26, smash ? 9 : 5, 0.45, 0, 4); this.fx.emit(at, "#d8dee8", 18, 6, 0.3, 0, 6);
+        if (smash) { this.vfx.beam(hand, at.clone().addScaledVector(dir, 2.5), "#ff2d3d", 0.25); this.fx.ring(at, "#ff2d3d", 2.4, 0.35, false); this.fx.shake(0.5); }
+        break;
+      }
+      case "stand": {   // The World punches it: a rush of fist flashes around the contact point
+        const fist = p.stand?.obj.getObjectByName("HandR")?.getWorldPosition(new THREE.Vector3()) || hand;
+        for (let i = 0; i < (smash ? 7 : 4); i++) {
+          const o = at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7));
+          setTimeout(() => this.fx && this.fx.emit(o, i % 2 ? "#ffd23d" : "#ffffff", 10, 3, 0.25, 0, 0), i * 35);
+        }
+        this.fx.ring(at, "#ffd23d", smash ? 2.6 : 1.4, 0.3, false); this.fx.emit(fist, "#ffd23d", 10, 2, 0.3, 0, 0);
+        if (smash || Math.random() < 0.25) this.ui?.popGlowC?.(smash ? "MUDA MUDA MUDA!" : "MUDA!", "#ffd23d");
+        break;
+      }
+      case "compass": {   // Akaza: bare-handed strike, Destructive Death's snowflake compass flares under him
+        this.vfx.sigil(p.pos.clone().setY(0.05), "#7ad0ff", smash ? 4 : 2.4, 0.6, 5);
+        this.fx.emit(at, "#9fe2ff", smash ? 50 : 22, smash ? 8 : 5, 0.4, 0, 2); this.fx.emit(at, "#ff7fbf", 12, 4, 0.3, 0, 2);
+        if (smash) { this.fx.ring(at, "#9fe2ff", 3, 0.4, false); this.ui?.popGlowC?.("DESTRUCTIVE DEATH", "#7ad0ff"); }
+        break;
+      }
+      case "beam": {   // Frieza: a finger beam meets the shuttle
+        this.vfx.beam(hand, at, "#c77dff", 0.22); this.fx.emit(at, "#e8c8ff", smash ? 40 : 16, 5, 0.35, 0, 2);
+        if (smash) this.vfx.beam(at, at.clone().addScaledVector(dir, 4), "#c77dff", 0.3);
+        break;
+      }
+      case "decay": {   // Shigaraki: everything he touches turns to dust
+        this.fx.emit(at, "#9aa3ad", smash ? 70 : 30, smash ? 6 : 3, 0.9, -1, 5); this.fx.emit(at, "#5a5048", 20, 2, 1, -1, 7);
+        if (smash) this.fx.ring(p.pos.clone().setY(0.06), "#9aa3ad", 4, 0.6);
+        break;
       }
     }
   }
@@ -1034,6 +1072,7 @@ export class Match {
     }
     const at = new THREE.Vector3(...h.p), col = p ? "#" + p.accent.getHexString() : "#ffffff";
     if (p) p.swing.hit = true;
+    if (p?.hands) this.handHit(p, new THREE.Vector3(...h.p), h);
     // the payoff scales with the charge tier you released at (like a mini-turbo's flame size)
     const tier = h.kind === "serve" ? 0 : chargeTier(h.c || 0), tcol = TIER_COLORS[tier], mine = p === this.local;
     if (p) p.kick(0.1 + tier * 0.05);
