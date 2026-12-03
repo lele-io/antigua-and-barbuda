@@ -196,6 +196,10 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Push = presses × `AWAKEN[id].ref` (bosses 1.2 default); bots mash 4 + 5·level/s. Host / offline decides: clients send `clm` counts, host
   sends `clp` push + `clr` winner id ("" = both shatter if < 6% apart). Winner's domain fills the arena; loser's `shatter()`s and gets
   `burnout` (BURNOUT 6 s: no technique / awakening; JJK burnt-out technique). 3rd awakening during a clash = cutscene only.
+- Whitebeard's `quake` is a next-shot technique: the armed hit calls `match.quakeCrack` on every client (applyHit, `h.sk`): air-crack
+  billboards (`quakefx.js`, canvas fracture textures) + screen crack `.qcrack`, sim frozen ×0.02 for `QUAKE_STOP` 1 s (0.4 s while awake),
+  then `quaked` on foes. Clash hides the in-game chat (`body:has(.clash)`). The Wall HUD: `.wallbar` rally + time (`match.wallT`) replaces the
+  score. Bosses tab = compact one-line cards (blurb = tooltip). Community poll card removed from the title (poll.js / relay Poll kept).
 - Whitebeard boss (`quake` → `quaked`, domain theme "quake"); his weapon Murakumogiri (`murakumo`, model "bisento" built by
   `assets.makeBisento`, custom racketIcon) is his `racketReward`; perk `tremor`: smashes put `quaked` 0.6 s on foes (applyHit).
   Adam Smasher: scale 2.0, racket `edgerunner` (rackets.js `exclusive: "ironclad"`, never summoned / given to bots, `racketReward`

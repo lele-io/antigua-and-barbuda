@@ -547,26 +547,20 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .meter.awaken .awt { margin-left: 6px; font: 900 12px Nunito; opacity: .85; }
 
 /* ---------- Play → Bosses ---------- */
-.drawer.panel-play { width: min(760px, calc(100vw - 32px)); }
-.bossgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-.bosscard { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; overflow: hidden;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--bc) 22%, #15131b), #121017 70%); border: 1px solid color-mix(in srgb, var(--bc) 55%, transparent);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
-.bosscard::before { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--bc) 40%, transparent), transparent 70%); pointer-events: none; }
-.bk-top { display: flex; gap: 12px; align-items: center; }
-.bk-emb { width: 58px; height: 58px; border-radius: 14px; display: grid; place-items: center; background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--bc) 60%, transparent); }
-.bk-emb .skglyph { color: var(--bc) !important; filter: drop-shadow(0 0 8px var(--bc)); }
-.bk-title { font: 800 11px Nunito; letter-spacing: .22em; text-transform: uppercase; color: var(--bc); }
-.bk-name { font: 30px/1 "Lilita One"; color: #fff; -webkit-text-stroke: .04em #111; paint-order: stroke fill; text-shadow: 3px 3px 0 color-mix(in srgb, var(--bc) 70%, #000); }
-.bk-blurb { font-size: 13.5px; color: var(--text2); line-height: 1.4; min-height: 3.8em; }
-.bk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.bk-chips .chip { font-size: 12px; padding: 3px 8px; }
-.chip.ok { color: #9dffb0; }
-.bk-tech { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .3); border: 1px dashed color-mix(in srgb, var(--bc) 50%, transparent); }
-.bk-tech.got { border-style: solid; }
-.bk-tech small { display: block; font: 800 11px Nunito; color: var(--text2); letter-spacing: .08em; }
-.bk-tech b { font: 18px "Lilita One"; color: #fff; }
-.bosscard .btn.bossbtn { align-self: stretch; border-color: var(--bc); box-shadow: 0 4px 0 color-mix(in srgb, var(--bc) 40%, #000), 0 0 14px color-mix(in srgb, var(--bc) 30%, transparent); font-size: 18px; }
+.drawer.panel-play { width: min(940px, calc(100vw - 32px)); }
+.bossgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.bosscard { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--bc) 24%, #15131b), #121017 75%); border: 1px solid color-mix(in srgb, var(--bc) 50%, transparent); }
+.bk-emb { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--bc) 60%, transparent); }
+.bk-emb .skglyph { color: var(--bc) !important; filter: drop-shadow(0 0 6px var(--bc)); }
+.bk-mid { min-width: 0; }
+.bk-name { font: 21px/1.05 "Lilita One"; color: #fff; -webkit-text-stroke: .04em #111; paint-order: stroke fill; text-shadow: 2px 2px 0 color-mix(in srgb, var(--bc) 70%, #000); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-won { margin-left: 6px; font-size: 16px; color: #9dffb0; -webkit-text-stroke: 0; text-shadow: none; }
+.bk-facts { font: 700 12px Nunito; color: var(--text2); margin-top: 3px; }
+.bk-facts b { color: var(--bc); }
+.bk-rw { font: 700 12px Nunito; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-rw.got { color: #9dffb0; }
+.bosscard .btn.bossbtn { padding: 8px 16px; font-size: 16px; border-color: var(--bc); box-shadow: 0 3px 0 color-mix(in srgb, var(--bc) 40%, #000); }
 .techwon { display: flex; align-items: center; gap: 12px; margin: 10px auto; padding: 10px 16px; border-radius: 14px; max-width: 420px; text-align: left;
   background: color-mix(in srgb, var(--sk) 18%, #15131b); border: 1px solid var(--sk); box-shadow: 0 0 22px color-mix(in srgb, var(--sk) 40%, transparent); animation: fadein .4s; }
 .techwon small { display: block; font: 800 11px Nunito; letter-spacing: .2em; text-transform: uppercase; color: var(--sk); }
@@ -619,3 +613,19 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 @keyframes clhit { 50% { transform: skew(-14deg) scale(1.03, 1.25); } }
 .cl-time { position: relative; z-index: 1; width: min(300px, 50vw); height: 5px; margin-top: 10px; background: rgba(255, 255, 255, .2); }
 .cl-time i { display: block; height: 100%; width: calc(var(--t) * 100%); background: #fff; }
+/* the in-game chat log hides under a domain clash title */
+body:has(.clash) .chg-log, body:has(.clash) .chg-in, body:has(.clash) .chg-hint, body:has(.clash) .lockbadge { visibility: hidden !important; }
+/* Whitebeard's air crack: the screen itself cracks from the contact point (match.quakeCrack) */
+.qcrack { position: absolute; width: 150vmax; height: 150vmax; transform: translate(-50%, -50%) scale(.05); pointer-events: none; z-index: 25;
+  background: center / contain no-repeat; mix-blend-mode: screen; opacity: .55; animation: qcrack var(--qs, 1s) cubic-bezier(.15, .9, .3, 1) forwards, qfade .8s ease-in var(--qs, 1s) forwards; }
+@keyframes qcrack { to { transform: translate(-50%, -50%) scale(1); } }
+@keyframes qfade { to { opacity: 0; } }
+/* The Wall: one rally, so the score bar becomes a rally counter + clock (ui.hud) */
+.wallbar { display: none; }
+.hud.wallmode .scorebar, .hud.wallmode .rallychip { display: none; }
+.hud.wallmode .wallbar { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; background: var(--panel); border: 1px solid var(--hair); border-radius: 16px; overflow: hidden; }
+.wb-c { display: grid; justify-items: center; padding: 6px 26px 8px; min-width: 110px; }
+.wb-c + .wb-c { border-left: 1px solid var(--hair); }
+.wb-c b { font: 40px/1 "Lilita One"; color: var(--text); font-variant-numeric: tabular-nums; }
+.wb-c small { font: 800 11px Nunito; letter-spacing: .16em; text-transform: uppercase; color: var(--text2); margin-top: 2px; }
+.wb-c b.bump { animation: bump .6s cubic-bezier(.2, 1.8, .4, 1); }

@@ -22,7 +22,6 @@ import { tierFor } from "./bot.js";
 import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
 import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
-import { pollCard } from "./poll.js";
 import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
@@ -152,7 +151,6 @@ class Game {
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("howto"); } }, iconEl("help"), h("u", {}, "How to play")),
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("techs"); } }, iconEl("help"), h("u", {}, "Techniques")),
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Settings"))))),
-      pollCard(),
       h("div", { class: "bottombar" },
         (this.eventsBtn = small("events", "clover", "Events", "events")),
         (this.passBtn = small("pass", "pass", "Pass", "pass")),

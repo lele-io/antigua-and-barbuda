@@ -23,6 +23,10 @@ export class MatchHUD {
         h("div", { class: "team t0" }, h("span", { class: "tname" }, names[0]), h("b", { class: "s0" }, "0")),
         h("div", { class: "vs" }, "VS"),
         h("div", { class: "team t1" }, h("b", { class: "s1" }, "0"), h("span", { class: "tname" }, names[1]))),
+      // The Wall (one rally): rally count + time instead of the score
+      h("div", { class: "wallbar" },
+        h("div", { class: "wb-c" }, h("b", { class: "wb-r" }, "0"), h("small", {}, "Rally")),
+        h("div", { class: "wb-c" }, h("b", { class: "wb-t" }, "0:00"), h("small", {}, "Time"))),
       h("div", { class: "skvig" }),
       h("div", { class: "banner" }), h("div", { class: "pops" }), h("div", { class: "flash" }),
       h("div", { class: "rallychip" }, h("b", {}, "0"), h("span", {}, "rally")),
@@ -94,7 +98,15 @@ export class MatchHUD {
     s.textContent = mine ? "Your serve · aim with the mouse and click" : mine === false && name ? `${name} to serve…` : "";
     s.style.opacity = mine || name ? 1 : 0;
   }
-  hud(p) {
+  hud(p, mt) {
+    if (mt?.opts.oneRally) {
+      const m = mt;
+      if (!this.wallOn) { this.wallOn = true; this.root.classList.add("wallmode"); }
+      const r = String(m.stats.longest > m.stats.rally ? m.stats.longest : m.stats.rally), s = Math.floor(m.wallT || 0);
+      const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, rb = this.wbR || (this.wbR = $(".wb-r", this.root)), tb = this.wbT || (this.wbT = $(".wb-t", this.root));
+      if (rb.textContent !== r) { rb.textContent = r; rb.classList.remove("bump"); void rb.offsetWidth; rb.classList.add("bump"); }
+      if (tb.textContent !== t) tb.textContent = t;
+    }
     // colored vignette while your technique / awakening runs; it pulses through the last 3 s (awakening = a stronger, themed frame)
     {
       const v = this.vig || (this.vig = $(".skvig", this.root)), S = SKILL[p.skill];
