@@ -572,3 +572,23 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .techwon small { display: block; font: 800 11px Nunito; letter-spacing: .2em; text-transform: uppercase; color: var(--sk); }
 .techwon b { display: block; font: 24px "Lilita One"; color: #fff; }
 .meter.awaken.on { width: 250px; transition: width .25s var(--ease); }
+.perk { margin: -4px 0 10px; padding: 8px 12px; border-left: 3px solid #00f0ff; background: rgba(0, 240, 255, .08); font-size: 13.5px; color: var(--text2); }
+.perk b { color: #00f0ff; font-family: "Lilita One"; font-weight: 400; letter-spacing: .02em; }
+
+/* ---------- technique / awakening vignette (ui.hud) ---------- */
+.skvig { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0; transition: opacity .35s ease; --vc: #fff; }
+.skvig.on { opacity: 1; }
+.skvig.sk { background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 62%, color-mix(in srgb, var(--vc) 22%, transparent) 84%, color-mix(in srgb, var(--vc) 48%, transparent)); }
+/* awakening: a heavier frame in the technique's color with a slow-turning band of light (its own "domain" look) */
+.skvig.aw { background: radial-gradient(ellipse 70% 65% at 50% 50%, transparent 55%, color-mix(in srgb, var(--vc) 30%, transparent) 78%, color-mix(in srgb, var(--vc) 65%, #000 10%));
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--vc) 70%, transparent), inset 0 0 60px color-mix(in srgb, var(--vc) 55%, transparent); }
+.skvig.aw::before { content: ""; position: absolute; inset: -40%; opacity: .22; mix-blend-mode: screen;
+  background: repeating-conic-gradient(from 0deg, transparent 0 8deg, color-mix(in srgb, var(--vc) 70%, #fff) 8deg 9deg);
+  -webkit-mask: radial-gradient(circle, transparent 38%, #000 62%); mask: radial-gradient(circle, transparent 38%, #000 62%); animation: vigspin 18s linear infinite; }
+@keyframes vigspin { to { transform: rotate(360deg); } }
+.skvig.ending { animation: vigpulse .5s ease-in-out infinite alternate; }
+@keyframes vigpulse { from { opacity: 1; } to { opacity: .25; } }
+.skcut.mine.long .sc-text b { font-size: clamp(18px, 1.7vw, 24px); white-space: normal; line-height: 1.05; }
+.skcut.mine.long .sc-text { top: calc(56% + 6px); }
+.meter.skill em, .meter.awaken em { display: inline-block; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.meter.awaken.on em { max-width: 210px; }

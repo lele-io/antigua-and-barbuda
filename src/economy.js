@@ -30,6 +30,10 @@ export function difficultyMult(cfg) {
 export function payout(r, cfg) {
   const mine = r.myPoints ?? 0, theirs = (r.score?.[0] ?? 0) + (r.score?.[1] ?? 0) - mine;
   let yen;
+  if (cfg.wall) {   // The Wall: one rally; Yen grows faster the longer it lasts
+    const n = r.stats.longest || 0;
+    return { yen: Math.round(4 * n + 0.08 * n * n), mult: 1, label: `${n}-shot rally` };
+  }
   if (r.won) yen = 100 + Math.max(0, mine - theirs) * 12 + (theirs === 0 ? 60 : 0) + ((cfg.level ?? 0) >= 0.95 ? 200 : 0);   // Nightmare wins get a flat bonus on top
   else yen = 30 + mine * 5;
   yen += Math.min(10, r.stats.smashes) * 3 + Math.min(15, r.stats.longest);

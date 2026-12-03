@@ -102,7 +102,7 @@ export function openLoadout(host, lobby, onChange) {
       const c = h("button", {
         class: "rcard" + (n ? "" : " locked") + (r.id === sel ? " sel" : "") + (r.id === p.equipped ? " eq" : "") + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}`,
         onclick: () => { if (!n) return; sel = r.id; fusing = false; sfx.ui(); lobby.setRacket(sel); draw(); },
-      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, n && rk ? h("div", { class: "rank" }, rankName(rk)) : null);
+      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), r.exclusive && !n ? h("div", { class: "cnt" }, "BOSS") : null, n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, n && rk ? h("div", { class: "rank" }, rankName(rk)) : null);
       grid.append(c);
     }
   };
@@ -152,6 +152,7 @@ export function openLoadout(host, lobby, onChange) {
           h("button", { class: "btn cool", onclick: () => { fusing = true; sfx.ui(); draw(); } }, "Fuse"),
           sel === p.equipped ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", onclick: () => { update((q) => (q.equipped = sel)); sfx.ui(); onChange && onChange(); draw(); } }, "Equip"))),
       h("div", { class: "muted", style: "margin:4px 0 10px;" }, r.blurb),
+      r.perk ? h("div", { class: "perk" }, h("b", {}, r.perk.name), " · ", r.perk.text) : null,
       statBars(sel, sel === p.equipped ? null : p.equipped, rk, rank(p.equipped)));
     if (sel !== p.equipped) detail.append(h("div", { class: "muted", style: "font-size:12px;margin-top:6px" }, "Green/red numbers compare with your equipped racket."));
   };
@@ -338,7 +339,7 @@ export function openPlay(host, start, extraTabs = []) {
     note,
     h("div", { class: "row", style: "justify-content:flex-start;margin-top:6px" },
       h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
-      h("button", { class: "btn", onclick: () => start({ type: "casual", size, level: 0.85, wall: true }) }, h("div", {}, "vs The Wall"), h("small", {}, "returns every shot · never smashes"))));
+      h("button", { class: "btn", onclick: () => start({ type: "casual", size, level: 0.85, wall: true }) }, h("div", {}, "vs The Wall"), h("small", {}, `one rally · how long can you last? · best ${p.stats.wallBest || 0}`))));
   drawNote();
   // ---- Bosses: special bots with their own technique, entrance and awakening (bosses.js). Beat one once to get its technique.
   const beat = p.bossBeat || {}, own = p.skills || {};

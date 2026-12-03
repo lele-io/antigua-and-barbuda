@@ -355,6 +355,7 @@ export class Match {
 
   winner() {
     const [a, b] = this.score, cap = this.pointsToWin + 4;
+    if (this.opts.oneRally && a + b > 0) return a > b ? 0 : 1;   // The Wall: one rally, the match ends with it
     if ((a >= this.pointsToWin && a - b >= 2) || a >= cap) return 0;
     if ((b >= this.pointsToWin && b - a >= 2) || b >= cap) return 1;
     return null;
@@ -563,7 +564,7 @@ export class Match {
   cutIn(p, S, tag = "TECHNIQUE") {
     const root = this.ui?.root; if (!root) return;
     const mine = p === this.local, foe = this.local && p.team !== this.local.team;
-    const el = h("div", { class: "skcut " + (mine ? "mine" : foe ? "foe" : "ally"), style: `--sk:${S.color}` },
+    const el = h("div", { class: "skcut " + (mine ? "mine" : foe ? "foe" : "ally") + (S.name.length > 18 ? " long" : ""), style: `--sk:${S.color}` },
       h("div", { class: "sc-band" }), h("div", { class: "sc-lines" }), skillGlyph(S.id, mine ? 56 : 40),
       h("div", { class: "sc-text" }, h("small", {}, mine ? tag : p.name + (tag === "AWAKENING" ? " · AWAKENING" : "")), h("b", {}, S.name)));
     root.append(el); setTimeout(() => el.remove(), mine ? 1300 : 1700);
@@ -720,6 +721,8 @@ export class Match {
     let speed = 0.9 * p.d.shot * (1 + 0.62 * c) * (smash ? 1.06 : 1) * (drop ? 0.72 : 1) * (serving ? 0.9 : 1);
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
+    if (p.wall) speed *= Math.min(1.3, 0.82 + this.stats.rally * 0.01);   // The Wall starts gentle and speeds up as the rally grows
+    if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
     if (spark) { speed *= 1.3; sk = "spark"; }
     if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }
@@ -727,8 +730,9 @@ export class Match {
     if (smash && A.verdict) { speed *= 1.2; sk = "verdict"; delete A.verdict; }   // Executioner's Sword (Deadly Sentencing)
     const cyc = !serving && A.cyclone;
     if (cyc) { speed *= 1.1; sk = sk || "cyclone"; delete A.cyclone; }
-    const ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
+    let ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
     if (ph) delete A.phantom;
+    if (!serving && A.darkness) { delete A.darkness; ph = 1; speed *= 1.15; sk = sk || "darkness"; }   // Yami: Dimension Slash
     const lateral = tz - from[2];
     const sideSign = Math.sign(lateral * ox) || (Math.random() < 0.5 ? 1 : -1);
     const spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3) * (cyc ? 2.4 : 1);
@@ -760,6 +764,14 @@ export class Match {
     // serves are flat drives (fixed pace, apex <= 2.5 m) so they pass the receiver below smash height (2.15 m);
     // they used to balloon up to ~4 m and hand the receiver a free smash
     if (serving) speed = 22 * (this.opts.pace ?? 1);
+    // Spatial Magic: through a portal to the back corner farthest from the receiver
+    if (!serving && !smash && A.portal) {
+      delete A.portal; sk = sk || "portal"; speed *= 1.15;
+      let rcv = null, rd = 1e9;
+      for (const q of this.players) if (q.team !== p.team) { const dd = Math.hypot(q.pos.x - tx, q.pos.z - tz); if (dd < rd) { rd = dd; rcv = q; } }
+      tx = ox * (COURT.halfL - 0.7); tz = (rcv && rcv.pos.z > 0 ? -1 : 1) * (COURT.halfW - 0.7);
+      if (sk === "portal") this.vfx.sigil?.(new THREE.Vector3(...from), SKILL.portal.color, 1.2, 0.6, 0.6);
+    }
     // Gravity Well: aimed just past the net, crawls over the tape, then dives
     const grav = !serving && !smash && A.gravity;
     if (grav) { tx = ox * 1.5; sk = "gravity"; delete A.gravity; }
@@ -1083,7 +1095,7 @@ export class Match {
 
     // landing marker for shots coming at the local player's side
     {
-      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision) && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
+      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision || RACKET[Lp.racketId]?.perk?.id === "kiroshi") && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
       this.landMark.visible = show;
       if (show) {
         const left = Math.max(0, ld.t - this.flightT), k = 1 - left / Math.max(0.05, ld.t);
@@ -1183,8 +1195,10 @@ export class Match {
     const face = new THREE.Vector3(base.x, 2.7, base.z), toNet = Math.sign(-base.x) || -1;
     const k = THREE.MathUtils.smoothstep(t, 1.6, 4.6);
     // (both points stay on his side of the net, between him and the net)
-    const from = new THREE.Vector3(base.x + toNet * 4.4, 0.7, base.z + 2.4), to = new THREE.Vector3(base.x + toNet * 3.0, 2.35, base.z + 0.6);
-    const pos = from.lerp(to, k), look = new THREE.Vector3(base.x, THREE.MathUtils.lerp(Math.max(2, y * 0.8), 2.6, Math.min(1, t / 1.6)), base.z);
+    // (heights follow the boss's size: they range from 1x to 2x a normal player)
+    const sc = B.avatar.scale.y / 1.7, d = Math.max(0.75, sc);
+    const from = new THREE.Vector3(base.x + toNet * 4.4 * d, 0.7, base.z + 2.4 * d), to = new THREE.Vector3(base.x + toNet * 3.0 * d, 2.35 * sc, base.z + 0.6);
+    const pos = from.lerp(to, k), look = new THREE.Vector3(base.x, THREE.MathUtils.lerp(Math.max(2 * sc, y * 0.8), 2.6 * sc, Math.min(1, t / 1.6)), base.z);
     const sk = this.fx.shakeAmt;
     this.camera.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
     this.camera.lookAt(look);

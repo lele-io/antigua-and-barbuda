@@ -23,6 +23,7 @@ export class MatchHUD {
         h("div", { class: "team t0" }, h("span", { class: "tname" }, names[0]), h("b", { class: "s0" }, "0")),
         h("div", { class: "vs" }, "VS"),
         h("div", { class: "team t1" }, h("b", { class: "s1" }, "0"), h("span", { class: "tname" }, names[1]))),
+      h("div", { class: "skvig" }),
       h("div", { class: "banner" }), h("div", { class: "pops" }), h("div", { class: "flash" }),
       h("div", { class: "rallychip" }, h("b", {}, "0"), h("span", {}, "rally")),
       h("div", { class: "servehint" }), h("div", { class: "crosshair" }), h("div", { class: "lockbadge" }, "Click to grab the camera"),
@@ -94,6 +95,14 @@ export class MatchHUD {
     s.style.opacity = mine || name ? 1 : 0;
   }
   hud(p) {
+    // colored vignette while your technique / awakening runs; it pulses through the last 3 s (awakening = a stronger, themed frame)
+    {
+      const v = this.vig || (this.vig = $(".skvig", this.root)), S = SKILL[p.skill];
+      const aw = p.buffs.awaken > 0, left = aw ? p.buffs.awaken : S && S.dur && S.id !== "overclock" ? p.buffs[S.id] || 0 : 0;
+      const on = !!S && left > 0, mode = on ? (aw ? "aw" : "sk") : "";
+      if (v.dataset.m !== mode || (on && v.dataset.c !== S.color)) { v.dataset.m = mode; v.dataset.c = on ? S.color : ""; v.className = "skvig" + (on ? " on " + mode : ""); if (on) v.style.setProperty("--vc", S.color); }
+      v.classList.toggle("ending", on && left <= 3);
+    }
     const ch = p.swing.st === "charge" ? p.swing.charge : 0;
     const c = $(".charge i", this.root); c.style.width = ch * 100 + "%"; c.classList.toggle("full", ch >= 1);
     if (!ch) delete c.parentNode.dataset.tier;

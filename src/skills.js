@@ -38,11 +38,21 @@ export const SKILLS = [
     text: "A blast of scalding steam: the other team is blown 3 m back from the net and scorched (35% slower for 2.5 s)." },
   { id: "odm", name: "ODM Gear", rarity: "uncommon", cd: 9, dur: 0, color: "#b8c4cc",
     text: "Fire your anchors and zip through the air to where the incoming shot will come down (or 6 m the way you're moving)." },
+  // Black Clover: magic types (grimoire spells)
+  { id: "flame", name: "Flame Magic: Leo Rugiens", rarity: "epic", cd: 16, dur: 0, arm: true, color: "#ff5a2a", fx: "fire", text: "Your next shot is a roaring lion of flame: 25% faster with a fire trail." },
+  { id: "portal", name: "Spatial Magic", rarity: "rare", cd: 14, dur: 0, arm: true, color: "#c77dff", text: "Your next shot goes through a portal and comes out aimed at the back corner farthest from the receiver, 15% faster." },
+  { id: "valkyrie", name: "Water Magic: Valkyrie Armor", rarity: "epic", cd: 24, dur: 6, color: "#5ad1ff", text: "Clad in armor of water for 6 s: +30% reach and 15% faster footwork." },
+  { id: "zephyr", name: "Wind Magic: Spirit of Zephyr", rarity: "rare", cd: 20, dur: 5, color: "#7dffb0", fx: "bolt", text: "The wind spirit carries you for 5 s: 20% faster, higher jumps and your dash recharges twice as fast." },
+  { id: "thorns", name: "Plant Magic: Thorny Bind", rarity: "legendary", cd: 26, dur: 0, color: "#4fd06a", text: "Thorny vines bind the other team's feet for 3 s: 25% slower and they can barely dash." },
   // boss techniques (bosses.js): never summoned; beating the boss once gives you theirs (`boss` = the boss id)
   { id: "verdict", name: "Deadly Sentencing", rarity: "mythical", cd: 26, dur: 0, arm: true, color: "#e8c35a", boss: "higuruma",
     text: "Put the other team on trial: their techniques and Awakening are confiscated for 6 s and their reach shrinks 15%. Your next hit is the Executioner's Sword: a smash from any height, 20% faster." },
   { id: "bungee", name: "Bungee Gum", rarity: "mythical", cd: 15, dur: 0, arm: true, color: "#ff5fb4", boss: "hisoka",
     text: "Gum the other team's shoes (35% slower for 2.5 s) and stick gum to your next shot: it stretches one way, then snaps back across the court." },
+  { id: "shrine", name: "Cleave & Dismantle", rarity: "mythical", cd: 22, dur: 0, color: "#c8102e", boss: "sukuna",
+    text: "Invisible slashes cut the other team down for 4 s: 20% slower and 20% less reach." },
+  { id: "darkness", name: "Dark Magic: Dimension Slash", rarity: "mythical", cd: 15, dur: 0, arm: true, color: "#5b3a9e", boss: "yami",
+    text: "Your next shot is cloaked in darkness: 15% faster and invisible to the other team for most of its flight." },
   { id: "infinity", name: "Infinity", rarity: "mythical", cd: 24, dur: 5, color: "#5ab8ff", boss: "gojo",
     text: "Limitless for 5 s: +60% reach, every contact is PERFECT and the shuttle never gets past you." },
 ];
@@ -53,10 +63,12 @@ export const DEBUFF = {
   domain: { name: "Domain", color: "#5a3dff", dur: 4 },
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
   gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },
-  scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5 },      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
+  scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5 },
+  rooted: { name: "Rooted", color: "#4fd06a", dur: 3 },            // Plant Magic: Thorny Bind
+  cleaved: { name: "Cleaved", color: "#c8102e", dur: 4 },          // Sukuna      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched" };
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -89,9 +101,17 @@ export const AWAKEN = {
   armored: { name: "Full Hardening", dur: 7, m: { reach: 1.15 }, text: "Armored the whole time, with 15% more reach on top." },
   titan: { name: "The Rumbling", dur: 10, m: { move: 1.15, shot: 1.08 }, text: "Titan form the whole time; the ground shakes, you move 15% faster and hit harder." },
   colossal: { name: "Nuclear Transformation", dur: 12, m: { reach: 1.15, shot: 1.1 }, text: "Steam blast every 3 s, +15% reach, 10% harder shots." },
+  // Black Clover
+  portal: { name: "Spatial Magic: Dimension Rift", dur: 7, m: { move: 1.1 }, text: "Every shot goes through a portal, and you move 10% faster." },
+  zephyr: { name: "Spirit Dive", dur: 7, m: { reach: 1.1 }, text: "The Spirit of Zephyr never leaves, plus 10% reach." },
+  flame: { name: "Spirit of Salamander", dur: 10, m: { shot: 1.08, jump: 1.08 }, text: "Every shot is Leo Rugiens; harder shots and higher jumps." },
+  valkyrie: { name: "Saint Valkyrie", dur: 10, m: { shot: 1.08 }, text: "Valkyrie Armor the whole time, and 8% harder shots." },
+  thorns: { name: "Spirit of Gaia", dur: 12, m: { reach: 1.15, move: 1.1 }, debuff: "rooted", text: "The other team stays rooted while it lasts; +15% reach, 10% faster." },
   // boss techniques: `debuff` = put on the other team when the awakening starts
   verdict: { name: "Death Penalty", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
   bungee: { name: "Texture Surprise", dur: 12, m: { move: 1.15, reach: 1.15 }, text: "Every shot is stuck with Bungee Gum, and the gum keeps coming: Bungee Gum recharges every 3 s." },
+  shrine: { name: "Malevolent Shrine", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "cleaved", text: "A domain of endless slashes: the other team stays cleaved the whole time; harder shots, more reach." },
+  darkness: { name: "Black Moon", dur: 10, m: { move: 1.12, shot: 1.08 }, text: "Every shot is a Dimension Slash; faster feet, harder shots." },
   infinity: { name: "Unlimited Void", dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
   overclock: { name: "Cyberskeleton", dur: 9, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 9 s while your cyberskeleton goes past its limits: more speed, reach and power." },
 };
@@ -136,6 +156,13 @@ const G = {
   armored: `<path d="M12 3l8 3-1 9-7 6-7-6-1-9z"/><path d="M8 8l4 2 4-2M8 13l4 2 4-2"/>`,
   colossal: `<path d="M7 20c-2-2-1-5 1-6-1-3 2-6 4-5 1-3 6-3 6 1 3 0 4 4 2 6 1 2 0 4-2 4z"/><path d="M10 14v2M14 13v3"/>`,
   odm: `<circle cx="12" cy="15" r="3"/><path d="M10 13L4 3M14 13l6-10"/><path d="M3 5l2-3M19 2l2 3"/><path d="M12 18v3"/>`,
+  flame: `<path d="M12 21c-4 0-7-3-7-7 0-4 4-6 4-10 3 2 4 4 4 6 1-1 2-2 2-4 3 3 4 6 4 8 0 4-3 7-7 7z"/><path d="M12 21c-2 0-3-1.5-3-3.5 0-2 3-3.5 3-5.5 1 2 3 3.5 3 5.5S14 21 12 21z"/>`,
+  portal: `<ellipse cx="8" cy="12" rx="3" ry="7"/><ellipse cx="17" cy="12" rx="3" ry="7"/><path d="M11 12h3M12.5 10.5L14 12l-1.5 1.5"/>`,
+  valkyrie: `<path d="M12 3c3 2 6 2 7 2 0 8-3 13-7 16-4-3-7-8-7-16 1 0 4 0 7-2z"/><path d="M8 11c2 1 6 1 8 0M12 7v12"/>`,
+  zephyr: `<path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h14a3 3 0 1 1-3 3"/><path d="M3 16h6"/><path d="M19 4l1 2 2 .5-1.5 1.5.5 2-2-1-2 1 .5-2L16 6.5l2-.5z" fill="currentColor" stroke="none"/>`,
+  thorns: `<path d="M4 20c4-2 6-6 8-16 2 10 4 14 8 16"/><path d="M8 13l-2-1M9 9l-2-2M16 13l2-1M15 9l2-2M12 16v3"/>`,
+  shrine: `<path d="M3 9l9-5 9 5"/><path d="M5 9v11M19 9v11M5 13h14"/><path d="M8 20l8-8M10 20l6-6" opacity=".7"/>`,
+  darkness: `<path d="M16 3a9 9 0 1 0 5 14A7 7 0 0 1 16 3z"/><path d="M4 20L20 4" stroke-dasharray="2 2"/>`,
   verdict: `<path d="M12 3v18M7 21h10"/><path d="M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>`,
   bungee: `<path d="M5 5c4 0 3 6 7 6s3-6 7-6"/><path d="M5 19c4 0 3-6 7-6s3 6 7 6" opacity=".6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
   infinity: `<path d="M12 12c-2-3-4-4.5-6-4.5a4.5 4.5 0 0 0 0 9c2 0 4-1.5 6-4.5s4-4.5 6-4.5a4.5 4.5 0 0 1 0 9c-2 0-4-1.5-6-4.5z"/>`,

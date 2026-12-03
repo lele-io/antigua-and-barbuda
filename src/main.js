@@ -196,7 +196,7 @@ class Game {
         h("span", { class: "cur scroll", title: "Technique Scrolls" }, item("scroll", 20), h("b", {}, p.scrolls || 0)))));
   }
 
-  openMenu(id) {
+  openMenu(id, sub) {
     if (this.menu) this.menu.close();
     const L = this.lobby; if (!L) return;
     L.menuOpen = true; this.ui.classList.add("panel-open");
@@ -207,7 +207,7 @@ class Game {
     else if (id === "friends") pn = panel(this.ui, "Party", null, privateTab(this));
     else if (id === "players") pn = openPlayers(this.ui);
     else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
-    else if (id === "events") pn = openEvents(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar());
+    else if (id === "events") pn = openEvents(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar(), sub);
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
     else if (id === "techs") pn = panel(this.ui, "Techniques & Awakenings", null, techGuide());
     else if (id === "customize") pn = openCustomize(this.ui, L, () => {});
@@ -249,7 +249,7 @@ class Game {
     const m = new Match(this, {
       teamSize: cfg.size, localId: cfg.localId || "me", pointsToWin: cfg.points || (cfg.size === 1 ? 11 : 15), ui: hud, players,
       net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace,   // Easy / Normal: the whole game is a bit slower
-      bossIntro: !!cfg.boss, courtK: cfg.courtK || 1,
+      bossIntro: !!cfg.boss, courtK: cfg.courtK || 1, oneRally: !!cfg.wall,
       onEnd: (r) => setTimeout(() => this.endScreen(r, cfg), 1200),
     });
     const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };
@@ -265,6 +265,7 @@ class Game {
     if (this.view?.state) this.view.state = "over";
     cfg?.net?.close?.();
     this.goTitle();
+    if (cfg?.trial) this.openMenu("events", "trials");
   }
 
   endScreen(r, cfg) {
@@ -274,17 +275,26 @@ class Game {
       const st = q.stats; st.matches++; if (won) st.wins++; st.smashes += r.stats.smashes;
       st.best = Math.max(st.best || 0, r.stats.longest); st.perfects = (st.perfects || 0) + (r.stats.perfects || 0); st.swerves = (st.swerves || 0) + (r.stats.swerves || 0);
       st.skills = (st.skills || 0) + (r.stats.skills || 0);
+      if (cfg.wall) st.wallBest = Math.max(st.wallBest || 0, r.stats.longest || 0);
       if (won && cfg.boss) { st.bossWins = (st.bossWins || 0) + 1; q.bossBeat = q.bossBeat || {}; q.bossBeat[cfg.boss] = (q.bossBeat[cfg.boss] || 0) + 1; }
       if (won && (cfg.level ?? 0) >= 0.95 && cfg.type !== "online") st.nightmareWins = (st.nightmareWins || 0) + 1;
     });
     const reward = matchRewards(r, cfg);
     // first win over a boss: its technique is yours
     const bt = won && !r.aborted && cfg.boss ? SKILL[bossDef(cfg.boss).skill] : null;
-    let techWon = null, trialRes = null;
+    let techWon = null, trialRes = null, wallRes = null;
+    if (cfg.wall && !r.aborted) wallRes = h("div", { class: "trialres" }, `Rally vs The Wall: ${r.stats.longest || 0} shots`, h("div", { class: "muted", style: "font:700 13px Nunito" }, `Best: ${profile().stats.wallBest || 0}`));
     if (cfg.trial && TRIAL[cfg.trial]) {
       const t = recordTrial(cfg.trial, r);
       trialRes = h("div", { class: "trialres" }, `Court Trial · ${TRIAL[cfg.trial].name}`, h("span", { class: "tr-stars" }, starText(t.stars)),
         t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
+    }
+    // Adam Smasher also drops his racket (bosses.js racketReward)
+    const rr = won && !r.aborted && cfg.boss ? RACKET[bossDef(cfg.boss).racketReward] : null;
+    let racketWon = null;
+    if (rr && !profile().inv[rr.id]) {
+      update((q) => { q.inv[rr.id] = 1; });
+      racketWon = h("div", { class: "techwon", style: `--sk:${rr.accent}` }, racketIcon(rr), h("div", {}, h("small", {}, "Boss racket unlocked"), h("b", {}, rr.name), h("span", { class: "muted" }, rr.perk ? `${rr.perk.name}: ${rr.perk.text}` : "")));
     }
     if (bt && !(profile().skills || {})[bt.id]) { update((q) => { q.skills = q.skills || {}; q.skills[bt.id] = 1; }); techWon = h("div", { class: "techwon", style: `--sk:${bt.color}` }, skillGlyph(bt.id, 44), h("div", {}, h("small", {}, "Boss technique unlocked"), h("b", {}, bt.name), h("span", { class: "muted" }, "Equip it in Loadout → Techniques"))); }
     chatVisible(true); chatInGame(false);
@@ -292,14 +302,15 @@ class Game {
     const stat = (label, v) => h("div", {}, h("span", {}, label), h("b", {}, String(v)));
     this.ui.append(h("div", { class: "screen dim end" },
       h("div", { class: "card" },
-        h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : won ? "Victory" : "Defeat"),
+        h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : cfg.wall ? "Rally over" : won ? "Victory" : "Defeat"),
         h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),
         h("div", { class: "endstats" }, stat("Hits", r.stats.hits), stat("Smashes", r.stats.smashes), stat("Longest rally", r.stats.longest)),
-        reward, techWon, trialRes,
+        wallRes, reward, techWon, racketWon, trialRes,
         cfg.type === "online" && !r.aborted ? rematchBox(this, cfg) : null,
         h("div", { class: "row" },
           cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
-          h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); } }, "Menu")))));
+          // a Court Trial goes back to the Trials list (Events page), not the bare title screen
+          h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); if (cfg.trial) this.openMenu("events", "trials"); } }, cfg.trial ? "Back to Trials" : "Menu")))));
   }
 
   // spectators get no rewards: just the result, and they follow the host into a rematch

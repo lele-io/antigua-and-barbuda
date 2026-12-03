@@ -181,9 +181,17 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Events page (`events.js`/`events.css`, title bottom bar "Events", badge `eventsClaimable`): Rally Check-in (7 days, weekly),
   Court Trials (8 stages via `trialCfg` → startMatch `trial`/`solo`, 1-3 stars `trialStars`, monthly, star milestones, new stars pay
   tokens), the weekly operation (moved out of the Pass page; steps pay `STEP_TOK` tokens) and Token Exchange (weekly stock, `p.event.tok/shop`).
-- The Wall (Play → Casual "vs The Wall", `cfg.wall` → bots get `wall`): Expert brain that never smashes (power ≤ 0.45, `computeShot`
-  forces no smash) and never misses: `match.wallSave` (in stepShuttle, offline / host) dives it to any shot about to land or leave
-  the arena on its side and returns it. Pays ×0.6 and counts as Normal for missions.
+- The Wall (Play → Casual "vs The Wall", `cfg.wall` → bots get `wall`): ONE rally (`opts.oneRally` → `winner()`), the score is the
+  rally length (`stats.wallBest`), Yen = 4n + 0.08n² (`payout`). Never smashes (power ≤ 0.45, `computeShot`), speeds up with the
+  rally (0.82 → 1.3×), never misses: `match.wallSave` (stepShuttle, offline / host) dives to any shot about to land / leave on its side.
+- More bosses: sukuna (`shrine` → `cleaved`), yami (`darkness` = hidden + faster shot via `ph`), luffy (`rubber`), asta (`anti`).
+  Adam Smasher: scale 2.0, racket `edgerunner` (rackets.js `exclusive: "ironclad"`, never summoned / given to bots, `racketReward`
+  on first win; `perk` kiroshi = landing marker for every enemy shot). Boss intro camera scales with the boss size.
+- Black Clover techniques: `flame`, `portal` (back corner away from the receiver), `valkyrie`, `zephyr`, `thorns` (→ `rooted`).
+- HUD `.skvig`: colored vignette while your timed technique / awakening runs (awakening = heavier frame + slow-turning light band),
+  pulses in the last 3 s (ui.hud). Long technique names: `.skcut.long`.
+- Court Trials page = star track + 8 stage nodes (todo dashed + NEW, cleared filled + CLEARED, perfect gold) + one detail card;
+  a trial's end-screen "Back to Trials" / quitting returns to Events → Trials (`openMenu("events", "trials")`).
 - Attack on Titan techniques (summon pool): `titan` (avatar grows to 1.9× via `Player.titanK`, camera looks from higher), `armored`
   (debuff immunity in `debuffFoes` + cleanse), `colossal` (steam: foes pushed 3 m back + `scorched`), `odm` (ODM Gear: `startOdm` /
   `tickOdm` = 0.32 s grapple arc to the incoming shot's landing spot, anchor lines via `vfx.bolt`).

@@ -84,8 +84,8 @@ export function eventsClaimable() {
 }
 
 // ---------------------------------------------------------------- page
-export function openEvents(host, play, onChange) {
-  let sel = "checkin";
+export function openEvents(host, play, onChange, start) {
+  let sel = start || "checkin", trialSel = null;
   const page = h("div", { class: "ppage evpage" });
   const close = () => { page.remove(); removeEventListener("keydown", esc); };
   const esc = (e) => { if (e.code === "Escape") api.close(); };
@@ -131,26 +131,45 @@ export function openEvents(host, play, onChange) {
         })),
         h("div", { class: "muted" }, can ? "Today's reward is ready." : c.n >= CHECKIN.length ? "All seven days signed this week. See you Monday." : "Signed in today. Come back tomorrow."));
     } else if (sel === "trials") {
+      // WuWa-style stage select: a reward track on top, a row of stage nodes, and ONE detail card for the picked stage
       const st = (i) => T.stars[TRIALS[i].id] || 0;
-      main = h("div", { class: "ev-body", style: "--ec:#ff7a5c" },
-        h("div", { class: "ev-hero row2" },
-          h("div", {}, h("div", { class: "ev-tag" }, "Monthly challenge"), h("div", { class: "ev-name" }, "Court Trials"),
-            h("div", { class: "muted" }, "Eight hand-made matches. Win for ★, win by 4+ for ★★, hold the other side to 2 points or fewer for ★★★. Each stage opens when you clear the one before it. New stars also pay event tokens.")),
-          h("div", { class: "tr-total" }, h("b", {}, String(stars)), h("small", {}, `/ ${TRIALS.length * 3} ★`))),
-        h("div", { class: "tr-miles" }, ...MILESTONES.map(([need, r], i) => {
-          const got = T.got.includes(i), ok = stars >= need;
-          return h("button", { class: "tr-mile" + (got ? " got" : ok ? " ready" : ""), disabled: !ok || got,
-            onclick: () => { update((q) => { const t = trials(q); if (totalStars(t) >= need && !t.got.includes(i)) { t.got.push(i); grant(q, r); } }); sfx.summon(2); redraw(); } },
-            h("div", { class: "tr-need" }, `${need} ★`), rewardArt(r, "tr-art", 34), h("div", { class: "tr-rn" }, rewardName(r)), h("div", { class: "tr-st" }, got ? "Claimed" : ok ? "Claim" : "Locked"));
+      if (trialSel == null) { trialSel = TRIALS.findIndex((t, i) => unlocked(T, i) && !st(i)); if (trialSel < 0) trialSel = 0; }
+      const tr = TRIALS[trialSel], open = unlocked(T, trialSel), got = st(trialSel), B = tr.cfg.boss ? BOSSES[tr.cfg.boss] : null;
+      const maxStars = TRIALS.length * 3;
+      const goals = [["Win the match", 1], ["Win by 4 points or more", 2], ["Hold them to 2 points or fewer", 3]];
+      main = h("div", { class: "ev-body tr-page", style: "--ec:#ff7a5c" },
+        h("div", { class: "tr-head" },
+          h("div", {}, h("div", { class: "ev-tag" }, `Monthly challenge · ends in ${untilText(monthEnd - now)}`), h("div", { class: "ev-name" }, "Court Trials")),
+          // star track: one bar, the four milestone rewards sit on it
+          h("div", { class: "tr-track" },
+            h("div", { class: "tr-bar" }, h("i", { style: `width:${Math.min(1, stars / maxStars) * 100}%` })),
+            ...MILESTONES.map(([need, r], i) => {
+              const gotM = T.got.includes(i), ok = stars >= need;
+              return h("button", { class: "tr-node" + (gotM ? " got" : ok ? " ready" : ""), style: `left:${need / maxStars * 100}%`, title: rewardName(r), disabled: !ok || gotM,
+                onclick: () => { update((q) => { const t = trials(q); if (totalStars(t) >= need && !t.got.includes(i)) { t.got.push(i); grant(q, r); } }); sfx.summon(2); redraw(); } },
+                rewardArt(r, "tr-art", 30), h("small", {}, gotM ? "✓" : `${need}★`));
+            }),
+          ),
+          h("div", { class: "tr-count" }, h("b", {}, String(stars)), ` / ${maxStars} ★`)),
+        h("div", { class: "tr-nodes" }, ...TRIALS.map((t, i) => {
+          const s = st(i), op = unlocked(T, i), Bi = t.cfg.boss ? BOSSES[t.cfg.boss] : null;
+          return h("button", { class: "tr-stg" + (i === trialSel ? " sel" : "") + (!op ? " locked" : s === 3 ? " perfect" : s ? " cleared" : " todo"), style: Bi ? `--bc:${Bi.color}` : "",
+            onclick: () => { trialSel = i; sfx.ui(); draw(); } },
+            h("div", { class: "tr-n" }, String(i + 1).padStart(2, "0")),
+            h("div", { class: "tr-s" }, ...(op ? [0, 1, 2].map((k) => h("span", { class: k < s ? "on" : "" }, k < s ? "★" : "☆")) : ["LOCKED"])),
+            Bi ? h("div", { class: "tr-b" }, "BOSS") : null,
+            s ? h("div", { class: "tr-clear" }, s === 3 ? "PERFECT" : "CLEARED") : op ? h("div", { class: "tr-new" }, "NEW") : null);
         })),
-        h("div", { class: "tr-grid" }, ...TRIALS.map((tr, i) => {
-          const open = unlocked(T, i), B = tr.cfg.boss ? BOSSES[tr.cfg.boss] : null;
-          return h("div", { class: "tr-stage" + (open ? "" : " locked") + (st(i) ? " cleared" : ""), style: B ? `--bc:${B.color}` : "" },
-            h("div", { class: "tr-num" }, String(i + 1).padStart(2, "0")),
-            h("div", { class: "tr-info" }, h("div", { class: "tr-name" }, tr.name, B ? h("span", { class: "tr-boss" }, "BOSS") : null), h("div", { class: "muted" }, tr.text)),
-            h("div", { class: "tr-side" }, h("div", { class: "tr-stars" }, starText(st(i))),
-              h("button", { class: "btn " + (B ? "bossbtn" : "hot"), disabled: !open, onclick: () => { sfx.ui(); api.close(); play(trialCfg(tr)); } }, open ? (st(i) ? "Retry" : "Challenge") : "Locked")));
-        })));
+        h("div", { class: "tr-detail" + (got ? " done" : "") , style: B ? `--bc:${B.color}` : "" },
+          h("div", { class: "tr-dl" },
+            h("div", { class: "tr-dnum" }, `STAGE ${String(trialSel + 1).padStart(2, "0")}`, B ? h("span", { class: "tr-boss" }, "BOSS · " + B.name) : null),
+            h("div", { class: "tr-dname" }, tr.name),
+            h("div", { class: "muted" }, tr.text),
+            h("div", { class: "tr-goals" }, ...goals.map(([g, n]) => h("div", { class: "tr-goal" + (got >= n ? " ok" : "") }, h("span", { class: "tr-star" }, got >= n ? "★" : "☆"), g)))),
+          h("div", { class: "tr-dr" },
+            h("div", { class: "tr-stat" }, got ? (got === 3 ? "Perfect clear" : "Cleared") : open ? "Not cleared yet" : "Clear the stage before it first"),
+            h("button", { class: "btn big " + (B ? "bossbtn" : "hot"), disabled: !open, onclick: () => { sfx.ui(); api.close(); play(trialCfg(tr)); } }, !open ? "Locked" : got ? "Challenge again" : "Challenge"),
+            h("div", { class: "muted", style: "font-size:12px" }, `Each new star: +${STAR_TOK} event tokens`))));
     } else if (sel === "op") {
       const all = E.steps.every(([, n], i) => p.event.n[i] >= n);
       const claim = (o) => { claimSet(o); sfx.summon(2); redraw(); };
