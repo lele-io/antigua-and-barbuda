@@ -29,6 +29,15 @@ export const SKILLS = [
   { id: "anti", name: "Demon-Slayer Sword", rarity: "legendary", cd: 24, dur: 0, color: "#3a3a3a", text: "Cut through every technique: the other team's active and readied techniques end (an enemy Overclock too), and your team's debuffs are cleansed." },
   { id: "overclock", name: "Sandevistan", rarity: "mythical", cd: 30, dur: 3.5, color: "#3dff8a", pass: true, fx: "bolt",
     text: "Your nervous system redlines: everyone else slows to a crawl (online too) while you move at full speed, leaving a trail of afterimages." },
+  // Attack on Titan: titan shifts + ODM gear (owner's ask)
+  { id: "titan", name: "Attack Titan", rarity: "epic", cd: 26, dur: 6, color: "#ffb35a", fx: "bolt",
+    text: "Bite your hand and shift: for 6 s you are a 15 m class titan (well, almost): +60% reach, higher jumps, 10% harder shots, 10% slower feet." },
+  { id: "armored", name: "Armored Titan", rarity: "rare", cd: 22, dur: 5, color: "#e8dcc0",
+    text: "Harden your skin for 5 s: +25% reach, 10% harder shots, and the other team's debuffs can't touch you (the ones on you wash off)." },
+  { id: "colossal", name: "Colossal Titan", rarity: "legendary", cd: 26, dur: 0, color: "#ff6a3d", fx: "fire",
+    text: "A blast of scalding steam: the other team is blown 3 m back from the net and scorched (35% slower for 2.5 s)." },
+  { id: "odm", name: "ODM Gear", rarity: "uncommon", cd: 9, dur: 0, color: "#b8c4cc",
+    text: "Fire your anchors and zip through the air to where the incoming shot will come down (or 6 m the way you're moving)." },
   // boss techniques (bosses.js): never summoned; beating the boss once gives you theirs (`boss` = the boss id)
   { id: "verdict", name: "Deadly Sentencing", rarity: "mythical", cd: 26, dur: 0, arm: true, color: "#e8c35a", boss: "higuruma",
     text: "Put the other team on trial: their techniques and Awakening are confiscated for 6 s and their reach shrinks 15%. Your next hit is the Executioner's Sword: a smash from any height, 20% faster." },
@@ -43,10 +52,11 @@ export const DEBUFF = {
   pressed: { name: "Overwhelmed", color: "#ffcc33", dur: 1.2 },
   domain: { name: "Domain", color: "#5a3dff", dur: 4 },
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
-  gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },          // Bungee Gum: 35% slower
+  gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },
+  scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5 },      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed" };
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -75,6 +85,10 @@ export const AWAKEN = {
   domain: { name: "Unlimited Void", dur: 12, m: { reach: 1.25, move: 1.1 }, text: "Domain Expansion recharges every 3 s; +25% reach, 10% faster." },
   anti: { name: "Black Divider", dur: 12, m: { move: 1.2, reach: 1.15, shot: 1.1 }, text: "Demon-Slayer Sword every 3 s, plus a demon-powered body." },
   // mythical: Overclock's world-slow lasts the whole awakening
+  // Attack on Titan
+  armored: { name: "Full Hardening", dur: 7, m: { reach: 1.15 }, text: "Armored the whole time, with 15% more reach on top." },
+  titan: { name: "The Rumbling", dur: 10, m: { move: 1.15, shot: 1.08 }, text: "Titan form the whole time; the ground shakes, you move 15% faster and hit harder." },
+  colossal: { name: "Nuclear Transformation", dur: 12, m: { reach: 1.15, shot: 1.1 }, text: "Steam blast every 3 s, +15% reach, 10% harder shots." },
   // boss techniques: `debuff` = put on the other team when the awakening starts
   verdict: { name: "Death Penalty", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
   bungee: { name: "Texture Surprise", dur: 12, m: { move: 1.15, reach: 1.15 }, text: "Every shot is stuck with Bungee Gum, and the gum keeps coming: Bungee Gum recharges every 3 s." },
@@ -118,6 +132,10 @@ const G = {
   anti: `<path d="M5 19L19 5"/><path d="M14 4h6v6"/><path d="M4 12l3 3M9 4l3 3" opacity=".6"/><path d="M3 21l3-3"/>`,
   frost: `<path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>`,
   splitter: `<path d="M12 2l1.5 7.5L20 6l-4.5 6L22 14l-7.5.5L16 22l-4-6-4 6 1.5-7.5L2 14l6.5-2L4 6l6.5 3.5z"/>`,
+  titan: `<path d="M5 21v-6l-2-3 3-1 1-4 5-3 5 3 1 4 3 1-2 3v6"/><path d="M9 12l2 1M15 12l-2 1M10 17h4"/>`,
+  armored: `<path d="M12 3l8 3-1 9-7 6-7-6-1-9z"/><path d="M8 8l4 2 4-2M8 13l4 2 4-2"/>`,
+  colossal: `<path d="M7 20c-2-2-1-5 1-6-1-3 2-6 4-5 1-3 6-3 6 1 3 0 4 4 2 6 1 2 0 4-2 4z"/><path d="M10 14v2M14 13v3"/>`,
+  odm: `<circle cx="12" cy="15" r="3"/><path d="M10 13L4 3M14 13l6-10"/><path d="M3 5l2-3M19 2l2 3"/><path d="M12 18v3"/>`,
   verdict: `<path d="M12 3v18M7 21h10"/><path d="M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>`,
   bungee: `<path d="M5 5c4 0 3 6 7 6s3-6 7-6"/><path d="M5 19c4 0 3-6 7-6s3 6 7 6" opacity=".6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
   infinity: `<path d="M12 12c-2-3-4-4.5-6-4.5a4.5 4.5 0 0 0 0 9c2 0 4-1.5 6-4.5s4-4.5 6-4.5a4.5 4.5 0 0 1 0 9c-2 0-4-1.5-6-4.5z"/>`,

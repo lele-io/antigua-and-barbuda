@@ -14,6 +14,7 @@ export const PRICES = { spin: 250, spin10: 2250, lucky: 1200, scroll: 600, scrol
 // Bosses pay their own multiplier (bosses.js `mult`).
 export function difficultyMult(cfg) {
   if (cfg.type === "online") return { mult: 1.5, label: "Online" };
+  if (cfg.wall) return { mult: 0.6, label: "The Wall" };   // practice: it never misses, it never smashes
   if (cfg.boss) { const B = bossDef(cfg.boss); return { mult: B.mult, label: B.name.charAt(0) + B.name.slice(1).toLowerCase() }; }
   const l = cfg.level ?? 0.3;
   if (l >= 0.95) return { mult: 5, label: "Nightmare" };
@@ -73,7 +74,7 @@ export function matchRewards(r, cfg) {
   update((p) => { p.yen += yen; });
   const mine = r.myPoints ?? 0, theirs = (r.score?.[0] ?? 0) + (r.score?.[1] ?? 0) - mine;
   const res = recordMatch({
-    won: !!r.won, level: cfg.type === "online" ? null : cfg.level ?? 0.3, online: cfg.type === "online", size: cfg.size || 1,
+    won: !!r.won, level: cfg.type === "online" ? null : cfg.wall ? 0.3 : cfg.level ?? 0.3, online: cfg.type === "online", size: cfg.size || 1,
     hits: r.stats.hits, smashes: r.stats.smashes, longest: r.stats.longest, myPoints: mine, margin: mine - theirs,
     perfects: r.stats.perfects || 0, swerves: r.stats.swerves || 0, skills: r.stats.skills || 0, dashes: r.stats.dashes || 0, boss: !!cfg.boss,
     rarity: RARITY[(RACKET[profile().equipped] || RACKET.practice).rarity].tier,

@@ -265,6 +265,7 @@ export class Match {
     if ((this.local || this.spectate) && input.actPressed("menu")) this.requestLeave();
     this.watchdog(dt);
     input.endTick();
+    this.tickOdm(dt);
     this.world.step();
 
     // shuttle: hovering in the server's hand, or flying
@@ -291,6 +292,7 @@ export class Match {
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
+    if (this.wallSave()) return;
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
     if (this.state !== "rally" || !this.authority) {
       // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
@@ -417,6 +419,8 @@ export class Match {
     // gameplay on the player who used it (each client runs its own player; the host runs the bots)
     if (S.id === "overclock") p.buffs.overclock = 999;   // ends with the warp (real time)
     else if (S.id === "wind") { p.dashCd = 0; p.buffs.wind = S.dur; }
+    else if (S.id === "odm") this.startOdm(p);
+    else if (S.id === "armored") { for (const k in p.buffs) if (DEBUFF[k]) delete p.buffs[k]; p.buffs.armored = S.dur; }
     else if (S.id === "blink") {
       let dx = p.lastInput?.mx || 0, dz = p.lastInput?.mz || 0;
       if (Math.hypot(dx, dz) < 0.1) { dx = p.facing.x; dz = p.facing.z; }
@@ -523,6 +527,17 @@ export class Match {
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
     if (db) this.debuffFoes(p, db);
+    if (S.id === "odm" && p !== this.local && p.kind !== "bot") this.odmLines(p, p.pos.clone());   // (the owner already drew them)
+    if (S.id === "titan") { const at = p.pos.clone().setY(0.1); this.fx.ring(at, S.color, 6, 0.6); this.fx.emit(at.setY(1.5), "#fff2c0", 120, 9, 0.8, 2, 4); this.fx.shake(mine ? 0.9 : 0.5); sfx.boom?.(); }
+    // Colossal Titan: a steam blast shoves the other team back from the net (each client moves its own player / the host's bots)
+    if (S.id === "colossal") {
+      this.fx.emit(p.pos.clone().setY(2), "#ffffff", 160, 12, 1.2, 3, 3); this.fx.ring(p.pos.clone().setY(0.1), S.color, 9, 0.7); this.fx.shake(0.6);
+      for (const q of this.players) if (q.team !== p.team && (q === this.local || q.kind === "bot") && !q.buffs.armored) {
+        const x = q.side * THREE.MathUtils.clamp(q.pos.x * q.side + 3, 0.6, COURT.arenaX - 1), y = q.pos.y, sw = q.swing;
+        q.place(x, q.pos.z); q.pos.y = y; q.swing = sw;
+        this.fx.emit(q.pos.clone().setY(1), "#ffffff", 40, 5, 0.6, 1, 2);
+      }
+    }
     // Anti-Magic Slash: the other team's techniques end (an enemy Overclock too); your team's debuffs wash off
     if (S.id === "anti") {
       if (this.warp && this.warp.p.team !== p.team) this.endWarp();
@@ -538,6 +553,7 @@ export class Match {
   // put debuff `db` (skills.js DEBUFF) on p's opponents: each client applies it to its own player / the host's bots
   debuffFoes(p, db, dur = DEBUFF[db].dur) {
     for (const q of this.players) if (q.team !== p.team) {
+      if (q.buffs.armored) { this.vfx.hitOn(q, "#e8dcc0"); continue; }   // Armored Titan: debuffs bounce off
       this.vfx.hitOn(q, DEBUFF[db].color);
       if (q === this.local || q.kind === "bot") { q.buffs[db] = Math.max(q.buffs[db] || 0, dur); q.refreshD(); }
       if (q === this.local) this.ui?.popGlowC?.(DEBUFF[db].name.toUpperCase() + "!", DEBUFF[db].color);
@@ -593,6 +609,66 @@ export class Match {
     this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
   }
 
+  // ODM Gear: two anchor lines shoot out and reel the player in a fast arc (0.32 s) to where the incoming shot comes down on
+  // their side, or 6 m the way they're moving. Runs on the client that owns the player (match.tick: tickOdm)
+  startOdm(p) {
+    const sh = this.shuttle, ld = this.landing;
+    let tx, tz;
+    if (sh.flying && sh.lastTeam !== p.team && ld && ld.id === sh.hitId && ld.x * p.side > 0) { tx = ld.x + p.side * 0.6; tz = ld.z; }
+    else {
+      let dx = p.lastInput?.mx || 0, dz = p.lastInput?.mz || 0;
+      if (Math.hypot(dx, dz) < 0.1) { dx = p.facing.x; dz = p.facing.z; }
+      const l = Math.hypot(dx, dz) || 1; tx = p.pos.x + dx / l * 6; tz = p.pos.z + dz / l * 6;
+    }
+    tx = p.side * THREE.MathUtils.clamp(tx * p.side, 0.5, COURT.halfL + 2); tz = THREE.MathUtils.clamp(tz, -COURT.halfW - 1.5, COURT.halfW + 1.5);
+    (this.odm || (this.odm = new Map())).set(p, { from: p.pos.clone(), to: new THREE.Vector3(tx, 0, tz), t: 0 });
+    this.odmLines(p, new THREE.Vector3(tx, 0, tz));
+  }
+  odmLines(p, to) {
+    const c = SKILL.odm.color, chest = p.pos.clone().setY(p.pos.y + 1.1);
+    for (const s of [-1, 1]) {
+      const anchor = to.clone().add(new THREE.Vector3(p.side * 2.5, 7 + Math.random() * 2, s * 2.5));
+      this.vfx.bolt(chest, anchor, c, 0.4);
+    }
+    this.fx.emit(chest, "#e6eef2", 30, 4, 0.4, 0.5, 2); sfx.dash();
+  }
+  tickOdm(dt) {
+    if (!this.odm?.size) return;
+    for (const [p, o] of this.odm) {
+      o.t += dt / 0.32;
+      const k = Math.min(1, o.t), e = k * k * (3 - 2 * k);
+      const y = Math.sin(Math.PI * k) * 2.2, sw = p.swing;
+      p.place(o.from.x + (o.to.x - o.from.x) * e, o.from.z + (o.to.z - o.from.z) * e); p.pos.y = y; p.swing = sw;
+      if (k >= 1) this.odm.delete(p);
+    }
+  }
+
+  // The Wall: a shot it couldn't reach is about to land (or leave the arena) on its side -> it dives there and returns it anyway
+  wallSave() {
+    const sh = this.shuttle;
+    if (this.state !== "rally" || !sh.flying || sh.netted || (this.net && !this.opts.isHost)) return false;
+    const low = sh.p[1] < 0.45 && sh.v[1] < 0;
+    const edge = Math.abs(sh.p[0]) > COURT.arenaX - 0.6 || Math.abs(sh.p[2]) > COURT.arenaZ - 0.6 || sh.p[1] > COURT.ceiling - 0.5;
+    if (!low && !edge) return false;
+    let p = null, best = 1e9;
+    for (const q of this.players) if (q.wall && q.kind === "bot" && q.team !== sh.lastTeam && sh.p[0] * q.side > 0.3) {
+      const d = Math.hypot(q.pos.x - sh.p[0], q.pos.z - sh.p[2]); if (d < best) { best = d; p = q; }
+    }
+    if (!p) return false;
+    const from = p.pos.clone().setY(0.3);
+    const x = p.side * THREE.MathUtils.clamp((sh.p[0] + p.side * 0.5) * p.side, 0.6, COURT.arenaX - 1);
+    const z = THREE.MathUtils.clamp(sh.p[2], -COURT.arenaZ + 1, COURT.arenaZ - 1);
+    p.place(x, z); p.swing.st = "swing"; p.swing.t = 0; p.swing.hit = true; p.swing.power = 0.3;
+    this.fx.emit(from, "#ffffff", 20, 3, 0.4, 0.5, 0); this.fx.emit(p.pos.clone().setY(0.4), "#ffffff", 24, 4, 0.4, 0.5, 0);
+    sh.p[1] = Math.max(0.5, Math.min(sh.p[1], COURT.ceiling - 1));
+    this.prevShuttle.set(...sh.p);
+    const hit = this.computeShot(p, this.brains.get(p)?.aim || [-p.side * 6, 0], false, 0.3);
+    hit.base = sh.hitId;
+    this.applyHit(hit);
+    this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
+    return true;
+  }
+
   // effective reach: fast incoming shots (smashes) get a generous defensive reach so they can always be blocked back
   reachFor(p) {
     const v = this.shuttle.v, sp = Math.hypot(v[0], v[1], v[2]);
@@ -626,6 +702,7 @@ export class Match {
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
     const atNet = Math.abs(p.pos.x) < NET_TOUCH && Math.abs(p.pos.z) < COURT.halfW + 0.6;
     if (smash && atNet && !boss && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
+    if (p.wall) smash = false;   // The Wall never smashes
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
     const spark = !serving && A.spark;   // Black Spark: a perfect hit, 30% faster
     if (spark) { closeness = 0; delete A.spark; }
@@ -1038,7 +1115,8 @@ export class Match {
     if (this.firstPerson && L) { this.renderFirstPerson(dt, L); return this.offscreenArrow(sp, sh); }
     c.dist = THREE.MathUtils.clamp(c.dist * Math.pow(1.0012, look.wheel), 3, 30);
     const focus = L ? L.root.position : new THREE.Vector3(this.viewSide * 5, 0, 0);
-    this.camLook.lerp(new THREE.Vector3(focus.x, focus.y + 1.5, focus.z), 1 - Math.exp(-dt * 12));
+    const tk = L?.titanK || 1;   // Attack Titan form: look from higher up so the bigger body doesn't block the court
+    this.camLook.lerp(new THREE.Vector3(focus.x, focus.y + 1.5 * tk, focus.z), 1 - Math.exp(-dt * 12));
     const f = new THREE.Vector3(Math.cos(c.yaw), 0, Math.sin(c.yaw));
     // over-the-shoulder offset to the right (always-locked camera)
     this.shoulder += (1.2 - this.shoulder) * Math.min(1, dt * 10);

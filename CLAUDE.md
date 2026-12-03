@@ -181,6 +181,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Events page (`events.js`/`events.css`, title bottom bar "Events", badge `eventsClaimable`): Rally Check-in (7 days, weekly),
   Court Trials (8 stages via `trialCfg` → startMatch `trial`/`solo`, 1-3 stars `trialStars`, monthly, star milestones, new stars pay
   tokens), the weekly operation (moved out of the Pass page; steps pay `STEP_TOK` tokens) and Token Exchange (weekly stock, `p.event.tok/shop`).
+- The Wall (Play → Casual "vs The Wall", `cfg.wall` → bots get `wall`): Expert brain that never smashes (power ≤ 0.45, `computeShot`
+  forces no smash) and never misses: `match.wallSave` (in stepShuttle, offline / host) dives it to any shot about to land or leave
+  the arena on its side and returns it. Pays ×0.6 and counts as Normal for missions.
+- Attack on Titan techniques (summon pool): `titan` (avatar grows to 1.9× via `Player.titanK`, camera looks from higher), `armored`
+  (debuff immunity in `debuffFoes` + cleanse), `colossal` (steam: foes pushed 3 m back + `scorched`), `odm` (ODM Gear: `startOdm` /
+  `tickOdm` = 0.32 s grapple arc to the incoming shot's landing spot, anchor lines via `vfx.bolt`).
 - Own technique cut-in is a compact band on the left edge (`.skcut.mine`), not across the middle (it covered player + shuttle).
 - Leaderboards page (`players.js`, menu id "players"): relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
 - Account sync is VERSIONED (fixes rackets missing on another device): saves carry `x-acct-at`; upload sends `x-acct-base` (409 if another device

@@ -337,7 +337,8 @@ export function openPlay(host, start, extraTabs = []) {
     h("div", { class: "lbl" }, "Bot skill"), seg([["Easy", 0.2], ["Normal", 0.3], ["Hard", 0.4], ["Expert", 0.85], ["Nightmare", 1]], () => level, (v) => { level = v; update((q) => (q.settings.bot = v)); drawNote(); }),
     note,
     h("div", { class: "row", style: "justify-content:flex-start;margin-top:6px" },
-      h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start")));
+      h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
+      h("button", { class: "btn", onclick: () => start({ type: "casual", size, level: 0.85, wall: true }) }, h("div", {}, "vs The Wall"), h("small", {}, "returns every shot · never smashes"))));
   drawNote();
   // ---- Bosses: special bots with their own technique, entrance and awakening (bosses.js). Beat one once to get its technique.
   const beat = p.bossBeat || {}, own = p.skills || {};
