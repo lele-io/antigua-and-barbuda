@@ -137,7 +137,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   to land at the far sideline from the receiver (opponent nearest the landing; crosses the whole court if needed, `dist` is unused now), ending ≥2.2 m off centre; can't = carry the roll to the next shot (`p.swerveDue`). Smooth curve: sine-eased push from the hit (`late` × flight, ≥0.03 s) over 80% of the flight, refused if shift > `SWERVE_SPEED` (8 m) per second left. Own colors: `SWERVE_COLOR`/`SWERVE_TRAIL` (match.js), gradient text via `ui.popGlow`. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
   state `j`/`jt` so it stays deterministic online. Bots and the smash marker predict WITHOUT it (fooled) until `onJuke` fires.
 - Skills / Techniques (`skills.js` defs + `skillGlyph`, effects in `match.useSkill`/`computeShot`, buffs in `player.refreshD`/`tickBuffs`, `skill` bind = Q):
-  summoned with Technique Scrolls (Summon → Techniques, `SKILL_RATES`), equipped in Loadout → Techniques (`profile.skill`). 22 techniques (anime-inspired, original names; ids are save keys, never rename; `name`/`text` are display only). Debuff techniques use `DEBUFF_BY` (frost→frozen, haki→pressed, domain→domain), `vfx.hitOn`; `anti` ends enemy buffs/arms/warp and cleanses allies; `spark` = perfect +30% shot; next-shot
+  summoned with Technique Scrolls (Summon → Techniques, `SKILL_RATES`), equipped in Loadout → Techniques (`profile.skill`). 22 techniques (named after the real anime powers at the owner's request: private game; ids are save keys, never rename; `name`/`text` are display only). Debuff techniques use `DEBUFF_BY` (frost→frozen, haki→pressed, domain→domain), `vfx.hitOn`; `anti` ends enemy buffs/arms/warp and cleanses allies; `spark` = perfect +30% shot; next-shot
   ones (`arm`) are shaped in `computeShot` (splitter/cyclone/feather/gravity/thunder/meteor/mirage, `ph` = Phantom Shot hides the shuttle for the
   other team in `render`). Using one sends `{k:"sk"}` so every client runs `skillGoes` (VFX, cut-in, Overclock warp, Frost Lock debuff `frozen`
   on its own player / the host's bots, `DEBUFF` in skills.js). netState `sk` = buffs + "+armed". Overclock (original name, owner asked for a
@@ -146,9 +146,10 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   lightning tubes, auras, armed racket glow, skill-shot halo + landing impact) + DOM cut-in `.skcut` (`match.cutIn`).
 - Awakenings (`AWAKEN` in skills.js, keyed by technique id; bind `awaken` default G): `p.awk` 0..1 fills from hits (+0.06, PERFECT +0.04,
   smash +0.03), points (+0.1 won / +0.04 lost), using the technique (+0.05) (`match.gainAwk`, owner client only). Full → `match.awaken`: fires the
-  technique, `buffs.awaken` = dur (rare 6 / epic 8 / legendary 10 / Overclock 8 s, uncommon none); `keepAwake` keeps timed buffs on, re-arms
+  technique, `buffs.awaken` = dur (rare 7 / epic 10 / legendary 12 / Sandevistan 9 s, uncommon none; the clock only runs in rallies, `match.tick`); `keepAwake` keeps timed buffs on, re-arms
   next-shot ones, caps instant cooldowns at `AWAKEN_INSTANT_CD` 3 s; `AWAKEN[id].m` multiplies stats in `refreshD`. Overclock's warp lasts the whole
-  awakening. Online `{k:"aw"}` → `awakenGoes` (VFX + "AWAKENING" cut-in). HUD `.meter.awaken`.
+  awakening. Online `{k:"aw"}` → `awakenGoes` → `startCine`: 2.6 s domain-expansion-style cutscene (`CINE`, sim ×0.03 on every
+  client, camera push-in `renderCine`, color dome, DOM `.awcine`). HUD `.meter.awaken`.
 - Fuse (Loadout → Fuse): 1 duplicate + Yen (`fuseCost`) → rank R1..R5 (`profile.ranks`, `MAX_RANK` 4); +1 to the racket's top-2 stats per rank
   (`racketStats(id, rank)`, cap 14) and +3% swerve (`jukeFor`). Rank is sent online (`rr`).
 - Rarities: 7th tier Transcendent (0.8% spin / 1.6% lucky / 0.8% daily, never from pity, prism look: PAINT pattern "prism" + `.prism` CSS).

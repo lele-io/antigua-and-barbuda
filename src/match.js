@@ -18,6 +18,7 @@ const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
+const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
 const NET_TOUCH = 0.6;    // m: a player this close to the net (centre to net plane) is "touching" it...
@@ -215,13 +216,18 @@ export class Match {
     if (this.paused) { this.render(0, this.acc / TICK); return; }
     this.slowmo = Math.max(0, this.slowmo - dt);
     // Overclock (anyone's, online too): counted in real time; the world slows, the user keeps moving (see tick)
-    if (this.warp) { this.warp.t -= dt; if (this.warp.t <= 0 || this.state !== "rally" && this.state !== "serve") this.endWarp(); }
+    // awakening cutscene: real-time clock; the world crawls while it plays
+    if (this.cine) { this.cine.t += dt; if (this.cine.t >= CINE) this.endCine(); }
+    // (an awakening Sandevistan's slow-down waits through the cutscene, serves and points like the awakening itself)
+    const awPause = this.warp?.aw && (this.cine || this.state !== "rally");
+    if (this.warp && !awPause) { this.warp.t -= dt; if (this.warp.t <= 0 || !this.warp.aw && this.state !== "rally" && this.state !== "serve") this.endWarp(); }
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
-    const scale = stop ? 0 : this.warp ? WARP : this.slowmo > 0 ? 0.35 : 1;
+    const scale = this.cine ? 0.03 : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
     this.acc += Math.min(dt, 0.1) * scale;
     while (this.acc >= TICK) { this.tick(TICK); this.acc -= TICK; }
     this.render(dt, this.acc / TICK);
+    if (this.cine) this.renderCine(dt);
   }
 
   tick(dt) {
@@ -239,7 +245,10 @@ export class Match {
       if (p === this.local) inp = this.localInput(input);
       else if (p.kind === "bot") inp = this.brains.get(p).think(dt);
       else if (p.kind === "remote") { p.tickRemote(dt); if (this.warp?.p === p) { p.tickRemote(dt); p.tickRemote(dt); } }   // (their Overclock: real-time motion)
+      // the awakening clock only runs during rallies (stalling a serve can't burn your opponent's awakening)
+      const awLeft = p.buffs.awaken;
       p.tickBuffs(dt);
+      if (awLeft && this.state !== "rally") { if (!p.buffs.awaken) { p.buffs.awaken = awLeft; p.refreshD(); } else p.buffs.awaken = awLeft; }
       if (p.buffs.awaken && (p === this.local || p.kind === "bot")) this.keepAwake(p);
       if (inp && inp.awaken) this.awaken(p);
       if (inp && inp.skill) this.useSkill(p);
@@ -449,9 +458,52 @@ export class Match {
     this.vfx.activate(p, S, mine); this.vfx.sigil(base, AWAKEN_COLOR, 6, 1.6, 2); this.vfx.pillar(base, AWAKEN_COLOR, 1.2, 14, 1.2);
     this.fx.ring(base, AWAKEN_COLOR, 11, 1); this.fx.emit(p.pos.clone().setY(1.2), AWAKEN_COLOR, 200, 12, 1.2, 3, 2);
     this.fx.shake(mine ? 1 : 0.4); if (mine) this.fovKick = Math.max(this.fovKick, 16);
-    this.cutIn(p, { ...S, name: A.name }, "AWAKENING");
-    if (S.id === "overclock") this.warp = { p, t: A.dur };   // the slow-down lasts the whole awakening
+    if (S.id === "overclock") this.warp = { p, t: A.dur, aw: true };   // the slow-down lasts the whole awakening
+    this.startCine(p, S, A);
     if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
+  }
+  // awakening cutscene (domain-expansion style): letterbox, the world goes dark in the technique's color, a dome swells out
+  // from the awakener while the camera pushes in on them, title card, white flash out. Real time; the sim crawls (×0.03).
+  startCine(p, S, A) {
+    this.endCine();
+    const col = new THREE.Color(S.color), root = this.ui?.root;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshBasicMaterial({ color: col, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+    dome.position.copy(p.pos); shell.position.copy(p.pos); this.scene.add(dome, shell);
+    let el = null;
+    if (root) {
+      const mine = p === this.local;
+      el = h("div", { class: "awcine" + (mine ? " mine" : ""), style: `--sk:${S.color}` },
+        h("div", { class: "ac-dark" }), h("div", { class: "ac-bar top" }), h("div", { class: "ac-bar bot" }), h("div", { class: "ac-lines" }),
+        h("div", { class: "ac-title" }, h("small", {}, (mine ? "" : p.name + " · ") + "AWAKENING"), h("b", {}, A.name), h("em", {}, S.name)),
+        skillGlyph(S.id, 160));
+      root.append(el);
+    }
+    this.cine = { p, S, A, t: 0, dome, shell, el, yaw: Math.atan2(p.facing.z, p.facing.x) };
+    sfx.skill(S.id); this.fx.shake(0.4);
+  }
+  renderCine(dt) {
+    const C = this.cine, p = C.p, t = C.t, k = t / CINE;
+    // dome: swells out to ~34 m, dark-tinted inside, then gone at the flash
+    const grow = THREE.MathUtils.smoothstep(t, 0.35, 1.7);
+    C.dome.scale.setScalar(0.5 + grow * 34); C.shell.scale.setScalar(0.5 + grow * 34);
+    C.dome.material.opacity = t < 2.2 ? 0.55 * grow : 0.55 * (1 - (t - 2.2) / 0.4);
+    C.shell.material.opacity = (1 - grow) * 0.8;
+    // camera: in front of them, low, slow push and a little orbit toward the face
+    const head = p.root.position.clone().setY(p.root.position.y + 1.25 * p.avatar.scale.y);
+    const a = C.yaw + 0.5 - k * 0.6, r = THREE.MathUtils.lerp(4.2, 2.1, THREE.MathUtils.smoothstep(t, 0, 2.2)) * p.avatar.scale.y;
+    this.camera.position.set(head.x + Math.cos(a) * r, head.y + 0.35 - k * 0.3, head.z + Math.sin(a) * r);
+    this.camera.lookAt(head);
+    if (this.camera.fov !== 42) { this.camera.fov = 42; this.camera.updateProjectionMatrix(); }
+    this.shuttleObj.visible = false; this.blob.visible = false; this.reticle.visible = false;   // a clean shot of the awakener
+    if (t > 0.3 && !C.boom) { C.boom = true; this.vfx.activate(p, C.S, p === this.local); }
+    if (t > 2.2 && !C.flash) { C.flash = true; this.ui?.flash(); this.fx.shake(0.8); }
+  }
+  endCine() {
+    const C = this.cine; if (!C) return;
+    this.cine = null;
+    this.scene.remove(C.dome, C.shell); C.dome.geometry.dispose(); C.dome.material.dispose(); C.shell.geometry.dispose(); C.shell.material.dispose();
+    C.el?.remove();
   }
   // what everyone sees / feels when a technique goes off (also run for other clients' players on the "sk" message)
   skillGoes(p, S) {
@@ -1058,6 +1110,7 @@ export class Match {
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
 
   dispose() {
+    this.endCine();
     const inp = this.game.input; inp.setWantLock(false); inp.onLockChange = null;
     removeEventListener("keydown", this.onKeyDown); document.removeEventListener("visibilitychange", this.onHidden);
     this.pauseEl?.remove();
