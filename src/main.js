@@ -221,7 +221,7 @@ class Game {
   }
   // Ironclad: a chrome enforcer bot (Expert brain) that smashes every shot
   bossPlayer(id = "boss") {
-    return { id, name: "IRONCLAD", team: 1, racket: "eclipse", rank: 4, kind: "bot", level: 0.85, boss: "ironclad",
+    return { id, name: "ADAM SMASHER", team: 1, racket: "eclipse", rank: 4, kind: "bot", level: 0.85, boss: "ironclad",
       look: normalizeLook({ skin: "#7b8290", hair: "crew", hairColor: "#16161a", outfit: "tank", c1: "#16161c", c2: "#ff2d3d", eyes: "#ff2d3d", eyeStyle: "fierce", brows: "angry",
         mouth: "neutral", face: "scar", build: "strong", hat: "none", eyewear: "none", neck: "chain", wrist: "bands", hatColor: "#2a2a30", hatBand: "#ff2d3d" }) };
   }
