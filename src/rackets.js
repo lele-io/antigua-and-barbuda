@@ -48,6 +48,11 @@ export const RACKETS = [
   // Whitebeard's bisento (not a racket at all): built in code (assets.makeBisento), yours after you beat him
   { ...R("murakumo", "Murakumogiri", "mythical", "bisento", "#2a2a30", "#ffcf5c", [10, 8, 9, 10, 8, 9, 6], "A bisento that shakes the sky. Swings like a racket, somehow."),
     exclusive: "whitebeard", perk: { id: "tremor", name: "Tremor", text: "your smashes shake the court: the other team is slowed for 0.6 s." } },
+  // Higuruma's gavel (turns into the Executioner's Sword while its owner is awakened: `awakenModel`) and Sukuna's Kamutoke
+  { ...R("gavel", "Judge's Gavel", "mythical", "gavel", "#6a3e22", "#e8c35a", [9, 8, 8, 10, 9, 9, 7], "Order in the court. Awakened, it becomes the Executioner's Sword."),
+    exclusive: "higuruma", awakenModel: "execsword" },
+  { ...R("kamutoke", "Kamutoke", "mythical", "kamutoke", "#1f1b24", "#e8c35a", [10, 9, 8, 10, 9, 8, 6], "The King of Curses' lightning. It hums before every swing."),
+    exclusive: "sukuna" },
   R("aurora", "Aurora Paradox", "transcendent", "wing", "#f4f0ff", "#8ffcff", [10, 10, 10, 11, 10, 10, 10], "Every color at once. Every answer at once."),
   R("genesis", "Genesis Prism", "transcendent", "wing", "#1a1030", "#ff9df5", [11, 11, 9, 10, 11, 9, 10], "The first light, split into a weapon."),
 ];
@@ -61,7 +66,7 @@ const PAINT = {
   storm: ["#8a9bff", "flames"], venom: ["#b6ff3d", "stripes"], comet: ["#ffd23d", "flames"],
   solar: ["#fff1a8", "gradient"], abyss: ["#6b5cff", "stars"], thunderhook: ["#4ef2ff", "split", "storm"],
   starfall: ["#ff5ce1", "stars"], eclipse: ["#ff3d3d", "split"], seraph: ["#5cfff0", "gradient"],
-  pickle: ["#ffe14d", "solid", "paddle"], edgerunner: ["#ff2d6e", "split"], murakumo: ["#c9ccd6", "solid", "bisento"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
+  pickle: ["#ffe14d", "solid", "paddle"], edgerunner: ["#ff2d6e", "split"], murakumo: ["#c9ccd6", "solid", "bisento"], gavel: ["#3a2214", "solid", "gavel"], kamutoke: ["#c8102e", "solid", "kamutoke"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
 };
 for (const r of RACKETS) {
   const [frame2, pattern, fam] = PAINT[r.id] || ["#ffffff", "solid"];

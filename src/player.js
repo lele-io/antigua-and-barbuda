@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { makeAvatar, makeRacket } from "./assets.js";
-import { racketStats, derive, jukeFor } from "./rackets.js";
+import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
 import { attachBossModel } from "./bossmodel.js";
@@ -73,7 +73,7 @@ export class Player {
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
     this.attachRacket();
-    if (boss === "ironclad") this.custom = attachBossModel(this);   // the owner's uploaded Ironclad model, if any (dev.html)
+    if (boss) this.custom = attachBossModel(this, boss);   // a real model for this boss, if there is one (bossmodel.js: uploaded Ironclad, shipped Hisoka)
     if (B?.arena === "cyber") brighten(this.avatar);   // he stood out too little against the night city: self-lit so he always reads
     // team ring on the floor (the scarf is optional now, so this is what always shows the team)
     this.teamRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40),
@@ -134,9 +134,10 @@ export class Player {
     return ch;
   }
 
-  attachRacket() {
-    if (this.racketObj) this.hand.remove(this.racketObj);
-    this.racketObj = makeRacket(this.racketId);
+  attachRacket(model) {
+    if (this.racketObj) this.racketObj.parent?.remove(this.racketObj);
+    this.racketObj = makeRacket(this.racketId, model);
+    this.racketModel = model || null;
     mountRacket(this.racketObj);
     this.hand.add(this.racketObj);
     this.accent = this.racketObj.userData.accent;
@@ -288,6 +289,12 @@ export class Player {
     else if (s.st === "recover") { target = ARM_IDLE; k = 10; }
     this.armA += (target - this.armA) * Math.min(1, k * dt);
     poseAthlete(this.rig, { run, phase: this.animT * 1.2, air: !this.onGround, dash: this.dashT > 0, swing: s.st, charge: s.charge, armA: this.armA - Math.PI * 2 });
+    // weapons that change while their owner is awakened (Higuruma's gavel -> Executioner's Sword)
+    const alt = RACKET[this.racketId]?.awakenModel;
+    if (alt) {
+      const aw = this.kind === "remote" ? (this.remoteBuffs || []).includes("awaken") : this.buffs.awaken > 0;
+      if (aw !== !!this.racketModel) this.attachRacket(aw ? alt : null);
+    }
     this.custom?.sync();   // custom Ironclad model (bossmodel.js) copies the pose
     const m = this.racketObj.userData.accentMat;
     if (m) m.emissiveIntensity = 2.2 + (s.st === "charge" ? s.charge * 10 * (0.8 + 0.2 * Math.sin(this.animT * 8)) : 0);

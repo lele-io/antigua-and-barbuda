@@ -250,10 +250,69 @@ function makeBisento(r) {
   return g;
 }
 
-export function makeRacket(id) {
-  const r = RACKET[id] || RACKET.practice;
+// shared bits for the code-built boss weapons
+const wToon = (c, e) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), emissive: e ? new THREE.Color(c) : new THREE.Color(0), emissiveIntensity: e || 1 });
+const wFinish = (g, outlined, accentMat, accent) => {
+  for (const m of outlined) { const ol = new THREE.Mesh(m.geometry, outlineMaterial()); ol.userData.outline = true; m.add(ol); }
+  g.traverse((o) => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+  g.userData.accent = new THREE.Color(accent); g.userData.accentMat = accentMat;
+  return g;
+};
+// Higuruma's judge's gavel: wooden handle, a barrel head across the top with gold bands
+function makeGavel(r) {
+  const g = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.021, 0.5, 10), wToon(r.frame)); handle.position.y = 0.25; handle.material.name = "Frame";
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), wToon(r.frame)); knob.position.y = 0.0;
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 16), wToon(r.frame2)); head.rotation.z = Math.PI / 2; head.position.y = 0.54;
+  const faceA = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.025, 16), wToon(r.frame)); faceA.rotation.z = Math.PI / 2; faceA.position.set(0.1, 0.54, 0);
+  const faceB = faceA.clone(); faceB.position.x = -0.1;
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.006, 6, 20), wToon(r.accent, 0.15)); band.rotation.y = Math.PI / 2; band.position.set(0.05, 0.54, 0); band.material.name = "Accent";
+  const band2 = band.clone(); band2.position.x = -0.05;
+  g.add(handle, knob, head, faceA, faceB, band, band2);
+  return wFinish(g, [handle, head], band.material, r.accent);
+}
+// Higuruma awakened: the Executioner's Sword, a long blade of light (self-lit, no outline so it glows)
+function makeExecSword(r) {
+  const g = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), wToon("#2a2620")); grip.position.y = 0.11; grip.material.name = "Grip";
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.04), wToon(r.accent, 0.8)); guard.position.y = 0.23;
+  const s = new THREE.Shape(); s.moveTo(-0.035, 0); s.lineTo(-0.035, 0.86); s.lineTo(0, 0.98); s.lineTo(0.035, 0.86); s.lineTo(0.035, 0); s.lineTo(-0.035, 0);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }),
+    new THREE.MeshBasicMaterial({ color: "#fff6d0", toneMapped: false }));
+  blade.geometry.translate(0, 0.245, -0.005); blade.material.name = "Accent";
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.0, 0.05), new THREE.MeshBasicMaterial({ color: r.accent, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  glow.position.y = 0.73;
+  g.add(grip, guard, blade, glow);
+  return wFinish(g, [grip, guard], blade.material, r.accent);
+}
+// Sukuna's Kamutoke (summoned lightning weapon): a short dark staff with golden three-pronged vajra ends, red binding
+function makeKamutoke(r) {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.62, 10), wToon(r.frame)); shaft.position.y = 0.36; shaft.material.name = "Frame";
+  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.16, 10), wToon(r.frame2)); wrap.position.y = 0.36;
+  const prongs = (y, dir) => {
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), wToon(r.accent, 0.5)); hub.position.y = y; g.add(hub);
+    for (let k = 0; k < 3; k++) {
+      const a = (k - 1) * 0.42, curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, y, 0), new THREE.Vector3(Math.sin(a) * 0.09, y + dir * 0.08, 0), new THREE.Vector3(Math.sin(a) * 0.03, y + dir * 0.19, 0));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, k === 1 ? 0.011 : 0.008, 6), wToon(r.accent, 0.5)));
+    }
+    return hub;
+  };
+  const top = prongs(0.68, 1); prongs(0.05, -1);
+  // crackling lightning around the top
+  const bolt = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.004, 4, 18), new THREE.MeshBasicMaterial({ color: "#ff5a6a", toneMapped: false })); bolt.position.y = 0.78; bolt.rotation.x = 1.1;
+  g.add(shaft, wrap, bolt);
+  return wFinish(g, [shaft], top.material, r.accent);
+}
+
+export function makeRacket(id, model) {
+  let r = RACKET[id] || RACKET.practice;
+  if (model) r = { ...r, model };
   if (r.model === "paddle") return makePaddle(r);
   if (r.model === "bisento") return makeBisento(r);
+  if (r.model === "gavel") return makeGavel(r);
+  if (r.model === "execsword") return makeExecSword(r);
+  if (r.model === "kamutoke") return makeKamutoke(r);
   const light = new THREE.Color(r.accent).lerp(new THREE.Color("#ffffff"), 0.7);
   const o = cloneWith("racket_" + r.model, {
     Frame: { color: r.frame }, Trim: { color: r.frame2 }, GripTape: { color: r.accent },

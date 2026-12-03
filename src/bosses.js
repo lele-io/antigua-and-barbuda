@@ -16,7 +16,7 @@ export const BOSSES = {
       mouth: "neutral", face: "scar", build: "strong", hat: "none", eyewear: "none", neck: "chain", wrist: "bands", hatColor: "#2a2a30", hatBand: "#ff2d3d" },
   },
   higuruma: {
-    name: "HIGURUMA", title: "The Defense Attorney", color: "#e8c35a", scale: 1.15, level: 0.85, mult: 3.5, racket: "eclipse", skill: "verdict",
+    name: "HIGURUMA", title: "The Defense Attorney", color: "#e8c35a", scale: 1.15, level: 0.85, mult: 3.5, racket: "gavel", racketReward: "gavel", skill: "verdict",
     tag: "DOMAIN USER · DEADLY SENTENCING", sub: "Court is now in session.", tapes: ["⚖ ALL RISE · THE COURT IS IN SESSION · ", "VERDICT: GUILTY · CONFISCATION ORDERED · "],
     blurb: "Opens his domain and confiscates your technique and awakening, then swings the Executioner's Sword: a smash from any height.",
     look: { skin: "#e8b48f", hair: "messy", hairColor: "#1f1b24", outfit: "jacket", c1: "#24232b", c2: "#2b2a33", eyes: "#1f1b24", eyeStyle: "narrow", brows: "thick",
@@ -33,7 +33,7 @@ export const BOSSES = {
 // more bosses (owner's ask): villains the heroes of their series fight, from many different anime
 Object.assign(BOSSES, {
   sukuna: {
-    name: "SUKUNA", title: "The King of Curses", color: "#c8102e", scale: 1.25, level: 1, mult: 5, racket: "eclipse", skill: "shrine",
+    name: "SUKUNA", title: "The King of Curses", color: "#c8102e", scale: 1.25, level: 1, mult: 5, racket: "kamutoke", racketReward: "kamutoke", skill: "shrine",
     tag: "KING OF CURSES · DOMAIN USER", sub: "Know your place, fool.", tapes: ["☠ CURSED ENERGY DETECTED · ", "DOMAIN EXPANSION · MALEVOLENT SHRINE · "],
     blurb: "Nightmare brain. Invisible slashes cut your speed and reach; his awakening opens Malevolent Shrine for the whole awakening.",
     look: { skin: "#f0c4a8", hair: "spiky", hairColor: "#ff9fb0", outfit: "gown", c1: "#f2f0ec", c2: "#2a2a30", eyes: "#d83a3f", eyeStyle: "fierce", brows: "angry",
