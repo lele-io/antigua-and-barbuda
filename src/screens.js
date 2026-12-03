@@ -337,7 +337,7 @@ export function openPlay(host, start, extraTabs = []) {
     note,
     h("div", { class: "row", style: "justify-content:flex-start;margin-top:6px" },
       h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
-      h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: 0.85, boss: "ironclad", bossPick: true }) }, h("div", {}, "Fight Ironclad"), h("small", {}, "1v1 · smashes only · Yen ×3"))));
+      h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: 0.85, boss: "ironclad", bossPick: true }) }, h("div", {}, "Fight Adam Smasher"), h("small", {}, "1v1 · smashes only · Yen ×3"))));
   drawNote();
   const tabs = [["Casual", casual], ...extraTabs];
   const body = h("div", {});
