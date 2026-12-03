@@ -28,6 +28,7 @@ import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
 import { preloadBossModel } from "./bossmodel.js";
+import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 
@@ -146,6 +147,7 @@ class Game {
           big("friends", "friends", "PARTY", "friends"),
           h("div", { class: "howlinks" },
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("howto"); } }, iconEl("help"), h("u", {}, "How to play")),
+            h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("techs"); } }, iconEl("help"), h("u", {}, "Techniques")),
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Settings"))))),
       pollCard(),
       h("div", { class: "bottombar" },
@@ -201,6 +203,7 @@ class Game {
     else if (id === "players") pn = openPlayers(this.ui);
     else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
+    else if (id === "techs") pn = panel(this.ui, "Techniques & Awakenings", null, techGuide());
     else if (id === "customize") pn = openCustomize(this.ui, L, () => {});
     else if (id === "controls") pn = panel(this.ui, "Settings", () => { this.input.capture = null; }, settings(), h("div", { class: "lbl", style: "margin-top:18px" }, "Controls"), controls(this.input));
     pn.wrap.classList.add("panel-" + id);
@@ -378,7 +381,7 @@ function howTo() {
     h("div", { class: "lbl" }, "Controls (change them under Settings on the title screen)"),
     k([b.forward, b.left, b.back, b.right].map(n).join(" "), "Move (relative to the camera)"), k(n(b.jump), "Jump"),
     k(n(b.swing), "Swing — tap to hit, hold to charge a power swing (it swings by itself when the shuttle reaches you)"),
-    k(n(b.dash), "Dash — a bit farther in mid-air"), k(n(b.skill), "Use your equipped skill (Loadout → Techniques)"), k("MOUSE", "Look around — the crosshair aims; the ring on the far court is where your shot lands"),
+    k(n(b.dash), "Dash — a bit farther in mid-air"), k(n(b.skill), "Use your equipped skill (Loadout → Techniques)"), k(n(b.awaken), "Awakening, when its bar is full (title screen → Techniques lists them all)"), k("MOUSE", "Look around — the crosshair aims; the ring on the far court is where your shot lands"),
     k("HOLD " + n(b.cursor), "Free your mouse cursor (let go to lock the camera again)"), k("WHEEL", "Zoom in / out"),
     h("div", { class: "lbl", style: "margin-top:8px" }, "Tips"),
     h("ul", { class: "notes" },

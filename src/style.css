@@ -507,3 +507,27 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 @keyframes acglyph { 0%, 15% { opacity: 0; transform: scale(2.4) rotate(-30deg) } 30%, 84% { opacity: .9; transform: none } 100% { opacity: 0; transform: scale(.6) } }
 @keyframes acout { to { visibility: hidden } }
 #ui:has(.awcine) .crosshair, #ui:has(.awcine) .servehint, #ui:has(.awcine) .meters, #ui:has(.awcine) .keys, #ui:has(.awcine) .lockbadge { visibility: hidden; }
+
+/* ---------- Techniques guide (techguide.js) ---------- */
+.tg-intro { font-size: 13px; line-height: 1.45; }
+.tg-list { display: flex; flex-direction: column; gap: 8px; }
+.tg-rar { font: 15px "Lilita One"; text-transform: uppercase; letter-spacing: .08em; margin-top: 8px; }
+.tg-card { border: 1px solid var(--hair); border-left: 4px solid var(--sk); border-radius: 10px; padding: 10px 12px; background: rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 6px; }
+.tg-card.own { background: color-mix(in srgb, var(--sk) 10%, rgba(0,0,0,.18)); }
+.tg-head { display: flex; align-items: center; gap: 10px; }
+.tg-name { display: flex; flex-direction: column; flex: 1; }
+.tg-name b { font: 19px "Lilita One"; color: var(--sk); }
+.tg-name small { font-size: 12px; color: var(--text2); }
+.tg-tag { font: 11px "Lilita One"; padding: 2px 7px; border-radius: 6px; background: var(--hair); color: var(--text); }
+.tg-tag.eq { background: var(--sk); color: #111; }
+.tg-text { font-size: 13px; line-height: 1.4; color: var(--text); }
+.tg-aw { border-radius: 8px; padding: 8px 10px; background: rgba(255, 210, 61, .08); border: 1px solid rgba(255, 210, 61, .35); display: flex; flex-direction: column; gap: 4px; }
+.tg-awh { display: flex; align-items: baseline; gap: 8px; }
+.tg-awh small { font: 800 10px Nunito; letter-spacing: .3em; color: #ffd23d; }
+.tg-awh b { font: 16px "Lilita One"; color: #fff2b0; flex: 1; }
+.tg-awh span { font: 12px "Lilita One"; color: #ffd23d; }
+.tg-stats { display: flex; flex-wrap: wrap; gap: 5px; }
+.tg-stats span { font: 700 11px Nunito; padding: 1px 7px; border-radius: 99px; background: rgba(255, 210, 61, .16); color: #fff2b0; }
+.tg-noaw { font-size: 12px; color: var(--text2); font-style: italic; }
+.pausecard .tg-wrap { width: min(560px, 80vw); text-align: left; margin-top: 8px; }
+.pausecard:has(.tg-wrap:not([hidden])) { max-height: 92vh; overflow: auto; }

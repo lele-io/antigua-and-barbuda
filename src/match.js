@@ -7,6 +7,7 @@ import { buildEnv } from "./env.js";
 import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke, setCourtScale, releaseCourt } from "./shuttle.js";
 import { buildCyberArena } from "./cyberarena.js";
+import { techGuide } from "./techguide.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
@@ -385,7 +386,9 @@ export class Match {
           h("div", { class: "ptitle" }, "PAUSED"),
           h("div", { class: "pscore" }, `${this.score[L?.team ?? 0]} – ${this.score[1 - (L?.team ?? 0)]}`),
           h("button", { class: "btn hot", onclick: () => { sfx.ui(); this.setPaused(false); } }, "Resume", h("small", {}, keyNameOf("pause"))),
-          h("button", { class: "btn", onclick: () => { sfx.ui(); this.setPaused(false); this.game.quitMatch(); } }, "Leave match")));
+          h("button", { class: "btn", onclick: () => { sfx.ui(); this.pauseEl.querySelector(".tg-wrap")?.toggleAttribute("hidden"); } }, "Techniques"),
+          h("button", { class: "btn", onclick: () => { sfx.ui(); this.setPaused(false); this.game.quitMatch(); } }, "Leave match"),
+          h("div", { class: "tg-wrap", hidden: true }, techGuide())));
       this.ui?.root.append(this.pauseEl);
     } else {
       this.pauseEl?.remove(); this.pauseEl = null;
