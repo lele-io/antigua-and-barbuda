@@ -1,32 +1,32 @@
 // Skills (player-facing: "Techniques"): anime-style powers, one equipped at a time, used with the Skill key (default Q).
-// Summoned with Technique Scrolls in their own section of the Summon Altar. Overclock is Rally Pass exclusive (never in the pool).
-// Names and effects are original to Rally Riot (the genre nods at Roblox sports games' awakenings/abilities).
+// Summoned with Technique Scrolls in their own section of the Summon Altar. Sandevistan (id overclock) is Rally Pass exclusive (never in the pool).
+// Names are the anime powers they're based on (owner's private game); effects are Rally Riot's own.
 //   cd: cooldown (s)  dur: active time (s, 0 = instant / next shot)  arm: the effect waits for your next shot / jump
 import { RARITY } from "./rackets.js";
 
 export const SKILLS = [
-  { id: "wind", name: "Gate Breaker", rarity: "uncommon", cd: 16, dur: 4, color: "#9dffb0", text: "Force open your inner gate: your dash recharges at once and you run 25% faster for 4 s." },
-  { id: "vision", name: "Hawk Vision", rarity: "uncommon", cd: 20, dur: 8, color: "#ffe28a", text: "For 8 s you see where every enemy shot lands, swerves included." },
-  { id: "blink", name: "Blink Step", rarity: "rare", cd: 9, dur: 0, color: "#a6c8ff", text: "Teleport 3.5 m the way you're moving." },
+  { id: "wind", name: "Eight Gates", rarity: "uncommon", cd: 16, dur: 4, color: "#9dffb0", text: "Force open your inner gate: your dash recharges at once and you run 25% faster for 4 s." },
+  { id: "vision", name: "Metavision", rarity: "uncommon", cd: 20, dur: 8, color: "#ffe28a", text: "For 8 s you see where every enemy shot lands, swerves included." },
+  { id: "blink", name: "Flash Step", rarity: "rare", cd: 9, dur: 0, color: "#a6c8ff", text: "Teleport 3.5 m the way you're moving." },
   { id: "wall", name: "Iron Wall", rarity: "rare", cd: 22, dur: 5, color: "#c9d3e0", text: "Your reach grows 50% for 5 s. Nothing gets past." },
-  { id: "thunder", name: "Thunder Clap", rarity: "rare", cd: 14, dur: 0, arm: true, color: "#ffe94d", fx: "bolt", text: "Your next shot cracks off 18% faster." },
-  { id: "mirage", name: "Mirage Curve", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#ff9df5", text: "Your next shot always swerves away from the receiver." },
-  { id: "meteor", name: "Meteor Drive", rarity: "epic", cd: 22, dur: 8, arm: true, color: "#ff7a3d", fx: "fire", text: "Jump 50% higher and your next smash flies 25% faster, trailing fire." },
-  { id: "gravity", name: "Gravity Well", rarity: "legendary", cd: 20, dur: 0, arm: true, color: "#b18cff", text: "Your next shot crawls over the net, then the ground pulls it straight down." },
-  { id: "flow", name: "Flow State", rarity: "legendary", cd: 28, dur: 6, color: "#5ce1ff", text: "6 s in the zone: +35% reach, charge twice as fast, every contact is PERFECT." },
-  { id: "feather", name: "Feather Touch", rarity: "uncommon", cd: 12, dur: 0, arm: true, color: "#fff2c4", text: "Your next shot floats softly over the tape and drops just past the net." },
-  { id: "bolt", name: "Lightning Step", rarity: "rare", cd: 18, dur: 3.5, color: "#7ad7ff", fx: "bolt", text: "3.5 s of crackling footwork: dash almost nonstop, 30% further, 10% faster running." },
+  { id: "thunder", name: "Thunderclap and Flash", rarity: "rare", cd: 14, dur: 0, arm: true, color: "#ffe94d", fx: "bolt", text: "Your next shot cracks off 18% faster." },
+  { id: "mirage", name: "Drive Shot", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#ff9df5", text: "Your next shot always swerves away from the receiver." },
+  { id: "meteor", name: "Fire Tornado", rarity: "epic", cd: 22, dur: 8, arm: true, color: "#ff7a3d", fx: "fire", text: "Jump 50% higher and your next smash flies 25% faster, trailing fire." },
+  { id: "gravity", name: "Gravity Blade", rarity: "legendary", cd: 20, dur: 0, arm: true, color: "#b18cff", text: "Your next shot crawls over the net, then the ground pulls it straight down." },
+  { id: "flow", name: "Flow", rarity: "legendary", cd: 28, dur: 6, color: "#5ce1ff", text: "6 s in the zone: +35% reach, charge twice as fast, every contact is PERFECT." },
+  { id: "feather", name: "Setter Dump", rarity: "uncommon", cd: 12, dur: 0, arm: true, color: "#fff2c4", text: "Your next shot floats softly over the tape and drops just past the net." },
+  { id: "bolt", name: "Godspeed", rarity: "rare", cd: 18, dur: 3.5, color: "#7ad7ff", fx: "bolt", text: "3.5 s of crackling footwork: dash almost nonstop, 30% further, 10% faster running." },
   { id: "phantom", name: "Phantom Shot", rarity: "epic", cd: 20, dur: 0, arm: true, color: "#c3a6ff", text: "Your next shot vanishes mid-flight for the other team: they only see it again near the end." },
-  { id: "cyclone", name: "Cyclone Drive", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#57ffc8", text: "Your next shot spins like a storm: over twice the curve and 10% faster." },
-  { id: "frost", name: "Frost Lock", rarity: "legendary", cd: 26, dur: 0, color: "#9ff3ff", fx: "frost", text: "Freeze the other team for 3 s: they run 45% slower, jump lower and their dash recharges half as fast." },
-  { id: "splitter", name: "Heaven Splitter", rarity: "legendary", cd: 24, dur: 0, arm: true, color: "#ffcf3d", fx: "bolt", text: "Your next hit is a smash from any height, 15% faster, and the sky splits open behind it." },
+  { id: "cyclone", name: "Tsubame Gaeshi", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#57ffc8", text: "Your next shot spins like a storm: over twice the curve and 10% faster." },
+  { id: "frost", name: "Ice World", rarity: "legendary", cd: 26, dur: 0, color: "#9ff3ff", fx: "frost", text: "Freeze the other team for 3 s: they run 45% slower, jump lower and their dash recharges half as fast." },
+  { id: "splitter", name: "Getsuga Tensho", rarity: "legendary", cd: 24, dur: 0, arm: true, color: "#ffcf3d", fx: "bolt", text: "Your next hit is a smash from any height, 15% faster, and the sky splits open behind it." },
   // anime-inspired additions (original names): stretch arms, black-lightning hit, conqueror's aura, domain, anti-magic, demon form
-  { id: "rubber", name: "Rubber Reach", rarity: "epic", cd: 20, dur: 3, color: "#ff5a4a", text: "Your arms stretch like rubber: double reach for 3 s." },
-  { id: "spark", name: "Black Spark", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#ff3355", fx: "bolt", text: "Your next hit lands in the perfect instant: always PERFECT and 30% faster, wrapped in black lightning." },
-  { id: "demon", name: "Demon Form", rarity: "epic", cd: 26, dur: 5, color: "#9a7bff", fx: "fire", text: "5 s in a black demon form: run 20% faster, jump higher, +15% reach and 10% harder shots." },
-  { id: "haki", name: "King's Pressure", rarity: "legendary", cd: 26, dur: 0, color: "#ffcc33", text: "Your will crushes the other team: they barely move for 1.2 s." },
+  { id: "rubber", name: "Gomu Gomu no Pistol", rarity: "epic", cd: 20, dur: 3, color: "#ff5a4a", text: "Your arms stretch like rubber: double reach for 3 s." },
+  { id: "spark", name: "Black Flash", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#ff3355", fx: "bolt", text: "Your next hit lands in the perfect instant: always PERFECT and 30% faster, wrapped in black lightning." },
+  { id: "demon", name: "Black Form", rarity: "epic", cd: 26, dur: 5, color: "#9a7bff", fx: "fire", text: "5 s in a black demon form: run 20% faster, jump higher, +15% reach and 10% harder shots." },
+  { id: "haki", name: "Conqueror's Haki", rarity: "legendary", cd: 26, dur: 0, color: "#ffcc33", text: "Your will crushes the other team: they barely move for 1.2 s." },
   { id: "domain", name: "Domain Expansion", rarity: "legendary", cd: 30, dur: 0, color: "#5a3dff", text: "Trap the other team in your domain for 4 s: their reach shrinks 30% and their swings charge 60% slower." },
-  { id: "anti", name: "Anti-Magic Slash", rarity: "legendary", cd: 24, dur: 0, color: "#3a3a3a", text: "Cut through every technique: the other team's active and readied techniques end (an enemy Overclock too), and your team's debuffs are cleansed." },
+  { id: "anti", name: "Demon-Slayer Sword", rarity: "legendary", cd: 24, dur: 0, color: "#3a3a3a", text: "Cut through every technique: the other team's active and readied techniques end (an enemy Overclock too), and your team's debuffs are cleansed." },
   { id: "overclock", name: "Sandevistan", rarity: "mythical", cd: 30, dur: 3.5, color: "#3dff8a", pass: true, fx: "bolt",
     text: "Your nervous system redlines: everyone else slows to a crawl (online too) while you move at full speed, leaving a trail of afterimages." },
 ];
@@ -44,29 +44,29 @@ export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain" };
 // ones; uncommon techniques have none. Keys = technique ids (never rename); `name` / `text` are display only.
 export const AWAKEN_INSTANT_CD = 3;
 export const AWAKEN = {
-  // rare: 6 s, small extras
-  blink: { name: "Bankai Step", dur: 6, m: { move: 1.15 }, text: "Blink Step every 3 s and run 15% faster." },
-  wall: { name: "Guess Monster", dur: 6, m: { reach: 1.15 }, text: "Iron Wall never drops, and 15% more reach on top." },
-  thunder: { name: "Sixfold Flash", dur: 6, m: { move: 1.15, dashCd: 0.6 }, text: "Every shot is a Thunder Clap, run 15% faster, dash sooner." },
-  bolt: { name: "Whirlwind", dur: 6, m: { jump: 1.1, move: 1.05 }, text: "Nonstop Lightning Step and higher jumps." },
-  // epic: 8 s
-  mirage: { name: "Drive Tiger", dur: 8, m: { shot: 1.08 }, text: "Every shot is a Mirage Curve and 8% faster." },
-  meteor: { name: "Inferno Ascent", dur: 8, m: { shot: 1.08, jump: 1.08 }, text: "Meteor Drive on every smash, even higher jumps, harder shots." },
-  phantom: { name: "Vanishing Mode", dur: 8, m: { move: 1.12 }, text: "Every shot is a Phantom Shot and you move 12% faster." },
-  cyclone: { name: "Twin Tornado", dur: 8, m: { shot: 1.08, chargeTime: 0.75 }, text: "Every shot is a Cyclone Drive, charges faster and flies harder." },
-  rubber: { name: "Sun God Form", dur: 8, m: { jump: 1.35, move: 1.15 }, text: "Double reach the whole time, bouncy giant jumps and 15% more speed." },
-  spark: { name: "Black Zone", dur: 8, m: { chargeTime: 0.6, move: 1.1 }, text: "Every hit is a Black Spark; you charge 40% faster and move 10% faster." },
-  demon: { name: "Demon Union", dur: 8, m: { reach: 1.1, move: 1.1 }, text: "Demon Form the whole time, with even more reach and speed." },
-  // legendary: 10 s, big extras
-  gravity: { name: "Meteor Fall", dur: 10, m: { shot: 1.1, reach: 1.15 }, text: "Every shot is a Gravity Well; +15% reach, 10% harder shots." },
-  flow: { name: "Ego Awakened", dur: 10, m: { move: 1.2, dashCd: 0.5 }, text: "Flow State the whole time, 20% faster, dash twice as often." },
-  frost: { name: "Glacial Domain", dur: 10, m: { reach: 1.15 }, text: "Frost Lock recharges every 3 s, +15% reach." },
-  splitter: { name: "Final Release", dur: 10, m: { shot: 1.12, move: 1.12 }, text: "Every hit is a Heaven Splitter smash; 12% faster and harder." },
-  haki: { name: "Supreme King", dur: 10, m: { shot: 1.12, reach: 1.2 }, text: "King's Pressure every 3 s; +20% reach, 12% harder shots." },
-  domain: { name: "Unlimited Void", dur: 10, m: { reach: 1.25, move: 1.1 }, text: "Domain Expansion recharges every 3 s; +25% reach, 10% faster." },
-  anti: { name: "Black Divider", dur: 10, m: { move: 1.2, reach: 1.15, shot: 1.1 }, text: "Anti-Magic Slash every 3 s, plus a demon-powered body." },
+  // rare: 7 s, small extras
+  blink: { name: "Bankai: Tensa Zangetsu", dur: 7, m: { move: 1.15 }, text: "Flash Step every 3 s and run 15% faster." },
+  wall: { name: "Read Block", dur: 7, m: { reach: 1.15 }, text: "Iron Wall never drops, and 15% more reach on top." },
+  thunder: { name: "Sixfold", dur: 7, m: { move: 1.15, dashCd: 0.6 }, text: "Every shot is Thunderclap and Flash, run 15% faster, dash sooner." },
+  bolt: { name: "Whirlwind", dur: 7, m: { jump: 1.1, move: 1.05 }, text: "Nonstop Godspeed and higher jumps." },
+  // epic: 10 s
+  mirage: { name: "Drive Tiger Twin Shot", dur: 10, m: { shot: 1.08 }, text: "Every shot is a Drive Shot and 8% faster." },
+  meteor: { name: "Explosion Storm", dur: 10, m: { shot: 1.08, jump: 1.08 }, text: "Fire Tornado on every smash, even higher jumps, harder shots." },
+  phantom: { name: "Misdirection Overflow", dur: 10, m: { move: 1.12 }, text: "Every shot is a Phantom Shot and you move 12% faster." },
+  cyclone: { name: "Triple Counter", dur: 10, m: { shot: 1.08, chargeTime: 0.75 }, text: "Every shot is a Tsubame Gaeshi, charges faster and flies harder." },
+  rubber: { name: "Gear 5", dur: 10, m: { jump: 1.35, move: 1.15 }, text: "Double reach the whole time, bouncy giant jumps and 15% more speed." },
+  spark: { name: "The Zone", dur: 10, m: { chargeTime: 0.6, move: 1.1 }, text: "Every hit is a Black Flash; you charge 40% faster and move 10% faster." },
+  demon: { name: "Union Mode", dur: 10, m: { reach: 1.1, move: 1.1 }, text: "Black Form the whole time, with even more reach and speed." },
+  // legendary: 12 s, big extras
+  gravity: { name: "Meteor", dur: 12, m: { shot: 1.1, reach: 1.15 }, text: "Every shot is a Gravity Blade; +15% reach, 10% harder shots." },
+  flow: { name: "Chemical Reaction", dur: 12, m: { move: 1.2, dashCd: 0.5 }, text: "Flow the whole time, 20% faster, dash twice as often." },
+  frost: { name: "Heaven-Piercing Ice Wall", dur: 12, m: { reach: 1.15 }, text: "Ice World recharges every 3 s, +15% reach." },
+  splitter: { name: "Mugetsu", dur: 12, m: { shot: 1.12, move: 1.12 }, text: "Every hit is a Getsuga Tensho smash; 12% faster and harder." },
+  haki: { name: "Advanced Conqueror's Haki", dur: 12, m: { shot: 1.12, reach: 1.2 }, text: "Conqueror's Haki every 3 s; +20% reach, 12% harder shots." },
+  domain: { name: "Unlimited Void", dur: 12, m: { reach: 1.25, move: 1.1 }, text: "Domain Expansion recharges every 3 s; +25% reach, 10% faster." },
+  anti: { name: "Black Divider", dur: 12, m: { move: 1.2, reach: 1.15, shot: 1.1 }, text: "Demon-Slayer Sword every 3 s, plus a demon-powered body." },
   // mythical: Overclock's world-slow lasts the whole awakening
-  overclock: { name: "Full Overdrive", dur: 8, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 8 s while your chrome body goes past its limits: more speed, reach and power." },
+  overclock: { name: "Cyberskeleton", dur: 9, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 9 s while your cyberskeleton goes past its limits: more speed, reach and power." },
 };
 export const AWAKEN_COLOR = "#fff2b0";
 export const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));

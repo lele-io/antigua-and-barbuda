@@ -487,3 +487,23 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .meter.awaken.on i { opacity: .9; background: linear-gradient(90deg, #fff2b0, #ffffff); }
 .meter.awaken.on span { color: var(--ink); }
 @keyframes awpulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+/* ---------- Awakening cutscene (match.startCine) ---------- */
+.awcine { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; animation: acout 2.6s linear forwards; }
+.awcine .ac-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, transparent 0 18%, color-mix(in srgb, var(--sk) 35%, #000) 70%); mix-blend-mode: multiply; opacity: 0; animation: acdark 2.6s ease forwards; }
+.awcine .ac-bar { z-index: 2; position: absolute; left: 0; right: 0; height: 13vh; background: #000; transform: scaleY(0); animation: acbar 2.6s cubic-bezier(.2,.8,.2,1) forwards; }
+.awcine .ac-bar.top { top: 0; transform-origin: top; } .awcine .ac-bar.bot { bottom: 0; transform-origin: bottom; }
+.awcine .ac-lines { position: absolute; inset: -20%; background: repeating-conic-gradient(from 0deg at 50% 55%, transparent 0 4deg, color-mix(in srgb, var(--sk) 50%, #fff) 4deg 4.6deg, transparent 4.6deg 11deg); opacity: 0; animation: aclines 2.6s ease forwards; mix-blend-mode: screen; }
+.awcine .ac-title { position: absolute; left: 6vw; bottom: 17vh; display: flex; flex-direction: column; gap: 2px; opacity: 0; animation: actitle 2.6s cubic-bezier(.2,.8,.2,1) forwards; }
+.awcine .ac-title small { font: 800 15px Nunito; letter-spacing: .5em; color: var(--sk); text-shadow: 0 0 12px var(--sk); }
+.awcine .ac-title b { font: 76px/1 "Lilita One"; color: #fff; text-shadow: 0 0 6px #000, 0 4px 0 var(--sk), 0 0 40px var(--sk); font-style: italic; }
+.awcine .ac-title em { font: 700 18px Nunito; color: rgba(255,255,255,.8); font-style: normal; }
+.awcine:not(.mine) .ac-title b { font-size: 48px; }
+.awcine .skglyph { position: absolute; right: 7vw; top: 20vh; left: auto; color: var(--sk); filter: drop-shadow(0 0 18px var(--sk)); opacity: 0; animation: acglyph 2.6s ease forwards; }
+@keyframes acbar { 0% { transform: scaleY(0) } 12%, 86% { transform: scaleY(1) } 100% { transform: scaleY(0) } }
+@keyframes acdark { 0% { opacity: 0 } 15%, 82% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes aclines { 0%, 10% { opacity: 0; transform: rotate(0) } 25% { opacity: .55 } 80% { opacity: .3 } 100% { opacity: 0; transform: rotate(20deg) } }
+@keyframes actitle { 0%, 22% { opacity: 0; transform: translateX(-60px) skewX(-8deg) } 34%, 84% { opacity: 1; transform: none } 100% { opacity: 0; transform: translateX(40px) } }
+@keyframes acglyph { 0%, 15% { opacity: 0; transform: scale(2.4) rotate(-30deg) } 30%, 84% { opacity: .9; transform: none } 100% { opacity: 0; transform: scale(.6) } }
+@keyframes acout { to { visibility: hidden } }
+#ui:has(.awcine) .crosshair, #ui:has(.awcine) .servehint, #ui:has(.awcine) .meters, #ui:has(.awcine) .keys, #ui:has(.awcine) .lockbadge { visibility: hidden; }
