@@ -150,6 +150,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   next-shot ones, caps instant cooldowns at `AWAKEN_INSTANT_CD` 3 s; `AWAKEN[id].m` multiplies stats in `refreshD`. Overclock's warp lasts the whole
   awakening. Online `{k:"aw"}` → `awakenGoes` → `startCine`: 2.6 s domain-expansion-style cutscene (`CINE`, sim ×0.03 on every
   client, camera push-in `renderCine`, color dome, DOM `.awcine`). HUD `.meter.awaken`.
+- Techniques guide (`techguide.js` `techGuide()`): every technique + awakening with boosts; title screen "Techniques" (menu id `techs`) and
+  the pause screen's Techniques button. Awakening cutscenes play for everyone in the match, spectators included.
 - Fuse (Loadout → Fuse): 1 duplicate + Yen (`fuseCost`) → rank R1..R5 (`profile.ranks`, `MAX_RANK` 4); +1 to the racket's top-2 stats per rank
   (`racketStats(id, rank)`, cap 14) and +3% swerve (`jukeFor`). Rank is sent online (`rr`).
 - Rarities: 7th tier Transcendent (0.8% spin / 1.6% lucky / 0.8% daily, never from pity, prism look: PAINT pattern "prism" + `.prism` CSS).
