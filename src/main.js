@@ -219,18 +219,18 @@ class Game {
     for (let i = 0; i < size; i++) out.push({ id: "bo" + i, name: names.pop(), team: 1, racket: randomRacket(tier), kind: "bot", level, look: randomLook() });
     return out;
   }
-  // Ironclad: a chrome enforcer bot (Expert brain) that smashes every shot
+  // Adam Smasher: a chrome enforcer bot (Expert brain) that smashes every shot
   bossPlayer(id = "boss") {
-    return { id, name: "IRONCLAD", team: 1, racket: "eclipse", rank: 4, kind: "bot", level: 0.85, boss: "ironclad",
+    return { id, name: "ADAM SMASHER", team: 1, racket: "eclipse", rank: 4, kind: "bot", level: 0.85, boss: "adam smasher",
       look: normalizeLook({ skin: "#7b8290", hair: "crew", hairColor: "#16161a", outfit: "tank", c1: "#16161c", c2: "#ff2d3d", eyes: "#ff2d3d", eyeStyle: "fierce", brows: "angry",
         mouth: "neutral", face: "scar", build: "strong", hat: "none", eyewear: "none", neck: "chain", wrist: "bands", hatColor: "#2a2a30", hatBand: "#ff2d3d" }) };
   }
 
   startMatch(cfg) {
     const p = profile();
-    // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
+    // a small chance that Adam Smasher crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
     const base = cfg.base || cfg;
-    if (cfg.type === "casual" && !cfg.boss && !cfg.players && Math.random() < 0.04) cfg = { ...cfg, boss: "ironclad", bossSurprise: true, base };
+    if (cfg.type === "casual" && !cfg.boss && !cfg.players && Math.random() < 0.04) cfg = { ...cfg, boss: "adam smasher", bossSurprise: true, base };
     else cfg = { ...cfg, base };
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; chatVisible(false);
     // in-game chat (press / to type); typing releases the game's held keys so your player stops
