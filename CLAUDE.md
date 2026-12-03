@@ -72,7 +72,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   own side (`at[0] * p.side > 0`). Reach = 1.45 + 0.1·stat. Aim error is small (0.06 + 0.4·closeness² +0.2 dash).
   Anti net-camping (`CAMP_DIST` 2.2 m, computeShot): if an opponent stands that close to the net, normal shots (not
   smashes/serves) are re-solved to cross above that player's standing reach (1.25 + reach) and land deep behind them.
-  Owner rejected a net-touch fault rule.
+  Owner rejected a net-touch fault rule. Instead: a player touching the net (`NET_TOUCH` 0.6 m) only smashes `NET_SMASH` (8%) of the time.
   Pause (vs bots only): P / HUD button / losing pointer lock / tab hidden → `match.setPaused`. Summon: "Skip animation"
   (`lobby.skipSummon`). Title-screen community poll (`poll.js`, relay `Poll` DO: GET/POST /poll/<id>).
 - `gate.js` device gate (runs FIRST: `gateBoot()` in main.js; the "This page isn't available / DEVICE_NOT_APPROVED" page is up before anything loads and only
@@ -137,23 +137,32 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   to land at the far sideline from the receiver (opponent nearest the landing; crosses the whole court if needed, `dist` is unused now), ending ≥2.2 m off centre; can't = carry the roll to the next shot (`p.swerveDue`). Smooth curve: sine-eased push from the hit (`late` × flight, ≥0.03 s) over 80% of the flight, refused if shift > `SWERVE_SPEED` (8 m) per second left. Own colors: `SWERVE_COLOR`/`SWERVE_TRAIL` (match.js), gradient text via `ui.popGlow`. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
   state `j`/`jt` so it stays deterministic online. Bots and the smash marker predict WITHOUT it (fooled) until `onJuke` fires.
 - Skills / Techniques (`skills.js` defs + `skillGlyph`, effects in `match.useSkill`/`computeShot`, buffs in `player.refreshD`/`tickBuffs`, `skill` bind = Q):
-  summoned with Technique Scrolls (Summon → Techniques, `SKILL_RATES`), equipped in Loadout → Techniques (`profile.skill`). Overclock (original
-  name, owner asked for a sandevistan) is Rally Pass exclusive (free tier 30): offline = `match.warp` (sim ×0.3, its owner gets 3 sub-steps), green
-  grade (`uWarp` in main.js GradeShader) + `Afterimages` (skillfx.js); online it can't slow others → speed burst. Remote buffs ride in netState `sk`.
+  summoned with Technique Scrolls (Summon → Techniques, `SKILL_RATES`), equipped in Loadout → Techniques (`profile.skill`). 16 techniques; next-shot
+  ones (`arm`) are shaped in `computeShot` (splitter/cyclone/feather/gravity/thunder/meteor/mirage, `ph` = Phantom Shot hides the shuttle for the
+  other team in `render`). Using one sends `{k:"sk"}` so every client runs `skillGoes` (VFX, cut-in, Overclock warp, Frost Lock debuff `frozen`
+  on its own player / the host's bots, `DEBUFF` in skills.js). netState `sk` = buffs + "+armed". Overclock (original name, owner asked for a
+  sandevistan) is Rally Pass exclusive (free tier 30): `match.warp` slows EVERY client's sim ×0.3 (online too) while its owner gets 3 sub-steps
+  (3 `tickRemote`s on other clients), green grade (`uWarp`) + `Afterimages`. VFX: `SkillVFX` (skillfx.js: canvas-texture sigils, light pillars,
+  lightning tubes, auras, armed racket glow, skill-shot halo + landing impact) + DOM cut-in `.skcut` (`match.cutIn`).
 - Fuse (Loadout → Fuse): 1 duplicate + Yen (`fuseCost`) → rank R1..R5 (`profile.ranks`, `MAX_RANK` 4); +1 to the racket's top-2 stats per rank
   (`racketStats(id, rank)`, cap 14) and +3% swerve (`jukeFor`). Rank is sent online (`rr`).
 - Rarities: 7th tier Transcendent (0.8% spin / 1.6% lucky / 0.8% daily, never from pity, prism look: PAINT pattern "prism" + `.prism` CSS).
   Ticket kinds: Spin / Lucky (Rare+) / Daily Spin (`dspins`, Uncommon+, from the daily claim) / Technique Scroll (`scrolls`). Physical currency art
   = `tickets.js` `item(kind)` (Yen Crystal etc.). Pickleball paddle `pickle` is built in code (`makePaddle` in assets.js, `model: "paddle"`).
 - IRONCLAD (original boss, owner asked for an "only smashes" bot): `cfg.boss`, `bossPlayer` in main.js, 4% surprise in casual matches; armor =
-  `armorUp` (skillfx.js), scale 1.3, always smashes; entrance cutscene = `match.startBossIntro`/`renderBoss` (DOM `.bossintro`). Pays ×3.
+  `armorUp` (skillfx.js), scale 1.3, always smashes; entrance cutscene = `match.startBossIntro`/`renderBoss` (DOM `.bossintro`, unskippable
+  online). Pays ×3. Name: `bossPlayer` in main.js. Party mode "vs Ironclad" (online.js `mode`): up to 3 humans on team 0 vs the boss bot (host
+  runs it; roster entries carry `boss`/`level`). Custom model: dev.html "Ironclad model" uploads a .glb to relay `/bmodel` (12 MB);
+  `bossmodel.js` preloads it at boot and `attachBossModel` hides the avatar (racket stays); bones named like the Rig copy the pose each frame.
   Nightmare difficulty (level 1, `TIERS.nightmare`): `hardestAim` picks the spot hardest to reach from the receiver; pays ×5.
-- Players page (`players.js`): relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
+- Leaderboards page (`players.js`, menu id "players"): relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
 - Account sync is VERSIONED (fixes rackets missing on another device): saves carry `x-acct-at`; upload sends `x-acct-base` (409 if another device
   saved since → pull + `onRemoteProfile` toast); boot + tab-visible pull with `x-acct-since` (204 = unchanged). A device never uploads before it
   has pulled once. First pull after the update merges local+remote (max) once (`mergeOld`).
 - Blocked-page image: dev.html → "Blocked page image" card uploads it to the relay (`POST /bimg`, dev-signed `{t:"bimg",at,h,ct}`, ≤4 MB);
-  `blockedImage` (gate.js) tries `RELAY/bimg` first, then `public/blocked.png`.
+  `blockedImage` (gate.js) tries `RELAY/bimg` first, then `public/blocked.png`. No Reload button. index.html has an inline script + CSS copy
+  of #gateBlock that shows the blocked page BEFORE the bundle loads when the device isn't on the cached allow-list (`rallyriot.gate`, or no
+  dev key) or is remembered as banned (`rallyriot.banned`, set by ban.js); gate.js reuses that element. Uses %MODE%/%BASE_URL%/%VITE_RELAY_URL%.
 - Pass: Claim all in the header, missions/event steps claimed by hand, weekly Event tab (`EVENTS` in pass.js), `questEvent(type)` for summon/fuse/scroll.
 - Meta shifts: edit `PATCH` in rackets.js (version, notes, per-racket stat `adjust`).
 - Blender mesh cut-outs use `cut_verts` (world-space, origin-independent) — local v.co checks silently failed before.

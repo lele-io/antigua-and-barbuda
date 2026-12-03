@@ -7,8 +7,53 @@
   <link rel="icon" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+/* blocked page: copied from One in a Cupidium's #gateBlock (browser-style "This page isn't available") */
+body.gated > *:not(#gateBlock) { visibility: hidden !important; }
+#gateBlock { position: fixed; inset: 0; z-index: 2147483647; background: #fff; color: #202124; overflow: auto; font: 15px/1.55 "Segoe UI", system-ui, Arial, sans-serif; text-align: left; }
+#gateBlock .nx { margin: 12vh 0 60px clamp(16px, 23vw, 240px); max-width: min(600px, calc(100% - 32px)); }
+#gateBlock .nxico { display: block; margin-bottom: 40px; }
+#gateBlock h1 { font: 600 24px/1.3 "Segoe UI", system-ui, Arial, sans-serif; margin: 0 0 16px; color: #202124; letter-spacing: 0; text-shadow: none; }
+#gateBlock p { margin: 0 0 14px; color: #5f6368; } #gateBlock .nxurl { color: #80868b; font-size: 14px; word-break: break-all; }
+#gateBlock .nxcode { font-size: 12px; color: #5f6368; text-transform: uppercase; margin: 6px 0 46px; }
+#gateBlock .nxbtn { font: 14px "Segoe UI", system-ui, Arial, sans-serif; padding: 8px 16px; border-radius: 20px; border: 0; background: #1a73e8; color: #fff; cursor: pointer; box-shadow: none; text-transform: none; letter-spacing: 0; }
+#gateBlock .nxbtn:hover { background: #1765cc; }
+#gateBlock .wfid { position: fixed; right: 6px; bottom: 4px; font: 10px Arial, sans-serif; color: #9aa0a6; }
+
+/* custom image (dev page upload or public/blocked.png): full-screen, text hidden, device code stays on top */
+#gateBlock.hasimg { background: #000; overflow: hidden; }
+#gateBlock .bimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#gateBlock.hasimg .nx { display: none; }
+#gateBlock.hasimg .wfid { position: fixed; z-index: 1; right: 16px; bottom: 12px; color: #fff; font: 12px ui-monospace, Consolas, monospace; letter-spacing: .05em; user-select: all; }
+  </style>
 </head>
 <body>
+  <script>
+  // Instant gate: a device that isn't on the cached allow-list (or is banned) sees the blocked page right away, before the
+  // game bundle loads (gate.js / ban.js still make the real, signed check and take over this same #gateBlock).
+  (function () {
+    if ("%MODE%" !== "production") return;
+    var ls = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var id = ""; try { id = JSON.parse(ls("rallyriot.device") || '""'); } catch (e) {}
+    if (!/^[a-z0-9]{12}$/.test(id)) { var a = crypto.getRandomValues(new Uint8Array(12)), s = ""; for (var i = 0; i < 12; i++) s += "abcdefghijklmnopqrstuvwxyz0123456789"[a[i] % 36]; id = s; try { localStorage.setItem("rallyriot.device", JSON.stringify(id)); } catch (e) {} }
+    var ok = !!ls("otc.devKey");
+    try { var g = JSON.parse(ls("rallyriot.gate")); var q = JSON.parse(g.p); ok = ok || q.allow.some(function (x) { return x[0] === id; }); } catch (e) {}
+    var banned = ls("rallyriot.banned") === "1";
+    if (ok && !banned) return;
+    var url = location.origin + location.pathname, esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    var el = document.createElement("div"); el.id = "gateBlock";
+    el.innerHTML = '<div class="nx"><svg class="nxico" viewBox="0 0 16 16" width="44" height="44" shape-rendering="crispEdges" aria-hidden="true"><path fill="#5f6368" d="M5 2h6v1H5zM4 3h1v4H4zM11 3h1v4h-1zM3 7h10v1H3zM3 8h1v6H3zM12 8h1v6h-1zM3 14h10v1H3zM7 9h2v3H7z"/></svg>'
+      + '<h1>This page isn’t available</h1>'
+      + (banned ? '<p>This device isn’t allowed to open <span class="nxurl">' + esc(url) + '</span></p><p>If you should have access, ask the site owner to allow your device.</p><p class="nxcode">DEVICE_NOT_ALLOWED</p>'
+        : '<p>This device hasn’t been approved to open <span class="nxurl">' + esc(url) + '</span></p><p>If you should have access, send the site owner the device code below.</p><p class="nxcode">DEVICE_NOT_APPROVED</p>')
+      + '<p class="nxmsg" id="gbMsg"></p></div><div class="wfid">' + id.toUpperCase().replace(/(.{4})(?=.)/g, "$1-") + '</div>';
+    document.body.classList.add("gated"); document.body.appendChild(el);
+    var img = new Image();
+    img.onload = function () { img.className = "bimg"; el.insertBefore(img, el.firstChild); el.classList.add("hasimg"); };
+    img.onerror = function () { if (img.tried) return; img.tried = 1; img.src = "%BASE_URL%blocked.png"; };
+    img.src = "%VITE_RELAY_URL%/bimg?v=" + Date.now();
+  })();
+  </script>
   <canvas id="c"></canvas>
   <div id="ui"></div>
   <div id="loading"><div class="logo">RALLY<span>RIOT</span></div><div class="bar"><i></i></div></div>

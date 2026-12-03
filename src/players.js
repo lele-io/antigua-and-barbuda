@@ -1,4 +1,4 @@
-// Players page: every account's public stats card (relay GET /board; each device uploads its card with its account save,
+// Leaderboards page (code: players): every account's public stats card (relay GET /board; each device uploads its card with its account save,
 // account.js publicCard). Leaderboard tabs + search; click a row for that player's card.
 import { h } from "./ui.js";
 import { panel, racketIcon, rarityBadge } from "./screens.js";
@@ -67,5 +67,5 @@ export function openPlayers(host) {
   fetch(RELAY_URL + "/board", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
     .then((j) => { list = Array.isArray(j.list) ? j.list : []; draw(); })
     .catch(() => { err = "Couldn't reach the server. Try again in a bit."; draw(); });
-  return panel(host, "Players", null, h("div", { class: "muted", style: "font-size:13px;margin-bottom:4px" }, "Everyone with an account. Stats update when a player's progress saves."), body);
+  return panel(host, "Leaderboards", null, h("div", { class: "muted", style: "font-size:13px;margin-bottom:4px" }, "Everyone with an account. Stats update when a player's progress saves."), body);
 }

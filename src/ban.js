@@ -43,10 +43,9 @@ function blockScreen(code, again) {
     <h1>This page isn\u2019t available</h1>
     <p>${line} <span class="nxurl">${esc(url || location.host || "this site")}</span></p>
     <p>${help}</p>
-    <p class="nxcode">${code}</p>
-    <button class="nxbtn">Reload</button></div><div class="wfid">${esc(devCode())}</div>`;
+    <p class="nxcode">${code}</p></div><div class="wfid">${esc(devCode())}</div>`;
   document.body.classList.add("gated"); document.body.append(d); blockedImage(d);
-  d.querySelector(".nxbtn").onclick = () => { if (again) { d.remove(); document.body.classList.remove("gated"); again(); } else location.reload(); };
+  void again;
   try { window.__game?.renderer?.setAnimationLoop(null); } catch (e) {}
 }
 const banScreen = () => blockScreen("DEVICE_NOT_ALLOWED");
@@ -55,13 +54,16 @@ function watch() {
   setInterval(async () => {
     if (document.hidden) return;
     const r = await check();
-    if (r && r.ban) banScreen();   // a password change only asks again on the next launch, not mid-match
+    if (r && r.ban) { remember(true); banScreen(); }   // a password change only asks again on the next launch, not mid-match
   }, RECHECK);
 }
 
 // resolves when the game may start; never resolves for a banned device
+// (rallyriot.banned: remembered so index.html can show the ban page instantly on the next load)
+const remember = (b) => { try { if (b) localStorage.setItem("rallyriot.banned", "1"); else localStorage.removeItem("rallyriot.banned"); } catch (e) {} };
 export async function banGate() {
   const r = await check();
+  if (r) remember(!!r.ban);
   if (r && r.ban) { banScreen(); return new Promise(() => {}); }
   watch();
 }
