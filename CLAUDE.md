@@ -22,6 +22,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   swing/jump/dash pose. Racket mounts on the HandR bone (`mountRacket` in player.js). Body zones Sleeve/Sleeve2/Legs/Legs2/
   Undershirt are colored per outfit via `OUTFIT_FIT` (looks.js).
   Title island lives in `blender/lobby.py` (overrides build_lobby; keeps `Crystal` + `Portal` material at the shrine (0, 7, 3.2)).
+  All blender scripts are exec'd into ONE namespace: never reuse a global name across files (lobby.py's practice-court
+  `COURT_L/W` once overwrote build_models' 18×10 game court → tiny court; now `LOBBY_COURT_*`). Rebuild one model: `build_court()`.
 
 ## Code map (src/)
 - `shuttle.js` pure flight model (gravity, quadratic drag, sidespin/topspin Magnus) + `solveShot` (aims a shot at a court
@@ -163,12 +165,23 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   runs it; roster entries carry `boss`/`level`). Custom model: dev.html "Ironclad model" uploads a .glb to relay `/bmodel` (12 MB);
   `bossmodel.js` preloads it at boot and `attachBossModel` hides the avatar (racket stays); bones named like the Rig copy the pose each frame.
   Ironclad arena = `cyberarena.js` `buildCyberArena` (rainy neon rooftop city at night, original signs only; used instead of
-  buildEnv + island court whenever a player has `boss`; colors kept muted at the owner's ask). Party vs Ironclad takes up to 4
+  buildEnv + island court when the boss has `arena: "cyber"` (Ironclad only); colors kept muted at the owner's ask). Party vs Ironclad takes up to 4
   humans; 3 / 4 players get `courtK` 1.2 / 1.35 (online.js `courtFor`): `setCourtScale` (shuttle.js) scales COURT x/z, homes,
   serve spots, court model; Ironclad's move/dash/reach scale with it; `releaseCourt` on dispose. Ironclad ignores the net-touch rule.
   Custom model retargeting (`bossmodel.js`): bones named like the Rig follow by world-space rotation delta from rest + a rest
   direction fix (so T-pose / 3ds Max Biped rigs work); racket moves to the model's HandR. Ripped game assets stay OUT of the repo.
   Nightmare difficulty (level 1, `TIERS.nightmare`): `hardestAim` picks the spot hardest to reach from the receiver; pays ×5.
+- Bosses (`bosses.js` BOSSES, ids = save/net keys): ironclad (Adam Smasher, smashOnly, cyber arena, armor), higuruma (`verdict`
+  Deadly Sentencing: debuff `confiscated` = no technique/awakening + reach -15%, arms Executioner's Sword = smash from any height),
+  hisoka (`bungee` Bungee Gum: debuff `gummed` + forced swerve shot, hit `bg` → pink tether `match.renderGum`), gojo (`infinity`,
+  Nightmare brain, awakening Unlimited Void puts `domain` on foes via `AWAKEN[id].debuff`). Boss techniques have `boss:` in SKILLS
+  (never summoned); first win vs that boss unlocks it (main.endScreen, `profile.bossBeat`). Bots with a `skill` (bosses) use it on
+  ~half the incoming shots and awaken when full (bot.js). Play panel → Bosses tab; party "vs Boss" has a boss picker; casual
+  surprise picks a random boss. Intro texts/colors per boss (`tag`/`sub`/`tapes`/`color`, CSS `--bc`).
+- Events page (`events.js`/`events.css`, title bottom bar "Events", badge `eventsClaimable`): Rally Check-in (7 days, weekly),
+  Court Trials (8 stages via `trialCfg` → startMatch `trial`/`solo`, 1-3 stars `trialStars`, monthly, star milestones, new stars pay
+  tokens), the weekly operation (moved out of the Pass page; steps pay `STEP_TOK` tokens) and Token Exchange (weekly stock, `p.event.tok/shop`).
+- Own technique cut-in is a compact band on the left edge (`.skcut.mine`), not across the middle (it covered player + shuttle).
 - Leaderboards page (`players.js`, menu id "players"): relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
 - Account sync is VERSIONED (fixes rackets missing on another device): saves carry `x-acct-at`; upload sends `x-acct-base` (409 if another device
   saved since → pull + `onRemoteProfile` toast); boot + tab-visible pull with `x-acct-since` (204 = unchanged). A device never uploads before it

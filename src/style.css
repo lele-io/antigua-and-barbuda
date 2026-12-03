@@ -410,7 +410,8 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 /* ---------- Ironclad entrance ---------- */
 .hud.cinema > :not(.bossintro) { opacity: 0; }
 .bossintro { position: absolute; inset: 0; pointer-events: none; overflow: hidden; animation: fadein .2s; }
-.bossintro::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, transparent 45%, rgba(120, 0, 10, .45)); animation: redpulse .6s ease-in-out infinite alternate; }
+.bossintro { --bc: #ff2238; }
+.bossintro::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, transparent 45%, color-mix(in srgb, var(--bc) 45%, transparent)); animation: redpulse .6s ease-in-out infinite alternate; }
 @keyframes redpulse { from { opacity: .4; } to { opacity: 1; } }
 .bi-bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
 .bi-bar.top { top: 0; animation: barin .5s var(--ease); } .bi-bar.bot { bottom: 0; animation: barin2 .5s var(--ease); }
@@ -418,12 +419,12 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .bi-tape { position: absolute; left: -10%; right: -10%; height: 34px; display: flex; align-items: center; overflow: hidden; background: repeating-linear-gradient(135deg, #ffcf1a 0 18px, #111 18px 36px); }
 .bi-tape span { white-space: nowrap; font: 18px "Lilita One"; color: #fff; background: #111; padding: 2px 10px; letter-spacing: .08em; animation: tape 9s linear infinite; }
 .bi-tape.t1 { top: calc(11vh + 10px); transform: rotate(-2deg); } .bi-tape.t2 { bottom: calc(11vh + 10px); transform: rotate(2deg); }
-.bi-tape.t2 span { animation-direction: reverse; color: #ff4d5b; }
+.bi-tape.t2 span { animation-direction: reverse; color: var(--bc); }
 @keyframes tape { to { transform: translateX(-50%); } }
 .bi-name { position: absolute; left: 6vw; bottom: calc(11vh + 60px); opacity: 0; transform: translateX(-40px); transition: opacity .4s var(--ease), transform .5s var(--ease); }
 .bossintro.named .bi-name { opacity: 1; transform: none; }
-.bi-tag { font: 800 14px Nunito; letter-spacing: .3em; color: #ff4d5b; }
-.bi-big { font: clamp(64px, 11vw, 150px)/0.9 "Lilita One"; color: #e9edf3; -webkit-text-stroke: .05em #111; paint-order: stroke fill; text-shadow: 0 0 24px rgba(255, 34, 56, .6), 6px 6px 0 #ff2238; letter-spacing: .02em; }
+.bi-tag { font: 800 14px Nunito; letter-spacing: .3em; color: var(--bc); }
+.bi-big { font: clamp(64px, 11vw, 150px)/0.9 "Lilita One"; color: #e9edf3; -webkit-text-stroke: .05em #111; paint-order: stroke fill; text-shadow: 0 0 24px color-mix(in srgb, var(--bc) 60%, transparent), 6px 6px 0 var(--bc); letter-spacing: .02em; }
 .bi-sub { font: 800 18px Nunito; color: #fff; text-shadow: 0 2px 0 #000; margin-top: 6px; }
 .bi-skip { position: absolute; right: 18px; bottom: calc(11vh + 60px); font: 700 13px Nunito; color: rgba(255, 255, 255, .7); }
 
@@ -462,6 +463,14 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .skcut .sc-text { position: absolute; left: calc(16% + 140px); top: calc(27% + 34px); animation: sctext 1.3s cubic-bezier(.2, .9, .2, 1) both; }
 .skcut .sc-text small { display: block; font: 900 15px Nunito; letter-spacing: .4em; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .45); }
 .skcut .sc-text b { display: block; font: 400 clamp(48px, 6.5vw, 84px)/1 "Lilita One"; color: #fff; -webkit-text-stroke: .06em #111; paint-order: stroke fill; text-shadow: 5px 5px 0 rgba(0, 0, 0, .35); font-style: italic; }
+/* your own technique: a compact band on the left edge, below the chat log; it stays clear of your player (screen centre) and the shuttle */
+.skcut.mine .sc-band, .skcut.mine .sc-lines { left: -30px; right: auto; width: min(470px, 34vw); top: 56%; height: 74px; transform: skewX(-14deg); }
+.skcut.mine .sc-band::before, .skcut.mine .sc-band::after { height: 3px; }
+.skcut.mine .sc-band::before { top: -7px; } .skcut.mine .sc-band::after { bottom: -7px; }
+.skcut.mine .skglyph { left: 14px; top: calc(56% + 9px); }
+.skcut.mine .sc-text { left: 84px; top: calc(56% + 8px); max-width: calc(min(470px, 34vw) - 100px); }
+.skcut.mine .sc-text small { font-size: 11px; letter-spacing: .3em; }
+.skcut.mine .sc-text b { font-size: clamp(22px, 2.4vw, 34px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes scband { 0% { clip-path: inset(0 100% 0 0); } 14% { clip-path: inset(0 0 0 0); } 78% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 100%); opacity: .6; } }
 @keyframes sclines { from { background-position: 0 0; } to { background-position: -600px 0; } }
 @keyframes scglyph { 0% { transform: scale(2.6) rotate(-25deg); opacity: 0; } 18% { transform: scale(1) rotate(0); opacity: 1; } 80% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
@@ -475,7 +484,7 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .skcut.foe .sc-text small, .skcut.ally .sc-text small { font-size: 11px; letter-spacing: .15em; }
 .skcut.foe .sc-text b, .skcut.ally .sc-text b { font-size: 28px; }
 .skcut.foe .sc-text small::before { content: "RIVAL · "; color: #ffd0d6; }
-.skflash { position: absolute; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, #fff 40%, transparent), color-mix(in srgb, var(--sk) 45%, transparent) 45%, color-mix(in srgb, var(--sk) 70%, transparent)); animation: skflash .6s ease-out both; }
+.skflash { position: absolute; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(ellipse at 50% 50%, transparent 55%, color-mix(in srgb, var(--sk) 45%, transparent) 80%, color-mix(in srgb, var(--sk) 75%, transparent)); animation: skflash .6s ease-out both; }
 @keyframes skflash { from { opacity: 1; } to { opacity: 0; } }
 
 /* ---------- Awakening bar ---------- */
@@ -531,3 +540,35 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .tg-noaw { font-size: 12px; color: var(--text2); font-style: italic; }
 .pausecard .tg-wrap { width: min(560px, 80vw); text-align: left; margin-top: 8px; }
 .pausecard:has(.tg-wrap:not([hidden])) { max-height: 92vh; overflow: auto; }
+
+/* ---------- sealed meters (Deadly Sentencing) ---------- */
+.meter.sealed { filter: grayscale(1) brightness(.6); }
+.meter.sealed::after { content: "CONFISCATED"; position: absolute; inset: 0; display: grid; place-items: center; font: 900 12px Nunito; letter-spacing: .2em; color: #e8c35a; background: rgba(0, 0, 0, .45); }
+.meter.awaken .awt { margin-left: 6px; font: 900 12px Nunito; opacity: .85; }
+
+/* ---------- Play → Bosses ---------- */
+.drawer.panel-play { width: min(760px, calc(100vw - 32px)); }
+.bossgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.bosscard { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--bc) 22%, #15131b), #121017 70%); border: 1px solid color-mix(in srgb, var(--bc) 55%, transparent);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
+.bosscard::before { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--bc) 40%, transparent), transparent 70%); pointer-events: none; }
+.bk-top { display: flex; gap: 12px; align-items: center; }
+.bk-emb { width: 58px; height: 58px; border-radius: 14px; display: grid; place-items: center; background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--bc) 60%, transparent); }
+.bk-emb .skglyph { color: var(--bc) !important; filter: drop-shadow(0 0 8px var(--bc)); }
+.bk-title { font: 800 11px Nunito; letter-spacing: .22em; text-transform: uppercase; color: var(--bc); }
+.bk-name { font: 30px/1 "Lilita One"; color: #fff; -webkit-text-stroke: .04em #111; paint-order: stroke fill; text-shadow: 3px 3px 0 color-mix(in srgb, var(--bc) 70%, #000); }
+.bk-blurb { font-size: 13.5px; color: var(--text2); line-height: 1.4; min-height: 3.8em; }
+.bk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bk-chips .chip { font-size: 12px; padding: 3px 8px; }
+.chip.ok { color: #9dffb0; }
+.bk-tech { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .3); border: 1px dashed color-mix(in srgb, var(--bc) 50%, transparent); }
+.bk-tech.got { border-style: solid; }
+.bk-tech small { display: block; font: 800 11px Nunito; color: var(--text2); letter-spacing: .08em; }
+.bk-tech b { font: 18px "Lilita One"; color: #fff; }
+.bosscard .btn.bossbtn { align-self: stretch; border-color: var(--bc); box-shadow: 0 4px 0 color-mix(in srgb, var(--bc) 40%, #000), 0 0 14px color-mix(in srgb, var(--bc) 30%, transparent); font-size: 18px; }
+.techwon { display: flex; align-items: center; gap: 12px; margin: 10px auto; padding: 10px 16px; border-radius: 14px; max-width: 420px; text-align: left;
+  background: color-mix(in srgb, var(--sk) 18%, #15131b); border: 1px solid var(--sk); box-shadow: 0 0 22px color-mix(in srgb, var(--sk) 40%, transparent); animation: fadein .4s; }
+.techwon small { display: block; font: 800 11px Nunito; letter-spacing: .2em; text-transform: uppercase; color: var(--sk); }
+.techwon b { display: block; font: 24px "Lilita One"; color: #fff; }
+.meter.awaken.on { width: 250px; transition: width .25s var(--ease); }

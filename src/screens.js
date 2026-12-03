@@ -1,4 +1,5 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
+import { BOSSES, BOSS_IDS } from "./bosses.js";
 import { h } from "./ui.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
 import { profile, update } from "./save.js";
@@ -92,7 +93,7 @@ export function openLoadout(host, lobby, onChange) {
         grid.append(h("button", {
           class: "rcard skcard" + (n ? "" : " locked") + (sk.id === skSel ? " sel" : "") + (sk.id === profile().skill ? " eq" : ""), style: `--rc:${RARITY[sk.rarity].color}`,
           onclick: () => { if (!n) return; skSel = sk.id; sfx.ui(); draw(); },
-        }, skillGlyph(sk.id, 40), h("div", { class: "rn" }, n ? sk.name : "???"), sk.pass ? h("div", { class: "cnt" }, "PASS") : null));
+        }, skillGlyph(sk.id, 40), h("div", { class: "rn" }, n ? sk.name : "???"), sk.pass ? h("div", { class: "cnt" }, "PASS") : sk.boss ? h("div", { class: "cnt" }, "BOSS") : null));
       }
       return;
     }
@@ -336,15 +337,27 @@ export function openPlay(host, start, extraTabs = []) {
     h("div", { class: "lbl" }, "Bot skill"), seg([["Easy", 0.2], ["Normal", 0.3], ["Hard", 0.4], ["Expert", 0.85], ["Nightmare", 1]], () => level, (v) => { level = v; update((q) => (q.settings.bot = v)); drawNote(); }),
     note,
     h("div", { class: "row", style: "justify-content:flex-start;margin-top:6px" },
-      h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
-      h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: 0.85, boss: "ironclad", bossPick: true }) }, h("div", {}, "Fight Adam Smasher"), h("small", {}, "1v1 · smashes only · Yen ×3"))));
+      h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start")));
   drawNote();
-  const tabs = [["Casual", casual], ...extraTabs];
+  // ---- Bosses: special bots with their own technique, entrance and awakening (bosses.js). Beat one once to get its technique.
+  const beat = p.bossBeat || {}, own = p.skills || {};
+  const bosses = h("div", { class: "bossgrid" }, ...BOSS_IDS.map((id) => {
+    const B = BOSSES[id], S = SKILL[B.skill], n = beat[id] || 0;
+    return h("div", { class: "bosscard", style: `--bc:${B.color}` },
+      h("div", { class: "bk-top" }, h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 40)),
+        h("div", {}, h("div", { class: "bk-title" }, B.title), h("div", { class: "bk-name" }, B.name))),
+      h("div", { class: "bk-blurb" }, B.blurb),
+      h("div", { class: "bk-chips" }, h("span", { class: "chip" }, B.level >= 0.95 ? "Nightmare" : "Expert"), h("span", { class: "chip" }, `Yen ×${B.mult}`),
+        B.smashOnly ? h("span", { class: "chip" }, "Smashes only") : null, n ? h("span", { class: "chip ok" }, `Beaten ×${n}`) : null),
+      S ? h("div", { class: "bk-tech" + (own[S.id] ? " got" : "") }, skillGlyph(S.id, 22), h("div", {}, h("small", {}, own[S.id] ? "Technique (unlocked)" : "First win unlocks"), h("b", {}, S.name))) : h("div", { class: "bk-tech" }, h("div", {}, h("small", {}, "Arena"), h("b", {}, "Neon rooftop"))),
+      h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));
+  }));
+  const tabs = [["Casual", casual], ["Bosses", h("div", {}, h("div", { class: "muted", style: "margin-bottom:10px" }, "1v1 against a boss. Each one has its own technique, uses it on you and awakens when its bar fills."), bosses)], ...extraTabs];
   const body = h("div", {});
   const bar = h("div", { class: "tabs" });
   const show = (k) => { body.innerHTML = ""; body.append(tabs[k][1]); bar.querySelectorAll("button").forEach((b, j) => b.classList.toggle("on", j === k)); };
   tabs.forEach(([n], k) => bar.append(h("button", { onclick: () => { sfx.ui(); show(k); } }, n)));
-  const pn = tabs.length > 1 ? panel(host, "Play", null, bar, body) : panel(host, "Play vs Bots", null, body);
+  const pn = panel(host, "Play", null, bar, body);
   show(0);
   return pn;
 }

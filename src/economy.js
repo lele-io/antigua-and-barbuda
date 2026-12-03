@@ -6,16 +6,17 @@ import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
 import { recordMatch, passSummary } from "./pass.js";
 import { RACKET, RARITY } from "./rackets.js";
+import { bossDef } from "./bosses.js";
 
 export const PRICES = { spin: 250, spin10: 2250, lucky: 1200, scroll: 600, scroll10: 5400 };
 
 // Bot difficulty multiplier for Yen (Easy / Normal / Hard / Expert / Nightmare = 0.2 / 0.3 / 0.4 / 0.85 / 1). Online matches pay ×1.5.
-// Facing Ironclad pays ×3 (or Nightmare's ×5 if that is higher).
+// Bosses pay their own multiplier (bosses.js `mult`).
 export function difficultyMult(cfg) {
   if (cfg.type === "online") return { mult: 1.5, label: "Online" };
+  if (cfg.boss) { const B = bossDef(cfg.boss); return { mult: B.mult, label: B.name.charAt(0) + B.name.slice(1).toLowerCase() }; }
   const l = cfg.level ?? 0.3;
   if (l >= 0.95) return { mult: 5, label: "Nightmare" };
-  if (cfg.boss) return { mult: 3, label: "Adam Smasher" };
   if (l >= 0.85) return { mult: 2.5, label: "Expert" };
   if (l >= 0.4) return { mult: 1.6, label: "Hard" };
   if (l >= 0.3) return { mult: 1, label: "Normal" };

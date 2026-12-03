@@ -10,7 +10,7 @@ import bpy, bmesh, math, random
 from mathutils import Vector
 
 SHRINE_Y = 7.0
-COURT_C, COURT_L, COURT_W = Vector((0.6, 0.1, 0)), 6.8, 4.2      # practice court centre / length (along y) / width (ends before the shrine steps)
+LOBBY_COURT_C, LOBBY_COURT_L, LOBBY_COURT_W = Vector((0.6, 0.1, 0)), 6.8, 4.2      # practice court centre / length (along y) / width (ends before the shrine steps)
 
 
 def lobby_mats():
@@ -62,7 +62,7 @@ def tiled_plaza(M, R=9.6):
         for i in range(n):
             a0, a1 = i / n * math.tau + 0.012 * 3 / r, (i + 1) / n * math.tau - 0.012 * 3 / r
             am = (a0 + a1) / 2
-            if math.hypot(math.cos(am) * r - COURT_C.x, math.sin(am) * r - COURT_C.y) < 0 or in_court(math.cos(am) * (r + 0.35), math.sin(am) * (r + 0.35), 0.4): continue
+            if math.hypot(math.cos(am) * r - LOBBY_COURT_C.x, math.sin(am) * r - LOBBY_COURT_C.y) < 0 or in_court(math.cos(am) * (r + 0.35), math.sin(am) * (r + 0.35), 0.4): continue
             bm = bmesh.new(); vs = []
             for rr in (r + 0.04, r + 0.66):
                 for a in (a0, a1):
@@ -81,11 +81,11 @@ def tiled_plaza(M, R=9.6):
 
 
 def in_court(x, y, pad=0.0):
-    return abs(x - COURT_C.x) < COURT_W / 2 + pad and abs(y - COURT_C.y) < COURT_L / 2 + pad
+    return abs(x - LOBBY_COURT_C.x) < LOBBY_COURT_W / 2 + pad and abs(y - LOBBY_COURT_C.y) < LOBBY_COURT_L / 2 + pad
 
 
 def practice_court(M):
-    cx, cy, L, W = COURT_C.x, COURT_C.y, COURT_L, COURT_W
+    cx, cy, L, W = LOBBY_COURT_C.x, LOBBY_COURT_C.y, LOBBY_COURT_L, LOBBY_COURT_W
     bevel_box("CourtSurface", (W + 0.4, L + 0.4, 0.06), (cx, cy, 0.035), M["court"], w=0.03)
     lw, z = 0.06, 0.07
     lines = [box((lw, L, 0.01), (cx + sx * W / 2, cy, z)) for sx in (-1, 1)]

@@ -5,6 +5,7 @@ import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
 import { attachBossModel } from "./bossmodel.js";
 import { AWAKEN } from "./skills.js";
+import { bossDef } from "./bosses.js";
 
 const GRAV = 24;            // player gravity (snappier than the shuttle)
 const CAP_HALF = 0.5, CAP_R = 0.32, CAP_Y = CAP_HALF + CAP_R; // capsule centre height above feet
@@ -63,13 +64,14 @@ export class Player {
     // visuals
     this.root = new THREE.Group();
     this.avatar = makeAvatar(look, TEAM_COLORS[team]);
-    if (boss) { this.armor = armorUp(this.avatar); this.avatar.scale.multiplyScalar(1.7); }   // towers over everyone
+    const B = boss ? bossDef(boss) : null;
+    if (B) { if (B.armor) this.armor = armorUp(this.avatar); this.avatar.scale.multiplyScalar(B.scale); }   // bosses tower over everyone
     this.root.add(this.avatar);
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
     this.attachRacket();
-    if (boss) this.custom = attachBossModel(this);   // the owner's uploaded Ironclad model, if any (dev.html)
-    if (boss) brighten(this.avatar);   // he stood out too little against the night city: self-lit so he always reads
+    if (boss === "ironclad") this.custom = attachBossModel(this);   // the owner's uploaded Ironclad model, if any (dev.html)
+    if (B?.arena === "cyber") brighten(this.avatar);   // he stood out too little against the night city: self-lit so he always reads
     // team ring on the floor (the scarf is optional now, so this is what always shows the team)
     this.teamRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40),
       new THREE.MeshBasicMaterial({ color: TEAM_COLORS[team], transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
@@ -100,6 +102,9 @@ export class Player {
     if (b.demon) { d.move *= 1.2; d.jump *= 1.15; d.reach *= 1.15; d.shot *= 1.1; }
     if (b.pressed) { d.move *= 0.15; d.jump *= 0.5; d.dashCd *= 4; }   // King's Pressure
     if (b.domain) { d.reach *= 0.7; d.chargeTime *= 1.6; }            // Domain Expansion
+    if (b.confiscated) d.reach *= 0.85;                                 // Deadly Sentencing (Higuruma)
+    if (b.gummed) { d.move *= 0.65; d.dashCd *= 1.5; }                  // Bungee Gum (Hisoka)
+    if (b.infinity) d.reach *= 1.6;                                     // Infinity (Gojo)
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
     if (aw) for (const k in aw.m) d[k] *= aw.m[k];
     this.d = d;
