@@ -50,7 +50,8 @@ def finish(name, scene):
                 bpy.ops.object.modifier_apply(modifier=md.name)
     path = os.path.join(OUT, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_active_scene=True,
-                              export_apply=True, export_yup=True)
+                              export_apply=True, export_yup=True,
+                              export_meshopt_compression_enable=True)   # meshopt: ~4x smaller files, the game decodes them (assets.js)
     keep = bpy.data.scenes[0] if bpy.data.scenes[0] != scene else bpy.data.scenes[1]
     for o in list(scene.objects): bpy.data.objects.remove(o, do_unlink=True)
     bpy.context.window.scene = keep

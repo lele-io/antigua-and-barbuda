@@ -1,5 +1,5 @@
-// Ironclad's arena: a rooftop court in a rain-soaked neon megacity at night (cyberpunk-anime mood: a huge pale moon over
-// the skyline, an elevated train sliding past, flying cars, holo billboards, magenta / cyan / yellow neon, rain).
+// Ironclad's arena: a rooftop court in a neon megacity at night (cyberpunk-anime mood: a huge pale moon over
+// the skyline, an elevated train sliding past, flying cars, holo billboards, magenta / cyan / yellow neon). No rain (owner: hard to see).
 // All original: the signs use made-up words, no real brands or places. Replaces buildEnv + the floating-island court for
 // any match with a boss in it (match.build). `k` = court scale (bigger court for 3-4 players vs Ironclad).
 import * as THREE from "three";
@@ -200,26 +200,11 @@ export function buildCyberArena(scene, k = 1) {
     cars.push({ g, lane });
   }
 
-  // ---- rain: streaks falling over the arena
-  const NR = 900, rp = new Float32Array(NR * 6), RX = AX + 12, RZ = AZ + 12;
-  for (let i = 0; i < NR; i++) { const x = (rnd() - 0.5) * RX * 2, y = rnd() * 26, z = (rnd() - 0.5) * RZ * 2; rp.set([x, y, z, x + 0.06, y + 0.55, z], i * 6); }
-  const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.BufferAttribute(rp, 3));
-  const rain = add(new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: "#c8d0f0", transparent: true, opacity: 0.13, depthWrite: false })));
-  rain.frustumCulled = false;
-
   let t = 0;
   return {
     sun,
     update(dt) {
       t += dt;
-      // rain
-      const p = rain.geometry.attributes.position.array, fall = 26 * dt, drift = 1.6 * dt;
-      for (let i = 0; i < NR; i++) {
-        const o = i * 6;
-        p[o + 1] -= fall; p[o + 4] -= fall; p[o] -= drift; p[o + 3] -= drift;
-        if (p[o + 1] < 0) { const x = (Math.random() - 0.5) * RX * 2, z = (Math.random() - 0.5) * RZ * 2; p.set([x, 26, z, x + 0.06, 26.55, z], o); }
-      }
-      rain.geometry.attributes.position.needsUpdate = true;
       // train: crosses every ~20 s
       train.position.x += 38 * dt; if (train.position.x > 520) train.position.x = -620;
       // cars

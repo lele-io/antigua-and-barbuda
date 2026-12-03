@@ -22,6 +22,20 @@ export const TEAM_COLORS = ["#3d8bff", "#ff4d6d"];
 // racket in the HandR bone: the bone's +Y runs from the wrist to the fingertips, so the handle simply continues the arm
 export function mountRacket(r) { r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.02, 0.0); r.scale.setScalar(1.3); return r; }
 
+// lift a model's colors with self-light (emissive = its own color / texture), so it reads against dark arenas
+function brighten(root, k = 0.55) {
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.outline) return;
+    const conv = (m) => {
+      if (!m || !m.emissive || m.userData?.bright) return m;
+      const c = m.clone(); c.userData = { ...m.userData, bright: true };
+      c.emissive.copy(m.color || new THREE.Color("#fff")).multiplyScalar(k); c.emissiveMap = m.map || null; c.emissiveIntensity = 1;
+      return c;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+  });
+}
+
 export class Player {
   constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null }) {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
@@ -55,6 +69,7 @@ export class Player {
     this.hand = this.avatar.getObjectByName("HandR");
     this.attachRacket();
     if (boss) this.custom = attachBossModel(this);   // the owner's uploaded Ironclad model, if any (dev.html)
+    if (boss) brighten(this.avatar);   // he stood out too little against the night city: self-lit so he always reads
     // team ring on the floor (the scarf is optional now, so this is what always shows the team)
     this.teamRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40),
       new THREE.MeshBasicMaterial({ color: TEAM_COLORS[team], transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));

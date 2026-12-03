@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { RACKET } from "./rackets.js";
 import { normalizeLook, HATS_COVER_HAIR, OUTFIT_FIT } from "./looks.js";
@@ -83,7 +84,7 @@ function addOutlines(root, skip = () => false) {
 }
 
 export async function loadAssets(onProgress) {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // models are meshopt-compressed (blender/build_models.py)
   const base = import.meta.env.BASE_URL + "models/";
   let done = 0;
   await Promise.all(NAMES.map(async (n) => {

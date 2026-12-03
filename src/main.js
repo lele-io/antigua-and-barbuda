@@ -78,9 +78,9 @@ class Game {
     addEventListener("keydown", audioUnlock);
 
     const bar = document.querySelector("#loading .bar i");
-    await RAPIER.init();
+    // physics (wasm) and the models load at the same time
+    await Promise.all([RAPIER.init(), loadAssets((f) => (bar.style.width = f * 100 + "%"))]);
     this.RAPIER = RAPIER;
-    await loadAssets((f) => (bar.style.width = f * 100 + "%"));
     document.getElementById("loading").classList.add("done");
 
     addEventListener("resize", () => this.resize());
