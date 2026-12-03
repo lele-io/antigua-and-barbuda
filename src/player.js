@@ -48,7 +48,7 @@ export class Player {
     // visuals
     this.root = new THREE.Group();
     this.avatar = makeAvatar(look, TEAM_COLORS[team]);
-    if (boss) { this.armor = armorUp(this.avatar); this.avatar.scale.multiplyScalar(1.3); }
+    if (boss) { this.armor = armorUp(this.avatar); this.avatar.scale.multiplyScalar(1.7); }   // towers over everyone
     this.root.add(this.avatar);
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
@@ -80,6 +80,10 @@ export class Player {
     if (b.meteor) d.jump *= 1.22;   // apex height ~1.5x
     if (b.bolt) { d.move *= 1.1; d.dashSpeed *= 1.3; d.dashCd *= 0.12; }
     if (b.frozen) { d.move *= 0.55; d.jump *= 0.8; d.dashCd *= 2; }   // Frost Lock (another player's skill)
+    if (b.rubber) d.reach *= 2;
+    if (b.demon) { d.move *= 1.2; d.jump *= 1.15; d.reach *= 1.15; d.shot *= 1.1; }
+    if (b.pressed) { d.move *= 0.15; d.jump *= 0.5; d.dashCd *= 4; }   // King's Pressure
+    if (b.domain) { d.reach *= 0.7; d.chargeTime *= 1.6; }            // Domain Expansion
     this.d = d;
   }
   // tick buff timers (sim time); returns true if one ran out

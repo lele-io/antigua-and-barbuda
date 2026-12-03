@@ -3,7 +3,7 @@
 //   - rigged with the game's skeleton (bones named like avatar.glb's "Rig": Hips, Spine, Chest, Neck, Head, ArmL/R, ForearmL/R,
 //     HandL/R, LegL/R, ShinL/R, FootL/R): it animates, every bone copies Ironclad's pose each frame
 //   - anything else: it moves, turns and jumps with him as one piece
-// Scaled to the avatar's height (1.62 m, then ×1.3 like the default Ironclad), feet on the floor, facing +Z.
+// Scaled to the avatar's height (1.62 m, then ×1.7 like the default Ironclad), feet on the floor, facing +Z.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";

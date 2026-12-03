@@ -217,12 +217,13 @@ export class SkillVFX {
     if (S.fx === "frost") { this.fx.emit(chest, "#e8ffff", 90, 9, 1.0, 0, 6); this.sigil(base, "#e8ffff", 6, 1.2, 0.6); }
     this.fx.shake(mine ? 0.6 : 0.25);
   }
-  // Frost Lock lands on someone
-  frostHit(q) {
+  // a debuff technique (Frost Lock, King's Pressure, Domain, Anti-Magic) lands on someone
+  hitOn(q, col = "#9ff3ff") {
     const at = q.pos.clone().setY(0.05);
-    this.sigil(at, "#9ff3ff", 2.2, 1.0, 2.5); this.pillar(at, "#9ff3ff", 0.5, 4, 0.6);
-    this.fx.emit(q.pos.clone().setY(1.1), "#e8ffff", 60, 5, 0.9, 0, 5); this.fx.ring(at, "#9ff3ff", 3, 0.5);
+    this.sigil(at, col, 2.2, 1.0, 2.5); this.pillar(at, col, 0.5, 4, 0.6);
+    this.fx.emit(q.pos.clone().setY(1.1), "#ffffff", 40, 5, 0.9, 0, 5); this.fx.emit(q.pos.clone().setY(1.1), col, 40, 5, 0.9, 0, 3); this.fx.ring(at, col, 3, 0.5);
   }
+  frostHit(q) { this.hitOn(q, "#9ff3ff"); }
   // a skill shot leaves the racket
   launch(at, S) {
     this.fx.emit(at, S.color, 110, 12, 0.7, 0, 2); this.fx.emit(at, "#ffffff", 40, 7, 0.35);

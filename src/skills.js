@@ -5,7 +5,7 @@
 import { RARITY } from "./rackets.js";
 
 export const SKILLS = [
-  { id: "wind", name: "Second Wind", rarity: "uncommon", cd: 16, dur: 4, color: "#9dffb0", text: "Your dash recharges at once and you run 25% faster for 4 s." },
+  { id: "wind", name: "Gate Breaker", rarity: "uncommon", cd: 16, dur: 4, color: "#9dffb0", text: "Force open your inner gate: your dash recharges at once and you run 25% faster for 4 s." },
   { id: "vision", name: "Hawk Vision", rarity: "uncommon", cd: 20, dur: 8, color: "#ffe28a", text: "For 8 s you see where every enemy shot lands, swerves included." },
   { id: "blink", name: "Blink Step", rarity: "rare", cd: 9, dur: 0, color: "#a6c8ff", text: "Teleport 3.5 m the way you're moving." },
   { id: "wall", name: "Iron Wall", rarity: "rare", cd: 22, dur: 5, color: "#c9d3e0", text: "Your reach grows 50% for 5 s. Nothing gets past." },
@@ -20,11 +20,24 @@ export const SKILLS = [
   { id: "cyclone", name: "Cyclone Drive", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#57ffc8", text: "Your next shot spins like a storm: over twice the curve and 10% faster." },
   { id: "frost", name: "Frost Lock", rarity: "legendary", cd: 26, dur: 0, color: "#9ff3ff", fx: "frost", text: "Freeze the other team for 3 s: they run 45% slower, jump lower and their dash recharges half as fast." },
   { id: "splitter", name: "Heaven Splitter", rarity: "legendary", cd: 24, dur: 0, arm: true, color: "#ffcf3d", fx: "bolt", text: "Your next hit is a smash from any height, 15% faster, and the sky splits open behind it." },
+  // anime-inspired additions (original names): stretch arms, black-lightning hit, conqueror's aura, domain, anti-magic, demon form
+  { id: "rubber", name: "Rubber Reach", rarity: "epic", cd: 20, dur: 3, color: "#ff5a4a", text: "Your arms stretch like rubber: double reach for 3 s." },
+  { id: "spark", name: "Black Spark", rarity: "epic", cd: 18, dur: 0, arm: true, color: "#ff3355", fx: "bolt", text: "Your next hit lands in the perfect instant: always PERFECT and 30% faster, wrapped in black lightning." },
+  { id: "demon", name: "Demon Form", rarity: "epic", cd: 26, dur: 5, color: "#9a7bff", fx: "fire", text: "5 s in a black demon form: run 20% faster, jump higher, +15% reach and 10% harder shots." },
+  { id: "haki", name: "King's Pressure", rarity: "legendary", cd: 26, dur: 0, color: "#ffcc33", text: "Your will crushes the other team: they barely move for 1.2 s." },
+  { id: "domain", name: "Domain Expansion", rarity: "legendary", cd: 30, dur: 0, color: "#5a3dff", text: "Trap the other team in your domain for 4 s: their reach shrinks 30% and their swings charge 60% slower." },
+  { id: "anti", name: "Anti-Magic Slash", rarity: "legendary", cd: 24, dur: 0, color: "#3a3a3a", text: "Cut through every technique: the other team's active and readied techniques end (an enemy Overclock too), and your team's debuffs are cleansed." },
   { id: "overclock", name: "Sandevistan", rarity: "mythical", cd: 30, dur: 3.5, color: "#3dff8a", pass: true, fx: "bolt",
     text: "Your nervous system redlines: everyone else slows to a crawl (online too) while you move at full speed, leaving a trail of afterimages." },
 ];
 // debuffs other players' skills put on you (not skills themselves): aura color + name
-export const DEBUFF = { frozen: { name: "Frozen", color: "#9ff3ff", dur: 3 } };
+export const DEBUFF = {
+  frozen: { name: "Frozen", color: "#9ff3ff", dur: 3 },
+  pressed: { name: "Overwhelmed", color: "#ffcc33", dur: 1.2 },
+  domain: { name: "Domain", color: "#5a3dff", dur: 4 },
+};
+// which technique puts which debuff on the other team
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain" };
 export const SKILL = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 export const SKILL_RATES = { uncommon: 52, rare: 32, epic: 12, legendary: 4 };   // Technique Scroll odds (%)
 
@@ -53,6 +66,12 @@ const G = {
   bolt: `<path d="M3 18h5M2 14h4"/><path d="M14 2L8 12h5l-3 10 9-13h-6z"/>`,
   phantom: `<path d="M6 20V10a6 6 0 0 1 12 0v10l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="10" r=".9" fill="currentColor"/><circle cx="14" cy="10" r=".9" fill="currentColor"/>`,
   cyclone: `<path d="M3 6h14a3 3 0 0 1 0 6H7"/><path d="M5 12h11a3 3 0 0 1 0 6H9"/><path d="M8 18h5"/>`,
+  rubber: `<path d="M4 18c3 0 3-4 6-4s3 4 6 4"/><circle cx="19" cy="8" r="3"/><path d="M16 11l-3 3"/>`,
+  spark: `<path d="M13 2L6 13h5l-2 9 9-12h-6z" fill="currentColor" stroke="none" opacity=".35"/><path d="M13 2L6 13h5l-2 9 9-12h-6z"/><path d="M3 5l2 1M21 19l-2-1"/>`,
+  demon: `<path d="M6 4l2 5M18 4l-2 5"/><path d="M5 13a7 7 0 0 0 14 0c0-3-3-5-7-5s-7 2-7 5z"/><path d="M9 13l1.5 1M15 13l-1.5 1M10 18h4"/>`,
+  haki: `<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="10" opacity=".5"/>`,
+  domain: `<path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z"/><path d="M12 7a5 5 0 1 0 0 10"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>`,
+  anti: `<path d="M5 19L19 5"/><path d="M14 4h6v6"/><path d="M4 12l3 3M9 4l3 3" opacity=".6"/><path d="M3 21l3-3"/>`,
   frost: `<path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>`,
   splitter: `<path d="M12 2l1.5 7.5L20 6l-4.5 6L22 14l-7.5.5L16 22l-4-6-4 6 1.5-7.5L2 14l6.5-2L4 6l6.5 3.5z"/>`,
   overclock: `<circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l4 2.5"/><path d="M2 12h2M20 12h2M12 2v1.5" /><path d="M5 5l1.3 1.3M17.7 17.7L19 19"/>`,
