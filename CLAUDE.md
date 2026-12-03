@@ -137,7 +137,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   to land at the far sideline from the receiver (opponent nearest the landing; crosses the whole court if needed, `dist` is unused now), ending ≥2.2 m off centre; can't = carry the roll to the next shot (`p.swerveDue`). Smooth curve: sine-eased push from the hit (`late` × flight, ≥0.03 s) over 80% of the flight, refused if shift > `SWERVE_SPEED` (8 m) per second left. Own colors: `SWERVE_COLOR`/`SWERVE_TRAIL` (match.js), gradient text via `ui.popGlow`. `computeShot` rolls it, `solveJuke` (shuttle.js) solves the push; hit carries `j:{at,dur,a}`, shuttle
   state `j`/`jt` so it stays deterministic online. Bots and the smash marker predict WITHOUT it (fooled) until `onJuke` fires.
 - Skills / Techniques (`skills.js` defs + `skillGlyph`, effects in `match.useSkill`/`computeShot`, buffs in `player.refreshD`/`tickBuffs`, `skill` bind = Q):
-  summoned with Technique Scrolls (Summon → Techniques, `SKILL_RATES`), equipped in Loadout → Techniques (`profile.skill`). 16 techniques; next-shot
+  summoned with Technique Scrolls (Summon → Techniques, `SKILL_RATES`), equipped in Loadout → Techniques (`profile.skill`). 22 techniques (anime-inspired, original names; ids are save keys, never rename; `name`/`text` are display only). Debuff techniques use `DEBUFF_BY` (frost→frozen, haki→pressed, domain→domain), `vfx.hitOn`; `anti` ends enemy buffs/arms/warp and cleanses allies; `spark` = perfect +30% shot; next-shot
   ones (`arm`) are shaped in `computeShot` (splitter/cyclone/feather/gravity/thunder/meteor/mirage, `ph` = Phantom Shot hides the shuttle for the
   other team in `render`). Using one sends `{k:"sk"}` so every client runs `skillGoes` (VFX, cut-in, Overclock warp, Frost Lock debuff `frozen`
   on its own player / the host's bots, `DEBUFF` in skills.js). netState `sk` = buffs + "+armed". Overclock (original name, owner asked for a
@@ -150,7 +150,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Ticket kinds: Spin / Lucky (Rare+) / Daily Spin (`dspins`, Uncommon+, from the daily claim) / Technique Scroll (`scrolls`). Physical currency art
   = `tickets.js` `item(kind)` (Yen Crystal etc.). Pickleball paddle `pickle` is built in code (`makePaddle` in assets.js, `model: "paddle"`).
 - IRONCLAD (original boss, owner asked for an "only smashes" bot): `cfg.boss`, `bossPlayer` in main.js, 4% surprise in casual matches; armor =
-  `armorUp` (skillfx.js), scale 1.3, always smashes; entrance cutscene = `match.startBossIntro`/`renderBoss` (DOM `.bossintro`, unskippable
+  `armorUp` (skillfx.js), scale 1.7, always smashes; entrance cutscene = `match.startBossIntro`/`renderBoss` (DOM `.bossintro`, unskippable
   online). Pays ×3. Name: `bossPlayer` in main.js. Party mode "vs Ironclad" (online.js `mode`): up to 3 humans on team 0 vs the boss bot (host
   runs it; roster entries carry `boss`/`level`). Custom model: dev.html "Ironclad model" uploads a .glb to relay `/bmodel` (12 MB);
   `bossmodel.js` preloads it at boot and `attachBossModel` hides the avatar (racket stays); bones named like the Rig copy the pose each frame.

@@ -16,7 +16,7 @@ const glowAdd = (color, o = {}) => basic({ color, transparent: true, depthWrite:
 function windowTex(seed) {
   const r = rng(seed);
   return canvas(64, 128, (x, w, h) => {
-    x.fillStyle = "#07060d"; x.fillRect(0, 0, w, h);
+    x.fillStyle = "#2a2540"; x.fillRect(0, 0, w, h);
     for (let y = 2; y < h; y += 6) for (let i = 2; i < w; i += 5) {
       const v = r();
       if (v < 0.75) continue;
@@ -39,8 +39,8 @@ const SIGNS = [["RALLY.EXE", 0], ["NO FUTURE", 0], ["MOONSHOT", 0], ["CHROME HEA
 
 export function buildCyberArena(scene, k = 1) {
   const objs = [], add = (o) => { scene.add(o); objs.push(o); return o; }, rnd = rng(1977);
-  scene.background = new THREE.Color("#0a0614");
-  scene.fog = new THREE.Fog("#1c1430", 50, 300);
+  scene.background = new THREE.Color("#2a1f48");
+  scene.fog = new THREE.Fog("#4a3a6a", 70, 360);   // (owner: easier to see) a lighter haze: the city reads as soft shapes
 
   // ---- night sky: deep violet to a hot magenta haze on the horizon, a few stars
   const sky = add(new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), new THREE.ShaderMaterial({
@@ -50,9 +50,9 @@ export function buildCyberArena(scene, k = 1) {
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
         float y = vDir.y;
-        vec3 c = mix(vec3(0.42, 0.07, 0.30), vec3(0.10, 0.04, 0.20), smoothstep(0.0, 0.25, y));
-        c = mix(c, vec3(0.02, 0.01, 0.06), smoothstep(0.25, 0.8, y));
-        if (y < 0.0) c = vec3(0.16, 0.04, 0.14);
+        vec3 c = mix(vec3(0.62, 0.36, 0.55), vec3(0.30, 0.22, 0.48), smoothstep(0.0, 0.25, y));
+        c = mix(c, vec3(0.10, 0.08, 0.24), smoothstep(0.25, 0.8, y));
+        if (y < 0.0) c = vec3(0.32, 0.22, 0.38);
         vec2 g = floor(vDir.xz / (vDir.y + 0.3) * 160.0);
         float s = step(0.997, h(g)) * smoothstep(0.15, 0.5, y);
         c += vec3(s);
@@ -77,15 +77,15 @@ export function buildCyberArena(scene, k = 1) {
   halo.position.copy(moon.position); halo.scale.setScalar(230); halo.renderOrder = -9;
 
   // ---- lights: cold moonlight (shadows) + magenta and cyan neon fills
-  add(new THREE.HemisphereLight("#b8b0e8", "#3a2a40", 1.35));
-  const sun = add(new THREE.DirectionalLight("#e2e6ff", 1.6));
+  add(new THREE.HemisphereLight("#f0ecff", "#6a5a78", 2.0));
+  const sun = add(new THREE.DirectionalLight("#ffffff", 2.1));
   sun.position.set(moonDir.x * 40, 30, moonDir.z * 40); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const S = 16 * k;
   Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 120 });
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04;
-  const pink = add(new THREE.DirectionalLight("#ff7ab8", 0.35)); pink.position.set(-30, 10, 25);
-  const cyan = add(new THREE.DirectionalLight("#7ad8ff", 0.3)); cyan.position.set(30, 8, 25);
+  const pink = add(new THREE.DirectionalLight("#ffd0e6", 0.6)); pink.position.set(-30, 14, 25);   // stadium floodlights
+  const cyan = add(new THREE.DirectionalLight("#d0f0ff", 0.6)); cyan.position.set(30, 14, -25);
 
   // ---- court: the island court's lines / net / posts, recolored neon and scaled to k
   const court = getModel("court");
@@ -95,11 +95,11 @@ export function buildCyberArena(scene, k = 1) {
     if (!o.isMesh || o.userData.outline || o.material?.name === "Outline") return;
     const n = o.material.name;
     if (n === "Line") o.material = basic({ color: "#d8f4f6" });
-    else if (n === "CourtA") { o.material = o.material.clone(); o.material.color.set("#3e3a58"); }
-    else if (n === "CourtB") { o.material = o.material.clone(); o.material.color.set("#34445c"); }
+    else if (n === "CourtA") { o.material = o.material.clone(); o.material.color.set("#6a7aa8"); }
+    else if (n === "CourtB") { o.material = o.material.clone(); o.material.color.set("#7a6ea8"); }
     else if (o.name === "NetTape") o.material = basic({ color: "#f2e8f0" });
-    else if (n === "Net") { o.material = o.material.clone(); o.material.color.set("#2a2735"); }
-    else if (n === "Wood") { o.material = o.material.clone(); o.material.color.set("#5d6274"); }
+    else if (n === "Net") { o.material = o.material.clone(); o.material.color.set("#3a3848"); }
+    else if (n === "Wood") { o.material = o.material.clone(); o.material.color.set("#a0a6b8"); }
   });
   court.scale.set(k, 1, k);
   add(court);
@@ -108,7 +108,7 @@ export function buildCyberArena(scene, k = 1) {
 
   // ---- rooftop: wet concrete with a faint grid, neon puddle reflections, barrier + light strips around the arena
   const floorTex = canvas(256, 256, (x, w) => {
-    x.fillStyle = "#1c1828"; x.fillRect(0, 0, w, w);
+    x.fillStyle = "#4a4560"; x.fillRect(0, 0, w, w);
     const r = rng(3);
     for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${40 + r() * 30},${30 + r() * 20},${60 + r() * 30},0.35)`; x.fillRect(r() * w, r() * w, 2, 2); }
     x.strokeStyle = "rgba(255,42,138,0.22)"; x.lineWidth = 2; x.strokeRect(0, 0, w, w);
@@ -125,7 +125,7 @@ export function buildCyberArena(scene, k = 1) {
     const p = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowAdd(NEON[i % NEON.length], { map: puddleTex, opacity: 0.14 })));
     p.rotation.x = -Math.PI / 2; p.position.set(x, 0.015, z); p.scale.set(2 + rnd() * 4, 1 + rnd() * 2.5, 1);
   }
-  const wallMat = new THREE.MeshToonMaterial({ color: "#1b1826", gradientMap: toonRamp() });
+  const wallMat = new THREE.MeshToonMaterial({ color: "#4a4660", gradientMap: toonRamp() });
   const strips = [];
   const wall = (w2, d2, x, z, col) => {
     const b = add(new THREE.Mesh(new THREE.BoxGeometry(w2, 1.1, d2), wallMat)); b.position.set(x, 0.55, z); b.castShadow = true; b.receiveShadow = true;
@@ -146,7 +146,7 @@ export function buildCyberArena(scene, k = 1) {
     const a = rnd() * Math.PI * 2, r = 90 * Math.max(1, k * 0.9) + rnd() * 230;
     const w2 = 10 + rnd() * 24, d2 = 10 + rnd() * 24, hgt = 10 + rnd() * (r > 200 ? 160 : 55);
     const tex = facades[i % facades.length].clone(); tex.needsUpdate = true; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(Math.max(1, Math.round(w2 / 6)), Math.max(1, Math.round(hgt / 12)));
-    const b = add(new THREE.Mesh(towerGeo, basic({ map: tex, color: "#6e6890", fog: true })));
+    const b = add(new THREE.Mesh(towerGeo, basic({ map: tex, color: "#8a82b0", fog: true })));
     const y0 = -30 - rnd() * 10;   // the rooftop is high up: the towers rise from far below
     b.scale.set(w2, hgt - y0, d2); b.position.set(Math.cos(a) * r, (hgt + y0) / 2, Math.sin(a) * r); b.rotation.y = rnd() * Math.PI;
     if (rnd() < 0.18) {   // neon corner strips + a crown band

@@ -11,7 +11,7 @@ import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
 import { profile } from "./save.js";
-import { SKILL, DEBUFF, skillGlyph } from "./skills.js";
+import { SKILL, DEBUFF, DEBUFF_BY, skillGlyph } from "./skills.js";
 import { Afterimages, SkillVFX } from "./skillfx.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
@@ -421,10 +421,23 @@ export class Match {
     if (mine) this.fovKick = Math.max(this.fovKick, S.id === "overclock" ? 14 : 7);
     // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
     if (S.id === "overclock") this.warp = { p, t: S.dur };
-    if (S.id === "frost") for (const q of this.players) if (q.team !== p.team) {
-      this.vfx.frostHit(q);
-      if (q === this.local || q.kind === "bot") { q.buffs.frozen = DEBUFF.frozen.dur; q.refreshD(); }
-      if (q === this.local) this.ui?.popGlowC?.("FROZEN!", DEBUFF.frozen.color);
+    // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
+    const db = DEBUFF_BY[S.id];
+    if (db) for (const q of this.players) if (q.team !== p.team) {
+      this.vfx.hitOn(q, DEBUFF[db].color);
+      if (q === this.local || q.kind === "bot") { q.buffs[db] = DEBUFF[db].dur; q.refreshD(); }
+      if (q === this.local) this.ui?.popGlowC?.(DEBUFF[db].name.toUpperCase() + "!", DEBUFF[db].color);
+    }
+    // Anti-Magic Slash: the other team's techniques end (an enemy Overclock too); your team's debuffs wash off
+    if (S.id === "anti") {
+      if (this.warp && this.warp.p.team !== p.team) this.endWarp();
+      for (const q of this.players) {
+        if (!(q === this.local || q.kind === "bot")) { if (q.team !== p.team) this.vfx.hitOn(q, "#ffffff"); continue; }
+        if (q.team !== p.team) { for (const k in q.buffs) if (!DEBUFF[k]) delete q.buffs[k]; q.arm = {}; this.vfx.hitOn(q, "#ffffff"); }
+        else for (const k in q.buffs) if (DEBUFF[k]) delete q.buffs[k];
+        q.refreshD();
+      }
+      if (this.local && this.local.team !== p.team) this.ui?.popGlowC?.("CANCELLED!", "#ffffff");
     }
   }
   // anime cut-in: a slanted color band with the technique's emblem and name (big for you, small for others)
@@ -511,6 +524,8 @@ export class Match {
     const atNet = Math.abs(p.pos.x) < NET_TOUCH && Math.abs(p.pos.z) < COURT.halfW + 0.6;
     if (smash && atNet && !boss && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
+    const spark = !serving && A.spark;   // Black Spark: a perfect hit, 30% faster
+    if (spark) { closeness = 0; delete A.spark; }
     let sk = null;             // which skill shaped this shot (for the effects)
     const ox = -p.side;
     // tidy the aim: keep it on the far court, then add a little error for edge-of-reach and dash hits
@@ -526,6 +541,7 @@ export class Match {
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
+    if (spark) { speed *= 1.3; sk = "spark"; }
     if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }
     if (smash && A.splitter) { speed *= 1.15; sk = "splitter"; delete A.splitter; }
     const cyc = !serving && A.cyclone;
@@ -957,11 +973,11 @@ export class Match {
     this.fx.update(dt, new THREE.Vector3(...this.shuttle.p), false);
     this.env.update(dt);
     // camera: low in front of him looking up at the drop, then a slow push toward the face
-    const face = new THREE.Vector3(base.x, 2.1, base.z), toNet = Math.sign(-base.x) || -1;
+    const face = new THREE.Vector3(base.x, 2.7, base.z), toNet = Math.sign(-base.x) || -1;
     const k = THREE.MathUtils.smoothstep(t, 1.6, 4.6);
     // (both points stay on his side of the net, between him and the net)
-    const from = new THREE.Vector3(base.x + toNet * 4.4, 0.7, base.z + 2.4), to = new THREE.Vector3(base.x + toNet * 2.3, 1.85, base.z + 0.5);
-    const pos = from.lerp(to, k), look = new THREE.Vector3(base.x, THREE.MathUtils.lerp(Math.max(2, y * 0.8), 2.05, Math.min(1, t / 1.6)), base.z);
+    const from = new THREE.Vector3(base.x + toNet * 4.4, 0.7, base.z + 2.4), to = new THREE.Vector3(base.x + toNet * 3.0, 2.35, base.z + 0.6);
+    const pos = from.lerp(to, k), look = new THREE.Vector3(base.x, THREE.MathUtils.lerp(Math.max(2, y * 0.8), 2.6, Math.min(1, t / 1.6)), base.z);
     const sk = this.fx.shakeAmt;
     this.camera.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
     this.camera.lookAt(look);
