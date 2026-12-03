@@ -72,7 +72,7 @@ export function buildEnv(scene, { shadowSize = 16, sunDir = new THREE.Vector3(-0
 
   let t = 0;
   return {
-    sun: sunL,
+    sun: sunL, objs,
     update(dt) {
       t += dt;
       const p = motes.geometry.attributes.position.array;

@@ -184,7 +184,13 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - The Wall (Play → Casual "vs The Wall", `cfg.wall` → bots get `wall`): ONE rally (`opts.oneRally` → `winner()`), the score is the
   rally length (`stats.wallBest`), Yen = 4n + 0.08n² (`payout`). Never smashes (power ≤ 0.45, `computeShot`), speeds up with the
   rally (0.82 → 1.3×), never misses: `match.wallSave` (stepShuttle, offline / host) dives to any shot about to land / leave on its side.
-- More bosses: sukuna (`shrine` → `cleaved`), yami (`darkness` = hidden + faster shot via `ph`), luffy (`rubber`), asta (`anti`).
+- Boss roster = villains the heroes fight (owner: not protagonist-side, many series): ironclad, higuruma, hisoka, sukuna (`shrine` → `cleaved`),
+  aizen (`hypnosis` = forced swerve + hidden), frieza (`deathbeam` +35% speed), madara (`susanoo` buff), dio (`zawarudo` → `timestop` 1.4 s),
+  akaza (`compass` buff), shigaraki (`decay` → `decayed`). gojo/yami/luffy/asta were removed; their techniques (`infinity`, `darkness`)
+  stay as legacy save keys, hidden in Loadout / guide unless owned. Trial t8 = Sukuna.
+- Awakening domains (`domain.js`, owner's ask): `match.openDomain` on every awakening → `startDomain` grows a themed world (sky dome shader,
+  floor, fog, particles; `THEME`, technique → theme in `DOMAIN_OF`) and `hideArena` hides env objs (`env.objs`, lights stay) + island court
+  props (keeps Side/Lines/Net/Post/Court*). `tickDomain` closes it when the owner's awakening ends (remote: `remoteBuffs` has "awaken").
   Adam Smasher: scale 2.0, racket `edgerunner` (rackets.js `exclusive: "ironclad"`, never summoned / given to bots, `racketReward`
   on first win; `perk` kiroshi = landing marker for every enemy shot). Boss intro camera scales with the boss size.
 - Black Clover techniques: `flame`, `portal` (back corner away from the receiver), `valkyrie`, `zephyr`, `thorns` (→ `rooted`).

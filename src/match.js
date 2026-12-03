@@ -7,6 +7,7 @@ import { buildEnv } from "./env.js";
 import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke, setCourtScale, releaseCourt } from "./shuttle.js";
 import { buildCyberArena } from "./cyberarena.js";
+import { startDomain, DOMAIN_OF } from "./domain.js";
 import { techGuide } from "./techguide.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
@@ -68,7 +69,7 @@ export class Match {
     // Ironclad fights happen on a neon rooftop in a rainy megacity at night (cyberarena.js); everything else on the floating island
     const bp = this.opts.players.find((p) => p.boss);
     if (bp && bossDef(bp.boss).arena === "cyber") this.env = buildCyberArena(s, this.courtK);
-    else { s.add(getModel("court")); this.env = buildEnv(s, { shadowSize: 14 }); }
+    else { this.courtObj = getModel("court"); s.add(this.courtObj); this.env = buildEnv(s, { shadowSize: 14 }); }
 
     // static colliders: floor, arena walls, and an invisible divider so nobody crosses the net
     const fixed = (hx, hy, hz, x, y, z) => w.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z));
@@ -472,8 +473,29 @@ export class Match {
     this.fx.shake(mine ? 1 : 0.4); if (mine) this.fovKick = Math.max(this.fovKick, 16);
     if (S.id === "overclock") this.warp = { p, t: A.dur, aw: true };   // the slow-down lasts the whole awakening
     this.startCine(p, S, A);
+    this.openDomain(p);
     if (A.debuff) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // boss awakenings: the debuff lasts the whole awakening
     if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
+  }
+  // awakening domain (domain.js): the arena turns into the technique's themed world until the awakening ends
+  openDomain(p) {
+    this.domain?.close();
+    const theme = DOMAIN_OF[p.skill] || "void";
+    this.domain = startDomain(this.scene, theme, 0, 0, (on) => this.hideArena(on));
+    this.domain.owner = p; this.domain.age = 0;
+  }
+  // hide the island / city (lights stay), keep only the court surface, lines, net and posts
+  hideArena(on) {
+    const keep = (o) => /^(Side|Lines|Net|Post|Court)/.test(o.name);
+    for (const o of this.env.objs || []) if (!o.isLight && o !== this.env.court) o.visible = !on;
+    if (this.courtObj) for (const c of this.courtObj.children) if (!keep(c)) c.visible = !on;
+  }
+  tickDomain(dt) {
+    const D = this.domain; if (!D) return;
+    D.age += dt; D.update(dt);
+    const q = D.owner, awake = q.kind === "remote" ? (q.remoteBuffs || []).includes("awaken") || D.age < 4 : q.buffs.awaken > 0;
+    if (!awake && D.age > 2 || !this.players.includes(q)) D.end();
+    if (D.done) this.domain = null;
   }
   // awakening cutscene (domain-expansion style): letterbox, the world goes dark in the technique's color, a dome swells out
   // from the awakener while the camera pushes in on them, title card, white flash out. Real time; the sim crawls (×0.03).
@@ -732,7 +754,10 @@ export class Match {
     if (cyc) { speed *= 1.1; sk = sk || "cyclone"; delete A.cyclone; }
     let ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
     if (ph) delete A.phantom;
-    if (!serving && A.darkness) { delete A.darkness; ph = 1; speed *= 1.15; sk = sk || "darkness"; }   // Yami: Dimension Slash
+    if (!serving && A.darkness) { delete A.darkness; ph = 1; speed *= 1.15; sk = sk || "darkness"; }   // (legacy) Dimension Slash
+    if (!serving && A.deathbeam) { delete A.deathbeam; speed *= 1.35; sk = sk || "deathbeam"; }       // Frieza: Death Beam
+    const hyp = !serving && !!A.hypnosis;                                                          // Aizen: forced swerve + hidden
+    if (hyp) { delete A.hypnosis; ph = 1; sk = sk || "hypnosis"; }
     const lateral = tz - from[2];
     const sideSign = Math.sign(lateral * ox) || (Math.random() < 0.5 ? 1 : -1);
     const spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3) * (cyc ? 2.4 : 1);
@@ -811,7 +836,7 @@ export class Match {
     const J = p.juke;
     const bungee = !serving && A.bungee;   // Bungee Gum: a forced swerve that snaps back across the court (+ a gum tether, render)
     if (bungee) { delete A.bungee; sk = sk || "bungee"; }
-    const mirage = (!serving && A.mirage) || bungee;
+    const mirage = (!serving && A.mirage) || bungee || hyp;
     if (A.mirage && !serving) { delete A.mirage; sk = sk || "mirage"; }
     if (!serving && J && sol.err < 50 && sol.time > 0.35 && (p.swerveDue || mirage || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
@@ -1090,6 +1115,7 @@ export class Match {
       (b) => SKILL[b]?.color || DEBUFF[b]?.color || (b === "awaken" ? AWAKEN_COLOR : undefined),
       sks && sh.flying && sks.id === sh.hitId && !hidden ? { pos: sp, color: sks.S.color } : null);
     this.env.update(dt);
+    this.tickDomain(dt);
     this.renderGhosts(dt);
     this.renderGum(sp, sh, hidden);
 
@@ -1235,7 +1261,7 @@ export class Match {
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
 
   dispose() {
-    this.endCine();
+    this.endCine(); this.domain?.close();
     const inp = this.game.input; inp.setWantLock(false); inp.onLockChange = null;
     removeEventListener("keydown", this.onKeyDown); document.removeEventListener("visibilitychange", this.onHidden);
     this.pauseEl?.remove();

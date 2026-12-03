@@ -29,15 +29,8 @@ export const BOSSES = {
     look: { skin: "#ffe6d2", hair: "spiky", hairColor: "#ff5a7a", outfit: "polo", c1: "#f2f0ec", c2: "#ff7fbf", eyes: "#f2a33a", eyeStyle: "narrow", brows: "raised",
       mouth: "smirk", face: "blush", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#ff5fb4" },
   },
-  gojo: {
-    name: "GOJO", title: "The Strongest", color: "#5ab8ff", scale: 1.2, level: 1, mult: 5, racket: "eclipse", skill: "infinity",
-    tag: "THE STRONGEST · LIMITLESS", sub: "Throughout heaven and earth, he alone is the honored one.", tapes: ["∞ INFINITY · NOTHING REACHES HIM · ", "DOMAIN EXPANSION · UNLIMITED VOID · "],
-    blurb: "Nightmare brain. Infinity stretches his reach and makes every contact perfect; his awakening drops you into Unlimited Void.",
-    look: { skin: "#ffe6d2", hair: "spiky", hairColor: "#f2f0ec", outfit: "jacket", c1: "#1f1b24", c2: "#1f1b24", eyes: "#5fd6c4", eyeStyle: "sharp", brows: "soft",
-      mouth: "smirk", face: "none", build: "athletic", hat: "headband", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#1f1b24" },
-  },
 };
-// more anime bosses (owner's ask): Sukuna, Yami, Luffy, Asta
+// more bosses (owner's ask): villains the heroes of their series fight, from many different anime
 Object.assign(BOSSES, {
   sukuna: {
     name: "SUKUNA", title: "The King of Curses", color: "#c8102e", scale: 1.25, level: 1, mult: 5, racket: "eclipse", skill: "shrine",
@@ -46,26 +39,47 @@ Object.assign(BOSSES, {
     look: { skin: "#f0c4a8", hair: "spiky", hairColor: "#ff9fb0", outfit: "gown", c1: "#f2f0ec", c2: "#2a2a30", eyes: "#d83a3f", eyeStyle: "fierce", brows: "angry",
       mouth: "grin", face: "eyeblack", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#c8102e" },
   },
-  yami: {
-    name: "YAMI", title: "Captain of the Black Bulls", color: "#7a4ad8", scale: 1.3, level: 0.85, mult: 3.5, racket: "abyss", skill: "darkness",
-    tag: "BLACK BULLS · DARK MAGIC", sub: "Surpass your limits. Right here, right now.", tapes: ["✦ BLACK BULLS ON COURT · ", "DARK MAGIC · DIMENSION SLASH · "],
-    blurb: "His shots vanish into darkness mid-flight. Watch where they're headed before they disappear.",
-    look: { skin: "#e0a47a", hair: "messy", hairColor: "#1f1b24", outfit: "cloak", c1: "#1f1b24", c2: "#33263d", eyes: "#1f1b24", eyeStyle: "narrow", brows: "thick",
-      mouth: "neutral", face: "scar", build: "strong", hat: "headband", eyewear: "none", neck: "none", wrist: "bands", hatColor: "#f2f0ec", hatBand: "#f2f0ec" },
+  aizen: {
+    name: "AIZEN", title: "The Traitor Captain", color: "#8a63e0", scale: 1.2, level: 0.85, mult: 3.5, racket: "abyss", skill: "hypnosis",
+    tag: "BLEACH · SHINIGAMI CAPTAIN", sub: "Since when were you under the impression that you were seeing the real shuttle?", tapes: ["❖ ALL ACCORDING TO PLAN · ", "KYOKA SUIGETSU · COMPLETE HYPNOSIS · "],
+    blurb: "Kyoka Suigetsu: his shots curve one way and vanish, so you never see where they really go.",
+    look: { skin: "#f5d9c0", hair: "middle", hairColor: "#5a3a2a", outfit: "cloak", c1: "#f2f0ec", c2: "#1f1b24", eyes: "#5a3a2a", eyeStyle: "narrow", brows: "soft",
+      mouth: "smirk", face: "none", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#8a63e0" },
   },
-  luffy: {
-    name: "LUFFY", title: "Straw Hat Captain", color: "#ff4a3a", scale: 1.1, level: 0.85, mult: 3, racket: "comet", skill: "rubber",
-    tag: "STRAW HAT PIRATES · RUBBER", sub: "I'm gonna be King of the Pirates!", tapes: ["☠ STRAW HAT ON COURT · ", "GEAR 5 · THE DRUMS OF LIBERATION · "],
-    blurb: "Stretches his arms across the court. His awakening is Gear 5: giant bouncy jumps and reach everywhere.",
-    look: { skin: "#f5c39d", hair: "messy", hairColor: "#1f1b24", outfit: "tank", c1: "#d83a3f", c2: "#2d4a9e", eyes: "#1f1b24", eyeStyle: "round", brows: "soft",
-      mouth: "grin", face: "scar", build: "athletic", hat: "cap", eyewear: "none", neck: "none", wrist: "none", hatColor: "#f2cf7a", hatBand: "#d83a3f" },
+  frieza: {
+    name: "FRIEZA", title: "Emperor of the Universe", color: "#c77dff", scale: 1.0, level: 0.85, mult: 3, racket: "comet", skill: "deathbeam",
+    tag: "DRAGON BALL · GALACTIC TYRANT", sub: "I'll make you regret it with every shot.", tapes: ["✦ GALACTIC EMPIRE · ", "DEATH BEAM · GOLDEN FORM · "],
+    blurb: "Fires Death Beam drives that fly 35% faster. His awakening turns him golden.",
+    look: { skin: "#f2f0ec", hair: "crew", hairColor: "#f2f0ec", outfit: "tank", c1: "#f2f0ec", c2: "#8a63e0", eyes: "#d83a3f", eyeStyle: "sharp", brows: "raised",
+      mouth: "smirk", face: "none", build: "slim", hat: "halo", eyewear: "none", neck: "none", wrist: "none", hatColor: "#8a63e0", hatBand: "#8a63e0" },
   },
-  asta: {
-    name: "ASTA", title: "The Anti-Magic Knight", color: "#9aa0a8", scale: 1.0, level: 0.85, mult: 3, racket: "storm", skill: "anti",
-    tag: "BLACK BULLS · ANTI MAGIC", sub: "Not giving up is my magic!", tapes: ["✦ NO MAGIC · NO LIMITS · ", "ANTI MAGIC · BLACK DIVIDER · "],
-    blurb: "No magic, all muscle. His anti-magic sword cancels your technique and cleanses his own debuffs.",
-    look: { skin: "#f5c39d", hair: "spiky", hairColor: "#d8d6d0", outfit: "tank", c1: "#1f1b24", c2: "#33263d", eyes: "#3f9e6e", eyeStyle: "fierce", brows: "angry",
-      mouth: "grin", face: "none", build: "strong", hat: "headband", eyewear: "none", neck: "none", wrist: "bands", hatColor: "#1f1b24", hatBand: "#1f1b24" },
+  madara: {
+    name: "MADARA", title: "Ghost of the Uchiha", color: "#6a3ad8", scale: 1.3, level: 0.85, mult: 3.5, racket: "eclipse", skill: "susanoo",
+    tag: "NARUTO · UCHIHA LEGEND", sub: "Wake up to reality.", tapes: ["◉ SHARINGAN · RINNEGAN · ", "SUSANOO · INFINITE TSUKUYOMI · "],
+    blurb: "Summons a Susanoo whose giant arms reach the whole court. Make him move before it comes out.",
+    look: { skin: "#f0d0b8", hair: "long", hairColor: "#1f1b24", outfit: "cloak", c1: "#8a2a2a", c2: "#1f1b24", eyes: "#d83a3f", eyeStyle: "fierce", brows: "angry",
+      mouth: "neutral", face: "none", build: "strong", hat: "none", eyewear: "none", neck: "none", wrist: "bands", hatColor: "#1f1b24", hatBand: "#6a3ad8" },
+  },
+  dio: {
+    name: "DIO", title: "The Vampire Lord", color: "#ffd23d", scale: 1.25, level: 0.85, mult: 3.5, racket: "storm", skill: "zawarudo",
+    tag: "JOJO · STAND USER", sub: "You thought your opponent was a bot? It was me, DIO!", tapes: ["⏱ TOKI WO TOMARE · ", "THE WORLD · ZA WARUDO · "],
+    blurb: "The World stops time for you: frozen in place for over a second while his shot flies on.",
+    look: { skin: "#ffe6d2", hair: "middle", hairColor: "#f4e2a1", outfit: "jacket", c1: "#f2cf3d", c2: "#3f9e6e", eyes: "#d83a3f", eyeStyle: "sharp", brows: "raised",
+      mouth: "grin", face: "none", build: "strong", hat: "headband", eyewear: "none", neck: "none", wrist: "none", hatColor: "#3f9e6e", hatBand: "#3f9e6e" },
+  },
+  akaza: {
+    name: "AKAZA", title: "Upper Rank Three", color: "#ff4a7a", scale: 1.1, level: 0.85, mult: 3.5, racket: "storm", skill: "compass",
+    tag: "DEMON SLAYER · UPPER MOON", sub: "Become a demon and rally with me forever!", tapes: ["❄ UPPER RANK THREE · ", "DESTRUCTIVE DEATH · COMPASS NEEDLE · "],
+    blurb: "Compass Needle senses every shot: he gets faster, reaches further and charges in half the time.",
+    look: { skin: "#f0c8c0", hair: "spiky", hairColor: "#ff7fbf", outfit: "tank", c1: "#2d4a9e", c2: "#f2f0ec", eyes: "#f2a33a", eyeStyle: "fierce", brows: "angry",
+      mouth: "grin", face: "scar", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "bands", hatColor: "#1f1b24", hatBand: "#ff4a7a" },
+  },
+  shigaraki: {
+    name: "SHIGARAKI", title: "Leader of the League", color: "#9aa3ad", scale: 1.15, level: 0.85, mult: 3.5, racket: "abyss", skill: "decay",
+    tag: "MY HERO ACADEMIA · VILLAIN", sub: "Everything I touch turns to dust.", tapes: ["✋ LEAGUE OF VILLAINS · ", "DECAY · CATASTROPHE · "],
+    blurb: "Decay crumbles your racket and footing: less reach and weaker shots while it lasts.",
+    look: { skin: "#e8dcd0", hair: "messy", hairColor: "#c8d0d8", outfit: "hoodie", c1: "#1f1b24", c2: "#33263d", eyes: "#d83a3f", eyeStyle: "narrow", brows: "soft",
+      mouth: "smirk", face: "scar", build: "slim", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#9aa3ad" },
   },
 });
 export const BOSS_IDS = Object.keys(BOSSES);
