@@ -494,7 +494,7 @@ export class Match {
 
   computeShot(p, aim, serving, closeness) {
     const sh = this.shuttle, from = [...sh.p];
-    const boss = p.boss === "adam smasher" && !serving, A = p.arm, flow = !!p.buffs.flow;
+    const boss = p.boss === "ironclad" && !serving, A = p.arm, flow = !!p.buffs.flow;
     const c = serving ? 0 : boss ? 1 : p.swing.power;
     // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
     let smash = !serving && (boss || A.splitter || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
