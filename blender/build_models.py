@@ -304,7 +304,7 @@ def flag(M, x, y, cloth, h=5):
 
 
 # ---------------------------------------------------------------- court: floating ruins at golden hour
-COURT_L, COURT_W, NET_H = 18.0, 10.0, 1.55
+COURT_L, COURT_W, NET_H = 18.0, 10.0, 1.55   # game court (lobby.py has its own LOBBY_COURT_*: the scripts share one namespace)
 
 
 def build_court():

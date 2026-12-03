@@ -103,16 +103,17 @@ export class MatchHUD {
     if (S) {
       if (m.dataset.id !== S.id) { m.dataset.id = S.id; m.querySelector("em").textContent = S.name; m.style.setProperty("--sk", S.color); }
       m.firstChild.style.width = (1 - p.skillCd / S.cd) * 100 + "%";
-      m.classList.toggle("ready", p.skillCd <= 0); m.classList.toggle("active", Object.keys(p.buffs).length > 0);
+      m.classList.toggle("ready", p.skillCd <= 0); m.classList.toggle("active", !!(p.buffs[S.id] || p.buffs.awaken));
+      m.classList.toggle("sealed", !!p.buffs.confiscated);
     }
-    // Awakening bar: fills up, then glows; while awake it drains with the time left
+    // Awakening bar: fills up, then glows; while awake it does NOT refill (match.gainAwk): it drains with the time left, a countdown
     const A = AWAKEN[p.skill], aw = this.awM || (this.awM = $(".meter.awaken", this.root));
     aw.hidden = !A;
     if (A) {
       const on = p.buffs.awaken > 0;
-      aw.firstChild.style.width = (on ? p.buffs.awaken / A.dur : p.awk) * 100 + "%";
-      aw.classList.toggle("ready", !on && p.awk >= 1); aw.classList.toggle("on", on);
-      const t = on ? A.name : p.awk >= 1 ? "AWAKEN!" : "Awakening";
+      aw.firstChild.style.width = Math.max(0, Math.min(1, on ? p.buffs.awaken / A.dur : p.awk)) * 100 + "%";
+      aw.classList.toggle("ready", !on && p.awk >= 1); aw.classList.toggle("on", on); aw.classList.toggle("sealed", !on && !!p.buffs.confiscated);
+      const t = on ? `${A.name} · ${Math.ceil(p.buffs.awaken)}s` : p.awk >= 1 ? "AWAKEN!" : "Awakening";
       if (aw.dataset.t !== t) { aw.dataset.t = t; aw.querySelector("em").textContent = t; }
     }
   }

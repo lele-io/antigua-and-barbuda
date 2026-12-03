@@ -1,3 +1,4 @@
+import { bossDef } from "./bosses.js";
 import { simulate, solveShot, COURT } from "./shuttle.js";
 
 // Difficulty tiers by skill level: Easy 0.2, Normal 0.3, Hard 0.4 (the earlier Normal), Expert 0.85 (the earlier Hard, made consistent:
@@ -27,7 +28,8 @@ export class BotBrain {
     const T = (this.tier = tierFor(level));
     this.react = T.react[0] - T.react[1] * level;   // Easy 0.38 s, Normal 0.36 s, Hard 0.29 s, Expert 0.15 s
     this.speedMul = Math.min(1, 0.72 + 0.4 * level);
-    this.smashChance = player.boss ? 1 : T.smash ?? Math.min(0.92, level * 1.05);   // Easy 5%, Normal / Hard 20%, Expert ~90%, Ironclad always
+    this.smashOnly = !!(player.boss && bossDef(player.boss).smashOnly);
+    this.smashChance = this.smashOnly ? 1 : T.smash ?? Math.min(0.92, level * 1.05);   // Easy 5%, Normal / Hard 20%, Expert ~90%, Ironclad always
     this.dashes = level >= 0.3;
   }
 
@@ -51,6 +53,7 @@ export class BotBrain {
         this.vsSmash = m.lastHit?.kind === "smash" && !!this.tier.smashD && Math.random() < this.tier.smashD[1];   // only on some smashes
         this.lastHitSeen = sh.hitId; this.plan = null; this.replanT = this.react * (this.vsSmash ? this.tier.smashD[0] : 1); this.pickAim(false);
         this.smashRoll = Math.random() < this.smashChance; // decided once per incoming shot (was re-rolled every tick)
+        this.techRoll = Math.random() < 0.5;   // bosses: use the technique on about half the incoming shots (when it's ready)
         this.power = this.level < 0.3 ? Math.random() * 0.35 : this.tier.steady ? 0.42 + 0.08 * Math.random() : 0.3 + 0.7 * Math.random() * this.level; // non-smash charge
       }
       // a juke fools the bot's prediction: it reacts to the swerve after (most of) its reaction delay
@@ -69,7 +72,7 @@ export class BotBrain {
         // Nightmare: just before contact, re-aim at the hardest spot for the receiver as they stand now
         if (this.tier.hardest && tLeft < 0.32 && this.hardFor !== sh.hitId) { this.hardFor = sh.hitId; this.hardestAim(pl); }
         // power swing: smash high balls (how often depends on skill), charge in advance
-        this.wantSmash = (pl.y > 2.1 || p.boss) && this.smashRoll;
+        this.wantSmash = ((pl.y > 2.1 || this.smashOnly) && this.smashRoll) || !!p.arm.verdict || !!p.arm.splitter;
         inp.maxPower = this.wantSmash ? 1 : this.power; // a bot that didn't plan a smash can't stumble into one by over-charging
         if (p.swing.st === "idle" || p.swing.st === "charge") {
           const chargeLead = this.wantSmash ? p.d.chargeTime * (0.6 + 0.4 * this.level) : 0.12 + p.d.chargeTime * (this.power || 0);
@@ -83,6 +86,12 @@ export class BotBrain {
         }
       }
     } else { this.plan = null; this.wantSmash = false; }
+
+    // techniques (bosses): fire it while a shot comes at us (next-shot ones then shape the return), awaken as soon as the bar is full
+    if (p.skill && m.state === "rally" && !p.buffs.confiscated) {
+      if (p.awk >= 1 && !p.buffs.awaken && sh.flying && sh.lastTeam !== p.team) inp.awaken = true;
+      else if (this.techRoll && p.skillCd <= 0 && sh.flying && sh.lastTeam !== p.team && m.flightT > 0.15) { inp.skill = true; this.techRoll = false; }
+    }
 
     // drift a little toward the shuttle's side when idle, like a real player covering
     if (!this.plan || !this.amChaser()) { goal.z += (sh.p[2] - goal.z) * 0.25; }

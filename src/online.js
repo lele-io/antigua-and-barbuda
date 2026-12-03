@@ -1,6 +1,7 @@
 // Online play with friends: parties (share a 5-letter code; public ones are listed under Active parties, anyone can
 // spectate as a ghost). The room doubles as the game room:
 // the host sends {k:"start", roster} and everyone builds the same Match.
+import { BOSS_IDS, bossDef } from "./bosses.js";
 import { h } from "./ui.js";
 import { connect, Session, RELAY_URL } from "./net.js";
 import { gateToken } from "./ban.js";
@@ -116,26 +117,27 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const sizeSeg = h("div", { class: "seg" });
   const drawSize = () => { sizeSeg.innerHTML = ""; for (const n of [1, 2, 3]) sizeSeg.append(h("button", { class: n === size ? "on" : "", onclick: () => { size = n; party.size = n; drawSize(); party.bump(); } }, `${n}v${n}`)); };
   // mode: normal teams, or everyone in the party (up to 4) on one side against Ironclad (3-4 players: a bigger court)
-  let mode = "teams";
-  const modeSeg = h("div", { class: "seg" });
-  const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Ironclad", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
+  let mode = "teams", bossId = "ironclad";
+  const modeSeg = h("div", { class: "seg" }), bossSeg = h("div", { class: "seg" });
+  const drawBoss = () => { bossSeg.innerHTML = ""; for (const id of BOSS_IDS) bossSeg.append(h("button", { class: bossId === id ? "on bossseg" : "", onclick: () => { bossId = id; drawBoss(); draw(); } }, bossDef(id).name)); bossSeg.style.display = mode === "boss" ? "" : "none"; };
+  const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
   const visSeg = h("div", { class: "seg" });
   const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };
   const start = h("button", { class: "btn hot", disabled: true, onclick: () => go() }, "Start");   // enabled once the room is connected
   const leave = h("button", { class: "btn", onclick: () => { done = true; conn.close(); party.bump(); box.replaceWith(privateTab(game)); } }, "Leave");
   box.append(h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), list, specLine, info,
-    isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, modeSeg, sizeSeg, visSeg, start, leave) : h("div", { class: "row" }, leave));
+    isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, modeSeg, bossSeg, sizeSeg, visSeg, start, leave) : h("div", { class: "row" }, leave));
   const draw = () => {
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null)));
     specLine.textContent = specs.size ? "👻 Watching: " + [...specs.values()].map((s) => s.name).join(", ") : "";
-    info.textContent = isHost && mode === "boss" ? `Everyone teams up against IRONCLAD (${Math.min(4, members.size)}v1, smashes only, Yen ×3${members.size >= 3 ? ", bigger court" : ""})${members.size > 4 ? ". Only the first 4 play, the rest watch" : ""}. · code ${code}`
+    info.textContent = isHost && mode === "boss" ? `Everyone teams up against ${bossDef(bossId).name} (${Math.min(4, members.size)}v1, Yen ×${bossDef(bossId).mult}${members.size >= 3 ? ", bigger court" : ""})${members.size > 4 ? ". Only the first 4 play, the rest watch" : ""}. · code ${code}`
       : isHost ? `Teams alternate in join order. Empty seats are bots. ${party.pub ? "Listed under Active parties." : "Private: only people with the code"} · code ${code}`
       : spectate ? "You'll watch as a ghost when the match starts (WASD, E up, Q down)." : "Waiting for the host to start…";
     if (isHost && size * 2 < members.size) { size = Math.min(3, Math.ceil(members.size / 2)); party.size = size; drawSize(); }
     party.players = members.size;
   };
-  drawSize(); drawVis(); drawMode();
+  drawSize(); drawVis(); drawMode(); drawBoss();
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
   if (isHost) party.bump();
   start.disabled = false;
@@ -160,7 +162,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     const boss = mode === "boss";
     const humans = [...members].slice(0, boss ? 4 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, team: boss ? 0 : i % 2 }));
     const n = boss ? humans.length : size;
-    const ros = boss ? [...humans, { ...game.bossPlayer("boss"), team: 1, bot: true }] : roster(humans, size);
+    const ros = boss ? [...humans, { ...game.bossPlayer("boss", bossId), team: 1, bot: true }] : roster(humans, size);
     const msg = { k: "start", size: n, roster: ros, host: me, points: n === 1 ? 11 : 15 };
     conn.send(msg); off(); begin(msg);
   }
@@ -195,7 +197,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, spec
   const isHost = me === hostId;
   if (party) { party.cfg = { k: "start", host: hostId, size, roster, points }; setTimeout(() => party.bump(), 0); }
   const players = roster.map((p) => ({
-    id: p.id, name: p.name, team: p.team, racket: p.racket, rank: Math.max(0, Math.min(4, p.rank | 0)), skill: p.id === me ? profile().skill || "" : "", look: normalizeLook(p.look),
+    id: p.id, name: p.name, team: p.team, racket: p.racket, rank: Math.max(0, Math.min(4, p.rank | 0)), skill: p.id === me ? profile().skill || "" : p.boss ? bossDef(p.boss).skill || "" : "", look: normalizeLook(p.look),
     kind: p.id === me ? "local" : p.bot && isHost ? "bot" : "remote", level: p.level ?? 0.45, boss: p.boss || undefined,
   }));
   const boss = roster.find((p) => p.boss);   // party vs Ironclad

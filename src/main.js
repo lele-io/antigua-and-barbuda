@@ -31,6 +31,9 @@ import { preloadBossModel } from "./bossmodel.js";
 import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
+import { bossPlayer, bossDef, BOSS_IDS } from "./bosses.js";
+import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
+import { SKILL, skillGlyph } from "./skills.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -151,6 +154,7 @@ class Game {
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Settings"))))),
       pollCard(),
       h("div", { class: "bottombar" },
+        (this.eventsBtn = small("events", "clover", "Events", "events")),
         (this.passBtn = small("pass", "pass", "Pass", "pass")),
         small("summon", "summon", "Summon", "summon"),
         small("loadout", "loadout", "Loadout", "loadout"),
@@ -162,6 +166,7 @@ class Game {
   drawTopbar() {
     // red dot on the Pass button while a pass tier is waiting to be claimed
     if (this.passBtn) { const n = claimable(); this.passBtn.querySelector(".badge")?.remove(); if (n) this.passBtn.append(h("span", { class: "badge" }, String(n))); }
+    if (this.eventsBtn) { const n = eventsClaimable(); this.eventsBtn.querySelector(".badge")?.remove(); if (n) this.eventsBtn.append(h("span", { class: "badge" }, String(n))); }
     if (!this.topbar) return;
     const p = profile(), r = RACKET[p.equipped];
     const name = h("input", { class: "name", value: p.name, maxlength: 16, title: "Your name — click to change",
@@ -202,6 +207,7 @@ class Game {
     else if (id === "friends") pn = panel(this.ui, "Party", null, privateTab(this));
     else if (id === "players") pn = openPlayers(this.ui);
     else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
+    else if (id === "events") pn = openEvents(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar());
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
     else if (id === "techs") pn = panel(this.ui, "Techniques & Awakenings", null, techGuide());
     else if (id === "customize") pn = openCustomize(this.ui, L, () => {});
@@ -222,25 +228,21 @@ class Game {
     for (let i = 0; i < size; i++) out.push({ id: "bo" + i, name: names.pop(), team: 1, racket: randomRacket(tier), kind: "bot", level, look: randomLook() });
     return out;
   }
-  // Ironclad: a chrome enforcer bot (Expert brain) that smashes every shot
-  bossPlayer(id = "boss") {
-    return { id, name: "ADAM SMASHER", team: 1, racket: "eclipse", rank: 4, kind: "bot", level: 0.85, boss: "ironclad",
-      look: normalizeLook({ skin: "#7b8290", hair: "crew", hairColor: "#16161a", outfit: "tank", c1: "#16161c", c2: "#ff2d3d", eyes: "#ff2d3d", eyeStyle: "fierce", brows: "angry",
-        mouth: "neutral", face: "scar", build: "strong", hat: "none", eyewear: "none", neck: "chain", wrist: "bands", hatColor: "#2a2a30", hatBand: "#ff2d3d" }) };
-  }
+  // bosses (bosses.js): Adam Smasher, Higuruma, Hisoka, Gojo
+  bossPlayer(id = "boss", bossId = "ironclad") { return bossPlayer(bossId, id); }
 
   startMatch(cfg) {
     const p = profile();
     // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
     const base = cfg.base || cfg;
-    if (cfg.type === "casual" && !cfg.boss && !cfg.players && Math.random() < 0.04) cfg = { ...cfg, boss: "ironclad", bossSurprise: true, base };
+    if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && Math.random() < 0.04) cfg = { ...cfg, boss: BOSS_IDS[Math.floor(Math.random() * BOSS_IDS.length)], bossSurprise: true, base };
     else cfg = { ...cfg, base };
-    this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; chatVisible(false);
+    this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; chatVisible(false);
     // in-game chat (press / to type); typing releases the game's held keys so your player stops
     chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
     const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, rank: (p.ranks || {})[p.equipped] || 0, skill: p.skill || "", kind: "local", look: this.look() },
-      ...this.botPlayers(cfg.size, cfg.level, cfg.size - 1)];
-    if (cfg.boss && !cfg.players) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id); }
+      ...this.botPlayers(cfg.size, cfg.level, cfg.solo ? 0 : cfg.size - 1)];
+    if (cfg.boss && !cfg.players) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id, cfg.boss); }
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
     const hud = new MatchHUD(this.ui, names, localTeam === 1);
@@ -272,10 +274,19 @@ class Game {
       const st = q.stats; st.matches++; if (won) st.wins++; st.smashes += r.stats.smashes;
       st.best = Math.max(st.best || 0, r.stats.longest); st.perfects = (st.perfects || 0) + (r.stats.perfects || 0); st.swerves = (st.swerves || 0) + (r.stats.swerves || 0);
       st.skills = (st.skills || 0) + (r.stats.skills || 0);
-      if (won && cfg.boss) st.bossWins = (st.bossWins || 0) + 1;
+      if (won && cfg.boss) { st.bossWins = (st.bossWins || 0) + 1; q.bossBeat = q.bossBeat || {}; q.bossBeat[cfg.boss] = (q.bossBeat[cfg.boss] || 0) + 1; }
       if (won && (cfg.level ?? 0) >= 0.95 && cfg.type !== "online") st.nightmareWins = (st.nightmareWins || 0) + 1;
     });
     const reward = matchRewards(r, cfg);
+    // first win over a boss: its technique is yours
+    const bt = won && !r.aborted && cfg.boss ? SKILL[bossDef(cfg.boss).skill] : null;
+    let techWon = null, trialRes = null;
+    if (cfg.trial && TRIAL[cfg.trial]) {
+      const t = recordTrial(cfg.trial, r);
+      trialRes = h("div", { class: "trialres" }, `Court Trial · ${TRIAL[cfg.trial].name}`, h("span", { class: "tr-stars" }, starText(t.stars)),
+        t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
+    }
+    if (bt && !(profile().skills || {})[bt.id]) { update((q) => { q.skills = q.skills || {}; q.skills[bt.id] = 1; }); techWon = h("div", { class: "techwon", style: `--sk:${bt.color}` }, skillGlyph(bt.id, 44), h("div", {}, h("small", {}, "Boss technique unlocked"), h("b", {}, bt.name), h("span", { class: "muted" }, "Equip it in Loadout → Techniques"))); }
     chatVisible(true); chatInGame(false);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
     const stat = (label, v) => h("div", {}, h("span", {}, label), h("b", {}, String(v)));
@@ -284,7 +295,7 @@ class Game {
         h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : won ? "Victory" : "Defeat"),
         h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),
         h("div", { class: "endstats" }, stat("Hits", r.stats.hits), stat("Smashes", r.stats.smashes), stat("Longest rally", r.stats.longest)),
-        reward,
+        reward, techWon, trialRes,
         cfg.type === "online" && !r.aborted ? rematchBox(this, cfg) : null,
         h("div", { class: "row" },
           cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,

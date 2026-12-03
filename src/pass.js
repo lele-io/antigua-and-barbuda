@@ -17,13 +17,13 @@ const DAILY = { n: 4, xp: 150, yen: 100 }, WEEKLY = { n: 5, xp: 600, yen: 300 };
 
 // m = one finished match: { won, level (bots only), online, size, hits, smashes, longest, myPoints, margin, perfects, swerves, skills,
 // dashes, boss, rarity (tier of the racket you used) }. ev = progress from outside matches (questEvent: summon / fuse / scroll).
-const COND = {
+export const COND = {
   play: { text: (n) => `Play ${n} matches`, inc: () => 1 },
   win: { text: (n) => `Win ${n} matches`, inc: (m) => (m.won ? 1 : 0) },
   hard: { text: (n) => `Win ${n} vs Hard bots or tougher`, inc: (m) => (m.won && m.level >= 0.4 ? 1 : 0) },
   expert: { text: (n) => `Win ${n} vs Expert bots or tougher`, inc: (m) => (m.won && m.level >= 0.85 ? 1 : 0) },
   nightmare: { text: (n) => n > 1 ? `Win ${n} matches on Nightmare` : "Win a match on Nightmare", inc: (m) => (m.won && m.level >= 0.95 ? 1 : 0) },
-  boss: { text: (n) => n > 1 ? `Beat Ironclad ${n} times` : "Beat Adam Smasher", inc: (m) => (m.won && m.boss ? 1 : 0) },
+  boss: { text: (n) => n > 1 ? `Beat a boss ${n} times` : "Beat a boss (Play → Bosses)", inc: (m) => (m.won && m.boss ? 1 : 0) },
   smash: { text: (n) => `Land ${n} smashes`, inc: (m) => m.smashes },
   hits: { text: (n) => `Hit the shuttle ${n} times`, inc: (m) => m.hits },
   rally: { max: true, text: (n) => `Reach a ${n}-shot rally`, inc: (m) => m.longest },
@@ -50,7 +50,7 @@ const POOL = [
 const BY_ID = Object.fromEntries(POOL.map((q) => [q.id, q]));
 
 // weekly events (one per week, rotating): every step pays on its own, finishing all of them pays the finale
-const EVENTS = [
+export const EVENTS = [
   { id: "iron", name: "Iron Incursion", color: "#ff4d4d", blurb: "A rogue enforcer unit has been sighted near the courts. Sharpen up.",
     steps: [["play", 5], ["smash", 25], ["hard", 3], ["perfect", 30], ["boss", 1]], fin: { lucky: 2, scrolls: 2 } },
   { id: "swerve", name: "Swerve Festival", color: "#ffb48f", blurb: "Bendy shots, big prizes. Make the shuttle dance.",
@@ -60,15 +60,15 @@ const EVENTS = [
   { id: "arcana", name: "Arcana Week", color: "#b98cff", blurb: "The altar hums with old techniques. Summon, fuse, master.",
     steps: [["summon", 20], ["scroll", 3], ["skill", 25], ["fuse", 1], ["win", 5]], fin: { scrolls: 4, lucky: 1 } },
 ];
-const STEP_RW = { xp: 350, yen: 250 };
+export const STEP_RW = { xp: 350, yen: 250 }, STEP_TOK = 40, FIN_TOK = 120;   // tokens: the Events page shop (events.js)
 
 // ---- dates (local time)
 const pad = (n) => String(n).padStart(2, "0");
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const weekStart = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };   // Monday
-const seasonKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const weekStart = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };   // Monday
+export const seasonKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 export const seasonName = (d = new Date()) => d.toLocaleString("en", { month: "long" });
-function untilText(ms) {
+export function untilText(ms) {
   const hrs = Math.max(0, ms) / 3.6e6;
   return hrs >= 48 ? `${Math.floor(hrs / 24)}d` : hrs >= 1 ? `${Math.floor(hrs)}h` : `${Math.max(1, Math.ceil(hrs * 60))}m`;
 }
@@ -107,7 +107,7 @@ export function goldReward(t) {
 const plural = (n, a) => `${n} ${a}${n > 1 ? "s" : ""}`;
 export const rewardText = (r) => [r.skill && SKILL[r.skill]?.name, r.yen && `¥${r.yen}`, r.spins && plural(r.spins, "spin"), r.dspins && plural(r.dspins, "daily spin"),
   r.lucky && `${r.lucky} lucky`, r.scrolls && plural(r.scrolls, "scroll")].filter(Boolean).join(" + ");
-function grant(p, r) {
+export function grant(p, r) {
   p.yen += r.yen || 0; p.spins += r.spins || 0; p.lucky += r.lucky || 0;
   p.dspins = (p.dspins || 0) + (r.dspins || 0); p.scrolls = (p.scrolls || 0) + (r.scrolls || 0);
   if (r.skill) {
@@ -143,7 +143,7 @@ function refresh(p) {
   if (!p.pass.claimedGold) p.pass.claimedGold = [];
 }
 export function state() { update(refresh); return profile(); }
-const eventDef = (p) => EVENTS.find((e) => e.id === p.event.id) || EVENTS[0];
+export const eventDef = (p) => EVENTS.find((e) => e.id === p.event.id) || EVENTS[0];
 
 // everything that can be claimed right now
 function openList(p) {
@@ -154,7 +154,8 @@ function openList(p) {
   const E = eventDef(p);
   E.steps.forEach(([, n], i) => p.event.n[i] >= n && !p.event.got[i] && o.ev.push(i));
   o.fin = !p.event.fin && E.steps.every(([, n], i) => p.event.n[i] >= n);
-  o.count = o.free.length + o.gold.length + o.daily.length + o.weekly.length + o.ev.length + (o.fin ? 1 : 0);
+  o.count = o.free.length + o.gold.length + o.daily.length + o.weekly.length;   // the event steps live on the Events page
+  o.evCount = o.ev.length + (o.fin ? 1 : 0);
   return o;
 }
 // for the menu badge
@@ -205,7 +206,7 @@ export function recordMatch(m) {
 }
 
 // claim a set (missing parts = nothing): { free, gold, daily, weekly, ev, fin }
-function claimSet(o) {
+export function claimSet(o) {
   update((q) => {
     refresh(q);
     for (const t of o.free || []) if (!q.pass.claimed.includes(t)) { q.pass.claimed.push(t); grant(q, tierReward(t)); }
@@ -214,12 +215,13 @@ function claimSet(o) {
     for (const [list, idx, rw] of [[q.quests.daily, o.daily, DAILY], [q.quests.weekly, o.weekly, WEEKLY]])
       for (const i of idx || []) { const c = list[i]; if (c && ready(c)) { c.got = true; xp += rw.xp; q.yen += rw.yen; } }
     const E = eventDef(q);
-    for (const i of o.ev || []) if (q.event.n[i] >= E.steps[i][1] && !q.event.got[i]) { q.event.got[i] = true; xp += STEP_RW.xp; q.yen += STEP_RW.yen; }
-    if (o.fin && !q.event.fin && E.steps.every(([, n], i) => q.event.n[i] >= n)) { q.event.fin = true; grant(q, E.fin); }
+    for (const i of o.ev || []) if (q.event.n[i] >= E.steps[i][1] && !q.event.got[i]) { q.event.got[i] = true; xp += STEP_RW.xp; q.yen += STEP_RW.yen; q.event.tok = (q.event.tok || 0) + STEP_TOK; }
+    if (o.fin && !q.event.fin && E.steps.every(([, n], i) => q.event.n[i] >= n)) { q.event.fin = true; grant(q, E.fin); q.event.tok = (q.event.tok || 0) + FIN_TOK; }
     q.pass.xp = Math.min(TIERS * XP_PER_TIER, q.pass.xp + xp);
   });
 }
-export function claimAll() { const o = openList(state()); if (o.count) claimSet(o); return o.count; }
+export function claimAll() { const o = openList(state()); o.ev = []; o.fin = false; if (o.count) claimSet(o); return o.count; }
+export function eventClaimable() { return openList(state()).evCount; }
 
 // ---------------------------------------------------------------- Rally Pass page
 // A full-screen season page in the style of gacha-game passes: big showcase of the selected reward on the left,
@@ -234,7 +236,7 @@ const DESC = {
   yen: () => "Yen Crystals buy spins and scrolls at the Summon Altar.",
 };
 const mainKind = (r) => (r.skill ? "skill" : r.lucky ? "lucky" : r.scrolls ? "scrolls" : r.dspins ? "dspins" : r.spins ? "spins" : "yen");
-function rewardName(r) {
+export function rewardName(r) {
   const parts = [];
   if (r.skill) parts.push(SKILL[r.skill]?.name + " (skill)");
   if (r.lucky) parts.push(`Lucky Spin ×${r.lucky}`);
@@ -245,7 +247,7 @@ function rewardName(r) {
   return parts.join(" + ");
 }
 const KIND_ITEM = { lucky: "lucky", scrolls: "scroll", dspins: "daily", spins: "spin", yen: "yen" };
-function rewardArt(r, cls, size) {
+export function rewardArt(r, cls, size) {
   const k = mainKind(r);
   if (k === "skill") { const e = h("span", { class: cls + " skart" }); e.append(skillGlyph(r.skill, size)); return e; }
   const e = h("span", { class: cls }); e.append(item(KIND_ITEM[k], size)); return e;
@@ -281,12 +283,12 @@ export function openPass(host, onChange) {
     const xpK = maxed ? 1 : (xp % XP_PER_TIER) / XP_PER_TIER;
     const head = h("div", { class: "pp-head" },
       h("div", { class: "pp-title" }, h("div", { class: "pp-name" }, "Rally Pass"), h("div", { class: "pp-season" }, `${seasonName(now)} season · ends in ${untilText(end - now)}`)),
-      h("div", { class: "pp-tabs" }, ...["Rewards", "Missions", "Event"].map((n, k) => {
-        const dot = k === 1 ? open.daily.length + open.weekly.length : k === 2 ? open.ev.length + (open.fin ? 1 : 0) : open.free.length + open.gold.length;
+      h("div", { class: "pp-tabs" }, ...["Rewards", "Missions"].map((n, k) => {
+        const dot = k === 1 ? open.daily.length + open.weekly.length : open.free.length + open.gold.length;
         return h("button", { class: k === tab ? "on" : "", onclick: () => { tab = k; sfx.ui(); draw(); } }, n, dot ? h("span", { class: "pp-dot" }, String(dot)) : null);
       })),
       h("div", { class: "pp-lvl" },
-        h("button", { class: "btn hot pp-claimall", disabled: !open.count, onclick: () => { claimSet(open); sfx.summon(3); redraw(); } }, open.count ? `Claim all (${open.count})` : "Nothing to claim"),
+        h("button", { class: "btn hot pp-claimall", disabled: !open.count, onclick: () => { claimSet({ ...open, ev: [], fin: false }); sfx.summon(3); redraw(); } }, open.count ? `Claim all (${open.count})` : "Nothing to claim"),
         h("div", { class: "pp-badge" }, h("b", {}, String(tier))),
         h("div", { class: "pp-xp" },
           h("div", { class: "pp-xpt" }, h("span", {}, "Tier"), h("span", {}, maxed ? "MAX" : `${xp % XP_PER_TIER} / ${XP_PER_TIER} XP`)),
@@ -340,7 +342,7 @@ export function openPass(host, onChange) {
             h("div", { class: "pp-rows" }, h("div", { class: "pp-rl tn" }), h("div", { class: "pp-rl" }, "Free"), h("div", { class: "pp-rl g" }, "Gold")),
             track, pin),
           h("div", { class: "pp-foot" },
-            h("span", { class: "muted" }, "Play matches, finish missions and the weekly event for XP. A new pass starts every month; unclaimed rewards are paid out then."))));
+            h("span", { class: "muted" }, "Play matches, finish missions and the weekly event (Events page) for XP. A new pass starts every month; unclaimed rewards are paid out then."))));
     } else if (tab === 1) {
       // ---- missions
       const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -361,26 +363,7 @@ export function openPass(host, onChange) {
       main = h("div", { class: "pp-missions" },
         list("Daily missions", p.quests.daily, "d", DAILY, tomorrow),
         list("Weekly missions", p.quests.weekly, "w", WEEKLY, nextWeek),
-        h("div", { class: "muted pp-mnote" }, "Claim finished missions for XP and Yen (or use Claim all). Every match also gives XP: more for wins, harder bots, Party matches and Ironclad."));
-    } else {
-      // ---- the weekly event
-      const E = eventDef(p), nextWeek = weekStart(now); nextWeek.setDate(nextWeek.getDate() + 7);
-      const all = E.steps.every(([, n], i) => p.event.n[i] >= n);
-      main = h("div", { class: "pp-event", style: `--ev:${E.color}` },
-        h("div", { class: "pp-evhead" },
-          h("div", {}, h("div", { class: "pp-evtag" }, "Weekly event"), h("div", { class: "pp-evname" }, E.name), h("div", { class: "muted" }, E.blurb)),
-          h("div", { class: "pp-evfin" + (p.event.fin ? " got" : all ? " ready" : "") },
-            h("div", { class: "pp-evfl" }, "Finale reward"), rewardArt(E.fin, "pp-evico", 64), h("div", { class: "pp-evfn" }, rewardName(E.fin)),
-            p.event.fin ? h("div", { class: "pp-myen" }, "Claimed") : all ? h("button", { class: "btn hot", onclick: () => claim({ fin: true }) }, "Claim") : h("div", { class: "muted" }, "Finish every step"),
-            h("div", { class: "muted", style: "font-size:12px" }, `Ends in ${untilText(nextWeek - Date.now())}`))),
-        h("div", { class: "pp-evsteps" }, ...E.steps.map(([cid, n], i) => {
-          const v = p.event.n[i], done = v >= n, got = p.event.got[i];
-          return h("div", { class: "pp-mis" + (got ? " done" : done ? " ready" : "") },
-            h("div", { class: "pp-mxp" }, h("b", {}, String(STEP_RW.xp)), h("small", {}, "XP")),
-            h("div", { class: "pp-mtext" }, h("div", {}, `${i + 1}. ${COND[cid].text(n)}`), h("div", { class: "pp-mbar" }, h("i", { style: `width:${Math.min(1, v / n) * 100}%` }))),
-            h("div", { class: "pp-mside" }, h("div", { class: "pp-mnum" }, `${v}/${n}`),
-              done && !got ? h("button", { class: "btn hot pp-mclaim", onclick: () => claim({ ev: [i] }) }, "Claim") : h("div", { class: "pp-myen" }, got ? "Claimed" : `+¥${STEP_RW.yen}`)));
-        })));
+        h("div", { class: "muted pp-mnote" }, "Claim finished missions for XP and Yen (or use Claim all). Every match also gives XP: more for wins, harder bots, Party matches and bosses. The weekly event is on the Events page."));
     }
     page.append(head, main);
   };

@@ -14,6 +14,7 @@ import { h } from "./ui.js";
 import { profile } from "./save.js";
 import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skillGlyph } from "./skills.js";
 import { Afterimages, SkillVFX } from "./skillfx.js";
+import { bossDef } from "./bosses.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -65,7 +66,8 @@ export class Match {
   build() {
     const s = this.scene, R = this.RAPIER, w = this.world;
     // Ironclad fights happen on a neon rooftop in a rainy megacity at night (cyberarena.js); everything else on the floating island
-    if (this.opts.players.some((p) => p.boss)) this.env = buildCyberArena(s, this.courtK);
+    const bp = this.opts.players.find((p) => p.boss);
+    if (bp && bossDef(bp.boss).arena === "cyber") this.env = buildCyberArena(s, this.courtK);
     else { s.add(getModel("court")); this.env = buildEnv(s, { shadowSize: 14 }); }
 
     // static colliders: floor, arena walls, and an invisible divider so nobody crosses the net
@@ -152,13 +154,13 @@ export class Match {
   // ---------------------------------------------------------------- Ironclad's entrance (opts.bossIntro)
   startBossIntro() {
     this.setState("boss");
-    const B = this.boss;
+    const B = this.boss, D = bossDef(B?.boss);
     this.ui?.root.classList.add("cinema");
-    this.bossEl = h("div", { class: "bossintro" },
+    this.bossEl = h("div", { class: "bossintro", style: `--bc:${D.color}` },
       h("div", { class: "bi-bar top" }), h("div", { class: "bi-bar bot" }),
-      h("div", { class: "bi-tape t1" }, h("span", {}, "⚠ WARNING · HOSTILE UNIT ON COURT · ".repeat(8))),
-      h("div", { class: "bi-tape t2" }, h("span", {}, "SMASHES ONLY · NO MERCY PROTOCOL · ".repeat(8))),
-      h("div", { class: "bi-name" }, h("div", { class: "bi-tag" }, "ROGUE ENFORCER UNIT"), h("div", { class: "bi-big" }, B?.name || "ADAM SMASHER"), h("div", { class: "bi-sub" }, "It doesn't rally. It only smashes.")),
+      h("div", { class: "bi-tape t1" }, h("span", {}, D.tapes[0].repeat(8))),
+      h("div", { class: "bi-tape t2" }, h("span", {}, D.tapes[1].repeat(8))),
+      h("div", { class: "bi-name" }, h("div", { class: "bi-tag" }, D.tag), h("div", { class: "bi-big" }, B?.name || D.name), h("div", { class: "bi-sub" }, D.sub)),
       this.net ? null : h("div", { class: "bi-skip" }, "Click to skip"));
     this.ui?.root.append(this.bossEl);
     // (online it can't be skipped: every client plays the same intro, then serves together)
@@ -408,6 +410,7 @@ export class Match {
   useSkill(p) {
     const S = SKILL[p.skill];
     if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
+    if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }   // Deadly Sentencing
     p.skillCd = S.cd;
     if (p === this.local) this.stats.skills++;
     this.gainAwk(p, 0.05);
@@ -432,13 +435,14 @@ export class Match {
   }
   // ---------------------------------------------------------------- awakenings (skills.js AWAKEN)
   gainAwk(p, x) {
-    if (!p || !AWAKEN[p.skill] || p.buffs.awaken || !(p === this.local || p.kind === "bot")) return;
+    if (!p || !AWAKEN[p.skill] || p.buffs.awaken || p.buffs.confiscated || !(p === this.local || p.kind === "bot")) return;
     const was = p.awk; p.awk = Math.min(1, p.awk + x);
     if (p === this.local && was < 1 && p.awk >= 1) { this.ui?.popGlowC?.("AWAKENING READY", AWAKEN_COLOR); sfx.ui(); }
   }
   awaken(p) {
     const A = AWAKEN[p.skill], S = SKILL[p.skill];
     if (!A || !S || p.awk < 1 || p.buffs.awaken || (this.state !== "rally" && this.state !== "serve")) return;
+    if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }
     p.awk = 0; p.buffs.awaken = A.dur; p.skillCd = 0;
     this.useSkill(p);              // the technique goes off at once (and is sent online as usual)
     p.buffs.awaken = A.dur; p.refreshD();
@@ -463,6 +467,7 @@ export class Match {
     this.fx.shake(mine ? 1 : 0.4); if (mine) this.fovKick = Math.max(this.fovKick, 16);
     if (S.id === "overclock") this.warp = { p, t: A.dur, aw: true };   // the slow-down lasts the whole awakening
     this.startCine(p, S, A);
+    if (A.debuff) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // boss awakenings: the debuff lasts the whole awakening
     if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
   }
   // awakening cutscene (domain-expansion style): letterbox, the world goes dark in the technique's color, a dome swells out
@@ -517,11 +522,7 @@ export class Match {
     if (S.id === "overclock") this.warp = { p, t: S.dur };
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
-    if (db) for (const q of this.players) if (q.team !== p.team) {
-      this.vfx.hitOn(q, DEBUFF[db].color);
-      if (q === this.local || q.kind === "bot") { q.buffs[db] = DEBUFF[db].dur; q.refreshD(); }
-      if (q === this.local) this.ui?.popGlowC?.(DEBUFF[db].name.toUpperCase() + "!", DEBUFF[db].color);
-    }
+    if (db) this.debuffFoes(p, db);
     // Anti-Magic Slash: the other team's techniques end (an enemy Overclock too); your team's debuffs wash off
     if (S.id === "anti") {
       if (this.warp && this.warp.p.team !== p.team) this.endWarp();
@@ -534,12 +535,20 @@ export class Match {
       if (this.local && this.local.team !== p.team) this.ui?.popGlowC?.("CANCELLED!", "#ffffff");
     }
   }
+  // put debuff `db` (skills.js DEBUFF) on p's opponents: each client applies it to its own player / the host's bots
+  debuffFoes(p, db, dur = DEBUFF[db].dur) {
+    for (const q of this.players) if (q.team !== p.team) {
+      this.vfx.hitOn(q, DEBUFF[db].color);
+      if (q === this.local || q.kind === "bot") { q.buffs[db] = Math.max(q.buffs[db] || 0, dur); q.refreshD(); }
+      if (q === this.local) this.ui?.popGlowC?.(DEBUFF[db].name.toUpperCase() + "!", DEBUFF[db].color);
+    }
+  }
   // anime cut-in: a slanted color band with the technique's emblem and name (big for you, small for others)
   cutIn(p, S, tag = "TECHNIQUE") {
     const root = this.ui?.root; if (!root) return;
     const mine = p === this.local, foe = this.local && p.team !== this.local.team;
     const el = h("div", { class: "skcut " + (mine ? "mine" : foe ? "foe" : "ally"), style: `--sk:${S.color}` },
-      h("div", { class: "sc-band" }), h("div", { class: "sc-lines" }), skillGlyph(S.id, mine ? 110 : 40),
+      h("div", { class: "sc-band" }), h("div", { class: "sc-lines" }), skillGlyph(S.id, mine ? 56 : 40),
       h("div", { class: "sc-text" }, h("small", {}, mine ? tag : p.name + (tag === "AWAKENING" ? " · AWAKENING" : "")), h("b", {}, S.name)));
     root.append(el); setTimeout(() => el.remove(), mine ? 1300 : 1700);
     if (mine) { const f = h("div", { class: "skflash", style: `--sk:${S.color}` }); root.append(f); setTimeout(() => f.remove(), 600); }
@@ -610,10 +619,10 @@ export class Match {
 
   computeShot(p, aim, serving, closeness) {
     const sh = this.shuttle, from = [...sh.p];
-    const boss = p.boss === "ironclad" && !serving, A = p.arm, flow = !!p.buffs.flow;
+    const boss = !!p.boss && !!bossDef(p.boss).smashOnly && !serving, A = p.arm, flow = !!p.buffs.flow || !!p.buffs.infinity;
     const c = serving ? 0 : boss ? 1 : p.swing.power;
     // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
-    let smash = !serving && (boss || A.splitter || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
+    let smash = !serving && (boss || A.splitter || A.verdict || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
     const atNet = Math.abs(p.pos.x) < NET_TOUCH && Math.abs(p.pos.z) < COURT.halfW + 0.6;
     if (smash && atNet && !boss && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
@@ -638,6 +647,7 @@ export class Match {
     if (spark) { speed *= 1.3; sk = "spark"; }
     if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }
     if (smash && A.splitter) { speed *= 1.15; sk = "splitter"; delete A.splitter; }
+    if (smash && A.verdict) { speed *= 1.2; sk = "verdict"; delete A.verdict; }   // Executioner's Sword (Deadly Sentencing)
     const cyc = !serving && A.cyclone;
     if (cyc) { speed *= 1.1; sk = sk || "cyclone"; delete A.cyclone; }
     const ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
@@ -710,8 +720,10 @@ export class Match {
     // real rate matches the chance shown on the racket.
     let j = null;
     const J = p.juke;
-    const mirage = !serving && A.mirage;
-    if (mirage) { delete A.mirage; sk = sk || "mirage"; }
+    const bungee = !serving && A.bungee;   // Bungee Gum: a forced swerve that snaps back across the court (+ a gum tether, render)
+    if (bungee) { delete A.bungee; sk = sk || "bungee"; }
+    const mirage = (!serving && A.mirage) || bungee;
+    if (A.mirage && !serving) { delete A.mirage; sk = sk || "mirage"; }
     if (!serving && J && sol.err < 50 && sol.time > 0.35 && (p.swerveDue || mirage || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
       // the receiver = the opponent closest to where the shot would land; swerve to the side of the court they're not on
@@ -721,12 +733,12 @@ export class Match {
       // head for the far sideline from the receiver (if they stand wide, the shot crosses the court to the other edge);
       // a swerve that won't fit waits for a later shot
       const goal = d * (room - 0.4 * Math.random()), shift = goal - land;
-      for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top, dv }, sol.time, shift * k, J.late);
+      for (const k of bungee ? [1.15, 1, 0.85] : [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top, dv }, sol.time, shift * k, J.late);
       p.swerveDue = !j && !mirage;
     }
-    if (flow && !sk) sk = "flow";
+    if (flow && !sk) sk = p.buffs.infinity ? "infinity" : "flow";
     return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, dv, kind: smash ? "smash" : drop || grav || feather ? "drop" : c > 0.4 || sk === "thunder" ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
-      pf: !serving && closeness < 0.55 ? 1 : 0, sk, ph };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
+      pf: !serving && closeness < 0.55 ? 1 : 0, sk, ph, bg: bungee && j ? 1 : 0 };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
   }
 
   // the shuttle starts its swerve: a pastel-yellow puff + peach trail (its own colors, not the team's), and the landing marker moves
@@ -747,7 +759,7 @@ export class Match {
     const sh = this.shuttle, p = this.players.find((q) => q.id === h.by);
     sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t; sh.dv = h.dv || 0; sh.j = h.j || null; sh.jt = 0;
     sh.flying = true; sh.lastTeam = h.team; sh.lastHitter = h.by; sh.netted = false;
-    sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h;
+    sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h; this.lastHitFlight = sh.hitId;
     this.flightT = 0;
     // predict the landing spot (the flight model is deterministic) for the landing marker
     // without the juke: the marker is fooled too (Hawk Vision sees through it)
@@ -764,8 +776,9 @@ export class Match {
     for (const id of [h.sk, h.ph ? "phantom" : null]) if (id && SKILL[id]) {
       const S = SKILL[id];
       this.vfx.launch(new THREE.Vector3(...h.p), S);
-      if (p === this.local && id !== "flow") this.ui?.popGlowC?.(S.name.toUpperCase(), S.color);
-      if (id !== "flow" && !this.skShot) this.skShot = { id: sh.hitId, S };
+      const quiet = id === "flow" || id === "infinity";   // always-on buffs: no popup / halo on every single hit
+      if (p === this.local && !quiet) this.ui?.popGlowC?.(S.name.toUpperCase(), S.color);
+      if (!quiet && !this.skShot) this.skShot = { id: sh.hitId, S };
     }
     const at = new THREE.Vector3(...h.p), col = p ? "#" + p.accent.getHexString() : "#ffffff";
     if (p) p.swing.hit = true;
@@ -779,7 +792,7 @@ export class Match {
       this.fx.emit(at, col, 90, 11, 0.8, 0, 3); this.fx.emit(at, "#ffffff", 30, 6, 0.4);
       this.fx.ring(at, col, 4, 0.5, false); this.fx.ring(at, tcol, 2.6, 0.35, false); this.fx.shake(0.6); if (!this.net) this.slowmo = 0.14;
       this.fx.setTrail(h.sk === "meteor" ? "#ff7a3d" : col, h.sk === "meteor" ? 2 : 1.2); sfx.smash(); sfx.hit(1, tier);
-      this.ui?.pop(p?.boss ? "IRON SMASH!" : "SMASH!", p?.boss ? "#ff2238" : col);
+      this.ui?.pop(p?.boss === "ironclad" ? "IRON SMASH!" : h.sk === "verdict" ? "EXECUTION!" : "SMASH!", p?.boss ? bossDef(p.boss).color : col);
       if (mine) this.ui?.flash();
     } else {
       const pw = h.kind === "power" ? 1 : 0;
@@ -989,6 +1002,7 @@ export class Match {
       sks && sh.flying && sks.id === sh.hitId && !hidden ? { pos: sp, color: sks.S.color } : null);
     this.env.update(dt);
     this.renderGhosts(dt);
+    this.renderGum(sp, sh, hidden);
 
     // landing marker for shots coming at the local player's side
     {
@@ -1041,6 +1055,22 @@ export class Match {
     this.offscreenArrow(sp, sh);
   }
 
+  // Bungee Gum: a stretchy pink strand from the hitter's racket to the shuttle while the gummed shot flies
+  renderGum(sp, sh, hidden) {
+    const lh = this.lastHit, on = !!(lh?.bg && sh.flying && !hidden && this.lastHitFlight === sh.hitId);
+    if (!on) { if (this.gum) this.gum.visible = false; return; }
+    if (!this.gum) {
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3 * 16), 3));
+      this.gum = new THREE.Line(g, new THREE.LineBasicMaterial({ color: SKILL.bungee.color, transparent: true, opacity: 0.9, toneMapped: false }));
+      this.gum.frustumCulled = false; this.scene.add(this.gum);
+    }
+    const p = this.players.find((q) => q.id === lh.by); if (!p) { this.gum.visible = false; return; }
+    const a = p.racketObj.getWorldPosition(new THREE.Vector3()), arr = this.gum.geometry.attributes.position.array;
+    const sag = Math.min(2, a.distanceTo(sp) * 0.08) * (1 + 0.3 * Math.sin(this.time * 14));
+    for (let i = 0; i < 16; i++) { const k = i / 15; arr[i * 3] = a.x + (sp.x - a.x) * k; arr[i * 3 + 1] = a.y + (sp.y - a.y) * k - Math.sin(k * Math.PI) * sag; arr[i * 3 + 2] = a.z + (sp.z - a.z) * k; }
+    this.gum.geometry.attributes.position.needsUpdate = true; this.gum.visible = true;
+  }
+
   // skill visuals: Overclock afterimages + green grade (auras / armed glows / skill shots: this.vfx, see render)
   renderSkills(dt) {
     for (const p of this.players) {
@@ -1058,14 +1088,14 @@ export class Match {
 
   // Ironclad drops from the sky onto his side of the court; the camera watches from the net, then pushes in on the visor
   renderBoss(dt) {
-    const B = this.boss, t = this.stateT, base = B.pos.clone();
+    const B = this.boss, t = this.stateT, base = B.pos.clone(), bc = bossDef(B.boss).color;
     const fall = Math.max(0, 1.45 - t), y = fall > 0 ? Math.min(16, fall * fall * 7.5) : 0;
     B.root.position.set(base.x, y, base.z);
     if (fall <= 0 && !this.bossLanded) {
       this.bossLanded = true;
       const at = base.clone().setY(0.1);
-      this.fx.emit(at, "#ff2238", 160, 10, 1, 2, 6); this.fx.emit(at, "#ffffff", 60, 6, 0.5); this.fx.emit(at, "#9aa3b0", 80, 5, 1.2, 3, 8);
-      this.fx.ring(at, "#ff2238", 7, 0.8); this.fx.ring(at, "#ffffff", 4.5, 0.5); this.fx.shake(1.2);
+      this.fx.emit(at, bc, 160, 10, 1, 2, 6); this.fx.emit(at, "#ffffff", 60, 6, 0.5); this.fx.emit(at, "#9aa3b0", 80, 5, 1.2, 3, 8);
+      this.fx.ring(at, bc, 7, 0.8); this.fx.ring(at, "#ffffff", 4.5, 0.5); this.fx.shake(1.2);
       B.kick(0.35); sfx.boom(); this.ui?.flash();
     }
     if (t > 2.6 && !this.bossRoared) { this.bossRoared = true; sfx.growl(); this.bossEl?.classList.add("named"); }

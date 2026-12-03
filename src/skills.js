@@ -29,15 +29,24 @@ export const SKILLS = [
   { id: "anti", name: "Demon-Slayer Sword", rarity: "legendary", cd: 24, dur: 0, color: "#3a3a3a", text: "Cut through every technique: the other team's active and readied techniques end (an enemy Overclock too), and your team's debuffs are cleansed." },
   { id: "overclock", name: "Sandevistan", rarity: "mythical", cd: 30, dur: 3.5, color: "#3dff8a", pass: true, fx: "bolt",
     text: "Your nervous system redlines: everyone else slows to a crawl (online too) while you move at full speed, leaving a trail of afterimages." },
+  // boss techniques (bosses.js): never summoned; beating the boss once gives you theirs (`boss` = the boss id)
+  { id: "verdict", name: "Deadly Sentencing", rarity: "mythical", cd: 26, dur: 0, arm: true, color: "#e8c35a", boss: "higuruma",
+    text: "Put the other team on trial: their techniques and Awakening are confiscated for 6 s and their reach shrinks 15%. Your next hit is the Executioner's Sword: a smash from any height, 20% faster." },
+  { id: "bungee", name: "Bungee Gum", rarity: "mythical", cd: 15, dur: 0, arm: true, color: "#ff5fb4", boss: "hisoka",
+    text: "Gum the other team's shoes (35% slower for 2.5 s) and stick gum to your next shot: it stretches one way, then snaps back across the court." },
+  { id: "infinity", name: "Infinity", rarity: "mythical", cd: 24, dur: 5, color: "#5ab8ff", boss: "gojo",
+    text: "Limitless for 5 s: +60% reach, every contact is PERFECT and the shuttle never gets past you." },
 ];
 // debuffs other players' skills put on you (not skills themselves): aura color + name
 export const DEBUFF = {
   frozen: { name: "Frozen", color: "#9ff3ff", dur: 3 },
   pressed: { name: "Overwhelmed", color: "#ffcc33", dur: 1.2 },
   domain: { name: "Domain", color: "#5a3dff", dur: 4 },
+  confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
+  gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },          // Bungee Gum: 35% slower
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain" };
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -66,6 +75,10 @@ export const AWAKEN = {
   domain: { name: "Unlimited Void", dur: 12, m: { reach: 1.25, move: 1.1 }, text: "Domain Expansion recharges every 3 s; +25% reach, 10% faster." },
   anti: { name: "Black Divider", dur: 12, m: { move: 1.2, reach: 1.15, shot: 1.1 }, text: "Demon-Slayer Sword every 3 s, plus a demon-powered body." },
   // mythical: Overclock's world-slow lasts the whole awakening
+  // boss techniques: `debuff` = put on the other team when the awakening starts
+  verdict: { name: "Death Penalty", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
+  bungee: { name: "Texture Surprise", dur: 12, m: { move: 1.15, reach: 1.15 }, text: "Every shot is stuck with Bungee Gum, and the gum keeps coming: Bungee Gum recharges every 3 s." },
+  infinity: { name: "Unlimited Void", dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
   overclock: { name: "Cyberskeleton", dur: 9, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 9 s while your cyberskeleton goes past its limits: more speed, reach and power." },
 };
 export const AWAKEN_COLOR = "#fff2b0";
@@ -75,7 +88,7 @@ export const SKILL_RATES = { uncommon: 52, rare: 32, epic: 12, legendary: 4 };  
 export function summonSkill() {
   let x = Math.random() * 100, rarity = "uncommon";
   for (const [r, w] of Object.entries(SKILL_RATES)) { x -= w; if (x <= 0) { rarity = r; break; } }
-  const pool = SKILLS.filter((s) => s.rarity === rarity && !s.pass);
+  const pool = SKILLS.filter((s) => s.rarity === rarity && !s.pass && !s.boss);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 export const SKILL_DUPE_YEN = { uncommon: 60, rare: 150, epic: 400, legendary: 1000, mythical: 2000 };
@@ -105,6 +118,9 @@ const G = {
   anti: `<path d="M5 19L19 5"/><path d="M14 4h6v6"/><path d="M4 12l3 3M9 4l3 3" opacity=".6"/><path d="M3 21l3-3"/>`,
   frost: `<path d="M12 2v20M3.5 7l17 10M20.5 7l-17 10"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>`,
   splitter: `<path d="M12 2l1.5 7.5L20 6l-4.5 6L22 14l-7.5.5L16 22l-4-6-4 6 1.5-7.5L2 14l6.5-2L4 6l6.5 3.5z"/>`,
+  verdict: `<path d="M12 3v18M7 21h10"/><path d="M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>`,
+  bungee: `<path d="M5 5c4 0 3 6 7 6s3-6 7-6"/><path d="M5 19c4 0 3-6 7-6s3 6 7 6" opacity=".6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
+  infinity: `<path d="M12 12c-2-3-4-4.5-6-4.5a4.5 4.5 0 0 0 0 9c2 0 4-1.5 6-4.5s4-4.5 6-4.5a4.5 4.5 0 0 1 0 9c-2 0-4-1.5-6-4.5z"/>`,
   overclock: `<circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l4 2.5"/><path d="M2 12h2M20 12h2M12 2v1.5" /><path d="M5 5l1.3 1.3M17.7 17.7L19 19"/>`,
 };
 export function skillGlyph(id, size = 24) {

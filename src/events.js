@@ -1,0 +1,204 @@
+// Events page (owner asked for Wuthering Waves-style events): a full-screen hub with a list of event banners on the left and
+// the selected event on the right. Every event is something you DO, not just a progress bar:
+//   Check-in      7-day sign-in (one claim per calendar day, the cycle restarts every Monday)
+//   Court Trials  monthly challenge stages you play from here (special match setups and bosses), 1-3 stars each, star milestones
+//   Weekly event  the rotating operation from pass.js (steps pay XP + Yen + tokens) + its token shop (weekly stock)
+// State (profile): p.checkin = { week, n, last }   p.trials = { season, stars: {id: best}, got: [milestone idx] }
+//                  p.event.tok / p.event.shop = { item id: bought } (reset with the weekly event, pass.js refresh)
+import { h } from "./ui.js";
+import "./events.css";
+import { profile, update } from "./save.js";
+import { sfx } from "./sfx.js";
+import { BOSSES } from "./bosses.js";
+import { state, eventDef, claimSet, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, seasonKey, grant, rewardArt, rewardName } from "./pass.js";
+
+// ---------------------------------------------------------------- check-in
+export const CHECKIN = [{ yen: 300 }, { spins: 1 }, { yen: 500 }, { scrolls: 1 }, { dspins: 2 }, { yen: 800 }, { lucky: 1 }];
+function checkin(p) {
+  const wk = dayKey(weekStart());
+  if (!p.checkin || p.checkin.week !== wk) p.checkin = { week: wk, n: 0, last: "" };
+  return p.checkin;
+}
+const canCheckin = (p) => { const c = checkin(p); return c.last !== dayKey() && c.n < CHECKIN.length; };
+
+// ---------------------------------------------------------------- court trials (match setups for main.startMatch)
+// cfg: size, level, points, boss?, solo (you alone vs `size` bots)
+export const TRIALS = [
+  { id: "t1", name: "Opening Statement", text: "1v1 against a Hard bot, first to 7.", cfg: { size: 1, level: 0.4, points: 7 } },
+  { id: "t2", name: "Smash Gauntlet", text: "1v1 against an Expert bot, first to 7. It smashes almost everything.", cfg: { size: 1, level: 0.85, points: 7 } },
+  { id: "t3", name: "Outnumbered", text: "You alone against two Hard bots, first to 7.", cfg: { size: 2, level: 0.4, points: 7, solo: true } },
+  { id: "t4", name: "Iron Curtain", text: "Adam Smasher, first to 7. Every shot is a smash.", cfg: { size: 1, boss: "ironclad", points: 7 } },
+  { id: "t5", name: "Sticky Situation", text: "Hisoka, first to 9. Watch the gum.", cfg: { size: 1, boss: "hisoka", points: 9 } },
+  { id: "t6", name: "Trial by Verdict", text: "Higuruma, first to 9. Use your technique before he confiscates it.", cfg: { size: 1, boss: "higuruma", points: 9 } },
+  { id: "t7", name: "Nightmare Sprint", text: "1v1 against a Nightmare bot, first to 7.", cfg: { size: 1, level: 1, points: 7 } },
+  { id: "t8", name: "The Honored One", text: "Gojo, first to 11. Good luck.", cfg: { size: 1, boss: "gojo", points: 11 } },
+];
+export const TRIAL = Object.fromEntries(TRIALS.map((t) => [t.id, t]));
+const MILESTONES = [[4, { yen: 800 }], [10, { scrolls: 2 }], [16, { lucky: 2 }], [24, { lucky: 3, scrolls: 3 }]];
+const STAR_TOK = 10;   // every new star also pays event tokens
+function trials(p) {
+  const season = seasonKey();
+  if (!p.trials || p.trials.season !== season) p.trials = { season, stars: {}, got: [] };
+  return p.trials;
+}
+const totalStars = (t) => Object.values(t.stars).reduce((a, b) => a + b, 0);
+const unlocked = (t, i) => i === 0 || (t.stars[TRIALS[i - 1].id] || 0) > 0;
+// stars for a finished trial match: win, win by 4+, opponent held to 2 points or fewer
+export function trialStars(r) {
+  if (!r.won || r.aborted) return 0;
+  const mine = r.myPoints ?? 0, theirs = (r.score?.[0] ?? 0) + (r.score?.[1] ?? 0) - mine;
+  return 1 + (mine - theirs >= 4 ? 1 : 0) + (theirs <= 2 ? 1 : 0);
+}
+// main.endScreen: record a trial result. Returns { stars, best, fresh } (fresh = new stars earned)
+export function recordTrial(id, r) {
+  const st = trialStars(r); let out = { stars: st, best: st, fresh: 0 };
+  update((p) => {
+    const t = trials(p), old = t.stars[id] || 0;
+    if (st > old) { t.stars[id] = st; out.fresh = st - old; state(); p.event.tok = (p.event.tok || 0) + out.fresh * STAR_TOK; }
+    out.best = Math.max(old, st);
+  });
+  return out;
+}
+export const starText = (n, max = 3) => "★".repeat(n) + "☆".repeat(max - n);
+
+// ---------------------------------------------------------------- shop (weekly stock, paid with the weekly event's tokens)
+const SHOP = [
+  { id: "yen", r: { yen: 500 }, cost: 20, stock: 5 },
+  { id: "spin", r: { spins: 1 }, cost: 30, stock: 5 },
+  { id: "dspin", r: { dspins: 1 }, cost: 25, stock: 3 },
+  { id: "scroll", r: { scrolls: 1 }, cost: 60, stock: 2 },
+  { id: "lucky", r: { lucky: 1 }, cost: 100, stock: 1 },
+];
+
+// everything claimable on the Events page (title-screen badge)
+export function eventsClaimable() {
+  const p = state(); let n = 0;
+  update((q) => { checkin(q); trials(q); });
+  if (canCheckin(p)) n++;
+  const E = eventDef(p);
+  E.steps.forEach(([, k], i) => p.event.n[i] >= k && !p.event.got[i] && n++);
+  if (!p.event.fin && E.steps.every(([, k], i) => p.event.n[i] >= k)) n++;
+  const t = p.trials, s = totalStars(t);
+  MILESTONES.forEach(([need], i) => s >= need && !t.got.includes(i) && n++);
+  return n;
+}
+
+// ---------------------------------------------------------------- page
+export function openEvents(host, play, onChange) {
+  let sel = "checkin";
+  const page = h("div", { class: "ppage evpage" });
+  const close = () => { page.remove(); removeEventListener("keydown", esc); };
+  const esc = (e) => { if (e.code === "Escape") api.close(); };
+  addEventListener("keydown", esc);
+  const api = { close, wrap: page, body: page };
+
+  const draw = () => {
+    const p = state();
+    update((q) => { checkin(q); trials(q); });
+    const now = new Date(), nextWeek = weekStart(now); nextWeek.setDate(nextWeek.getDate() + 7);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const E = eventDef(p), T = p.trials, stars = totalStars(T);
+    const redraw = () => { onChange && onChange(); draw(); };
+    const dots = {
+      checkin: canCheckin(p) ? 1 : 0,
+      trials: MILESTONES.filter(([need], i) => stars >= need && !T.got.includes(i)).length,
+      op: E.steps.filter(([, k], i) => p.event.n[i] >= k && !p.event.got[i]).length + (!p.event.fin && E.steps.every(([, k], i) => p.event.n[i] >= k) ? 1 : 0),
+      shop: 0,
+    };
+    const NAV = [
+      ["checkin", "Rally Check-in", "#7fd8ff", `Resets in ${untilText(nextWeek - now)}`, "7-day sign-in"],
+      ["trials", "Court Trials", "#ff7a5c", `Ends in ${untilText(monthEnd - now)}`, `${stars} / ${TRIALS.length * 3} ★`],
+      ["op", E.name, E.color, `Ends in ${untilText(nextWeek - now)}`, "Weekly operation"],
+      ["shop", "Token Exchange", "#ffcf5c", `Restocks in ${untilText(nextWeek - now)}`, `${p.event.tok || 0} tokens`],
+    ];
+    const nav = h("div", { class: "ev-nav" }, ...NAV.map(([id, name, col, ends, sub]) =>
+      h("button", { class: "ev-tab" + (sel === id ? " on" : ""), style: `--ec:${col}`, onclick: () => { sel = id; sfx.ui(); draw(); } },
+        h("div", { class: "ev-tn" }, name), h("div", { class: "ev-ts" }, sub), h("div", { class: "ev-te" }, ends),
+        dots[id] ? h("span", { class: "pp-dot" }, String(dots[id])) : null)));
+
+    let main;
+    if (sel === "checkin") {
+      const c = p.checkin, can = canCheckin(p);
+      main = h("div", { class: "ev-body", style: "--ec:#7fd8ff" },
+        h("div", { class: "ev-hero" }, h("div", { class: "ev-tag" }, "Daily sign-in"), h("div", { class: "ev-name" }, "Rally Check-in"),
+          h("div", { class: "muted" }, "Sign in once a day for seven days. The seventh day pays a Lucky Spin. The calendar restarts every Monday.")),
+        h("div", { class: "ci-row" }, ...CHECKIN.map((r, i) => {
+          const got = i < c.n, today = i === c.n && can;
+          return h("button", { class: "ci-day" + (got ? " got" : "") + (today ? " today" : "") + (i === 6 ? " big" : ""), disabled: !today,
+            onclick: () => { update((q) => { const cc = checkin(q); if (cc.last === dayKey() || cc.n >= CHECKIN.length) return; grant(q, CHECKIN[cc.n]); cc.n++; cc.last = dayKey(); }); sfx.summon(2); redraw(); } },
+            h("div", { class: "ci-d" }, `Day ${i + 1}`), rewardArt(r, "ci-art", i === 6 ? 64 : 48), h("div", { class: "ci-n" }, rewardName(r)),
+            got ? h("div", { class: "ci-ok" }, "✓ Signed") : today ? h("div", { class: "ci-go" }, "Sign in") : null);
+        })),
+        h("div", { class: "muted" }, can ? "Today's reward is ready." : c.n >= CHECKIN.length ? "All seven days signed this week. See you Monday." : "Signed in today. Come back tomorrow."));
+    } else if (sel === "trials") {
+      const st = (i) => T.stars[TRIALS[i].id] || 0;
+      main = h("div", { class: "ev-body", style: "--ec:#ff7a5c" },
+        h("div", { class: "ev-hero row2" },
+          h("div", {}, h("div", { class: "ev-tag" }, "Monthly challenge"), h("div", { class: "ev-name" }, "Court Trials"),
+            h("div", { class: "muted" }, "Eight hand-made matches. Win for ★, win by 4+ for ★★, hold the other side to 2 points or fewer for ★★★. Each stage opens when you clear the one before it. New stars also pay event tokens.")),
+          h("div", { class: "tr-total" }, h("b", {}, String(stars)), h("small", {}, `/ ${TRIALS.length * 3} ★`))),
+        h("div", { class: "tr-miles" }, ...MILESTONES.map(([need, r], i) => {
+          const got = T.got.includes(i), ok = stars >= need;
+          return h("button", { class: "tr-mile" + (got ? " got" : ok ? " ready" : ""), disabled: !ok || got,
+            onclick: () => { update((q) => { const t = trials(q); if (totalStars(t) >= need && !t.got.includes(i)) { t.got.push(i); grant(q, r); } }); sfx.summon(2); redraw(); } },
+            h("div", { class: "tr-need" }, `${need} ★`), rewardArt(r, "tr-art", 34), h("div", { class: "tr-rn" }, rewardName(r)), h("div", { class: "tr-st" }, got ? "Claimed" : ok ? "Claim" : "Locked"));
+        })),
+        h("div", { class: "tr-grid" }, ...TRIALS.map((tr, i) => {
+          const open = unlocked(T, i), B = tr.cfg.boss ? BOSSES[tr.cfg.boss] : null;
+          return h("div", { class: "tr-stage" + (open ? "" : " locked") + (st(i) ? " cleared" : ""), style: B ? `--bc:${B.color}` : "" },
+            h("div", { class: "tr-num" }, String(i + 1).padStart(2, "0")),
+            h("div", { class: "tr-info" }, h("div", { class: "tr-name" }, tr.name, B ? h("span", { class: "tr-boss" }, "BOSS") : null), h("div", { class: "muted" }, tr.text)),
+            h("div", { class: "tr-side" }, h("div", { class: "tr-stars" }, starText(st(i))),
+              h("button", { class: "btn " + (B ? "bossbtn" : "hot"), disabled: !open, onclick: () => { sfx.ui(); api.close(); play(trialCfg(tr)); } }, open ? (st(i) ? "Retry" : "Challenge") : "Locked")));
+        })));
+    } else if (sel === "op") {
+      const all = E.steps.every(([, n], i) => p.event.n[i] >= n);
+      const claim = (o) => { claimSet(o); sfx.summon(2); redraw(); };
+      main = h("div", { class: "ev-body pp-event", style: `--ev:${E.color};--ec:${E.color}` },
+        h("div", { class: "pp-evhead" },
+          h("div", {}, h("div", { class: "pp-evtag" }, "Weekly operation"), h("div", { class: "pp-evname" }, E.name), h("div", { class: "muted" }, E.blurb),
+            h("div", { class: "muted", style: "margin-top:6px;font-size:13px" }, `Every step pays ${STEP_RW.xp} pass XP, ¥${STEP_RW.yen} and ${STEP_TOK} tokens. The finale adds ${FIN_TOK} more tokens.`)),
+          h("div", { class: "pp-evfin" + (p.event.fin ? " got" : all ? " ready" : "") },
+            h("div", { class: "pp-evfl" }, "Finale reward"), rewardArt(E.fin, "pp-evico", 64), h("div", { class: "pp-evfn" }, rewardName(E.fin)),
+            p.event.fin ? h("div", { class: "pp-myen" }, "Claimed") : all ? h("button", { class: "btn hot", onclick: () => claim({ fin: true }) }, "Claim") : h("div", { class: "muted" }, "Finish every step"))),
+        h("div", { class: "pp-evsteps" }, ...E.steps.map(([cid, n], i) => {
+          const v = p.event.n[i], done = v >= n, got = p.event.got[i];
+          return h("div", { class: "pp-mis" + (got ? " done" : done ? " ready" : "") },
+            h("div", { class: "pp-mxp" }, h("b", {}, String(STEP_TOK)), h("small", {}, "TOKENS")),
+            h("div", { class: "pp-mtext" }, h("div", {}, `${i + 1}. ${COND[cid].text(n)}`), h("div", { class: "pp-mbar" }, h("i", { style: `width:${Math.min(1, v / n) * 100}%` }))),
+            h("div", { class: "pp-mside" }, h("div", { class: "pp-mnum" }, `${v}/${n}`),
+              done && !got ? h("button", { class: "btn hot pp-mclaim", onclick: () => claim({ ev: [i] }) }, "Claim") : h("div", { class: "pp-myen" }, got ? "Claimed" : `+¥${STEP_RW.yen}`)));
+        })));
+    } else {
+      const tok = p.event.tok || 0, bought = p.event.shop || {};
+      main = h("div", { class: "ev-body", style: "--ec:#ffcf5c" },
+        h("div", { class: "ev-hero row2" },
+          h("div", {}, h("div", { class: "ev-tag" }, "Event shop"), h("div", { class: "ev-name" }, "Token Exchange"),
+            h("div", { class: "muted" }, "Spend the tokens from the weekly operation and Court Trial stars. Stock and tokens reset with the weekly event.")),
+          h("div", { class: "tok-have" }, h("span", { class: "tok" }), h("b", {}, String(tok)), h("small", {}, "tokens"))),
+        h("div", { class: "shop-grid" }, ...SHOP.map((it) => {
+          const left = it.stock - (bought[it.id] || 0), can = left > 0 && tok >= it.cost;
+          return h("div", { class: "shop-it" + (left ? "" : " sold") },
+            rewardArt(it.r, "shop-art", 56), h("div", { class: "shop-n" }, rewardName(it.r)), h("div", { class: "muted", style: "font-size:12px" }, `${left} / ${it.stock} left this week`),
+            h("button", { class: "btn " + (can ? "hot" : ""), disabled: !can, onclick: () => {
+              update((q) => { state(); const e = q.event, b = (e.shop = e.shop || {}); if ((e.tok || 0) >= it.cost && (b[it.id] || 0) < it.stock) { e.tok -= it.cost; b[it.id] = (b[it.id] || 0) + 1; grant(q, it.r); } });
+              sfx.summon(1); redraw(); } }, h("span", { class: "tok sm" }), ` ${it.cost}`));
+        })));
+    }
+    page.innerHTML = "";
+    page.append(
+      h("div", { class: "pp-head" },
+        h("div", { class: "pp-title" }, h("div", { class: "pp-name" }, "Events"), h("div", { class: "pp-season" }, "Limited-time events · play, sign in, collect")),
+        h("button", { class: "x", style: "margin-left:auto", onclick: () => { sfx.ui(); api.close(); } }, "✕")),
+      h("div", { class: "ev-main" }, nav, main));
+  };
+  draw();
+  host.append(page);
+  return api;
+}
+
+// the match setup of a trial stage (main.startMatch)
+export function trialCfg(tr) {
+  const c = tr.cfg, B = c.boss ? BOSSES[c.boss] : null;
+  return { type: "casual", size: c.size, level: B ? B.level : c.level, points: c.points, boss: c.boss, bossPick: !!c.boss, solo: !!c.solo, trial: tr.id };
+}

@@ -61,7 +61,7 @@ export function openPlayers(host) {
       h("div", { class: "pl-grid" },
         st("Matches", e.m || 0), st("Wins", e.w || 0), st("Win rate", e.m ? Math.round(rate(e) * 100) + "%" : "—"), st("Smashes", (e.sm || 0).toLocaleString()),
         st("Best rally", e.br || 0), st("PERFECT hits", (e.pf || 0).toLocaleString()), st("Swerves", (e.sw || 0).toLocaleString()), st("Rackets", `${e.c || 0}/${Object.keys(RACKET).length}`),
-        st("Rarest", tr ? tr.name : "—"), st("Pass tier", e.pt || 0), st("Ironclad beaten", e.bw || 0), st("Nightmare wins", e.nw || 0)));
+        st("Rarest", tr ? tr.name : "—"), st("Pass tier", e.pt || 0), st("Bosses beaten", e.bw || 0), st("Nightmare wins", e.nw || 0)));
   };
   draw();
   fetch(RELAY_URL + "/board", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
