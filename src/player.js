@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { makeAvatar, makeRacket } from "./assets.js";
 import { racketStats, derive, jukeFor } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
+import { armorUp } from "./skillfx.js";
 
 const GRAV = 24;            // player gravity (snappier than the shuttle)
 const CAP_HALF = 0.5, CAP_R = 0.32, CAP_Y = CAP_HALF + CAP_R; // capsule centre height above feet
@@ -20,10 +21,12 @@ export const TEAM_COLORS = ["#3d8bff", "#ff4d6d"];
 export function mountRacket(r) { r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.02, 0.0); r.scale.setScalar(1.3); return r; }
 
 export class Player {
-  constructor(match, { id, name, team, racket = "practice", kind = "local", slot = 0, look = null }) {
+  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null }) {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
     this.side = team === 0 ? -1 : 1; // which half of the court (sign of x)
-    this.setRacket(racket);
+    this.boss = boss;                 // "ironclad": smashes only (match.computeShot), bigger, armored
+    this.skill = skill || ""; this.skillCd = 0; this.buffs = {}; this.arm = {};   // skills.js: cooldown, timed buffs {id: s left}, next-shot effects
+    this.setRacket(racket, rank);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.prevPos = new THREE.Vector3();
     this.dashVel = new THREE.Vector3(); this.dashT = 0; this.dashCd = 0; this.airDash = false;
     this.onGround = true; this.facing = new THREE.Vector3(-this.side, 0, 0);
@@ -44,6 +47,7 @@ export class Player {
     // visuals
     this.root = new THREE.Group();
     this.avatar = makeAvatar(look, TEAM_COLORS[team]);
+    if (boss) { this.armor = armorUp(this.avatar); this.avatar.scale.multiplyScalar(1.3); }
     this.root.add(this.avatar);
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
@@ -55,9 +59,29 @@ export class Player {
     match.scene.add(this.root);
   }
 
-  setRacket(id) {
-    this.racketId = id; this.stats = racketStats(id); this.d = derive(this.stats); this.juke = jukeFor(id);
+  setRacket(id, rank = 0) {
+    this.racketId = id; this.rank = rank || 0; this.stats = racketStats(id, this.rank); this.d0 = derive(this.stats); this.juke = jukeFor(id, this.rank);
+    if (this.boss) { this.d0.jump *= 1.12; this.d0.reach *= 1.1; }
+    this.refreshD();
     if (this.hand) this.attachRacket();
+  }
+  // gameplay numbers = racket numbers changed by active skill buffs (Second Wind, Iron Wall, Flow State, Meteor Drive, online Overclock)
+  refreshD() {
+    const d = { ...this.d0 }, b = this.buffs || {};
+    if (b.wind) d.move *= 1.25;
+    if (b.wall) d.reach *= 1.5;
+    if (b.flow) { d.reach *= 1.35; d.chargeTime *= 0.5; }
+    if (b.meteor) d.jump *= 1.22;   // apex height ~1.5x
+    if (b.overclock && this.match.net) { d.move *= 1.7; d.dashSpeed *= 1.35; d.dashCd *= 0.5; }
+    this.d = d;
+  }
+  // tick buff timers (sim time); returns true if one ran out
+  tickBuffs(dt) {
+    let ch = false;
+    this.skillCd = Math.max(0, this.skillCd - dt);
+    for (const k in this.buffs) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; if (k === "meteor") delete this.arm.meteor; ch = true; } }
+    if (ch) this.refreshD();
+    return ch;
   }
 
   attachRacket() {
@@ -154,11 +178,13 @@ export class Player {
   netState() {
     const r = (v) => Math.round(v * 100) / 100;
     return { id: this.id, p: [r(this.pos.x), r(this.pos.y), r(this.pos.z)], v: [r(this.vel.x + this.dashVel.x), r(this.vel.y), r(this.vel.z + this.dashVel.z)],
-      f: [r(this.facing.x), r(this.facing.z)], sw: this.swing.st, c: r(this.swing.charge), d: this.dashT > 0 ? 1 : 0, rk: this.racketId };
+      f: [r(this.facing.x), r(this.facing.z)], sw: this.swing.st, c: r(this.swing.charge), d: this.dashT > 0 ? 1 : 0, rk: this.racketId, rr: this.rank,
+      sk: Object.keys(this.buffs).join(",") };
   }
   setRemote(st, lag = 0.05) {
     this.remote = { ...st, age: lag };   // age starts at the estimated travel time, so prediction covers the lag too
-    if (st.rk && st.rk !== this.racketId) this.setRacket(st.rk);
+    if (st.rk && (st.rk !== this.racketId || (st.rr || 0) !== this.rank)) this.setRacket(st.rk, st.rr || 0);
+    this.remoteBuffs = st.sk ? st.sk.split(",") : [];
     if (st.sw === "swing" && this.swing.st !== "swing") this.match.onSwing(this);
     this.swing.st = st.sw; this.swing.charge = st.c; this.dashT = st.d ? 0.1 : 0;
   }

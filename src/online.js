@@ -24,7 +24,7 @@ export function privateTab(game) {
   drawVis();
   const list = h("div", { class: "partylist" }, h("div", { class: "muted" }, "Looking for parties…"));
   box.append(
-    h("div", { class: "muted" }, "Play with friends: create a party and share its code, or jump into one below."),
+    h("div", { class: "muted" }, "Party up: create a party and share its code, or jump into one below."),
     h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" },
       h("button", { class: "btn hot", onclick: () => room(game, box, makeCode(), true, { pub }) }, "Create party"), vis),
     h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" },
@@ -107,8 +107,9 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const conn = connect("p-" + code, me);
   const party = makeParty(game, conn, code, me, isHost, pub);
   const myLook = normalizeLook(p.look);
+  const myRank = (p.ranks || {})[p.equipped] || 0, mySkill = p.skill || "";
   const members = new Map(), specs = new Map();
-  if (spectate) specs.set(me, { name: p.name }); else members.set(me, { name: p.name, racket: p.equipped, look: myLook });
+  if (spectate) specs.set(me, { name: p.name }); else members.set(me, { name: p.name, racket: p.equipped, rank: myRank, skill: mySkill, look: myLook });
   let hostId = isHost ? me : null, size = 1, done = false;
   box.innerHTML = "";
   const list = h("div", { class: "col", style: "gap:6px" }), info = h("div", { class: "muted" }), specLine = h("div", { class: "muted" });
@@ -132,7 +133,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   };
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
   if (isHost) party.bump();
-  const hi = (to) => conn.send({ k: "hi", from: me, name: p.name, racket: p.equipped, look: myLook, host: isHost, spec: spectate }, to);
+  const hi = (to) => conn.send({ k: "hi", from: me, name: p.name, racket: p.equipped, rank: myRank, skill: mySkill, look: myLook, host: isHost, spec: spectate }, to);
   const off = conn.on((m) => {
     if (m.k === "hello") { if (!isHost && !m.members.length) info.textContent = "No party with that code (yet)."; hi(); }
     if (m.k === "join") hi(m.id);
@@ -140,7 +141,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
       if (m.host) hostId = m.from;
       // a party holds 6 players; anyone past that (or asking to watch) spectates
       if (m.spec || (!members.has(m.from) && members.size >= 6)) specs.set(m.from, { name: m.name });
-      else members.set(m.from, { name: m.name, racket: m.racket, look: normalizeLook(m.look) });
+      else members.set(m.from, { name: m.name, racket: m.racket, rank: m.rank | 0, skill: String(m.skill || ""), look: normalizeLook(m.look) });
       draw(); if (isHost) party.bump();
     }
     if (m.k === "leave") { members.delete(m.id); specs.delete(m.id); if (m.id === hostId) info.textContent = "The host left."; draw(); if (isHost) party.bump(); }
@@ -150,7 +151,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   });
   draw();
   function go() {
-    const humans = [...members].map(([id, m], i) => ({ id, name: m.name, racket: m.racket, look: m.look, team: i % 2 }));
+    const humans = [...members].map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, team: i % 2 }));
     const msg = { k: "start", size, roster: roster(humans, size), host: me, points: size === 1 ? 11 : 15 };
     conn.send(msg); off(); begin(msg);
   }
@@ -182,7 +183,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, spec
   const isHost = me === hostId;
   if (party) { party.cfg = { k: "start", host: hostId, size, roster, points }; setTimeout(() => party.bump(), 0); }
   const players = roster.map((p) => ({
-    id: p.id, name: p.name, team: p.team, racket: p.racket, look: normalizeLook(p.look),
+    id: p.id, name: p.name, team: p.team, racket: p.racket, rank: Math.max(0, Math.min(4, p.rank | 0)), skill: p.id === me ? profile().skill || "" : "", look: normalizeLook(p.look),
     kind: p.id === me ? "local" : p.bot && isHost ? "bot" : "remote", level: 0.45,
   }));
   const meP = roster.find((p) => p.id === me);

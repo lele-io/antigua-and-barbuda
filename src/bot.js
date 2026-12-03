@@ -1,4 +1,4 @@
-import { simulate, COURT } from "./shuttle.js";
+import { simulate, solveShot, COURT } from "./shuttle.js";
 
 // Difficulty tiers by skill level: Easy 0.2, Normal 0.3, Hard 0.4 (the earlier Normal), Expert 0.85 (the earlier Hard, made consistent:
 // same speed and reactions, but steady placement, aim and drive power instead of random swings in quality — `steady`).
@@ -12,8 +12,10 @@ export const TIERS = {
   normal: { react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.45, 0.55] },
   hard:   { react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3 },
   expert: { react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true },
+  // Nightmare (1.0): instant reactions, and every shot is aimed at the spot that is hardest to reach from where you are (hardestAim)
+  nightmare: { react: [0.13, 0], smash: 0.75, err: 0.1, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
 };
-export const tierOf = (level) => (level < 0.25 ? "easy" : level < 0.35 ? "normal" : level < 0.7 ? "hard" : "expert");
+export const tierOf = (level) => (level < 0.25 ? "easy" : level < 0.35 ? "normal" : level < 0.7 ? "hard" : level < 0.95 ? "expert" : "nightmare");
 export const tierFor = (level) => TIERS[tierOf(level)];
 
 export class BotBrain {
@@ -25,7 +27,7 @@ export class BotBrain {
     const T = (this.tier = tierFor(level));
     this.react = T.react[0] - T.react[1] * level;   // Easy 0.38 s, Normal 0.36 s, Hard 0.29 s, Expert 0.15 s
     this.speedMul = Math.min(1, 0.72 + 0.4 * level);
-    this.smashChance = T.smash ?? Math.min(0.92, level * 1.05);   // Easy 5%, Normal / Hard 20%, Expert ~90%
+    this.smashChance = player.boss ? 1 : T.smash ?? Math.min(0.92, level * 1.05);   // Easy 5%, Normal / Hard 20%, Expert ~90%, Ironclad always
     this.dashes = level >= 0.3;
   }
 
@@ -64,8 +66,10 @@ export class BotBrain {
         // jump for high balls: take off so the apex lines up with contact
         const tUp = p.d.jump / 24;
         if (pl.y > 2.35 && p.onGround && tLeft < tUp + 0.05 && tLeft > tUp - 0.12 && dist < 1.6 && (this.smashRoll || this.level > 0.6)) inp.jump = true;
+        // Nightmare: just before contact, re-aim at the hardest spot for the receiver as they stand now
+        if (this.tier.hardest && tLeft < 0.32 && this.hardFor !== sh.hitId) { this.hardFor = sh.hitId; this.hardestAim(pl); }
         // power swing: smash high balls (how often depends on skill), charge in advance
-        this.wantSmash = pl.y > 2.1 && this.smashRoll;
+        this.wantSmash = (pl.y > 2.1 || p.boss) && this.smashRoll;
         inp.maxPower = this.wantSmash ? 1 : this.power; // a bot that didn't plan a smash can't stumble into one by over-charging
         if (p.swing.st === "idle" || p.swing.st === "charge") {
           const chargeLead = this.wantSmash ? p.d.chargeTime * (0.6 + 0.4 * this.level) : 0.12 + p.d.chargeTime * (this.power || 0);
@@ -136,6 +140,43 @@ export class BotBrain {
     // weaker bots misjudge a bit
     const err = (1 - this.level) * this.tier.err;
     return { ...pl, x: pl.x + (Math.random() - 0.5) * err, z: pl.z + (Math.random() - 0.5) * err };
+  }
+
+  // hardest spot to return: score a grid of targets by how much time the best-placed opponent would have to spare
+  // (a quick estimate), then fly the 4 worst-for-them shots for real and keep the one with the least spare time
+  hardestAim(pl) {
+    const m = this.m, p = this.p, ox = -p.side, L = COURT.halfL, W = COURT.halfW;
+    const opp = m.players.filter((q) => q.team !== p.team); if (!opp.length) return;
+    const from = [pl.x, pl.y, pl.z], speed = 0.9 * p.d.shot * (1 + 0.62 * (this.wantSmash ? 1 : this.power || 0.5));
+    const pred = opp.map((q) => ({ q, x: q.pos.x + q.vel.x * 0.25, z: q.pos.z + q.vel.z * 0.25 }));
+    const cands = [];
+    for (const d of [1.3, 2.6, 4, 5.5, 7, L - 0.5]) for (const z of [-W + 0.5, -3, -1.5, 0, 1.5, 3, W - 0.5]) {
+      const x = ox * d, D = Math.hypot(x - from[0], z - from[2]), estT = 0.3 + D / (0.55 * speed);
+      let slack = -1e9;
+      for (const o of pred) slack = Math.max(slack, estT - Math.max(0, Math.hypot(o.x - x, o.z - z) - o.q.d.reach * 0.8) / o.q.d.move);
+      cands.push({ x, z, slack });
+    }
+    cands.sort((a, b) => a.slack - b.slack);
+    let best = null;
+    for (const c of cands.slice(0, 4)) {
+      const sol = solveShot(from, [c.x, c.z], speed, 0, 0, { clear: 0.3 });
+      if (sol.err > 1.2) continue;
+      let slack = -1e9;
+      for (const o of pred) {
+        const maxH = 1.25 + o.q.d.reach * 0.85 + (o.q.d.jump * o.q.d.jump) / 48 * 0.9;
+        let s = -1e9, n = 0;
+        simulate({ p: [...from], v: sol.v, s: 0, t: 0, dv: 0 }, 4, (st, t) => {
+          if (n++ % 3) return;
+          const [x, y, z] = st.p;
+          if (Math.sign(x) !== o.q.side || y < 0.35 || y > maxH) return;
+          s = Math.max(s, t - Math.max(0, Math.hypot(x - o.x, z - o.z) - o.q.d.reach * 0.8) / (o.q.d.move + (o.q.dashCd <= 0 ? 3 : 0)));
+        });
+        slack = Math.max(slack, s);
+      }
+      if (!best || slack < best.slack) best = { x: c.x, z: c.z, slack };
+    }
+    best = best || cands[0];
+    this.aim = [best.x, best.z];
   }
 
   pickAim(serve) {

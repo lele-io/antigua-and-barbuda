@@ -6,6 +6,13 @@
 //   POST /acct/new        (body = gzipped save) create the account, claim the name for that device
 //   POST /acct/save       (body = gzipped save) replace the stored save;  GET /acct/load  the stored save (also moves the name to this device)
 //   POST /acct/pw         change the key.  8 wrong keys lock an account for 15 minutes.
+//   Saves are versioned by the relay's save time `sat` (header x-acct-at on /new, /save, /load). /save with x-acct-base = the sat
+//   the device last saw is refused (409 "stale") when another device saved since, so a stale device can't overwrite newer progress.
+//   GET /acct/load with x-acct-since = that sat answers 204 when nothing changed.  x-acct-pub (URL-encoded JSON, /new and /save)
+//   = the public stats card for the leaderboard.
+//   GET  /board            public stats of every account (leaderboard / players page)
+//   GET  /bimg             the custom image for the blocked pages (404 = none); POST /bimg (raw bytes, headers x-dev-p / x-dev-sig:
+//                          dev-signed {t:"bimg", at, h: sha256 hex of the bytes, ct} or {t:"bimg", at, del:true}) replaces / removes it
 import { DurableObject } from "cloudflare:workers";
 import { devOk } from "./chat.js";
 
@@ -13,7 +20,43 @@ const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join(
 const enc = new TextEncoder();
 const cat = (parts) => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 
+const BOARD_KEYS = { w: 1, m: 1, sm: 1, br: 1, c: 1, rk: 2, rr: 1, tr: 1, pt: 1, sk: 2, bw: 1, nw: 1, pf: 1, sw: 1 };
+function cleanPub(raw) {
+  let j; try { j = JSON.parse(decodeURIComponent(raw || "")); } catch (e) { return null; }
+  if (!j || typeof j !== "object") return null;
+  const out = {};
+  for (const [k, t] of Object.entries(BOARD_KEYS)) {
+    if (t === 1 && Number.isFinite(+j[k])) out[k] = Math.max(0, Math.min(1e9, Math.floor(+j[k])));
+    if (t === 2 && typeof j[k] === "string") out[k] = j[k].replace(/[^a-z0-9_-]/gi, "").slice(0, 24);
+  }
+  return out;
+}
+async function sha256hex(buf) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", buf))); }
+
 export async function storeRoute(req, env, url, parts, json, CORS) {
+  if (parts[0] === "board" && req.method === "GET") {
+    const b = env.STORE.get(env.STORE.idFromName("__board__"));
+    return new Response(JSON.stringify({ list: await b.boardList() }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+  }
+  if (parts[0] === "bimg") {
+    const b = env.STORE.get(env.STORE.idFromName("__bimg__"));
+    if (req.method === "GET") {
+      const g = await b.bimgGet(); if (!g) return json({ error: "none" }, 404);
+      return new Response(g.data, { headers: { ...CORS, "content-type": g.ct, "cache-control": "no-store" } });
+    }
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    const p = req.headers.get("x-dev-p") || "", sig = req.headers.get("x-dev-sig") || "";
+    let pd = ""; try { pd = decodeURIComponent(p); } catch (e) { return json({ error: "bad payload" }, 400); }
+    if (!pd || !sig || !(await devOk(pd, sig))) return json({ error: "not allowed" }, 403);
+    let q; try { q = JSON.parse(pd); } catch (e) { return json({ error: "bad payload" }, 400); }
+    if (q.t !== "bimg" || typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
+    if (q.del) return json(await b.bimgSet(q.at, null, ""));
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (!buf.length || buf.length > 4e6) return json({ error: "image too large (4 MB max)" }, 413);
+    if ((await sha256hex(buf)) !== q.h) return json({ error: "hash mismatch" }, 400);
+    const ct = /^image\/(png|jpeg|webp|gif)$/.test(q.ct) ? q.ct : "image/png";
+    return json(await b.bimgSet(q.at, buf, ct));
+  }
   if (parts[0] === "approved") {
     const gate = env.STORE.get(env.STORE.idFromName("__approved__"));
     if (req.method === "GET") return new Response(JSON.stringify((await gate.approvedGet()) || {}), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
@@ -34,6 +77,9 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     const acct = env.STORE.get(env.STORE.idFromName("__acct__" + key));
     const names = env.CHAT.get(env.CHAT.idFromName("__names__"));
     const dev = req.headers.get("x-acct-i") || "";
+    const board = env.STORE.get(env.STORE.idFromName("__board__"));
+    const pub = cleanPub(req.headers.get("x-acct-pub"));
+    const withAt = (o, at) => new Response(JSON.stringify(o), { headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(at || 0) } });
     const bad = (a) => json({ error: a.locked ? "too many tries, wait 15 minutes" : "wrong username or password" }, a.locked ? 429 : 401);
     if (op === "new" && req.method === "POST") {
       if (!/^[A-Za-z0-9_-]{4,40}$/.test(dev)) return json({ error: "bad device" }, 400);
@@ -43,17 +89,25 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       if (await acct.acctExists()) return json({ error: "that username already has an account" }, 409);
       const c = await names.nameClaim(dev, u.trim());
       if (!c.ok) return json({ error: "that username belongs to another device" }, 409);
-      const r = await acct.acctNew(k, buf); return r.ok ? json({ ok: true }) : json({ error: "that username already has an account" }, 409);
+      const r = await acct.acctNew(k, buf); if (!r.ok) return json({ error: "that username already has an account" }, 409);
+      if (pub) await board.boardPut(key, { ...pub, n: u.trim().slice(0, 16) });
+      return withAt({ ok: true, at: r.at }, r.at);
     }
     const a = await acct.acctAuth(k); if (!a.ok) return bad(a);
     if (op === "save" && req.method === "POST") {
       const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
-      await acct.acctPut(buf); return json({ ok: true, at: Date.now() });
+      const base = req.headers.get("x-acct-base");
+      const r = await acct.acctPutIf(buf, base ? +base : null);
+      if (!r.ok) return new Response(JSON.stringify({ error: "stale", at: r.at }), { status: 409, headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(r.at) } });
+      if (pub) await board.boardPut(key, { ...pub, n: u.trim().slice(0, 16) });
+      return withAt({ ok: true, at: r.at }, r.at);
     }
     if (op === "load" && req.method === "GET") {
+      const sat = await acct.acctAt(), since = req.headers.get("x-acct-since");
+      if (since && +since === sat) return new Response(null, { status: 204, headers: { ...CORS, "x-acct-at": String(sat) } });
       const d = await acct.acctGet(); if (!d) return json({ error: "no saved data yet" }, 404);
-      if (/^[A-Za-z0-9_-]{4,40}$/.test(dev)) await names.nameTake(dev, u.trim());
-      return new Response(d, { headers: { ...CORS, "content-type": "application/octet-stream", "cache-control": "no-store" } });
+      if (/^[A-Za-z0-9_-]{4,40}$/.test(dev) && !since) await names.nameTake(dev, u.trim());
+      return new Response(d, { headers: { ...CORS, "content-type": "application/octet-stream", "cache-control": "no-store", "x-acct-at": String(sat) } });
     }
     if (op === "rename" && req.method === "POST") {
       // new username: move the whole account (save + password key, derived with the new name) to the new name
@@ -67,7 +121,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       if (await na.acctExists()) return json({ error: "that username is taken" }, 409);
       const data = await acct.acctGet(); if (!data) return json({ error: "no saved data yet" }, 404);
       const r = await na.acctNew(nk, data); if (!r.ok) return json({ error: "that username is taken" }, 409);
-      await acct.acctDelete(); return json({ ok: true });
+      await acct.acctDelete(); await board.boardMove(key, nkey, nu.trim().slice(0, 16)); return json({ ok: true });
     }
     if (op === "pw" && req.method === "POST") {
       const nk = req.headers.get("x-acct-nk") || ""; if (!/^[0-9a-f]{64}$/.test(nk)) return json({ error: "bad request" }, 400);
@@ -89,7 +143,7 @@ export class Store extends DurableObject {
   async acctNew(k, buf) {
     if (await this.ctx.storage.get("a")) return { ok: false };
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-    await this.ctx.storage.put("a", { s: salt, h: await this.acctHash(salt, k), at: Date.now() }); await this.acctPut(buf); return { ok: true };
+    await this.ctx.storage.put("a", { s: salt, h: await this.acctHash(salt, k), at: Date.now() }); const at = await this.acctPut(buf); return { ok: true, at };
   }
   async acctAuth(k) {
     const a = await this.ctx.storage.get("a"); if (!a) return { ok: false };
@@ -103,7 +157,49 @@ export class Store extends DurableObject {
     const old = (await this.ctx.storage.get("sn")) || 0, n = Math.ceil(buf.length / 1e5);
     for (let i = 0; i < n; i++) await this.ctx.storage.put("s" + i, buf.slice(i * 1e5, (i + 1) * 1e5));
     for (let i = n; i < old; i++) await this.ctx.storage.delete("s" + i);
-    await this.ctx.storage.put("sn", n); await this.ctx.storage.put("sat", Date.now());
+    // strictly increasing save time (two saves in the same millisecond still get different versions)
+    const at = Math.max(Date.now(), ((await this.ctx.storage.get("sat")) || 0) + 1);
+    await this.ctx.storage.put("sn", n); await this.ctx.storage.put("sat", at);
+    return at;
+  }
+  async acctAt() { return (await this.ctx.storage.get("sat")) || 0; }
+  // save only if nobody saved since `base` (null = old client without versioning: always save)
+  async acctPutIf(buf, base) {
+    const sat = (await this.ctx.storage.get("sat")) || 0;
+    if (base != null && base !== sat) return { ok: false, at: sat };
+    return { ok: true, at: await this.acctPut(buf) };
+  }
+
+  // "__board__": one public stats card per account under "b:<key>" ({n, w, m, ..., t}); at most 3000 (the oldest drop off)
+  async boardPut(key, e) {
+    await this.ctx.storage.put("b:" + key, { ...e, t: Date.now() });
+    const n = ((await this.ctx.storage.get("bn")) || 0) + 1;
+    if (n % 50 === 0) {   // now and then: trim the oldest cards past 3000
+      const all = [...(await this.ctx.storage.list({ prefix: "b:" }))];
+      if (all.length > 3000) for (const [k] of all.sort((x, y) => x[1].t - y[1].t).slice(0, all.length - 3000)) await this.ctx.storage.delete(k);
+    }
+    await this.ctx.storage.put("bn", n);
+  }
+  async boardMove(from, to, name) {
+    const e = await this.ctx.storage.get("b:" + from);
+    if (e) { await this.ctx.storage.put("b:" + to, { ...e, n: name, t: Date.now() }); await this.ctx.storage.delete("b:" + from); }
+  }
+  async boardList() { return [...(await this.ctx.storage.list({ prefix: "b:" })).values()]; }
+
+  // "__bimg__": the blocked-page image in 100 kB pieces
+  async bimgGet() {
+    const m = await this.ctx.storage.get("im"); if (!m || !m.n) return null;
+    const parts = []; for (let i = 0; i < m.n; i++) parts.push(await this.ctx.storage.get("i" + i));
+    return { data: cat(parts), ct: m.ct };
+  }
+  async bimgSet(at, buf, ct) {
+    const m = (await this.ctx.storage.get("im")) || { n: 0, at: 0 };
+    if (at <= m.at) return { ok: false, error: "older" };
+    const n = buf ? Math.ceil(buf.length / 1e5) : 0;
+    for (let i = 0; i < n; i++) await this.ctx.storage.put("i" + i, buf.slice(i * 1e5, (i + 1) * 1e5));
+    for (let i = n; i < m.n; i++) await this.ctx.storage.delete("i" + i);
+    await this.ctx.storage.put("im", { n, at, ct });
+    return { ok: true };
   }
   async acctGet() {
     const n = await this.ctx.storage.get("sn"); if (!n) return null;

@@ -47,12 +47,13 @@ async function fetchList() {
   try { const r = await fetch(RELAY_URL + "/approved", { cache: "no-store" }); if (!r.ok) return false; const j = await r.json(); return j && j.p ? take(j) : false; } catch (e) { return false; }
 }
 
-// If public/blocked.png exists, the blocked pages (this one and the ban page in ban.js) show it full-screen instead of the text.
-// The device code and a Reload button stay on top of it.
+// The blocked pages (this one and the ban page in ban.js) show a full-screen image instead of the text when there is one:
+// first the image uploaded on the dev page (relay GET /bimg), else public/blocked.png. The device code + Reload stay on top.
 export function blockedImage(el) {
   const img = new Image();
   img.onload = () => { img.className = "bimg"; el.prepend(img); el.classList.add("hasimg"); };
-  img.src = import.meta.env.BASE_URL + "blocked.png";
+  img.onerror = () => { if (img.dataset.tried) return; img.dataset.tried = "1"; img.src = import.meta.env.BASE_URL + "blocked.png"; };
+  img.src = RELAY_URL + "/bimg?v=" + Date.now();
 }
 
 // ---- the "not approved" page

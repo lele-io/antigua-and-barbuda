@@ -1,17 +1,21 @@
-import { iconEl } from "./icons.js";
+import { item, yenAmt } from "./tickets.js";
 // Yen and buying spins. Everything is stored in the local profile (save.js).
 // (There is no separate Shop any more: spins are bought right in the Summon panel, see `buySpins`.)
 import { h } from "./ui.js";
 import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
 import { recordMatch, passSummary } from "./pass.js";
+import { RACKET, RARITY } from "./rackets.js";
 
-export const PRICES = { spin: 250, spin10: 2250, lucky: 1200 };
+export const PRICES = { spin: 250, spin10: 2250, lucky: 1200, scroll: 600, scroll10: 5400 };
 
-// Bot difficulty multiplier for Yen (Easy / Normal / Hard / Expert = 0.2 / 0.3 / 0.4 / 0.85). Online matches pay ×1.5.
+// Bot difficulty multiplier for Yen (Easy / Normal / Hard / Expert / Nightmare = 0.2 / 0.3 / 0.4 / 0.85 / 1). Online matches pay ×1.5.
+// Facing Ironclad pays ×3 (or Nightmare's ×5 if that is higher).
 export function difficultyMult(cfg) {
   if (cfg.type === "online") return { mult: 1.5, label: "Online" };
   const l = cfg.level ?? 0.3;
+  if (l >= 0.95) return { mult: 5, label: "Nightmare" };
+  if (cfg.boss) return { mult: 3, label: "Ironclad" };
   if (l >= 0.85) return { mult: 2.5, label: "Expert" };
   if (l >= 0.4) return { mult: 1.6, label: "Hard" };
   if (l >= 0.3) return { mult: 1, label: "Normal" };
@@ -24,30 +28,38 @@ export function difficultyMult(cfg) {
 export function payout(r, cfg) {
   const mine = r.myPoints ?? 0, theirs = (r.score?.[0] ?? 0) + (r.score?.[1] ?? 0) - mine;
   let yen;
-  if (r.won) yen = 100 + Math.max(0, mine - theirs) * 12 + (theirs === 0 ? 60 : 0);
+  if (r.won) yen = 100 + Math.max(0, mine - theirs) * 12 + (theirs === 0 ? 60 : 0) + ((cfg.level ?? 0) >= 0.95 ? 200 : 0);   // Nightmare wins get a flat bonus on top
   else yen = 30 + mine * 5;
   yen += Math.min(10, r.stats.smashes) * 3 + Math.min(15, r.stats.longest);
   const { mult, label } = difficultyMult(cfg);
   return { yen: Math.round(yen * mult), mult, label };
 }
 
-// the buy row inside the Summon panel: Spin / 10 spins / Lucky spin + the free daily spin
-export function buySpins(onBuy) {
+// the buy row inside the Summon panel. kind "racket": Spin / 10 spins / Lucky spin + the free Daily Spin ticket;
+// kind "skill": Technique Scrolls.
+export function buySpins(onBuy, kind = "racket") {
   const box = h("div", { class: "col", style: "gap:10px" });
   const draw = () => {
     const p = profile(), today = new Date().toISOString().slice(0, 10);
     box.innerHTML = "";
     const buy = (label, sub, cost, fn, icon) => h("button", { class: "btn shopitem", disabled: p.yen < cost, onclick: () => { update((q) => { q.yen -= cost; fn(q); }); sfx.summon(0); onBuy(); draw(); } },
-      iconEl(icon, "si-ico"), h("div", { class: "si-name" }, label), h("small", {}, sub), h("div", { class: "price" }, "¥" + cost.toLocaleString()));
+      item(icon, 34, "si-item"), h("div", { class: "si-name" }, label), h("small", {}, sub), h("div", { class: "price" }, yenAmt(cost, 16)));
+    box.append(h("div", { class: "qhead" }, h("span", { class: "lbl" }, kind === "skill" ? "Buy scrolls" : "Buy spins"), h("span", { class: "chip yen" }, yenAmt(p.yen, 18))));
+    if (kind === "skill") {
+      box.append(h("div", { class: "shopgrid" },
+        buy("Technique Scroll", "1 skill summon", PRICES.scroll, (q) => (q.scrolls = (q.scrolls || 0) + 1), "scroll"),
+        buy("10 scrolls", "10% off", PRICES.scroll10, (q) => (q.scrolls = (q.scrolls || 0) + 10), "scroll")));
+      return;
+    }
     box.append(
-      h("div", { class: "qhead" }, h("span", { class: "lbl" }, "Buy spins"), h("span", { class: "chip yen" }, "¥" + p.yen.toLocaleString())),
       h("div", { class: "shopgrid" },
-        buy("Spin", "1 summon", PRICES.spin, (q) => q.spins++, "shuttle"),
-        buy("10 spins", "10% off", PRICES.spin10, (q) => (q.spins += 10), "shuttles"),
-        buy("Lucky spin", "Rare or better", PRICES.lucky, (q) => q.lucky++, "clover")),
+        buy("Spin", "1 summon", PRICES.spin, (q) => q.spins++, "spin"),
+        buy("10 spins", "10% off", PRICES.spin10, (q) => (q.spins += 10), "spin"),
+        buy("Lucky spin", "Rare or better", PRICES.lucky, (q) => q.lucky++, "lucky")),
       p.daily === today
-        ? h("div", { class: "muted" }, "Free daily spin claimed · back tomorrow")
-        : h("button", { class: "btn hot", style: "align-self:flex-start", onclick: () => { update((q) => { q.daily = today; q.spins++; }); sfx.summon(1); onBuy(); draw(); } }, "Claim free daily spin"));
+        ? h("div", { class: "muted" }, "Daily Spin claimed · back tomorrow")
+        : h("button", { class: "btn hot dailybtn", style: "align-self:flex-start", onclick: () => { update((q) => { q.daily = today; q.dspins = (q.dspins || 0) + 1; }); sfx.summon(1); onBuy(); draw(); } },
+          item("daily", 26), "Claim free Daily Spin"));
   };
   draw();
   box.redraw = draw;
@@ -62,8 +74,10 @@ export function matchRewards(r, cfg) {
   const res = recordMatch({
     won: !!r.won, level: cfg.type === "online" ? null : cfg.level ?? 0.3, online: cfg.type === "online", size: cfg.size || 1,
     hits: r.stats.hits, smashes: r.stats.smashes, longest: r.stats.longest, myPoints: mine, margin: mine - theirs,
+    perfects: r.stats.perfects || 0, swerves: r.stats.swerves || 0, skills: r.stats.skills || 0, dashes: r.stats.dashes || 0, boss: !!cfg.boss,
+    rarity: RARITY[(RACKET[profile().equipped] || RACKET.practice).rarity].tier,
   });
   return h("div", { class: "endreward" },
-    h("div", {}, h("b", {}, `+¥${yen.toLocaleString()}`), "earned", mult !== 1 ? h("span", { class: "chip mult" }, `${label} ×${mult}`) : null),
+    h("div", {}, h("b", {}, "+", yenAmt(yen, 22)), "earned", mult !== 1 ? h("span", { class: "chip mult" }, `${label} ×${mult}`) : null),
     passSummary(res));
 }

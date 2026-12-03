@@ -77,6 +77,51 @@ function approvedCard() {
     h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "hot", onclick: save }, "Save and apply"), h("span", { class: "sub" }, S.apNote || (ap.at ? "Last saved " + new Date(ap.at).toLocaleString() : "Not saved yet: nobody can play."))));
 }
 
+// the image the blocked pages show (not approved / banned). Stored on the relay (POST /bimg, dev-signed); empty = the text page
+// (or public/blocked.png if that file is deployed).
+async function sha256hex(buf) { return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", buf)), (b) => b.toString(16).padStart(2, "0")).join(""); }
+async function shrink(file) {
+  // big photos are scaled down to 1920 px and re-encoded (keeps uploads small); GIFs are sent as they are
+  if (file.type === "image/gif") return { buf: await file.arrayBuffer(), ct: "image/gif" };
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const ct = file.type === "image/png" && file.size < 2.5e6 ? "image/png" : "image/jpeg";
+  const blob = await new Promise((r) => c.toBlob(r, ct, 0.9));
+  return { buf: await blob.arrayBuffer(), ct };
+}
+async function bimgPost(body, payload) {
+  const m = await devSign(payload);
+  const r = await fetch(RELAY + "/bimg", { method: "POST", headers: { "x-dev-p": encodeURIComponent(m.p), "x-dev-sig": m.sig }, body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
+}
+function imageCard() {
+  const prev = h("img", { class: "bprev", alt: "", src: RELAY + "/bimg?v=" + (S.bimgV || 0) });
+  prev.onerror = () => { prev.replaceWith(h("div", { class: "sub bnone" }, "No custom image: blocked devices see the plain \"This page isn't available\" text page.")); };
+  const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
+  const note = h("span", { class: "sub" }, S.bimgNote || "");
+  const upload = async () => {
+    const f = file.files && file.files[0]; if (!f) { S.bimgNote = "Pick an image first."; return render(); }
+    S.bimgNote = "Uploading…"; render();
+    try {
+      const { buf, ct } = await shrink(f);
+      await bimgPost(buf, { t: "bimg", at: Date.now(), h: await sha256hex(buf), ct });
+      S.bimgNote = "Saved. Blocked pages show it from now on."; S.bimgV = Date.now();
+    } catch (e) { S.bimgNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't upload: " + (e.message || e); }
+    render();
+  };
+  const remove = async () => {
+    if (!confirm("Remove the custom image? Blocked pages go back to the text page.")) return;
+    try { await bimgPost("", { t: "bimg", at: Date.now(), del: true }); S.bimgNote = "Removed."; S.bimgV = Date.now(); } catch (e) { S.bimgNote = "Couldn't remove: " + (e.message || e); }
+    render();
+  };
+  return h("div", { class: "card" }, h("h2", {}, "Blocked page image"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Shown full-screen to devices that aren't approved or are banned (their device code and Reload button stay on top)."),
+    h("div", { class: "bwrap" }, prev),
+    h("div", { class: "row", style: "margin-top:10px" }, file, h("button", { class: "hot", onclick: upload }, "Upload"), h("button", { class: "bad", onclick: remove }, "Remove"), note));
+}
+
 function manualCard() {
   const id = h("input", { placeholder: "device id or IP address", style: "flex:1" }), why = h("input", { placeholder: "reason (only you see it)", style: "flex:1" });
   return h("div", { class: "card" }, h("h2", {}, "Ban by hand"),
@@ -182,11 +227,11 @@ function ipCard() {
 function render() {
   app.innerHTML = "";
   const parts = [
-    h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"), h("span", { class: "sub" }, "Approved devices & bans")),
+    h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"), h("span", { class: "sub" }, "Approved devices, blocked-page image & bans")),
     keyCard(),
     h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg),
   ];
-  if (devJwk()) parts.push(approvedCard());
+  if (devJwk()) parts.push(approvedCard(), imageCard());
   if (devJwk() && S.data) parts.push(manualCard(), namesCard(), devicesCard(), ipCard());
   app.append(...parts.filter(Boolean));
 }

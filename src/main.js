@@ -25,23 +25,37 @@ import { openPass, claimable } from "./pass.js";
 import { pollCard } from "./poll.js";
 import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
-import { acct, sync, changePassword, logOut } from "./account.js";
+import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
+import { openPlayers } from "./players.js";
+import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
 // warm painterly grade: slight vignette, lifted shadows toward violet, gentle saturation
+// uWarp (0..1): Overclock — acid-green tint, chromatic split toward the edges, faint scanlines
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null } },
+  uniforms: { tDiffuse: { value: null }, uWarp: { value: 0 }, uTime: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uWarp; uniform float uTime; varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
+      if (uWarp > 0.001) {
+        vec2 dd = (vUv - 0.5) * 0.012 * uWarp;
+        c.r = texture2D(tDiffuse, vUv + dd).r; c.b = texture2D(tDiffuse, vUv - dd).b;
+      }
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, 1.22);
       c.rgb = (c.rgb - 0.5) * 1.08 + 0.5;
       c.rgb += vec3(0.035, 0.015, 0.06) * (1.0 - l);
       vec2 d = vUv - 0.5; c.rgb *= 1.0 - dot(d, d) * 0.55;
+      if (uWarp > 0.001) {
+        float g = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+        c.rgb = mix(c.rgb, c.rgb * vec3(0.58, 1.1, 0.66) + vec3(0.0, 0.06, 0.02), 0.85 * uWarp);
+        c.rgb = mix(c.rgb, vec3(g * 0.45, g * 1.2, g * 0.55), 0.3 * uWarp);
+        c.rgb *= 1.0 - uWarp * 0.06 * step(0.5, fract(vUv.y * 240.0 + uTime * 2.0));
+        c.rgb *= 1.0 - dot(d, d) * 0.9 * uWarp;
+      }
       gl_FragColor = c;
     }`,
 };
@@ -87,7 +101,7 @@ class Game {
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(view.scene, view.camera));
     this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.45, 1.15));
-    this.composer.addPass(new ShaderPass(GradeShader));
+    this.composer.addPass((this.grade = new ShaderPass(GradeShader)));
     this.composer.addPass(new OutputPass());
     this.resize();
   }
@@ -100,8 +114,11 @@ class Game {
 
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
+    if (this.grade) this.grade.uniforms.uTime.value = t / 1000;
     if (this.view) { this.view.update(dt); this.composer.render(); }
   }
+
+  setWarp(k) { if (this.grade) this.grade.uniforms.uWarp.value = k; }
 
   clearUI() { this.ui.innerHTML = ""; this.ui.classList.remove("cine", "panel-open", "ending"); }
 
@@ -125,7 +142,7 @@ class Game {
         h("div", { class: "logo big" }, h("span", { class: "l1" }, "RALLY"), h("span", { class: "l2" }, "RIOT")),
         h("div", { class: "tbtns" },
           big("go", "play", "Play", "play"),
-          big("friends", "friends", "Play with friends", "friends"),
+          big("friends", "friends", "PARTY", "friends"),
           h("div", { class: "howlinks" },
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("howto"); } }, iconEl("help"), h("u", {}, "How to play")),
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Settings"))))),
@@ -134,7 +151,8 @@ class Game {
         (this.passBtn = small("pass", "pass", "Pass", "pass")),
         small("summon", "summon", "Summon", "summon"),
         small("loadout", "loadout", "Loadout", "loadout"),
-        small("custom", "custom", "Customize", "customize")));
+        small("custom", "custom", "Customize", "customize"),
+        small("players", "players", "Players", "players")));
     this.drawTopbar();
   }
 
@@ -163,9 +181,11 @@ class Game {
     this.topbar.append(h("div", { class: "pcard" },
       h("div", { class: "me" }, racketIcon(r), h("div", {}, name, h("div", { class: "eqr" }, r.name, rarityBadge(r.rarity)))),
       h("div", { class: "wallet" },
-        h("span", { class: "cur yen", title: "Yen" }, h("span", { class: "yen-mark" }, "¥"), h("b", {}, p.yen.toLocaleString())),
-        h("span", { class: "cur spin", title: "Spins" }, iconEl("shuttle"), h("b", {}, p.spins), "spins"),
-        h("span", { class: "cur lucky", title: "Lucky spins" }, iconEl("clover"), h("b", {}, p.lucky), "lucky"))));
+        h("span", { class: "cur yen", title: "Yen Crystals" }, item("yen", 20), h("b", {}, p.yen.toLocaleString())),
+        h("span", { class: "cur spin", title: "Spins" }, item("spin", 20), h("b", {}, p.spins)),
+        h("span", { class: "cur lucky", title: "Lucky Spins" }, item("lucky", 20), h("b", {}, p.lucky)),
+        h("span", { class: "cur daily", title: "Daily Spins" }, item("daily", 20), h("b", {}, p.dspins || 0)),
+        h("span", { class: "cur scroll", title: "Technique Scrolls" }, item("scroll", 20), h("b", {}, p.scrolls || 0)))));
   }
 
   openMenu(id) {
@@ -176,7 +196,8 @@ class Game {
     if (id === "loadout") pn = openLoadout(this.ui, L, () => this.drawTopbar());
     else if (id === "summon") pn = openSummon(this.ui, L, () => this.drawTopbar());
     else if (id === "play") pn = openPlay(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); });
-    else if (id === "friends") pn = panel(this.ui, "Play with Friends", null, privateTab(this));
+    else if (id === "friends") pn = panel(this.ui, "Party", null, privateTab(this));
+    else if (id === "players") pn = openPlayers(this.ui);
     else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
     else if (id === "customize") pn = openCustomize(this.ui, L, () => {});
@@ -197,19 +218,32 @@ class Game {
     for (let i = 0; i < size; i++) out.push({ id: "bo" + i, name: names.pop(), team: 1, racket: randomRacket(tier), kind: "bot", level, look: randomLook() });
     return out;
   }
+  // Ironclad: a chrome enforcer bot (Expert brain) that smashes every shot
+  bossPlayer(id = "boss") {
+    return { id, name: "IRONCLAD", team: 1, racket: "eclipse", rank: 4, kind: "bot", level: 0.85, boss: "ironclad",
+      look: normalizeLook({ skin: "#7b8290", hair: "crew", hairColor: "#16161a", outfit: "tank", c1: "#16161c", c2: "#ff2d3d", eyes: "#ff2d3d", eyeStyle: "fierce", brows: "angry",
+        mouth: "neutral", face: "scar", build: "strong", hat: "none", eyewear: "none", neck: "chain", wrist: "bands", hatColor: "#2a2a30", hatBand: "#ff2d3d" }) };
+  }
 
   startMatch(cfg) {
     const p = profile();
+    // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
+    const base = cfg.base || cfg;
+    if (cfg.type === "casual" && !cfg.boss && !cfg.players && Math.random() < 0.04) cfg = { ...cfg, boss: "ironclad", bossSurprise: true, base };
+    else cfg = { ...cfg, base };
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; chatVisible(false);
     // in-game chat (press / to type); typing releases the game's held keys so your player stops
     chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
-    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, kind: "local", look: this.look() }, ...this.botPlayers(cfg.size, cfg.level, cfg.size - 1)];
+    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, rank: (p.ranks || {})[p.equipped] || 0, skill: p.skill || "", kind: "local", look: this.look() },
+      ...this.botPlayers(cfg.size, cfg.level, cfg.size - 1)];
+    if (cfg.boss && !cfg.players) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id); }
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
     const hud = new MatchHUD(this.ui, names, localTeam === 1);
     const m = new Match(this, {
       teamSize: cfg.size, localId: cfg.localId || "me", pointsToWin: cfg.points || (cfg.size === 1 ? 11 : 15), ui: hud, players,
       net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace,   // Easy / Normal: the whole game is a bit slower
+      bossIntro: !!cfg.boss,
       onEnd: (r) => setTimeout(() => this.endScreen(r, cfg), 1200),
     });
     const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };
@@ -230,7 +264,13 @@ class Game {
   endScreen(r, cfg) {
     const won = r.won;
     if (cfg.spectate) return this.spectateEnd(r, cfg);
-    if (!r.aborted) update((q) => { q.stats.matches++; if (won) q.stats.wins++; q.stats.smashes += r.stats.smashes; });
+    if (!r.aborted) update((q) => {
+      const st = q.stats; st.matches++; if (won) st.wins++; st.smashes += r.stats.smashes;
+      st.best = Math.max(st.best || 0, r.stats.longest); st.perfects = (st.perfects || 0) + (r.stats.perfects || 0); st.swerves = (st.swerves || 0) + (r.stats.swerves || 0);
+      st.skills = (st.skills || 0) + (r.stats.skills || 0);
+      if (won && cfg.boss) st.bossWins = (st.bossWins || 0) + 1;
+      if (won && (cfg.level ?? 0) >= 0.95 && cfg.type !== "online") st.nightmareWins = (st.nightmareWins || 0) + 1;
+    });
     const reward = matchRewards(r, cfg);
     chatVisible(true); chatInGame(false);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
@@ -243,7 +283,7 @@ class Game {
         reward,
         cfg.type === "online" && !r.aborted ? rematchBox(this, cfg) : null,
         h("div", { class: "row" },
-          cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg) }, "Play again") : null,
+          cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
           h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); } }, "Menu")))));
   }
 
@@ -337,7 +377,7 @@ function howTo() {
     h("div", { class: "lbl" }, "Controls (change them under Settings on the title screen)"),
     k([b.forward, b.left, b.back, b.right].map(n).join(" "), "Move (relative to the camera)"), k(n(b.jump), "Jump"),
     k(n(b.swing), "Swing — tap to hit, hold to charge a power swing (it swings by itself when the shuttle reaches you)"),
-    k(n(b.dash), "Dash — a bit farther in mid-air"), k("MOUSE", "Look around — the crosshair aims; the ring on the far court is where your shot lands"),
+    k(n(b.dash), "Dash — a bit farther in mid-air"), k(n(b.skill), "Use your equipped skill (Loadout → Techniques)"), k("MOUSE", "Look around — the crosshair aims; the ring on the far court is where your shot lands"),
     k("HOLD " + n(b.cursor), "Free your mouse cursor (let go to lock the camera again)"), k("WHEEL", "Zoom in / out"),
     h("div", { class: "lbl", style: "margin-top:8px" }, "Tips"),
     h("ul", { class: "notes" },
@@ -351,4 +391,10 @@ function howTo() {
 }
 
 // the approval gate comes first (gate.js): nothing else loads until this device is approved; then the ban check (ban.js)
-gateBoot().then(banGate).then(() => new Game().start());
+// then, with an account, the newest save from the relay (another device may have saved since this one last ran)
+gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
+  const g = new Game();
+  // a save from another device replaced this one mid-session: show it (in a match: after it ends)
+  onRemoteProfile(() => { g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
+  g.start();
+});

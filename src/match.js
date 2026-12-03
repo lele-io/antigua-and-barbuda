@@ -10,11 +10,15 @@ import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
 import { profile } from "./save.js";
+import { SKILL } from "./skills.js";
+import { Afterimages } from "./skillfx.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
+const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
+const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
@@ -23,6 +27,8 @@ const HOMES = {
   2: [[6.2, -2.4], [6.2, 2.4]],
   3: [[6.8, -3], [6.8, 3], [3.2, 0]],
 };
+
+const opts_bossIntro = (m) => !!(m.opts.bossIntro && m.boss);
 
 // opts: { teamSize, players:[{id,name,team,racket,kind:'local'|'bot'|'remote',level}], localId,
 //         pointsToWin, net (online session or null), isHost, onEnd(result), ui }
@@ -44,7 +50,8 @@ export class Match {
     this.shuttle = { p: [0, 1.2, 0], v: [0, 0, 0], s: 0, t: 0, flying: false, lastTeam: null, lastHitter: null, hitId: 0, netted: false };
     this.prevShuttle = new THREE.Vector3();
     this.serveTeam = 0; this.serveIdx = [0, 0]; this.server = null;
-    this.stats = { smashes: 0, hits: 0, longest: 0, rally: 0 };
+    this.stats = { smashes: 0, hits: 0, longest: 0, rally: 0, perfects: 0, swerves: 0, skills: 0, dashes: 0 };
+    this.warp = null; this.warpK = 0; this.ghosts = new Map();
     this.build();
   }
 
@@ -129,6 +136,29 @@ export class Match {
     if (this.local || this.spectate) inp.setWantLock(true);
     this.ui?.lockState(inp.locked);
     this.resetPositions();
+    this.boss = this.players.find((p) => p.boss) || null;
+    if (opts_bossIntro(this)) this.startBossIntro(); else this.setState("intro");
+  }
+
+  // ---------------------------------------------------------------- Ironclad's entrance (opts.bossIntro)
+  startBossIntro() {
+    this.setState("boss");
+    const B = this.boss;
+    this.ui?.root.classList.add("cinema");
+    this.bossEl = h("div", { class: "bossintro" },
+      h("div", { class: "bi-bar top" }), h("div", { class: "bi-bar bot" }),
+      h("div", { class: "bi-tape t1" }, h("span", {}, "⚠ WARNING · HOSTILE UNIT ON COURT · ".repeat(8))),
+      h("div", { class: "bi-tape t2" }, h("span", {}, "SMASHES ONLY · NO MERCY PROTOCOL · ".repeat(8))),
+      h("div", { class: "bi-name" }, h("div", { class: "bi-tag" }, "ROGUE ENFORCER UNIT"), h("div", { class: "bi-big" }, B?.name || "IRONCLAD"), h("div", { class: "bi-sub" }, "It doesn't rally. It only smashes.")),
+      h("div", { class: "bi-skip" }, "Click to skip"));
+    this.ui?.root.append(this.bossEl);
+    this.bossSkip = (e) => { if (this.state === "boss" && this.stateT > 0.5) this.stateT = Math.max(this.stateT, BOSS_INTRO - 0.3); };
+    addEventListener("mousedown", this.bossSkip); addEventListener("keydown", this.bossSkip);
+    sfx.alarm();
+  }
+  endBossIntro() {
+    removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip);
+    this.bossEl?.remove(); this.bossEl = null; this.ui?.root.classList.remove("cinema");
     this.setState("intro");
   }
 
@@ -169,9 +199,11 @@ export class Match {
   update(dt) {
     if (this.paused) { this.render(0, this.acc / TICK); return; }
     this.slowmo = Math.max(0, this.slowmo - dt);
+    // Overclock (offline): counted in real time; the world slows, the user keeps moving (see tick)
+    if (this.warp) { this.warp.t -= dt; if (this.warp.t <= 0 || this.state !== "rally" && this.state !== "serve") this.endWarp(); }
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
-    const scale = stop ? 0 : this.slowmo > 0 ? 0.35 : 1;
+    const scale = stop ? 0 : this.warp ? WARP : this.slowmo > 0 ? 0.35 : 1;
     this.acc += Math.min(dt, 0.1) * scale;
     while (this.acc >= TICK) { this.tick(TICK); this.acc -= TICK; }
     this.render(dt, this.acc / TICK);
@@ -180,6 +212,7 @@ export class Match {
   tick(dt) {
     this.time += dt; this.stateT += dt;
     const input = this.game.input;
+    if (this.state === "boss") { if (this.stateT > BOSS_INTRO) this.endBossIntro(); input.endTick(); return; }
     if (this.state === "intro" && this.stateT > 1.6) this.setState("serve");
     if (this.state === "point" && this.stateT > 1.8 && this.authority) {
       if (this.winner() != null) this.finish(); else { this.setState("serve"); this.net?.send({ k: "serve", serveTeam: this.serveTeam, serveIdx: this.serveIdx, score: this.score, hitId: this.shuttle.hitId }); }
@@ -191,7 +224,14 @@ export class Match {
       if (p === this.local) inp = this.localInput(input);
       else if (p.kind === "bot") inp = this.brains.get(p).think(dt);
       else if (p.kind === "remote") p.tickRemote(dt);
-      if (inp) p.update(dt, inp);
+      p.tickBuffs(dt);
+      if (inp && inp.skill) this.useSkill(p);
+      if (!inp) continue;
+      if (this.warp && this.warp.p === p) {
+        // Overclock: this player gets 3 sub-steps per (slowed) tick, so they move at ~real speed while everything else crawls
+        const quiet = { ...inp, jump: false, dash: false, tap: false, skill: false };
+        for (let k = 0; k < 3; k++) { p.update(dt, k ? quiet : inp); if (k < 2) this.world.step(); }
+      } else p.update(dt, inp);
     }
     if ((this.local || this.spectate) && input.actPressed("menu")) this.requestLeave();
     this.watchdog(dt);
@@ -332,6 +372,39 @@ export class Match {
     this.ui?.pop("Press " + keyNameOf("menu") + " again to leave", "#ffd23d", true);
   }
 
+  // ---------------------------------------------------------------- skills (skills.js)
+  useSkill(p) {
+    const S = SKILL[p.skill];
+    if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
+    p.skillCd = S.cd;
+    const at = p.pos.clone().setY(1.2), mine = p === this.local;
+    if (mine) this.stats.skills++;
+    this.fx.emit(at, S.color, 40, 5, 0.6, 1, 2); this.fx.ring(p.pos.clone().setY(0.1), S.color, 2.4, 0.45);
+    if (mine) this.ui?.popGlowC?.(S.name.toUpperCase() + "!", S.color);
+    sfx.skill(S.id);
+    if (S.id === "overclock") {
+      p.buffs.overclock = S.dur;
+      if (!this.net) { this.warp = { p, t: S.dur }; p.buffs.overclock = 999; }   // ends with the warp (real time)
+      if (mine) this.fovKick = Math.max(this.fovKick, 12);
+    } else if (S.id === "wind") { p.dashCd = 0; p.buffs.wind = S.dur; }
+    else if (S.id === "blink") {
+      let dx = p.lastInput?.mx || 0, dz = p.lastInput?.mz || 0;
+      if (Math.hypot(dx, dz) < 0.1) { dx = p.facing.x; dz = p.facing.z; }
+      const l = Math.hypot(dx, dz) || 1;
+      let x = p.pos.x + dx / l * 3.5, z = p.pos.z + dz / l * 3.5;
+      x = p.side * THREE.MathUtils.clamp(x * p.side, 0.5, COURT.halfL + 2); z = THREE.MathUtils.clamp(z, -COURT.halfW - 1.5, COURT.halfW + 1.5);
+      this.fx.emit(p.pos.clone().setY(1), S.color, 30, 3, 0.5);
+      const y = p.pos.y, sw = p.swing; p.place(x, z); p.pos.y = y; p.swing = sw;
+      this.fx.emit(p.pos.clone().setY(1), "#ffffff", 30, 4, 0.4);
+    } else if (S.dur) p.buffs[S.id] = S.dur;
+    if (S.arm) p.arm[S.id] = true;
+    p.refreshD();
+  }
+  endWarp() {
+    const p = this.warp?.p; this.warp = null;
+    if (p) { delete p.buffs.overclock; p.refreshD(); }
+  }
+
   // ---------------------------------------------------------------- hits
   onSwing(p) { sfx.swing(); p.kick(-0.05 - 0.12 * p.swing.power); this.net && p === this.local && this.net.sendState?.(true); }
   // Mario Kart drift sparks: every charge tier gets its own color and burst (+ a meter flash for you)
@@ -342,7 +415,7 @@ export class Match {
     if (p === this.local) this.ui?.chargeTier(tier);   // silent on purpose: a ding per tier got repetitive
   }
   onLand(p) { this.fx.emit(p.pos.clone().setY(0.1), "#fff6e0", 8, 2.2, 0.35, 0.6, 2); if (p === this.local) sfx.land(); }
-  onDash(p) { sfx.dash(); if (p === this.local) this.fovKick = Math.max(this.fovKick, 4); this.fx.emit(p.pos.clone().setY(0.3), p.airDash ? "#9fe8ff" : "#ffffff", p.airDash ? 26 : 14, 3, 0.4, 0.5, 0); }
+  onDash(p) { sfx.dash(); if (p === this.local) this.stats.dashes++; if (p === this.local) this.fovKick = Math.max(this.fovKick, 4); this.fx.emit(p.pos.clone().setY(0.3), p.airDash ? "#9fe8ff" : "#ffffff", p.airDash ? 26 : 14, 3, 0.4, 0.5, 0); }
   onJump() { sfx.jump(); }
 
   tryHit(p) {
@@ -393,8 +466,12 @@ export class Match {
 
   computeShot(p, aim, serving, closeness) {
     const sh = this.shuttle, from = [...sh.p];
-    const c = serving ? 0 : p.swing.power;
-    const smash = !serving && c >= 0.5 && from[1] >= 2.15;
+    const boss = p.boss === "ironclad" && !serving, A = p.arm, flow = !!p.buffs.flow;
+    const c = serving ? 0 : boss ? 1 : p.swing.power;
+    // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
+    const smash = !serving && (boss || (c >= 0.5 && from[1] >= (A.meteor ? 1.9 : 2.15)));
+    if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
+    let sk = null;             // which skill shaped this shot (for the effects)
     const ox = -p.side;
     // tidy the aim: keep it on the far court, then add a little error for edge-of-reach and dash hits
     let tx = THREE.MathUtils.clamp(aim[0] * ox, 0.9, COURT.halfL - 0.25) * ox;
@@ -407,7 +484,9 @@ export class Match {
     // overall pace is ~10% slower than before, and a full smash tops out near 30 m/s (was ~40) so it can be returned
     let speed = 0.9 * p.d.shot * (1 + 0.62 * c) * (smash ? 1.06 : 1) * (drop ? 0.72 : 1) * (serving ? 0.9 : 1);
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
-    if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed;
+    if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
+    if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
+    if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }
     const lateral = tz - from[2];
     const sideSign = Math.sign(lateral * ox) || (Math.random() < 0.5 ? 1 : -1);
     const spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3);
@@ -439,13 +518,18 @@ export class Match {
     // serves are flat drives (fixed pace, apex <= 2.5 m) so they pass the receiver below smash height (2.15 m);
     // they used to balloon up to ~4 m and hand the receiver a free smash
     if (serving) speed = 22 * (this.opts.pace ?? 1);
-    let sol = solveShot(from, [tx, tz], speed, spin, top, smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: SMASH_DIVE }
+    // Gravity Well: aimed just past the net, crawls over the tape, then dives
+    const grav = !serving && !smash && A.gravity;
+    if (grav) { tx = ox * 1.5; sk = "gravity"; delete A.gravity; }
+    let sol = solveShot(from, [tx, tz], grav ? speed * 0.7 : speed, spin, top, grav ? { clear: 0.12, dive: 45 }
+      : smash && from[1] < 2.15 ? { clear: 0.2, dive: SMASH_DIVE }   // a low smash (Ironclad / Meteor) may rise a little first
+      : smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: SMASH_DIVE }
       : serving ? { clear: 0.2, maxApex: 2.5 } : { clear: 0.3, preferHigh });
     // anti net-camping: the solver likes the flattest arc, which skims the tape right into a net camper's racket.
     // If an opponent stands within CAMP_DIST of the net, a normal shot instead crosses above their standing reach
     // and drops deep behind them (they have to turn and run, or time a jump). Falls back to the normal shot if no
     // such arc exists (MAX_APEX). Smashes and serves are unchanged.
-    if (!smash && !serving) {
+    if (!smash && !serving && !grav) {
       let top2 = 0;
       for (const q of this.players) if (q.team !== p.team && Math.abs(q.pos.x) < CAMP_DIST && q.pos.x * ox > 0) top2 = Math.max(top2, 1.25 + q.d.reach);
       if (top2) {
@@ -460,14 +544,16 @@ export class Match {
         }
       }
     }
-    const dv = smash ? SMASH_DIVE : 0;
+    const dv = smash ? SMASH_DIVE : grav ? 45 : 0;
     const s = spin * Math.sqrt(sol.speedFrac || 1);
     // swerve (code: juke, by racket rarity): sometimes the shot swerves (bending from the moment it's hit) AWAY from the receiver, always inside the court.
     // A roll that can't be used (no room on the open side, swerve won't fit) carries over to the next shot, so the
     // real rate matches the chance shown on the racket.
     let j = null;
     const J = p.juke;
-    if (!serving && J && sol.err < 50 && sol.time > 0.35 && (p.swerveDue || Math.random() < J.chance)) {
+    const mirage = !serving && A.mirage;
+    if (mirage) { delete A.mirage; sk = sk || "mirage"; }
+    if (!serving && J && sol.err < 50 && sol.time > 0.35 && (p.swerveDue || mirage || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
       // the receiver = the opponent closest to where the shot would land; swerve to the side of the court they're not on
       let rcv = null, rd = 1e9;
@@ -477,10 +563,11 @@ export class Match {
       // a swerve that won't fit waits for a later shot
       const goal = d * (room - 0.4 * Math.random()), shift = goal - land;
       for (const k of [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top, dv }, sol.time, shift * k, J.late);
-      p.swerveDue = !j;
+      p.swerveDue = !j && !mirage;
     }
-    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, dv, kind: smash ? "smash" : drop ? "drop" : c > 0.4 ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
-      pf: !serving && closeness < 0.55 ? 1 : 0 };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
+    if (flow && !sk) sk = "flow";
+    return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, dv, kind: smash ? "smash" : drop || grav ? "drop" : c > 0.4 || sk === "thunder" ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
+      pf: !serving && closeness < 0.55 ? 1 : 0, sk };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
   }
 
   // the shuttle starts its swerve: a pastel-yellow puff + peach trail (its own colors, not the team's), and the landing marker moves
@@ -490,7 +577,7 @@ export class Match {
     sh.juked = sh.hitId;
     this.fx.emit(at, col, 26, 5, 0.4); this.fx.ring(at, col, 1.2, 0.25, false); this.fx.setTrail(SWERVE_TRAIL, 1.2);
     sfx.dash();
-    if (p === this.local) this.ui?.popGlow("SWERVE!", SWERVE_TRAIL);
+    if (p === this.local) { this.ui?.popGlow("SWERVE!", SWERVE_TRAIL); this.stats.swerves++; }
     if (this.landing && this.landing.id === sh.hitId) {
       const sim = simulate(sh, 6);
       this.landing.x = sim.end.p[0]; this.landing.z = sim.end.p[2]; this.landing.t = this.flightT + sim.time;
@@ -504,11 +591,18 @@ export class Match {
     sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h;
     this.flightT = 0;
     // predict the landing spot (the flight model is deterministic) for the landing marker
-    const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0 }, 6);   // without the juke: the marker is fooled too
+    // without the juke: the marker is fooled too (Hawk Vision sees through it)
+    const seeAll = !!this.local?.buffs.vision;
+    const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0, j: seeAll ? h.j || null : null, jt: 0 }, 6);
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
     if (this.state === "serve") { this.state = "rally"; this.stateT = 0; this.ui?.serve(false); if (this.server) this.server.locked = false; }
     this.stats.rally++;
-    if (p === this.local) { this.stats.hits++; if (h.kind === "smash") this.stats.smashes++; }
+    if (p === this.local) { this.stats.hits++; if (h.kind === "smash") this.stats.smashes++; if (h.pf) this.stats.perfects++; }
+    if (h.sk && SKILL[h.sk]) {   // a skill-shaped shot: its color bursts off the racket and colors the trail
+      const sc = SKILL[h.sk].color, at0 = new THREE.Vector3(...h.p);
+      this.fx.emit(at0, sc, 50, 7, 0.6, 0, 2); this.fx.ring(at0, sc, 2.6, 0.4, false);
+      if (p === this.local && h.sk !== "flow") this.ui?.popGlowC?.(SKILL[h.sk].name.toUpperCase(), sc);
+    }
     const at = new THREE.Vector3(...h.p), col = p ? "#" + p.accent.getHexString() : "#ffffff";
     if (p) p.swing.hit = true;
     // the payoff scales with the charge tier you released at (like a mini-turbo's flame size)
@@ -520,14 +614,14 @@ export class Match {
     if (h.kind === "smash") {
       this.fx.emit(at, col, 90, 11, 0.8, 0, 3); this.fx.emit(at, "#ffffff", 30, 6, 0.4);
       this.fx.ring(at, col, 4, 0.5, false); this.fx.ring(at, tcol, 2.6, 0.35, false); this.fx.shake(0.6); if (!this.net) this.slowmo = 0.14;
-      this.fx.setTrail(col, 1.2); sfx.smash(); sfx.hit(1, tier);
-      this.ui?.pop("SMASH!", col);
+      this.fx.setTrail(h.sk === "meteor" ? "#ff7a3d" : col, h.sk === "meteor" ? 2 : 1.2); sfx.smash(); sfx.hit(1, tier);
+      this.ui?.pop(p?.boss ? "IRON SMASH!" : "SMASH!", p?.boss ? "#ff2238" : col);
       if (mine) this.ui?.flash();
     } else {
       const pw = h.kind === "power" ? 1 : 0;
       this.fx.emit(at, col, 22 + pw * 30, 4 + pw * 4, 0.45);
       if (pw) { this.fx.ring(at, col, 2.2, 0.35, false); this.fx.shake(0.2); }
-      this.fx.setTrail(tier ? tcol : col, pw * 0.6 + tier * 0.15); sfx.hit(pw, tier);
+      this.fx.setTrail(h.sk ? SKILL[h.sk]?.color || col : tier ? tcol : col, h.sk ? 1 : pw * 0.6 + tier * 0.15); sfx.hit(pw, tier);
       if (h.kind === "drop") this.ui?.pop("DROP", col, true);
     }
     if (h.pf) {
@@ -690,7 +784,7 @@ export class Match {
     }
     return {
       mx, mz, jump: input.actPressed("jump"), dash: input.actPressed("dash"),
-      swing: input.act("swing") || input.actPressed("swing"), tap: input.actPressed("swing"), assist: true, aim: this.aim,
+      swing: input.act("swing") || input.actPressed("swing"), tap: input.actPressed("swing"), assist: true, aim: this.aim, skill: input.actPressed("skill"),
       face: [fx, fz], // always face where the camera looks
     };
   }
@@ -698,6 +792,8 @@ export class Match {
   // ---------------------------------------------------------------- render
   render(dt, alpha) {
     for (const p of this.players) p.render(dt, alpha);
+    this.renderSkills(dt);
+    if (this.state === "boss") { this.renderBoss(dt); return; }
     const sh = this.shuttle;
     const sp = this.prevShuttle.clone().lerp(new THREE.Vector3(...sh.p), alpha).add(this.shErr);
     this.shErr.multiplyScalar(Math.exp(-dt * 14));
@@ -714,7 +810,7 @@ export class Match {
 
     // landing marker for shots coming at the local player's side
     {
-      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && ld.smash && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only
+      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision) && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
       this.landMark.visible = show;
       if (show) {
         const left = Math.max(0, ld.t - this.flightT), k = 1 - left / Math.max(0.05, ld.t);
@@ -763,6 +859,51 @@ export class Match {
     this.offscreenArrow(sp, sh);
   }
 
+  // skill visuals: Overclock afterimages + green grade, auras for timed buffs (also for remote players' buffs)
+  renderSkills(dt) {
+    for (const p of this.players) {
+      const buffs = p.kind === "remote" ? p.remoteBuffs || [] : Object.keys(p.buffs);
+      const oc = buffs.includes("overclock");
+      let g = this.ghosts.get(p);
+      if (oc && !g) this.ghosts.set(p, (g = new Afterimages(this.scene, p)));
+      if (g) g.update(dt, oc && !(p === this.local && this.firstPerson));
+      for (const b of buffs) if (b !== "overclock" && SKILL[b] && Math.random() < dt * 30) this.fx.emit(p.pos.clone().setY(0.2 + Math.random() * 1.6), SKILL[b].color, 1, 1.2, 0.5, 1.5, 0);
+    }
+    if (this.boss?.armor?.visor) this.boss.armor.visor.material.color.setHSL(0.99, 1, 0.5 + 0.12 * Math.sin(this.time * 9));
+    const want = this.local && this.local.buffs.overclock ? 1 : 0;
+    this.warpK += (want - this.warpK) * Math.min(1, dt * 8);
+    this.game.setWarp?.(this.warpK);
+  }
+
+  // Ironclad drops from the sky onto his side of the court; the camera watches from the net, then pushes in on the visor
+  renderBoss(dt) {
+    const B = this.boss, t = this.stateT, base = B.pos.clone();
+    const fall = Math.max(0, 1.45 - t), y = fall > 0 ? Math.min(16, fall * fall * 7.5) : 0;
+    B.root.position.set(base.x, y, base.z);
+    if (fall <= 0 && !this.bossLanded) {
+      this.bossLanded = true;
+      const at = base.clone().setY(0.1);
+      this.fx.emit(at, "#ff2238", 160, 10, 1, 2, 6); this.fx.emit(at, "#ffffff", 60, 6, 0.5); this.fx.emit(at, "#9aa3b0", 80, 5, 1.2, 3, 8);
+      this.fx.ring(at, "#ff2238", 7, 0.8); this.fx.ring(at, "#ffffff", 4.5, 0.5); this.fx.shake(1.2);
+      B.kick(0.35); sfx.boom(); this.ui?.flash();
+    }
+    if (t > 2.6 && !this.bossRoared) { this.bossRoared = true; sfx.growl(); this.bossEl?.classList.add("named"); }
+    this.fx.update(dt, new THREE.Vector3(...this.shuttle.p), false);
+    this.env.update(dt);
+    // camera: low in front of him looking up at the drop, then a slow push toward the face
+    const face = new THREE.Vector3(base.x, 2.1, base.z), toNet = Math.sign(-base.x) || -1;
+    const k = THREE.MathUtils.smoothstep(t, 1.6, 4.6);
+    // (both points stay on his side of the net, between him and the net)
+    const from = new THREE.Vector3(base.x + toNet * 4.4, 0.7, base.z + 2.4), to = new THREE.Vector3(base.x + toNet * 2.3, 1.85, base.z + 0.5);
+    const pos = from.lerp(to, k), look = new THREE.Vector3(base.x, THREE.MathUtils.lerp(Math.max(2, y * 0.8), 2.05, Math.min(1, t / 1.6)), base.z);
+    const sk = this.fx.shakeAmt;
+    this.camera.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
+    this.camera.lookAt(look);
+    if (this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
+    B.facing.set(toNet, 0, 0); B.root.rotation.y = Math.atan2(toNet, 0);
+    void face;
+  }
+
   // first-person camera: at the eyes, looking along yaw / pitch (pitch > 0 looks down, like the orbit camera)
   renderFirstPerson(dt, L) {
     const c = this.cam, f = new THREE.Vector3(Math.cos(c.yaw), 0, Math.sin(c.yaw));
@@ -794,6 +935,9 @@ export class Match {
     const inp = this.game.input; inp.setWantLock(false); inp.onLockChange = null;
     removeEventListener("keydown", this.onKeyDown); document.removeEventListener("visibilitychange", this.onHidden);
     this.pauseEl?.remove();
+    if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
+    this.bossEl?.remove(); this.game.setWarp?.(0);
+    for (const g of this.ghosts.values()) g.dispose();
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose();

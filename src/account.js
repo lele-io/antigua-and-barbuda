@@ -6,6 +6,7 @@ import { profile, update, onSave, replaceProfile } from "./save.js";
 import { RELAY_URL } from "./net.js";
 import { deviceId } from "./gate.js";
 import { sfx } from "./sfx.js";
+import { RACKET, RARITY } from "./rackets.js";
 
 const KEY = "rallyriot.acct";
 const store = {
@@ -28,21 +29,77 @@ async function pack() {
   return await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
 }
 
-// ---- keeping the save up to date: a few seconds after a change, when the tab hides, and every 5 minutes
-let dirty = false, timer = null, busy = false;
-export async function sync(force) {
-  const a = acct(); if (!a || busy || (!dirty && !force)) return false;
-  busy = true;
-  try {
-    const r = await fetch(RELAY_URL + "/acct/save", { method: "POST", headers: hdr(a.u, a.k), body: await pack(), keepalive: false });
-    if (!r.ok) throw await err(r);
-    dirty = false; store.set(KEY, { u: a.u, k: a.k, at: Date.now() }); return true;
-  } catch (e) { store.set(KEY, { u: a.u, k: a.k, at: a.at || 0, err: String(e.message || e).slice(0, 80) }); return false; }
-  finally { busy = false; }
+// public stats card for the leaderboard (sent with every save, relay store.js cleanPub)
+export function publicCard(p = profile()) {
+  const inv = p.inv || {}, st = p.stats || {};
+  let tr = 0; for (const id in inv) if (inv[id] && RACKET[id]) tr = Math.max(tr, RARITY[RACKET[id].rarity].tier);
+  return { w: st.wins || 0, m: st.matches || 0, sm: st.smashes || 0, br: st.best || 0, c: Object.keys(inv).filter((k) => inv[k] && RACKET[k]).length,
+    rk: p.equipped || "practice", rr: (p.ranks || {})[p.equipped] || 0, tr, pt: Math.floor(((p.pass && p.pass.xp) || 0) / 400), sk: p.skill || "",
+    bw: st.bossWins || 0, nw: st.nightmareWins || 0, pf: st.perfects || 0, sw: st.swerves || 0 };
 }
-onSave(() => { if (!acct()) return; dirty = true; clearTimeout(timer); timer = setTimeout(() => sync(), 8000); });
+const pubHdr = () => encodeURIComponent(JSON.stringify(publicCard()));
+
+// ---- keeping the save up to date: a few seconds after a change, when the tab hides, and every 5 minutes.
+// Every save carries the relay's version of the save this device last saw (sv): if another device saved since, the relay
+// refuses (409) and this device takes the newer save instead of overwriting it (that used to lose rackets pulled elsewhere).
+let rev = 0, synced = 0, timer = null, busy = false, pulled = false;   // never upload before we've seen the relay's save once
+let onRemote = null;   // main.js: the profile was replaced by a newer save from another device
+export function onRemoteProfile(fn) { onRemote = fn; }
+const setAcct = (patch) => { const a = acct(); if (a) store.set(KEY, { ...a, ...patch }); };
+async function unpack(r) {
+  const j = JSON.parse(await new Response((await r.blob()).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  if (!j || j.v !== 1 || !j.p) throw new Error("that save looks broken");
+  return j.p;
+}
+// fetch the account's save if it changed since we last saw it; true = the local profile was replaced
+export async function pull() {
+  const a = acct(); if (!a) return false;
+  try {
+    const r = await fetch(RELAY_URL + "/acct/load", { headers: hdr(a.u, a.k, a.sv ? { "x-acct-since": String(a.sv) } : {}), cache: "no-store" });
+    if (r.status === 204 || r.status === 404) { pulled = true; return false; }
+    if (!r.ok) return false;
+    const at = +r.headers.get("x-acct-at") || 0;
+    let p = await unpack(r);
+    // first pull since saves were versioned: this device may hold rackets a stale device overwrote on the relay, so merge
+    if (!a.sv) p = mergeOld(p, profile());
+    replaceProfile({ ...p, name: a.u, named: true });
+    setAcct({ sv: at, at: Date.now(), err: "" }); synced = rev; pulled = true;
+    if (!a.sv) { rev++; clearTimeout(timer); timer = setTimeout(() => sync(), 3000); }   // upload the merged save
+    return a.sv ? true : "first";   // "first": the one-time merge after the update, not another device
+  } catch (e) { return false; }
+}
+function mergeOld(srv, loc) {
+  const out = { ...srv, inv: { ...(srv.inv || {}) }, ranks: { ...(srv.ranks || {}) }, skills: { ...(srv.skills || {}) }, stats: { ...(srv.stats || {}) } };
+  for (const [k, n] of Object.entries(loc.inv || {})) out.inv[k] = Math.max(out.inv[k] || 0, n || 0);
+  for (const [k, n] of Object.entries(loc.ranks || {})) out.ranks[k] = Math.max(out.ranks[k] || 0, n || 0);
+  for (const [k, n] of Object.entries(loc.skills || {})) out.skills[k] = Math.max(out.skills[k] || 0, n || 0);
+  for (const k of ["yen", "spins", "lucky", "dspins", "scrolls"]) out[k] = Math.max(srv[k] || 0, loc[k] || 0);
+  for (const [k, n] of Object.entries(loc.stats || {})) if (typeof n === "number") out.stats[k] = Math.max(out.stats[k] || 0, n);
+  if (loc.pass && srv.pass && loc.pass.season === srv.pass.season && loc.pass.xp > srv.pass.xp) out.pass = loc.pass;
+  return out;
+}
+export async function sync(force, keepalive) {
+  let a = acct(); if (!a || busy || (rev === synced && !force)) return false;
+  if (!pulled) { const ch = await pull(); if (ch === true) { onRemote && onRemote(); return false; } if (!pulled) return false; a = acct(); }
+  busy = true; const mine = rev;
+  try {
+    const body = await pack();
+    const r = await fetch(RELAY_URL + "/acct/save", { method: "POST", headers: hdr(a.u, a.k, { "x-acct-pub": pubHdr(), ...(a.sv ? { "x-acct-base": String(a.sv) } : {}) }), body, keepalive: !!keepalive && body.byteLength < 60000 });
+    if (r.status === 409) {   // another device saved newer progress: take it
+      busy = false;
+      if (await pull()) { onRemote && onRemote(); return false; }   // (409: the relay has a newer save)
+      throw new Error("another device saved newer progress");
+    }
+    if (!r.ok) throw await err(r);
+    const at = +r.headers.get("x-acct-at") || (await r.json().catch(() => ({}))).at || 0;
+    synced = mine; setAcct({ sv: at || a.sv, at: Date.now(), err: "" }); return true;
+  } catch (e) { setAcct({ err: String(e.message || e).slice(0, 80) }); return false; }
+  finally { busy = false; if (rev !== synced) { clearTimeout(timer); timer = setTimeout(() => sync(), 8000); } }
+}
+onSave(() => { if (!acct()) return; rev++; clearTimeout(timer); timer = setTimeout(() => sync(), 8000); });
 setInterval(() => { if (acct() && !document.hidden) sync(); }, 5 * 60e3);
-document.addEventListener("visibilitychange", () => { if (document.hidden) sync(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) sync(false, true); else if (acct()) pull().then((ch) => ch === true && onRemote && onRemote()); });
+addEventListener("pagehide", () => sync(false, true));
 
 // ---- the create / log in screen. Mandatory: there is no way past it without an account.
 export function accountGate(done, why) {
@@ -80,17 +137,16 @@ export function accountGate(done, why) {
         const k = await stretch(name, pw);
         if (mk) {
           update((q) => { q.name = name; q.named = true; });
-          const r = await fetch(RELAY_URL + "/acct/new", { method: "POST", headers: hdr(name, k, { "x-acct-i": profile().id }), body: await pack() });
+          const r = await fetch(RELAY_URL + "/acct/new", { method: "POST", headers: hdr(name, k, { "x-acct-i": profile().id, "x-acct-pub": pubHdr() }), body: await pack() });
           if (!r.ok) throw await err(r);
-          store.set(KEY, { u: name, k, at: Date.now() });
+          store.set(KEY, { u: name, k, at: Date.now(), sv: +r.headers.get("x-acct-at") || 0 }); pulled = true;
           root.remove(); sfx.ui(); done && done(true);
         } else {
           const r = await fetch(RELAY_URL + "/acct/load", { headers: hdr(name, k, { "x-acct-i": profile().id }) });
           if (!r.ok) throw await err(r);
-          const j = JSON.parse(await new Response((await r.blob()).stream().pipeThrough(new DecompressionStream("gzip"))).text());
-          if (!j || j.v !== 1 || !j.p) throw new Error("that save looks broken");
-          replaceProfile({ ...j.p, name, named: true });
-          store.set(KEY, { u: name, k, at: Date.now() });
+          const sv = +r.headers.get("x-acct-at") || 0;
+          replaceProfile({ ...(await unpack(r)), name, named: true });
+          store.set(KEY, { u: name, k, at: Date.now(), sv });
           msg.textContent = "Logged in! Loading…"; setTimeout(() => location.reload(), 500);
         }
       } catch (e) { working = false; go.disabled = false; bad(String(e.message || e)); }
@@ -110,7 +166,7 @@ export async function changePassword(oldPw, newPw) {
   const ok = await stretch(a.u, oldPw); if (ok !== a.k) throw new Error("current password is wrong");
   const nk = await stretch(a.u, newPw), r = await fetch(RELAY_URL + "/acct/pw", { method: "POST", headers: hdr(a.u, ok, { "x-acct-nk": nk }) });
   if (!r.ok) throw await err(r);
-  store.set(KEY, { u: a.u, k: nk, at: a.at });
+  store.set(KEY, { ...a, k: nk });
 }
 // new username (needs the password: the key is derived from it and the name). Throws with a readable message.
 export async function renameAccount(newName, pw) {
@@ -122,7 +178,7 @@ export async function renameAccount(newName, pw) {
   const nk = await stretch(newName, pw);
   const r = await fetch(RELAY_URL + "/acct/rename", { method: "POST", headers: hdr(a.u, ok, { "x-acct-nu": encodeURIComponent(newName), "x-acct-nk": nk, "x-acct-i": profile().id }) });
   if (!r.ok) throw await err(r);
-  store.set(KEY, { u: newName, k: nk, at: Date.now() });
+  store.set(KEY, { ...acct(), u: newName, k: nk, at: Date.now() });
   update((q) => { q.name = newName; q.named = true; });
 }
 export function logOut() { store.set(KEY, null); try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); }

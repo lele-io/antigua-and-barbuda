@@ -172,7 +172,7 @@ export function makeAvatar(look, teamColor) {
 }
 
 // frame paint: a pattern painted in the toon shader from object-space position (works without UVs; the toon pass drops textures)
-const PATTERNS = { solid: 0, gradient: 1, stripes: 2, carbon: 3, flames: 4, stars: 5, split: 6, rings: 7 };
+const PATTERNS = { solid: 0, gradient: 1, stripes: 2, carbon: 3, flames: 4, stars: 5, split: 6, rings: 7, prism: 8 };
 function paintFrame(mat, color2, pattern) {
   const m = mat.clone();
   m.userData.paint = { uColB: { value: new THREE.Color(color2) }, uPat: { value: PATTERNS[pattern] ?? 0 } };
@@ -190,13 +190,45 @@ function paintFrame(mat, color2, pattern) {
         float hh = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453); mk = hh > 0.8 ? 1.0 - smoothstep(0.08, 0.3, length(g)) : 0.0; }
       else if (uPat == 6) mk = step(0.0, x);
       else if (uPat == 7) mk = step(0.55, fract(y * 24.0));
+      if (uPat == 8) {   // prism (Transcendent): an iridescent rainbow sweeping along the frame, tinted by the second color
+        vec3 hue = clamp(abs(mod(fract(y * 2.2 + x * 1.5) * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(hue, uColB, 0.25) * 1.1, 0.7);
+      } else
       diffuseColor.rgb = mix(diffuseColor.rgb, uColB, clamp(mk, 0.0, 1.0));`);
   };
   return m;
 }
 
+// pickleball paddle (built here, not in Blender): solid rounded face with an edge guard, short wrapped handle.
+// Same layout as the racket models: grip butt at the origin, handle up +Y, face in the XY plane.
+function makePaddle(r) {
+  const g = new THREE.Group(), toon = (c, e) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), emissive: e ? new THREE.Color(c) : new THREE.Color(0), emissiveIntensity: e || 1 });
+  const W = 0.105, y0 = 0.25, y1 = 0.62, rr = 0.05, shape = new THREE.Shape();
+  shape.moveTo(-W, y0 + rr); shape.lineTo(-W, y1 - rr * 1.6); shape.quadraticCurveTo(-W, y1, -W + rr * 1.6, y1); shape.lineTo(W - rr * 1.6, y1);
+  shape.quadraticCurveTo(W, y1, W, y1 - rr * 1.6); shape.lineTo(W, y0 + rr); shape.quadraticCurveTo(W, y0, W - rr, y0); shape.lineTo(-W + rr, y0); shape.quadraticCurveTo(-W, y0, -W, y0 + rr);
+  const face = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 10 }), toon(r.frame));
+  face.geometry.translate(0, 0, -0.007); face.material.name = "Frame"; face.name = "PaddleFace";
+  const edgePts = shape.getPoints(40).map((v) => new THREE.Vector3(v.x, v.y, 0));
+  const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePts, true), 80, 0.0105, 6, true), toon(r.accent, 1.4)); edge.material.name = "Accent"; edge.name = "PaddleEdge";
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.021, 0.26, 8), toon("#1c1c22")); grip.position.y = 0.13; grip.material.name = "Grip";
+  const tape = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.004, 4, 12), toon(r.accent)); tape.rotation.x = Math.PI / 2;
+  for (let k = 0; k < 6; k++) { const t2 = tape.clone(); t2.position.y = 0.04 + k * 0.035; t2.rotation.y = 0.3; g.add(t2); }
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.02, 10), toon(r.accent, 1.2)); cap.position.y = 0.0;
+  const throat = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), toon(r.frame)); throat.position.y = 0.255;
+  // a few dots on the face (pickleball-paddle texture) in the accent color
+  for (const [x, y] of [[-0.05, 0.5], [0.05, 0.5], [0, 0.43], [-0.05, 0.36], [0.05, 0.36]]) {
+    for (const z of [-0.0105, 0.0105]) { const d = new THREE.Mesh(new THREE.CircleGeometry(0.008, 10), new THREE.MeshBasicMaterial({ color: r.accent })); d.position.set(x, y, z); if (z < 0) d.rotation.y = Math.PI; g.add(d); }
+  }
+  g.add(face, edge, grip, cap, throat);
+  for (const m of [face, grip, throat]) { const ol = new THREE.Mesh(m.geometry, outlineMaterial()); ol.userData.outline = true; m.add(ol); }
+  g.traverse((o) => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+  g.userData.accent = new THREE.Color(r.accent); g.userData.accentMat = edge.material;
+  return g;
+}
+
 export function makeRacket(id) {
   const r = RACKET[id] || RACKET.practice;
+  if (r.model === "paddle") return makePaddle(r);
   const light = new THREE.Color(r.accent).lerp(new THREE.Color("#ffffff"), 0.7);
   const o = cloneWith("racket_" + r.model, {
     Frame: { color: r.frame }, Trim: { color: r.frame2 }, GripTape: { color: r.accent },

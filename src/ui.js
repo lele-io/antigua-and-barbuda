@@ -1,4 +1,5 @@
 import { binds, keyName } from "./keybinds.js";
+import { SKILL } from "./skills.js";
 
 // DOM overlay: match HUD (score, banners, charge/dash meters) and the simple screens.
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -27,7 +28,8 @@ export class MatchHUD {
       h("div", { class: "servehint" }), h("div", { class: "crosshair" }), h("div", { class: "lockbadge" }, "Click to grab the camera"),
       h("div", { class: "meters" },
         h("div", { class: "meter charge" }, h("i"), h("span", {}, "Power")),
-        h("div", { class: "meter dash" }, h("i"), h("span", {}, "Dash", h("kbd", {}, keyName(binds().dash))))),
+        h("div", { class: "meter dash" }, h("i"), h("span", {}, "Dash", h("kbd", {}, keyName(binds().dash)))),
+        h("div", { class: "meter skill", hidden: true }, h("i"), h("span", {}, h("em", {}), h("kbd", {}, keyName(binds().skill))))),
       h("div", { class: "offarrow" }, h("span", { class: "tip" }), h("b", {})),
       h("div", { class: "keys" }, keyHint()));
     // leave-match button (click twice); the Game wires it up with onMenu()
@@ -57,6 +59,11 @@ export class MatchHUD {
   // pastel yellow -> peach gradient text (Swerve): an inked copy underneath, the gradient copy on top
   popGlow(text, glow) {
     const p = h("div", { class: "pop grad", style: `text-shadow:0 0 18px ${glow}` }, text, h("span", { class: "g" }, text));
+    $(".pops", this.root).append(p); setTimeout(() => p.remove(), 1100);
+  }
+  // a pop in a skill's own color (white core, colored glow)
+  popGlowC(text, color) {
+    const p = h("div", { class: "pop skillpop", style: `color:#fff;text-shadow:0 0 14px ${color},0 0 28px ${color}` }, text);
     $(".pops", this.root).append(p); setTimeout(() => p.remove(), 1100);
   }
   // restart a CSS animation class on an element
@@ -90,6 +97,13 @@ export class MatchHUD {
     const c = $(".charge i", this.root); c.style.width = ch * 100 + "%"; c.classList.toggle("full", ch >= 1);
     if (!ch) delete c.parentNode.dataset.tier;
     const d = $(".dash i", this.root); d.style.width = (1 - p.dashCd / p.d.dashCd) * 100 + "%"; d.parentNode.classList.toggle("ready", p.dashCd <= 0);
+    const S = SKILL[p.skill], m = this.skillM || (this.skillM = $(".meter.skill", this.root));
+    m.hidden = !S;
+    if (S) {
+      if (m.dataset.id !== S.id) { m.dataset.id = S.id; m.querySelector("em").textContent = S.name; m.style.setProperty("--sk", S.color); }
+      m.firstChild.style.width = (1 - p.skillCd / S.cd) * 100 + "%";
+      m.classList.toggle("ready", p.skillCd <= 0); m.classList.toggle("active", Object.keys(p.buffs).length > 0);
+    }
   }
   // arrow at the screen edge pointing at an off-screen shuttle (x, y in NDC; angle in rad), with its height
   offscreen(show, x, y, ang, height) {
@@ -118,5 +132,5 @@ export class MatchHUD {
 function keyHint() {
   const b = binds(), mv = [b.forward, b.left, b.back, b.right].map(keyName);
   const wasd = mv.every((k) => k.length === 1) ? mv.join("") : mv.join(" ");
-  return `${wasd} move · Mouse look + aim · ${keyName(b.swing)} swing (hold = power) · ${keyName(b.jump)} jump · ${keyName(b.dash)} dash · Wheel zoom · Hold ${keyName(b.cursor)} for cursor · ${keyName(b.menu)} menu`;
+  return `${wasd} move · Mouse look + aim · ${keyName(b.swing)} swing (hold = power) · ${keyName(b.jump)} jump · ${keyName(b.dash)} dash · ${keyName(b.skill)} skill · Wheel zoom · Hold ${keyName(b.cursor)} for cursor · ${keyName(b.menu)} menu`;
 }
