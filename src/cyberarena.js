@@ -202,7 +202,7 @@ export function buildCyberArena(scene, k = 1) {
 
   let t = 0;
   return {
-    sun,
+    sun, objs, court,
     update(dt) {
       t += dt;
       // train: crosses every ~20 s

@@ -51,6 +51,19 @@ export const SKILLS = [
     text: "Gum the other team's shoes (35% slower for 2.5 s) and stick gum to your next shot: it stretches one way, then snaps back across the court." },
   { id: "shrine", name: "Cleave & Dismantle", rarity: "mythical", cd: 22, dur: 0, color: "#c8102e", boss: "sukuna",
     text: "Invisible slashes cut the other team down for 4 s: 20% slower and 20% less reach." },
+  { id: "hypnosis", name: "Kyoka Suigetsu", rarity: "mythical", cd: 15, dur: 0, arm: true, color: "#8a63e0", boss: "aizen",
+    text: "Complete hypnosis: your next shot swerves to the far sideline and turns invisible to the other team for most of its flight." },
+  { id: "deathbeam", name: "Death Beam", rarity: "mythical", cd: 12, dur: 0, arm: true, color: "#c77dff", boss: "frieza",
+    text: "Your next shot is a Death Beam: 35% faster." },
+  { id: "susanoo", name: "Susanoo", rarity: "mythical", cd: 22, dur: 6, color: "#6a3ad8", boss: "madara",
+    text: "A giant spectral warrior swings for you for 6 s: +50% reach and 12% harder shots." },
+  { id: "zawarudo", name: "The World", rarity: "mythical", cd: 20, dur: 0, color: "#ffd23d", boss: "dio",
+    text: "ZA WARUDO! Time stops for the other team: they are frozen in place for 1.4 s." },
+  { id: "compass", name: "Destructive Death: Compass Needle", rarity: "mythical", cd: 20, dur: 7, color: "#ff4a7a", boss: "akaza",
+    text: "Senses every shot for 7 s: 25% faster, +20% reach and charges in half the time." },
+  { id: "decay", name: "Decay", rarity: "mythical", cd: 20, dur: 0, color: "#9aa3ad", boss: "shigaraki",
+    text: "Everything he touches crumbles: the other team gets 25% less reach and 15% weaker shots for 4 s." },
+  // legacy boss techniques (their bosses were removed; kept so saves that own them still work)
   { id: "darkness", name: "Dark Magic: Dimension Slash", rarity: "mythical", cd: 15, dur: 0, arm: true, color: "#5b3a9e", boss: "yami",
     text: "Your next shot is cloaked in darkness: 15% faster and invisible to the other team for most of its flight." },
   { id: "infinity", name: "Infinity", rarity: "mythical", cd: 24, dur: 5, color: "#5ab8ff", boss: "gojo",
@@ -61,6 +74,8 @@ export const DEBUFF = {
   frozen: { name: "Frozen", color: "#9ff3ff", dur: 3 },
   pressed: { name: "Overwhelmed", color: "#ffcc33", dur: 1.2 },
   domain: { name: "Domain", color: "#5a3dff", dur: 4 },
+  timestop: { name: "Time Stopped", color: "#ffd23d", dur: 1.4 },  // DIO: The World
+  decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },          // Shigaraki: Decay
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
   gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },
   scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5 },
@@ -68,7 +83,7 @@ export const DEBUFF = {
   cleaved: { name: "Cleaved", color: "#c8102e", dur: 4 },          // Sukuna      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved" };
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -111,6 +126,12 @@ export const AWAKEN = {
   verdict: { name: "Death Penalty", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
   bungee: { name: "Texture Surprise", dur: 12, m: { move: 1.15, reach: 1.15 }, text: "Every shot is stuck with Bungee Gum, and the gum keeps coming: Bungee Gum recharges every 3 s." },
   shrine: { name: "Malevolent Shrine", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "cleaved", text: "A domain of endless slashes: the other team stays cleaved the whole time; harder shots, more reach." },
+  hypnosis: { name: "Complete Hypnosis", dur: 10, m: { move: 1.1 }, text: "Every shot is Kyoka Suigetsu; 10% faster." },
+  deathbeam: { name: "Golden Frieza", dur: 10, m: { shot: 1.12, move: 1.12 }, text: "Every shot is a Death Beam; harder shots, faster feet." },
+  susanoo: { name: "Perfect Susanoo", dur: 10, m: { reach: 1.1, shot: 1.05 }, text: "Susanoo the whole time, even bigger." },
+  zawarudo: { name: "The World: Over Heaven", dur: 9, m: { move: 1.15 }, text: "Time stops again every 3 s; 15% faster." },
+  compass: { name: "Destructive Death: Annihilation Type", dur: 10, m: { shot: 1.1 }, text: "Compass Needle the whole time, 10% harder shots." },
+  decay: { name: "Catastrophe", dur: 10, m: { reach: 1.1 }, debuff: "decayed", text: "The court crumbles: the other team stays decayed the whole time." },
   darkness: { name: "Black Moon", dur: 10, m: { move: 1.12, shot: 1.08 }, text: "Every shot is a Dimension Slash; faster feet, harder shots." },
   infinity: { name: "Unlimited Void", dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
   overclock: { name: "Cyberskeleton", dur: 9, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 9 s while your cyberskeleton goes past its limits: more speed, reach and power." },
@@ -162,6 +183,12 @@ const G = {
   zephyr: `<path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h14a3 3 0 1 1-3 3"/><path d="M3 16h6"/><path d="M19 4l1 2 2 .5-1.5 1.5.5 2-2-1-2 1 .5-2L16 6.5l2-.5z" fill="currentColor" stroke="none"/>`,
   thorns: `<path d="M4 20c4-2 6-6 8-16 2 10 4 14 8 16"/><path d="M8 13l-2-1M9 9l-2-2M16 13l2-1M15 9l2-2M12 16v3"/>`,
   shrine: `<path d="M3 9l9-5 9 5"/><path d="M5 9v11M19 9v11M5 13h14"/><path d="M8 20l8-8M10 20l6-6" opacity=".7"/>`,
+  hypnosis: `<path d="M12 4v4M7 12a5 5 0 0 1 10 0"/><path d="M5 18c2-3 4-4 7-4s5 1 7 4"/><path d="M4 9l3 1M20 9l-3 1"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>`,
+  deathbeam: `<path d="M3 21l7-7"/><circle cx="12" cy="12" r="2.5"/><path d="M14 10l7-7M18 3h3v3"/><path d="M6 12H3M12 6V3" opacity=".6"/>`,
+  susanoo: `<path d="M12 3c-4 0-7 3-7 7v4l-2 4h18l-2-4v-4c0-4-3-7-7-7z"/><path d="M9 11h2M13 11h2M5 14l-3-2M19 14l3-2"/>`,
+  zawarudo: `<circle cx="12" cy="13" r="8"/><path d="M12 13V8M12 13l3 2M9 2h6M12 2v3"/>`,
+  compass: `<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 7l2 5-2 5-2-5z" fill="currentColor"/>`,
+  decay: `<path d="M8 21V11a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0v4a2 2 0 0 1 4 0v4c0 2-2 4-5 4z"/><path d="M5 6l1 1M3 10h2M8 3l.5 1.5" stroke-dasharray="1 2"/>`,
   darkness: `<path d="M16 3a9 9 0 1 0 5 14A7 7 0 0 1 16 3z"/><path d="M4 20L20 4" stroke-dasharray="2 2"/>`,
   verdict: `<path d="M12 3v18M7 21h10"/><path d="M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>`,
   bungee: `<path d="M5 5c4 0 3 6 7 6s3-6 7-6"/><path d="M5 19c4 0 3-6 7-6s3 6 7 6" opacity=".6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,

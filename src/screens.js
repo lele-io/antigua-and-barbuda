@@ -90,6 +90,7 @@ export function openLoadout(host, lobby, onChange) {
       const own = profile().skills || {};
       for (const sk of SKILLS) {
         const n = own[sk.id] || 0;
+        if (sk.boss && !BOSSES[sk.boss] && !n) continue;   // legacy boss technique, its boss is gone
         grid.append(h("button", {
           class: "rcard skcard" + (n ? "" : " locked") + (sk.id === skSel ? " sel" : "") + (sk.id === profile().skill ? " eq" : ""), style: `--rc:${RARITY[sk.rarity].color}`,
           onclick: () => { if (!n) return; skSel = sk.id; sfx.ui(); draw(); },

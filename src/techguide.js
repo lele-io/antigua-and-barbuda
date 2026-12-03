@@ -1,5 +1,6 @@
 // Techniques guide: every technique and its awakening, with what they do (title screen → Techniques, and the pause screen).
 import { h } from "./ui.js";
+import { BOSSES } from "./bosses.js";
 import { SKILLS, AWAKEN, AWAKEN_INSTANT_CD, skillGlyph } from "./skills.js";
 import { RARITY } from "./rackets.js";
 import { profile } from "./save.js";
@@ -16,7 +17,7 @@ export function techGuide() {
   const draw = () => {
     list.innerHTML = "";
     for (const r of ORDER) {
-      const group = SKILLS.filter((s) => s.rarity === r && (filter === "all" || (filter === "owned" ? own[s.id] : AWAKEN[s.id])));
+      const group = SKILLS.filter((s) => s.rarity === r && !(s.boss && !BOSSES[s.boss] && !own[s.id]) && (filter === "all" || (filter === "owned" ? own[s.id] : AWAKEN[s.id])));
       if (!group.length) continue;
       list.append(h("div", { class: "tg-rar", style: `color:${RARITY[r].color}` }, RARITY[r].name || r));
       for (const S of group) {

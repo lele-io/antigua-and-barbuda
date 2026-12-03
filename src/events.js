@@ -31,7 +31,7 @@ export const TRIALS = [
   { id: "t5", name: "Sticky Situation", text: "Hisoka, first to 9. Watch the gum.", cfg: { size: 1, boss: "hisoka", points: 9 } },
   { id: "t6", name: "Trial by Verdict", text: "Higuruma, first to 9. Use your technique before he confiscates it.", cfg: { size: 1, boss: "higuruma", points: 9 } },
   { id: "t7", name: "Nightmare Sprint", text: "1v1 against a Nightmare bot, first to 7.", cfg: { size: 1, level: 1, points: 7 } },
-  { id: "t8", name: "The Honored One", text: "Gojo, first to 11. Good luck.", cfg: { size: 1, boss: "gojo", points: 11 } },
+  { id: "t8", name: "Know Your Place", text: "Sukuna, first to 11. Good luck.", cfg: { size: 1, boss: "sukuna", points: 11 } },
 ];
 export const TRIAL = Object.fromEntries(TRIALS.map((t) => [t.id, t]));
 const MILESTONES = [[4, { yen: 800 }], [10, { scrolls: 2 }], [16, { lucky: 2 }], [24, { lucky: 3, scrolls: 3 }]];
