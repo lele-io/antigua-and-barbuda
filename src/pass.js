@@ -23,7 +23,7 @@ const COND = {
   hard: { text: (n) => `Win ${n} vs Hard bots or tougher`, inc: (m) => (m.won && m.level >= 0.4 ? 1 : 0) },
   expert: { text: (n) => `Win ${n} vs Expert bots or tougher`, inc: (m) => (m.won && m.level >= 0.85 ? 1 : 0) },
   nightmare: { text: (n) => n > 1 ? `Win ${n} matches on Nightmare` : "Win a match on Nightmare", inc: (m) => (m.won && m.level >= 0.95 ? 1 : 0) },
-  boss: { text: (n) => n > 1 ? `Beat Ironclad ${n} times` : "Beat Ironclad", inc: (m) => (m.won && m.boss ? 1 : 0) },
+  boss: { text: (n) => n > 1 ? `Beat Ironclad ${n} times` : "Beat Adam Smasher", inc: (m) => (m.won && m.boss ? 1 : 0) },
   smash: { text: (n) => `Land ${n} smashes`, inc: (m) => m.smashes },
   hits: { text: (n) => `Hit the shuttle ${n} times`, inc: (m) => m.hits },
   rally: { max: true, text: (n) => `Reach a ${n}-shot rally`, inc: (m) => m.longest },
