@@ -477,3 +477,13 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .skcut.foe .sc-text small::before { content: "RIVAL · "; color: #ffd0d6; }
 .skflash { position: absolute; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, #fff 40%, transparent), color-mix(in srgb, var(--sk) 45%, transparent) 45%, color-mix(in srgb, var(--sk) 70%, transparent)); animation: skflash .6s ease-out both; }
 @keyframes skflash { from { opacity: 1; } to { opacity: 0; } }
+
+/* ---------- Awakening bar ---------- */
+.meter.awaken i { background: linear-gradient(90deg, #ffd23d, #fff2b0); opacity: .55; }
+.meter.awaken.ready { border-color: #fff2b0; box-shadow: 0 0 0 2px #ffd23d, 0 0 22px #ffd23d; animation: awpulse 0.9s ease-in-out infinite alternate; }
+.meter.awaken.ready i { opacity: 1; }
+.meter.awaken.ready span { color: var(--ink); }
+.meter.awaken.on { box-shadow: 0 0 18px #fff2b0; }
+.meter.awaken.on i { opacity: .9; background: linear-gradient(90deg, #fff2b0, #ffffff); }
+.meter.awaken.on span { color: var(--ink); }
+@keyframes awpulse { from { transform: scale(1); } to { transform: scale(1.06); } }

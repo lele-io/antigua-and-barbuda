@@ -1,5 +1,5 @@
 import { binds, keyName } from "./keybinds.js";
-import { SKILL } from "./skills.js";
+import { SKILL, AWAKEN } from "./skills.js";
 
 // DOM overlay: match HUD (score, banners, charge/dash meters) and the simple screens.
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -29,7 +29,8 @@ export class MatchHUD {
       h("div", { class: "meters" },
         h("div", { class: "meter charge" }, h("i"), h("span", {}, "Power")),
         h("div", { class: "meter dash" }, h("i"), h("span", {}, "Dash", h("kbd", {}, keyName(binds().dash)))),
-        h("div", { class: "meter skill", hidden: true }, h("i"), h("span", {}, h("em", {}), h("kbd", {}, keyName(binds().skill))))),
+        h("div", { class: "meter skill", hidden: true }, h("i"), h("span", {}, h("em", {}), h("kbd", {}, keyName(binds().skill)))),
+        h("div", { class: "meter awaken", hidden: true }, h("i"), h("span", {}, h("em", {}, "Awakening"), h("kbd", {}, keyName(binds().awaken))))),
       h("div", { class: "offarrow" }, h("span", { class: "tip" }), h("b", {})),
       h("div", { class: "keys" }, keyHint()));
     // leave-match button (click twice); the Game wires it up with onMenu()
@@ -104,6 +105,16 @@ export class MatchHUD {
       m.firstChild.style.width = (1 - p.skillCd / S.cd) * 100 + "%";
       m.classList.toggle("ready", p.skillCd <= 0); m.classList.toggle("active", Object.keys(p.buffs).length > 0);
     }
+    // Awakening bar: fills up, then glows; while awake it drains with the time left
+    const A = AWAKEN[p.skill], aw = this.awM || (this.awM = $(".meter.awaken", this.root));
+    aw.hidden = !A;
+    if (A) {
+      const on = p.buffs.awaken > 0;
+      aw.firstChild.style.width = (on ? p.buffs.awaken / A.dur : p.awk) * 100 + "%";
+      aw.classList.toggle("ready", !on && p.awk >= 1); aw.classList.toggle("on", on);
+      const t = on ? A.name : p.awk >= 1 ? "AWAKEN!" : "Awakening";
+      if (aw.dataset.t !== t) { aw.dataset.t = t; aw.querySelector("em").textContent = t; }
+    }
   }
   // arrow at the screen edge pointing at an off-screen shuttle (x, y in NDC; angle in rad), with its height
   offscreen(show, x, y, ang, height) {
@@ -132,5 +143,5 @@ export class MatchHUD {
 function keyHint() {
   const b = binds(), mv = [b.forward, b.left, b.back, b.right].map(keyName);
   const wasd = mv.every((k) => k.length === 1) ? mv.join("") : mv.join(" ");
-  return `${wasd} move · Mouse look + aim · ${keyName(b.swing)} swing (hold = power) · ${keyName(b.jump)} jump · ${keyName(b.dash)} dash · ${keyName(b.skill)} skill · Wheel zoom · Hold ${keyName(b.cursor)} for cursor · ${keyName(b.menu)} menu`;
+  return `${wasd} move · Mouse look + aim · ${keyName(b.swing)} swing (hold = power) · ${keyName(b.jump)} jump · ${keyName(b.dash)} dash · ${keyName(b.skill)} skill · ${keyName(b.awaken)} awaken · Wheel zoom · Hold ${keyName(b.cursor)} for cursor · ${keyName(b.menu)} menu`;
 }

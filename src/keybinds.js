@@ -4,9 +4,9 @@ import { profile, update } from "./save.js";
 
 export const ACTIONS = [
   ["forward", "Move forward"], ["back", "Move back"], ["left", "Move left"], ["right", "Move right"],
-  ["swing", "Swing (hold = power)"], ["jump", "Jump"], ["dash", "Dash"], ["skill", "Use skill"], ["cursor", "Hold to free the cursor"], ["menu", "Back to menu (press twice)"], ["pause", "Pause (vs bots)"], ["chat", "Chat (type a message)"],
+  ["swing", "Swing (hold = power)"], ["jump", "Jump"], ["dash", "Dash"], ["skill", "Use skill"], ["awaken", "Awakening (when the bar is full)"], ["cursor", "Hold to free the cursor"], ["menu", "Back to menu (press twice)"], ["pause", "Pause (vs bots)"], ["chat", "Chat (type a message)"],
 ];
-export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", skill: "KeyQ", cursor: "AltLeft", menu: "KeyM", pause: "KeyP", chat: "Slash" };
+export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", skill: "KeyQ", awaken: "KeyG", cursor: "AltLeft", menu: "KeyM", pause: "KeyP", chat: "Slash" };
 
 export function binds() {
   const k = profile().settings?.keys || {};
