@@ -190,7 +190,14 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   stay as legacy save keys, hidden in Loadout / guide unless owned. Trial t8 = Sukuna.
 - Awakening domains (`domain.js`, owner's ask): `match.openDomain` on every awakening → `startDomain` grows a themed world (sky dome shader,
   floor, fog, particles; `THEME`, technique → theme in `DOMAIN_OF`) and `hideArena` hides env objs (`env.objs`, lights stay) + island court
-  props (keeps Side/Lines/Net/Post/Court*). `tickDomain` closes it when the owner's awakening ends (remote: `remoteBuffs` has "awaken").
+  props (keeps Side/Lines/Net/Post/Court*; counts open domains, fog follows the newest). `tickDomain` closes it when the owner's awakening ends.
+- Domain clash (JJS style): awakening while an enemy domain is up → `startClash` (no cutscene): both domes split at a seam (`D.split(keep, seamX)`,
+  team 0 keeps x < seam), sim ×0.03, DOM `.clash` tug bar, side camera (`renderClash`), mash swing / jump for `CLASH` 3.6 s real time.
+  Push = presses × `AWAKEN[id].ref` (bosses 1.2 default); bots mash 4 + 5·level/s. Host / offline decides: clients send `clm` counts, host
+  sends `clp` push + `clr` winner id ("" = both shatter if < 6% apart). Winner's domain fills the arena; loser's `shatter()`s and gets
+  `burnout` (BURNOUT 6 s: no technique / awakening; JJK burnt-out technique). 3rd awakening during a clash = cutscene only.
+- Whitebeard boss (`quake` → `quaked`, domain theme "quake"); his weapon Murakumogiri (`murakumo`, model "bisento" built by
+  `assets.makeBisento`, custom racketIcon) is his `racketReward`; perk `tremor`: smashes put `quaked` 0.6 s on foes (applyHit).
   Adam Smasher: scale 2.0, racket `edgerunner` (rackets.js `exclusive: "ironclad"`, never summoned / given to bots, `racketReward`
   on first win; `perk` kiroshi = landing marker for every enemy shot). Boss intro camera scales with the boss size.
 - Black Clover techniques: `flame`, `portal` (back corner away from the receiver), `valkyrie`, `zephyr`, `thorns` (→ `rooted`).

@@ -74,6 +74,13 @@ Object.assign(BOSSES, {
     look: { skin: "#f0c8c0", hair: "spiky", hairColor: "#ff7fbf", outfit: "tank", c1: "#2d4a9e", c2: "#f2f0ec", eyes: "#f2a33a", eyeStyle: "fierce", brows: "angry",
       mouth: "grin", face: "scar", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "bands", hatColor: "#1f1b24", hatBand: "#ff4a7a" },
   },
+  whitebeard: {
+    name: "WHITEBEARD", title: "The Strongest Man in the World", color: "#cfe8ff", scale: 1.7, level: 0.85, mult: 4, racket: "murakumo", racketReward: "murakumo", skill: "quake",
+    tag: "ONE PIECE · EMPEROR OF THE SEA", sub: "The One Piece is real!", tapes: ["☠ WHITEBEARD PIRATES · ", "GURA GURA NO MI · THE WORLD SHAKES · "],
+    blurb: "Swings Murakumogiri like a racket and cracks the air: quakes throw you off balance. Beat him to take his bisento.",
+    look: { skin: "#d8a07a", hair: "crew", hairColor: "#f2f0ec", outfit: "cloak", c1: "#f2f0ec", c2: "#2d4a9e", eyes: "#1f1b24", eyeStyle: "fierce", brows: "thick",
+      mouth: "grin", face: "scar", build: "strong", hat: "bandana", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#1f1b24" },
+  },
   shigaraki: {
     name: "SHIGARAKI", title: "Leader of the League", color: "#9aa3ad", scale: 1.15, level: 0.85, mult: 3.5, racket: "abyss", skill: "decay",
     tag: "MY HERO ACADEMIA · VILLAIN", sub: "Everything I touch turns to dust.", tapes: ["✋ LEAGUE OF VILLAINS · ", "DECAY · CATASTROPHE · "],

@@ -115,6 +115,7 @@ export class Player {
     if (b.valkyrie) { d.reach *= 1.3; d.move *= 1.15; }                 // Water Magic: Valkyrie Armor
     if (b.zephyr) { d.move *= 1.2; d.jump *= 1.12; d.dashCd *= 0.5; }   // Wind Magic: Spirit of Zephyr
     if (b.timestop) { d.move *= 0.03; d.jump *= 0.05; d.dashCd *= 20; }  // DIO: The World
+    if (b.quaked) { d.move *= 0.5; d.jump *= 0.4; d.dashCd *= 3; }      // Whitebeard: Gura Gura no Mi
     if (b.decayed) { d.reach *= 0.75; d.shot *= 0.85; }                 // Shigaraki: Decay
     if (b.susanoo) { d.reach *= 1.5; d.shot *= 1.12; }                  // Madara: Susanoo
     if (b.compass) { d.move *= 1.25; d.reach *= 1.2; d.chargeTime *= 0.5; }   // Akaza: Compass Needle

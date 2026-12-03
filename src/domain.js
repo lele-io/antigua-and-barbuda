@@ -30,6 +30,7 @@ export const THEME = {
   susanoo:  { top: "#0a0418", bot: "#5a2aa8", floor: "#120626", floor2: "#9a6aff", pat: 1, part: "embers", pc: "#c9a2ff", n: 500, fog: "#200c40" },
   timestop: { top: "#2a2a1a", bot: "#d8c86a", floor: "#2a2618", floor2: "#ffe86a", pat: 3, part: "motes", pc: "#fff6c8", n: 200, fog: "#6a6440", invert: true },
   compass:  { top: "#020818", bot: "#2a3a8a", floor: "#050a20", floor2: "#7a9aff", pat: 3, part: "snow", pc: "#c8d8ff", n: 300, fog: "#0c1640" },
+  quake:    { top: "#f4f8ff", bot: "#7aa8d8", floor: "#16304a", floor2: "#ffffff", pat: 5, part: "streaks", pc: "#e8f4ff", n: 260, fog: "#9ac0e8" },
   ruins:    { top: "#1a1a1e", bot: "#6a6a70", floor: "#222226", floor2: "#9aa3ad", pat: 5, part: "ash", pc: "#c8c8d0", n: 500, fog: "#3a3a40" },
 };
 export const DOMAIN_OF = {
@@ -38,7 +39,7 @@ export const DOMAIN_OF = {
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",
   shrine: "shrine", titan: "steam", colossal: "steam", thorns: "forest",
-  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins",
+  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins", quake: "quake",
 };
 
 // ---- particle sprites (canvas)
@@ -69,9 +70,12 @@ const MOVE = {
 const SIZE = { stars: 0.6, snow: 0.35, slashes: 1.8, streaks: 2.2, cards: 0.7, bubbles: 0.5, leaves: 0.5, butterflies: 0.6, embers: 0.3, sparks: 0.25, ash: 0.25, steam: 3, motes: 0.3 };
 
 const SKY_VS = `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
-const SKY_FS = `uniform vec3 top, bot, acc; uniform float pat, t, op, moon; uniform vec3 moonC; varying vec3 vP;
+// keep / seam: domain clash split. keep = 0 whole dome; +1 / -1 = only the side where world x is above / below seam (m)
+const SKY_FS = `uniform vec3 top, bot, acc; uniform float pat, t, op, moon, keep, seam, rad; uniform vec3 moonC; varying vec3 vP;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
 void main(){
+  float wx = vP.x * rad;
+  if (keep != 0.0 && keep * (wx - seam) < 0.0) discard;
   float h = vP.y; vec3 c = mix(bot, top, smoothstep(-0.2, 0.8, h));
   float a = atan(vP.z, vP.x), e = asin(clamp(h, -1.0, 1.0)), k = 0.0;
   if (pat > 0.5 && pat < 1.5) k = pow(max(0.0, sin(a * 18.0 + t * 0.3)), 24.0) * (1.0 - abs(h));
@@ -81,11 +85,13 @@ void main(){
   else if (pat > 4.5) { vec2 g = floor(vec2(a * 30.0, e * 30.0)); k = step(0.985, hash(g)) * 0.9; }
   c += acc * k * 0.55;
   if (moon > 0.5) { vec3 md = normalize(vec3(-0.4, 0.45, -0.8)); float d = dot(vP, md); c = mix(c, moonC, smoothstep(0.985, 0.99, d)); c += moonC * pow(max(0.0, d), 60.0) * 0.4; }
+  if (keep != 0.0) { float sd = abs(wx - seam); c += vec3(1.0, 0.95, 0.9) * (exp(-sd * 1.2) * 1.4 + step(0.97, hash(floor(vec2(vP.y * 40.0, t * 12.0)))) * exp(-sd * 0.4) * 0.8); }
   gl_FragColor = vec4(c, op);
 }`;
-const FLOOR_FS = `uniform vec3 f1, f2; uniform float pat, t, op, R; varying vec2 vU;
+const FLOOR_FS = `uniform vec3 f1, f2; uniform float pat, t, op, R, keep, seam; varying vec2 vU;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
 void main(){
+  if (keep != 0.0 && keep * (vU.x - seam) < 0.0) discard;
   float r = length(vU), a = atan(vU.y, vU.x), k = 0.0;
   if (pat > 0.5 && pat < 1.5) k = pow(max(0.0, sin(a * 16.0)), 30.0);
   else if (pat < 2.5 && pat > 1.5) k = step(0.94, fract(vU.x * 0.5)) + step(0.94, fract(vU.y * 0.5));
@@ -93,6 +99,7 @@ void main(){
   else if (pat < 4.5 && pat > 3.5) k = step(0.5, fract(a * 4.0 + r * 0.05)) * 0.35;
   else if (pat > 4.5) { vec2 g = floor(vU * 1.2); k = step(0.9, hash(g)) * 0.6 * step(0.4, fract(vU.x * 1.2 + hash(g.yx))); }
   vec3 c = mix(f1, f2, clamp(k, 0.0, 1.0) * 0.6) + f2 * 0.12 * (1.0 - smoothstep(0.0, R, r));
+  if (keep != 0.0) c += vec3(1.0) * exp(-abs(vU.x - seam) * 2.5) * 1.2;
   gl_FragColor = vec4(c, op * (1.0 - smoothstep(R * 0.8, R, r)));
 }`;
 
@@ -104,12 +111,12 @@ export function startDomain(scene, themeId, x, z, hide) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: true, fog: false,
     uniforms: { top: { value: new THREE.Color(T.top) }, bot: { value: new THREE.Color(T.bot) }, acc: { value: acc }, pat: { value: T.pat }, t: { value: 0 }, op: { value: 0 },
-      moon: { value: T.moon ? 1 : 0 }, moonC: { value: new THREE.Color(T.moon || "#fff") } },
+      moon: { value: T.moon ? 1 : 0 }, moonC: { value: new THREE.Color(T.moon || "#fff") }, keep: { value: 0 }, seam: { value: 0 }, rad: { value: 1 } },
     vertexShader: SKY_VS, fragmentShader: SKY_FS }));
   sky.renderOrder = -10; sky.material.depthWrite = false; group.add(sky);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
-    uniforms: { f1: { value: new THREE.Color(T.floor) }, f2: { value: acc }, pat: { value: T.pat }, t: { value: 0 }, op: { value: 0 }, R: { value: R } },
+    uniforms: { f1: { value: new THREE.Color(T.floor) }, f2: { value: acc }, pat: { value: T.pat }, t: { value: 0 }, op: { value: 0 }, R: { value: R }, keep: { value: 0 }, seam: { value: 0 } },
     vertexShader: `varying vec2 vU; void main(){ vU = (modelMatrix * vec4(position,1.0)).xz - vec2(${x.toFixed(2)}, ${z.toFixed(2)}); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: FLOOR_FS }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.005; floor.renderOrder = -9; group.add(floor);
@@ -120,22 +127,28 @@ export function startDomain(scene, themeId, x, z, hide) {
   const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: SIZE[T.part] || 0.3, color: T.pc, map: sprite(T.part), transparent: true, opacity: 0,
     depthWrite: false, blending: T.part === "cards" || T.part === "butterflies" || T.part === "leaves" || T.part === "ash" ? THREE.NormalBlending : THREE.AdditiveBlending }));
   group.add(pts);
-  const oldFog = scene.fog, oldBg = scene.background;
-  let t = 0, closing = -1, hidden = false;
+  let t = 0, closing = -1, hidden = false, shatterT = -1;
   const api = {
-    done: false, theme: themeId,
+    done: false, theme: themeId, fog: T.fog, color: T.floor2,
+    get ending() { return closing >= 0; },
+    // domain clash: show only one side of the seam (keep +1 / -1), or the whole dome again (keep 0)
+    split(keep, seam) { for (const m of [sky.material, floor.material]) { m.uniforms.keep.value = keep; m.uniforms.seam.value = seam; } },
+    // lost a clash: the dome cracks and falls apart fast (flicker, then gone)
+    shatter() { if (shatterT < 0) { shatterT = 0; closing = 0.5; } },
     update(dt) {
       t += dt;
       const grow = closing < 0 ? THREE.MathUtils.smoothstep(t, 0.2, 1.6) : 1 - THREE.MathUtils.smoothstep(closing, 0, 0.8);
       if (closing >= 0) { closing += dt; if (closing > 0.85) return api.close(true); }
       const r = 0.5 + grow * R;
-      sky.scale.setScalar(r); floor.scale.setScalar(r);
-      sky.material.uniforms.op.value = Math.min(1, grow * 1.4); sky.material.uniforms.t.value = t;
+      sky.scale.setScalar(r); floor.scale.setScalar(r); sky.material.uniforms.rad.value = r;
+      if (shatterT >= 0) { shatterT += dt; const f = Math.sin(shatterT * 90) > 0 ? 1 : 0.2; sky.material.uniforms.op.value = f * (1 - shatterT * 2.5); }
+      else sky.material.uniforms.op.value = Math.min(1, grow * 1.4);
+      sky.material.uniforms.t.value = t;
       floor.material.uniforms.op.value = grow; floor.material.uniforms.t.value = t;
       pts.material.opacity = grow * 0.9;
       // once the dome is past the arena, the normal world goes away (and comes back as it shrinks)
       const want = grow > 0.45;
-      if (want !== hidden) { hidden = want; hide(want); scene.fog = want ? new THREE.Fog(T.fog, 30, 110) : oldFog; scene.background = want ? new THREE.Color(T.fog) : oldBg; }
+      if (want !== hidden) { hidden = want; hide(want, api); }
       const M = MOVE[T.part] || MOVE.motes, a = pg.attributes.position.array;
       for (let i = 0; i < N; i++) {
         const s = seed[i], w = M[3];
@@ -148,7 +161,7 @@ export function startDomain(scene, themeId, x, z, hide) {
     end() { if (closing < 0) closing = 0; },   // shrink away (0.8 s)
     close(now) {
       if (api.done) return; api.done = true;
-      if (hidden) { hide(false); scene.fog = oldFog; scene.background = oldBg; }
+      if (hidden) hide(false, api);
       scene.remove(group); sky.geometry.dispose(); sky.material.dispose(); floor.geometry.dispose(); floor.material.dispose(); pg.dispose(); pts.material.dispose();
       void now;
     },

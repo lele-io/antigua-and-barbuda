@@ -227,9 +227,33 @@ function makePaddle(r) {
   return g;
 }
 
+// Whitebeard's bisento (Murakumogiri): long dark pole, golden collar, broad curved blade. Same layout as the rackets
+// (butt at the origin, up +Y); about 1.6x a racket's length so it reads as a polearm in a 1.7x boss's hand.
+function makeBisento(r) {
+  const g = new THREE.Group(), toon = (c, e) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), emissive: e ? new THREE.Color(c) : new THREE.Color(0), emissiveIntensity: e || 1 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.86, 10), toon(r.frame)); pole.position.y = 0.43; pole.material.name = "Frame";
+  const butt = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), toon(r.accent)); butt.position.y = 0.0;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.06, 12), toon(r.accent, 0.6)); collar.position.y = 0.87; collar.material.name = "Accent";
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 6, 14), toon(r.accent)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.84;
+  // blade: flat back edge, swelling curved cutting edge, pointed tip (in the XY plane)
+  const s = new THREE.Shape();
+  s.moveTo(-0.02, 0.0); s.lineTo(-0.024, 0.2); s.quadraticCurveTo(-0.02, 0.3, 0.012, 0.36);
+  s.quadraticCurveTo(0.11, 0.26, 0.085, 0.1); s.quadraticCurveTo(0.07, 0.03, 0.03, 0.0); s.lineTo(-0.02, 0.0);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 12 }), toon(r.frame2));
+  blade.geometry.translate(0, 0.9, -0.004); blade.material.name = "Strings";
+  const edgeLine = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.012, 1.26, 0), new THREE.Vector3(0.11, 1.16, 0), new THREE.Vector3(0.085, 1.0, 0)), 16, 0.004, 4), toon("#ffffff", 0.8));
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.2, 8), toon("#3a2a1a")); grip.position.y = 0.16; grip.material.name = "Grip";
+  g.add(pole, butt, collar, ring, blade, edgeLine, grip);
+  for (const m of [pole, blade, collar]) { const ol = new THREE.Mesh(m.geometry, outlineMaterial()); ol.userData.outline = true; m.add(ol); }
+  g.traverse((o) => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+  g.userData.accent = new THREE.Color(r.accent); g.userData.accentMat = collar.material;
+  return g;
+}
+
 export function makeRacket(id) {
   const r = RACKET[id] || RACKET.practice;
   if (r.model === "paddle") return makePaddle(r);
+  if (r.model === "bisento") return makeBisento(r);
   const light = new THREE.Color(r.accent).lerp(new THREE.Color("#ffffff"), 0.7);
   const o = cloneWith("racket_" + r.model, {
     Frame: { color: r.frame }, Trim: { color: r.frame2 }, GripTape: { color: r.accent },

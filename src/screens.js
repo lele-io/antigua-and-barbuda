@@ -66,7 +66,12 @@ export function racketIcon(r, owned = true) {
     <path d="M14 13h12M12.5 19h15M13 25h14M15 31h10M16 8v26M20 6v29M24 8v26" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>
     <rect x="18.6" y="36" width="2.8" height="9" fill="${F}"/><circle cx="20" cy="38" r="2.2" fill="${A}"/>
     <rect x="17.3" y="45" width="5.4" height="15" rx="2" fill="#222"/><path d="M17.3 48l5.4 -2M17.3 52l5.4 -2M17.3 56l5.4 -2" stroke="${A}" stroke-width="1.2"/></svg>`;
-  const e = h("div", { class: "ricon" + (owned ? "" : " locked") + (r.pattern === "prism" ? " prism" : "") }); e.innerHTML = r.model === "paddle" ? svg.replace(/<path d="M14 13h12[^>]*\/>/, `<circle cx="14" cy="14" r="1.3" fill="${A}"/><circle cx="20" cy="22" r="1.3" fill="${A}"/><circle cx="26" cy="14" r="1.3" fill="${A}"/><path d="M10 30h20" stroke="${A}" stroke-width="1.4"/>`) : svg; return e;
+  const e = h("div", { class: "ricon" + (owned ? "" : " locked") + (r.pattern === "prism" ? " prism" : "") });
+  if (r.model === "bisento") {   // Whitebeard's polearm: pole + golden collar + curved blade
+    e.innerHTML = `<svg viewBox="-5 -3 50 67" width="40" height="54"><path d="M18 2 L18 22 L26 22 Q32 10 18 2 Z" fill="${F2}" stroke="#fff" stroke-width=".8"/><rect x="17" y="22" width="4" height="4" fill="${A}"/><rect x="18" y="26" width="2" height="34" fill="${F}"/><circle cx="19" cy="61" r="1.8" fill="${A}"/></svg>`;
+    return e;
+  }
+  e.innerHTML = r.model === "paddle" ? svg.replace(/<path d="M14 13h12[^>]*\/>/, `<circle cx="14" cy="14" r="1.3" fill="${A}"/><circle cx="20" cy="22" r="1.3" fill="${A}"/><circle cx="26" cy="14" r="1.3" fill="${A}"/><path d="M10 30h20" stroke="${A}" stroke-width="1.4"/>`) : svg; return e;
 }
 
 // ---------------------------------------------------------------- loadout
