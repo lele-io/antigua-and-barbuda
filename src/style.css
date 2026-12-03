@@ -592,3 +592,30 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .skcut.mine.long .sc-text { top: calc(56% + 6px); }
 .meter.skill em, .meter.awaken em { display: inline-block; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .meter.awaken.on em { max-width: 210px; }
+
+/* ---------- domain clash (match.startClash): JJS-style tug-of-war over the court ---------- */
+.clash { position: absolute; inset: 0; pointer-events: none; z-index: 30; display: grid; align-content: start; justify-items: center; padding-top: 7vh; --p: 50%; --t: 1; }
+.clash .cl-flash { position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--ca) 35%, transparent), transparent 35%, transparent 65%, color-mix(in srgb, var(--cb) 35%, transparent)); }
+.clash::before, .clash::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
+.clash::before { top: 0; } .clash::after { bottom: 0; }
+.cl-title { position: relative; z-index: 1; font: clamp(40px, 6vw, 84px)/1 "Lilita One"; color: #fff; letter-spacing: .04em; transform: skew(-8deg);
+  text-shadow: -4px 0 var(--ca), 4px 0 var(--cb), 0 6px 0 #000; animation: clin .35s var(--ease) both; }
+@keyframes clin { from { transform: skew(-8deg) scale(2.2); opacity: 0; } }
+.cl-row { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 24px; align-items: center; width: min(900px, 90vw); margin-top: 14px; }
+.cl-side { display: grid; gap: 2px; }
+.cl-side:last-child { text-align: right; }
+.cl-side small { font: 800 13px Nunito; letter-spacing: .14em; text-transform: uppercase; color: #fff; opacity: .8; }
+.cl-side b { font: clamp(20px, 2.2vw, 30px)/1 "Lilita One"; color: var(--ca); text-shadow: 0 3px 0 #000; }
+.cl-side:last-child b { color: var(--cb); }
+.cl-vs { font: 34px "Lilita One"; color: #fff; text-shadow: 0 3px 0 #000; }
+.cl-bar { position: relative; z-index: 1; width: min(900px, 90vw); height: 26px; margin-top: 12px; background: var(--cb); border: 3px solid #000;
+  box-shadow: 0 0 30px color-mix(in srgb, var(--cb) 60%, transparent), 0 0 30px color-mix(in srgb, var(--ca) 60%, transparent); transform: skew(-14deg); overflow: visible; }
+.cl-bar .cl-a { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: var(--ca); transition: width .08s linear; }
+.cl-bar .cl-seam { position: absolute; top: -10px; bottom: -10px; left: var(--p); width: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 18px #fff, 0 0 40px #fff; transition: left .08s linear; }
+.cl-mash { position: relative; z-index: 1; margin-top: 18px; font: clamp(22px, 2.6vw, 34px) "Lilita One"; color: #fff; text-shadow: 0 3px 0 #000; animation: clmash .25s ease-in-out infinite alternate; }
+@keyframes clmash { to { transform: scale(1.08); } }
+.clash:not(.mine) .cl-mash { animation: none; opacity: .8; }
+.clash.hit .cl-bar { animation: clhit .12s ease-out; }
+@keyframes clhit { 50% { transform: skew(-14deg) scale(1.03, 1.25); } }
+.cl-time { position: relative; z-index: 1; width: min(300px, 50vw); height: 5px; margin-top: 10px; background: rgba(255, 255, 255, .2); }
+.cl-time i { display: block; height: 100%; width: calc(var(--t) * 100%); background: #fff; }

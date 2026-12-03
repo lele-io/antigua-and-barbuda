@@ -61,6 +61,8 @@ export const SKILLS = [
     text: "ZA WARUDO! Time stops for the other team: they are frozen in place for 1.4 s." },
   { id: "compass", name: "Destructive Death: Compass Needle", rarity: "mythical", cd: 20, dur: 7, color: "#ff4a7a", boss: "akaza",
     text: "Senses every shot for 7 s: 25% faster, +20% reach and charges in half the time." },
+  { id: "quake", name: "Gura Gura no Mi", rarity: "mythical", cd: 18, dur: 0, color: "#cfe8ff", boss: "whitebeard",
+    text: "Cracks the air like glass: the other team is knocked off balance for 2 s (50% slower, can barely jump or dash)." },
   { id: "decay", name: "Decay", rarity: "mythical", cd: 20, dur: 0, color: "#9aa3ad", boss: "shigaraki",
     text: "Everything he touches crumbles: the other team gets 25% less reach and 15% weaker shots for 4 s." },
   // legacy boss techniques (their bosses were removed; kept so saves that own them still work)
@@ -74,6 +76,8 @@ export const DEBUFF = {
   frozen: { name: "Frozen", color: "#9ff3ff", dur: 3 },
   pressed: { name: "Overwhelmed", color: "#ffcc33", dur: 1.2 },
   domain: { name: "Domain", color: "#5a3dff", dur: 4 },
+  burnout: { name: "Burnout", color: "#8a8a92", dur: 6 },          // lost a domain clash: technique + awakening sealed
+  quaked: { name: "Quaked", color: "#cfe8ff", dur: 2 },            // Whitebeard: Gura Gura no Mi
   timestop: { name: "Time Stopped", color: "#ffd23d", dur: 1.4 },  // DIO: The World
   decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },          // Shigaraki: Decay
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
@@ -83,7 +87,7 @@ export const DEBUFF = {
   cleaved: { name: "Cleaved", color: "#c8102e", dur: 4 },          // Sukuna      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed" };
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", quake: "quaked" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -109,7 +113,7 @@ export const AWAKEN = {
   frost: { name: "Heaven-Piercing Ice Wall", dur: 12, m: { reach: 1.15 }, text: "Ice World recharges every 3 s, +15% reach." },
   splitter: { name: "Mugetsu", dur: 12, m: { shot: 1.12, move: 1.12 }, text: "Every hit is a Getsuga Tensho smash; 12% faster and harder." },
   haki: { name: "Advanced Conqueror's Haki", dur: 12, m: { shot: 1.12, reach: 1.2 }, text: "Conqueror's Haki every 3 s; +20% reach, 12% harder shots." },
-  domain: { name: "Unlimited Void", dur: 12, m: { reach: 1.25, move: 1.1 }, text: "Domain Expansion recharges every 3 s; +25% reach, 10% faster." },
+  domain: { name: "Unlimited Void", ref: 1.25, dur: 12, m: { reach: 1.25, move: 1.1 }, text: "Domain Expansion recharges every 3 s; +25% reach, 10% faster." },
   anti: { name: "Black Divider", dur: 12, m: { move: 1.2, reach: 1.15, shot: 1.1 }, text: "Demon-Slayer Sword every 3 s, plus a demon-powered body." },
   // mythical: Overclock's world-slow lasts the whole awakening
   // Attack on Titan
@@ -123,17 +127,18 @@ export const AWAKEN = {
   valkyrie: { name: "Saint Valkyrie", dur: 10, m: { shot: 1.08 }, text: "Valkyrie Armor the whole time, and 8% harder shots." },
   thorns: { name: "Spirit of Gaia", dur: 12, m: { reach: 1.15, move: 1.1 }, debuff: "rooted", text: "The other team stays rooted while it lasts; +15% reach, 10% faster." },
   // boss techniques: `debuff` = put on the other team when the awakening starts
-  verdict: { name: "Death Penalty", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
+  verdict: { name: "Death Penalty", ref: 1.2, dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
   bungee: { name: "Texture Surprise", dur: 12, m: { move: 1.15, reach: 1.15 }, text: "Every shot is stuck with Bungee Gum, and the gum keeps coming: Bungee Gum recharges every 3 s." },
-  shrine: { name: "Malevolent Shrine", dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "cleaved", text: "A domain of endless slashes: the other team stays cleaved the whole time; harder shots, more reach." },
+  shrine: { name: "Malevolent Shrine", ref: 1.35, dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "cleaved", text: "A domain of endless slashes: the other team stays cleaved the whole time; harder shots, more reach." },
   hypnosis: { name: "Complete Hypnosis", dur: 10, m: { move: 1.1 }, text: "Every shot is Kyoka Suigetsu; 10% faster." },
   deathbeam: { name: "Golden Frieza", dur: 10, m: { shot: 1.12, move: 1.12 }, text: "Every shot is a Death Beam; harder shots, faster feet." },
   susanoo: { name: "Perfect Susanoo", dur: 10, m: { reach: 1.1, shot: 1.05 }, text: "Susanoo the whole time, even bigger." },
   zawarudo: { name: "The World: Over Heaven", dur: 9, m: { move: 1.15 }, text: "Time stops again every 3 s; 15% faster." },
   compass: { name: "Destructive Death: Annihilation Type", dur: 10, m: { shot: 1.1 }, text: "Compass Needle the whole time, 10% harder shots." },
+  quake: { name: "Island Shaker", ref: 1.25, dur: 10, m: { shot: 1.12, reach: 1.1 }, text: "Quakes every 3 s; harder shots, more reach." },
   decay: { name: "Catastrophe", dur: 10, m: { reach: 1.1 }, debuff: "decayed", text: "The court crumbles: the other team stays decayed the whole time." },
   darkness: { name: "Black Moon", dur: 10, m: { move: 1.12, shot: 1.08 }, text: "Every shot is a Dimension Slash; faster feet, harder shots." },
-  infinity: { name: "Unlimited Void", dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
+  infinity: { name: "Unlimited Void", ref: 1.35, dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
   overclock: { name: "Cyberskeleton", dur: 9, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 9 s while your cyberskeleton goes past its limits: more speed, reach and power." },
 };
 export const AWAKEN_COLOR = "#fff2b0";
@@ -188,6 +193,7 @@ const G = {
   susanoo: `<path d="M12 3c-4 0-7 3-7 7v4l-2 4h18l-2-4v-4c0-4-3-7-7-7z"/><path d="M9 11h2M13 11h2M5 14l-3-2M19 14l3-2"/>`,
   zawarudo: `<circle cx="12" cy="13" r="8"/><path d="M12 13V8M12 13l3 2M9 2h6M12 2v3"/>`,
   compass: `<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 7l2 5-2 5-2-5z" fill="currentColor"/>`,
+  quake: `<circle cx="12" cy="12" r="9"/><path d="M12 3l-1 5 3 3-3 3 2 7M3 12l5-1 3 1M21 12l-5 1-2-1M7 5l2 3M17 19l-2-3"/>`,
   decay: `<path d="M8 21V11a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0v4a2 2 0 0 1 4 0v4c0 2-2 4-5 4z"/><path d="M5 6l1 1M3 10h2M8 3l.5 1.5" stroke-dasharray="1 2"/>`,
   darkness: `<path d="M16 3a9 9 0 1 0 5 14A7 7 0 0 1 16 3z"/><path d="M4 20L20 4" stroke-dasharray="2 2"/>`,
   verdict: `<path d="M12 3v18M7 21h10"/><path d="M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>`,

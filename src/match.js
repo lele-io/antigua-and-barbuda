@@ -21,6 +21,8 @@ const keyNameOf = (a) => keyName(binds()[a]);
 
 const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
+const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
+const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
@@ -227,11 +229,13 @@ export class Match {
     if (this.warp && !awPause) { this.warp.t -= dt; if (this.warp.t <= 0 || !this.warp.aw && this.state !== "rally" && this.state !== "serve") this.endWarp(); }
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
-    const scale = this.cine ? 0.03 : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
+    if (this.clash) this.tickClash(dt);
+    const scale = this.cine || this.clash ? 0.03 : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
     this.acc += Math.min(dt, 0.1) * scale;
     while (this.acc >= TICK) { this.tick(TICK); this.acc -= TICK; }
     this.render(dt, this.acc / TICK);
     if (this.cine) this.renderCine(dt);
+    else if (this.clash) this.renderClash(dt);
   }
 
   tick(dt) {
@@ -415,6 +419,7 @@ export class Match {
     const S = SKILL[p.skill];
     if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
     if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }   // Deadly Sentencing
+    if (p.buffs.burnout) { if (p === this.local) this.ui?.pop("Burnt out!", DEBUFF.burnout.color, true); return; }             // lost a domain clash
     p.skillCd = S.cd;
     if (p === this.local) this.stats.skills++;
     this.gainAwk(p, 0.05);
@@ -441,7 +446,7 @@ export class Match {
   }
   // ---------------------------------------------------------------- awakenings (skills.js AWAKEN)
   gainAwk(p, x) {
-    if (!p || !AWAKEN[p.skill] || p.buffs.awaken || p.buffs.confiscated || !(p === this.local || p.kind === "bot")) return;
+    if (!p || !AWAKEN[p.skill] || p.buffs.awaken || p.buffs.confiscated || p.buffs.burnout || !(p === this.local || p.kind === "bot")) return;
     const was = p.awk; p.awk = Math.min(1, p.awk + x);
     if (p === this.local && was < 1 && p.awk >= 1) { this.ui?.popGlowC?.("AWAKENING READY", AWAKEN_COLOR); sfx.ui(); }
   }
@@ -449,6 +454,7 @@ export class Match {
     const A = AWAKEN[p.skill], S = SKILL[p.skill];
     if (!A || !S || p.awk < 1 || p.buffs.awaken || (this.state !== "rally" && this.state !== "serve")) return;
     if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }
+    if (p.buffs.burnout) return;
     p.awk = 0; p.buffs.awaken = A.dur; p.skillCd = 0;
     this.useSkill(p);              // the technique goes off at once (and is sent online as usual)
     p.buffs.awaken = A.dur; p.refreshD();
@@ -472,30 +478,132 @@ export class Match {
     this.fx.ring(base, AWAKEN_COLOR, 11, 1); this.fx.emit(p.pos.clone().setY(1.2), AWAKEN_COLOR, 200, 12, 1.2, 3, 2);
     this.fx.shake(mine ? 1 : 0.4); if (mine) this.fovKick = Math.max(this.fovKick, 16);
     if (S.id === "overclock") this.warp = { p, t: A.dur, aw: true };   // the slow-down lasts the whole awakening
-    this.startCine(p, S, A);
-    this.openDomain(p);
+    // an enemy's domain is already up: DOMAIN CLASH instead of replacing it
+    const D = this.domain;
+    if (this.clash) this.startCine(p, S, A);
+    else if (D && !D.done && !D.ending && D.owner !== p && D.owner.team !== p.team && this.players.includes(D.owner)) this.startClash(D.owner, p);
+    else { this.startCine(p, S, A); this.openDomain(p); }
     if (A.debuff) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // boss awakenings: the debuff lasts the whole awakening
     if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
   }
   // awakening domain (domain.js): the arena turns into the technique's themed world until the awakening ends
   openDomain(p) {
     this.domain?.close();
-    const theme = DOMAIN_OF[p.skill] || "void";
-    this.domain = startDomain(this.scene, theme, 0, 0, (on) => this.hideArena(on));
-    this.domain.owner = p; this.domain.age = 0;
+    this.domain = this.makeDomain(p);
   }
-  // hide the island / city (lights stay), keep only the court surface, lines, net and posts
-  hideArena(on) {
-    const keep = (o) => /^(Side|Lines|Net|Post|Court)/.test(o.name);
-    for (const o of this.env.objs || []) if (!o.isLight && o !== this.env.court) o.visible = !on;
-    if (this.courtObj) for (const c of this.courtObj.children) if (!keep(c)) c.visible = !on;
+  makeDomain(p) {
+    const D = startDomain(this.scene, DOMAIN_OF[p.skill] || "void", 0, 0, (on, d) => this.hideArena(on, d));
+    D.owner = p; D.age = 0; return D;
+  }
+  // hide the island / city (lights stay), keep only the court surface, lines, net and posts. Counts open domains
+  // (two during a clash); fog / background follow the newest one and come back when the last one closes.
+  hideArena(on, D) {
+    const S = this.domShown || (this.domShown = new Set());
+    if (on && !S.size) this.domSaved = { fog: this.scene.fog, bg: this.scene.background };
+    if (on) S.add(D); else S.delete(D);
+    const top = [...S].pop(), hid = !!top, keep = (o) => /^(Side|Lines|Net|Post|Court)/.test(o.name);
+    for (const o of this.env.objs || []) if (!o.isLight && o !== this.env.court) o.visible = !hid;
+    if (this.courtObj) for (const c of this.courtObj.children) if (!keep(c)) c.visible = !hid;
+    if (top) { this.scene.fog = new THREE.Fog(top.fog, 30, 110); this.scene.background = new THREE.Color(top.fog); }
+    else if (this.domSaved) { this.scene.fog = this.domSaved.fog; this.scene.background = this.domSaved.bg; this.domSaved = null; }
   }
   tickDomain(dt) {
+    this.fading = (this.fading || []).filter((d) => { d.update(dt); return !d.done; });   // shattered clash losers
+    const c = this.clash;
+    if (c) { c.L.D.update(dt); c.R.D.update(dt); return; }
     const D = this.domain; if (!D) return;
     D.age += dt; D.update(dt);
     const q = D.owner, awake = q.kind === "remote" ? (q.remoteBuffs || []).includes("awaken") || D.age < 4 : q.buffs.awaken > 0;
     if (!awake && D.age > 2 || !this.players.includes(q)) D.end();
     if (D.done) this.domain = null;
+  }
+  // ---------------------------------------------------------------- domain clash (JJS style)
+  // Two enemy domains up at once: the arena splits at a glowing seam, both sides mash (swing / jump) for CLASH s to push it.
+  // Push = presses x refinement (AWAKEN[id].ref, bosses 1.2). Winner's domain fills the arena; loser's shatters and their
+  // technique burns out (BURNOUT s, no technique / awakening). Too close (< 6%): both shatter. Online: the host counts
+  // (clients send {k:"clm"} press counts, host sends {k:"clp"} push and {k:"clr"} the result).
+  startClash(a, b) {
+    this.endCine();
+    const Da = this.domain, Db = this.makeDomain(b);
+    const [L, R] = a.team === 0 ? [{ p: a, D: Da }, { p: b, D: Db }] : [{ p: b, D: Db }, { p: a, D: Da }];   // L = team 0 (x < 0)
+    L.D.split(-1, 0); R.D.split(1, 0);
+    this.domain = null;
+    const col = (q) => SKILL[q.skill]?.color || AWAKEN_COLOR, mine = this.local === a || this.local === b;
+    let el = null;
+    if (this.ui?.root) {
+      const side = (s) => h("div", { class: "cl-side" }, h("small", {}, s.p.name), h("b", {}, AWAKEN[s.p.skill]?.name || "Domain"));
+      el = h("div", { class: "clash" + (mine ? " mine" : ""), style: `--ca:${col(L.p)};--cb:${col(R.p)}` },
+        h("div", { class: "cl-flash" }), h("div", { class: "cl-title" }, "DOMAIN CLASH"),
+        h("div", { class: "cl-row" }, side(L), h("div", { class: "cl-vs" }, "VS"), side(R)),
+        h("div", { class: "cl-bar" }, h("i", { class: "cl-a" }), h("span", { class: "cl-seam" })),
+        h("div", { class: "cl-mash" }, mine ? "MASH! CLICK / SPACE" : "CLASH!"), h("div", { class: "cl-time" }, h("i")));
+      this.ui.root.append(el);
+    }
+    this.clash = { L, R, t: 0, P: 0, n: {}, send: 0, el, end: false };
+    sfx.boom(); this.fx.shake(1.2); this.ui?.flash();
+  }
+  clashRef(q) { return AWAKEN[q.skill]?.ref || (q.boss ? 1.2 : 1); }
+  tickClash(dt) {
+    const c = this.clash; c.t += dt;
+    const inp = this.game.input, me = this.local;
+    // presses: you (if you're in it), bots on the host / offline
+    for (const s of [c.L, c.R]) {
+      const q = s.p;
+      if (q === me && (inp.actPressed("swing") || inp.actPressed("jump"))) { c.n[q.id] = (c.n[q.id] || 0) + 1; c.el?.classList.remove("hit"); void c.el?.offsetWidth; c.el?.classList.add("hit"); sfx.ui(); }
+      if (q.kind === "bot" && this.authority) c.n[q.id] = (c.n[q.id] || 0) + dt * (4 + 5 * (this.brains.get(q)?.level ?? 0.5) + Math.random() * 2);
+    }
+    const pw = (s) => (c.n[s.p.id] || 0) * this.clashRef(s.p), a = pw(c.L), b = pw(c.R);
+    if (this.authority) c.P += ((a - b) / (a + b + 6) - c.P) * Math.min(1, dt * 6);
+    // online: send my presses (client) / the push (host)
+    c.send -= dt;
+    if (this.net && c.send <= 0) {
+      c.send = 0.1;
+      if (!this.authority && (me === c.L.p || me === c.R.p)) this.net.send({ k: "clm", id: me.id, n: c.n[me.id] || 0 });
+      if (this.authority) this.net.send({ k: "clp", P: c.P });
+    }
+    const seam = c.P * 9 * this.courtK;
+    c.L.D.split(-1, seam); c.R.D.split(1, seam);
+    if (c.el) { c.el.style.setProperty("--p", ((c.P + 1) / 2 * 100).toFixed(1) + "%"); c.el.style.setProperty("--t", Math.max(0, 1 - c.t / CLASH)); }
+    if (Math.random() < dt * 30) this.fx.emit(new THREE.Vector3(seam, 1 + Math.random() * 6, (Math.random() - 0.5) * 10), "#ffffff", 6, 6, 0.4, 2, 1);
+    for (const s of [c.L, c.R]) if (!this.players.includes(s.p)) return this.endClash((s === c.L ? c.R : c.L).p.id);   // left the match
+    if (this.authority && c.t >= CLASH) {
+      const w = Math.abs(a - b) / (a + b + 1e-6) < 0.06 ? "" : a > b ? c.L.p.id : c.R.p.id;
+      this.net?.send({ k: "clr", w });
+      this.endClash(w);
+    } else if (!this.authority && c.t >= CLASH + 2.5) this.endClash(c.P > 0.03 ? c.L.p.id : c.P < -0.03 ? c.R.p.id : "");   // host never answered
+  }
+  endClash(w) {
+    const c = this.clash; if (!c) return;
+    this.clash = null; c.el?.remove();
+    let won = null;
+    for (const s of [c.L, c.R]) {
+      if (s.p.id === w) { won = s; s.D.split(0, 0); this.domain = s.D; s.D.owner = s.p; s.D.age = 3; }
+      else { s.D.shatter(); this.fading = [...(this.fading || []), s.D]; this.burnout(s.p); }
+    }
+    this.fx.shake(1.4); this.ui?.flash(); sfx.boom();
+    const lost = won ? (won === c.L ? c.R : c.L).p : null;
+    this.ui?.banner(won ? `${won.p.name.toUpperCase()}'S DOMAIN WINS` : "BOTH DOMAINS SHATTER", won ? SKILL[won.p.skill]?.color || "#fff" : "#fff", 1.6);
+    if (lost === this.local || !won && (this.local === c.L.p || this.local === c.R.p)) this.ui?.popGlowC?.("BURNOUT: TECHNIQUE SEALED", DEBUFF.burnout.color);
+  }
+  // lost a domain clash: awakening over, technique sealed for BURNOUT s (owner client applies it; others just drop the aura)
+  burnout(q) {
+    q.buffs.awaken = 0;
+    if (this.warp?.p === q) this.endWarp();
+    const S = SKILL[q.skill];
+    if (q === this.local || q.kind === "bot") {
+      q.awk = 0; if (S?.dur && S.id !== "overclock") delete q.buffs[S.id]; if (S?.arm) delete q.arm[S.id];
+      q.buffs.burnout = BURNOUT; q.refreshD();
+    }
+    this.vfx.hitOn(q, DEBUFF.burnout.color);
+  }
+  renderClash(dt) {
+    const c = this.clash; if (!c) return;
+    const seam = c.P * 9 * this.courtK, k = THREE.MathUtils.smoothstep(c.t, 0, 0.7);
+    // side-on shot of the court: both domains, the seam in the middle of the frame (blends from the normal camera)
+    const look = new THREE.Vector3(seam * 0.8, 2.6, 0), from = this.camera.position.clone().add(this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10));
+    this.camera.position.lerp(new THREE.Vector3(seam * 0.6, 4.5, 17 * this.courtK), k);
+    this.camera.lookAt(from.lerp(look, k));
+    if (this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
   }
   // awakening cutscene (domain-expansion style): letterbox, the world goes dark in the technique's color, a dome swells out
   // from the awakener while the camera pushes in on them, title card, white flash out. Real time; the sim crawls (×0.03).
@@ -547,6 +655,8 @@ export class Match {
     if (mine) this.fovKick = Math.max(this.fovKick, S.id === "overclock" ? 14 : 7);
     // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
     if (S.id === "overclock") this.warp = { p, t: S.dur };
+    // Gura Gura no Mi: the air cracks around them, the whole court shakes
+    if (S.id === "quake") { this.fx.shake(1.6); for (let k = 0; k < 3; k++) this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 6 + k * 5, 0.6 + k * 0.25); this.ui?.flash(); }
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
     if (db) this.debuffFoes(p, db);
@@ -874,6 +984,8 @@ export class Match {
     sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t; sh.dv = h.dv || 0; sh.j = h.j || null; sh.jt = 0;
     sh.flying = true; sh.lastTeam = h.team; sh.lastHitter = h.by; sh.netted = false;
     sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h; this.lastHitFlight = sh.hitId;
+    // Murakumogiri's Tremor perk: smashes shake the court (each client slows its own player / the host's bots)
+    if (p && h.kind === "smash" && RACKET[p.racketId]?.perk?.id === "tremor") { this.debuffFoes(p, "quaked", 0.6); this.fx.shake(0.6); }
     this.flightT = 0;
     // predict the landing spot (the flight model is deterministic) for the landing marker
     // without the juke: the marker is fooled too (Hawk Vision sees through it)
@@ -940,6 +1052,12 @@ export class Match {
     } else if (m.k === "aw") {
       const p = this.players.find((q) => q.id === m.id);
       if (p && p !== this.local && p.kind !== "bot" && AWAKEN[m.s] && (this.state === "rally" || this.state === "serve")) { p.skill = m.s; this.awakenGoes(p); }
+    } else if (m.k === "clm") {
+      const c = this.clash; if (c && this.authority) c.n[m.id] = Math.max(c.n[m.id] || 0, m.n || 0);
+    } else if (m.k === "clp") {
+      if (this.clash && !this.authority) this.clash.P = m.P;
+    } else if (m.k === "clr") {
+      if (this.clash) this.endClash(m.w);
     } else if (m.k === "gh") {
       this.onGhost(m);
     } else if (m.k === "hit") {
@@ -1262,6 +1380,8 @@ export class Match {
 
   dispose() {
     this.endCine(); this.domain?.close();
+    if (this.clash) { this.clash.el?.remove(); this.clash.L.D.close(); this.clash.R.D.close(); this.clash = null; }
+    for (const d of this.fading || []) d.close();
     const inp = this.game.input; inp.setWantLock(false); inp.onLockChange = null;
     removeEventListener("keydown", this.onKeyDown); document.removeEventListener("visibilitychange", this.onHidden);
     this.pauseEl?.remove();
