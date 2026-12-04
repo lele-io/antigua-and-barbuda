@@ -7,6 +7,13 @@
 // another button is held, which made some clicks go missing.
 import { binds } from "./keybinds.js";
 
+// true while the player types somewhere (chat box, name field...): game keys must not fire
+export function typing(e) {
+  const t = e?.target, a = document.activeElement;
+  const isText = (el) => el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable);
+  return isText(t) || isText(a) || !!document.querySelector("#chatHud.typing");
+}
+
 export class Input {
   constructor(el) {
     this.el = el;
@@ -24,7 +31,7 @@ export class Input {
 
     addEventListener("keydown", (e) => {
       if (this.capture) { e.preventDefault(); e.stopImmediatePropagation(); this.capture(e.code); return; }
-      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (typing(e)) return;   // chat (or any text box) has the keyboard: no hotkeys (M = menu, P = pause...)
       if (/^Alt/.test(e.code)) e.preventDefault(); // stop Alt from focusing the browser menu
       if (isCursorKey(e.code)) { e.preventDefault(); if (!this.altHeld) { this.altHeld = true; this.unlock(); } return; }
       press(e.code);
@@ -63,8 +70,8 @@ export class Input {
   lock() { if (this.locked) return; try { const r = this.el.requestPointerLock?.(); r?.catch?.(() => { this.lockFailed = true; }); } catch (_) { this.lockFailed = true; } }
   unlock() { if (this.locked) document.exitPointerLock(); }
   setWantLock(on) { this.wantLock = on; if (on && !this.altHeld) this.lock(); else if (!on) this.unlock(); }
-  down(code) { return this.enabled && this.keys.has(code); }
-  pressed(code) { return this.enabled && this.edge.has(code); }
+  down(code) { return this.enabled && this.keys.has(code) && !typing(); }
+  pressed(code) { return this.enabled && this.edge.has(code) && !typing(); }
   // by action name (see keybinds.js)
   act(a) { return this.down(binds()[a]); }
   actPressed(a) { return this.pressed(binds()[a]); }

@@ -15,6 +15,7 @@ import { techGuide } from "./techguide.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
 import { h } from "./ui.js";
+import { typing } from "./input.js";
 import { profile } from "./save.js";
 import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skillGlyph } from "./skills.js";
 import { Afterimages, SkillVFX } from "./skillfx.js";
@@ -36,9 +37,6 @@ const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
 const TITAN_SPEED = 0.7;  // and slower than a normal shot
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
-const NET_TOUCH = 1;      // m (owner: 1 m): a player this close to the net (centre to net plane) is "touching" it...
-const NET_SMASH = 0.08;   // ...and their smash only comes off this often (the rest become normal shots)
-const CAMP_SMASH = 0.3;   // smash chance from inside CAMP_DIST (but outside NET_TOUCH)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
@@ -101,6 +99,9 @@ export class Match {
 
     // shuttle + a white marker on the ground right below it (so you always know where it is)
     this.shuttleObj = getModel("shuttle"); this.shuttleObj.scale.setScalar(SHUTTLE_SCALE); s.add(this.shuttleObj);
+    // shuttle halo: a dark ink ring + warm glow that always faces the camera, so the white shuttle stays readable on white /
+    // bright backgrounds (Aizen's mirror domain, snow, clouds). Stronger while a bright domain is up (render).
+    this.shHalo = shuttleHalo(); s.add(this.shHalo);
     this.blob = new THREE.Group();
     const bm = (op) => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: op, depthWrite: false, toneMapped: false });
     const bRing = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.34, 40), bm(0.95));
@@ -151,8 +152,8 @@ export class Match {
     // losing the pointer lock without Alt (Esc, alt-tab) pauses a game vs bots, like most PC games
     inp.onLockChange = (on) => { this.ui?.lockState(on); if (!on && inp.wantLock && !inp.altHeld) this.setPaused(true); };
     this.onKeyDown = (e) => {
-      if (this.replay && !e.repeat && (e.code === "KeyK" || e.code === binds().pause)) { this.replay.paused = !this.replay.paused; return; }
-      if (inp.capture || e.repeat || e.code !== binds().pause) return;
+      if (this.replay && !e.repeat && !typing(e) && (e.code === "KeyK" || e.code === binds().pause)) { this.replay.paused = !this.replay.paused; return; }
+      if (inp.capture || e.repeat || e.code !== binds().pause || typing(e)) return;
       if (this.paused) this.setPaused(false); else if (this.canPause()) this.setPaused(true);
       else if (this.net) this.ui?.pop("Can't pause an online match", "#ffd23d", true);
     };
@@ -759,7 +760,7 @@ export class Match {
     this.camera.position.set(head.x + Math.cos(a) * r, head.y + 0.35 - k * 0.3, head.z + Math.sin(a) * r);
     this.camera.lookAt(head);
     if (this.camera.fov !== 42) { this.camera.fov = 42; this.camera.updateProjectionMatrix(); }
-    this.shuttleObj.visible = false; this.blob.visible = false; this.reticle.visible = false;   // a clean shot of the awakener
+    this.shuttleObj.visible = false; this.blob.visible = false; this.reticle.visible = false; this.shHalo.visible = false;   // a clean shot of the awakener
     if (t > 0.3 && !C.boom) { C.boom = true; this.vfx.activate(p, C.S, p === this.local); }
     if (t > 2.2 && !C.flash) { C.flash = true; this.ui?.flash(); this.fx.shake(0.8); }
   }
@@ -1023,12 +1024,10 @@ export class Match {
     // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
     let smash = !serving && (boss || A.splitter || A.verdict || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
-    const atNet = Math.abs(p.pos.x) < NET_TOUCH && Math.abs(p.pos.z) < COURT.halfW + 0.6;
-    if (smash && atNet && !boss && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
-    // camping the net (owner: hold-to-auto-return from right at the net beat Nightmare): inside CAMP_DIST a smash comes off only
-    // CAMP_SMASH of the time and every shot is cramped (CAMP_SPEED slower), so it can be read and returned
+    // near the net (owner: "hits near the net never smash and always go up slower and farther back"): inside CAMP_DIST a hit
+    // is never a smash and becomes a slow, high lob to the back of the court (`netLob` below). Bosses keep their own rules.
     const camping = !serving && !boss && !p.boss && Math.abs(p.pos.x) < CAMP_DIST;
-    if (smash && camping && !atNet && Math.random() > CAMP_SMASH) smash = false;
+    if (smash && camping) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (p.wall) smash = false;   // The Wall never smashes
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
     const spark = !serving && A.spark;   // Black Spark: a perfect hit, 30% faster
@@ -1045,7 +1044,7 @@ export class Match {
       : 0.03 + 0.12 * closeness * closeness + (p.dashT > 0 ? 0.06 : 0) + (smash ? 0.04 : 0);
     const a = Math.random() * Math.PI * 2, r = Math.random() * err;
     tx += Math.cos(a) * r; tz += Math.sin(a) * r;
-    const drop = c === 0 && Math.abs(tx) < 3.2;
+    const drop = c === 0 && Math.abs(tx) < 3.2 && !(Math.abs(p.pos.x) < CAMP_DIST && !serving && !boss && !p.boss);
     // overall pace is ~10% slower than before, and a full smash tops out near 30 m/s (was ~40) so it can be returned
     let speed = 0.9 * p.d.shot * (1 + 0.62 * c) * (smash ? 1.06 : 1) * (drop ? 0.72 : 1) * (serving ? 0.9 : 1);
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
@@ -1108,10 +1107,13 @@ export class Match {
       if (sk === "portal") this.vfx.sigil?.(new THREE.Vector3(...from), SKILL.portal.color, 1.2, 0.6, 0.6);
     }
     // Gravity Well: aimed just past the net, crawls over the tape, then dives
-    const grav = !serving && !smash && A.gravity;
+    // net lob: a slower, high arc that lands deep (the next-shot drop techniques stay armed for a later shot)
+    const netLob = camping;
+    if (netLob) { tx = ox * (COURT.halfL - 0.9 - Math.random() * 1.1); speed *= 0.8; preferHigh = true; }
+    const grav = !netLob && !serving && !smash && A.gravity;
     if (grav) { tx = ox * 1.5; sk = "gravity"; delete A.gravity; }
     // Feather Touch: a soft floater that drops just past the net
-    const feather = !serving && !smash && !grav && A.feather;
+    const feather = !netLob && !serving && !smash && !grav && A.feather;
     if (feather) { tx = ox * 1.25; sk = sk || "feather"; delete A.feather; }
     let sol = solveShot(from, [tx, tz], grav ? speed * 0.7 : feather ? speed * 0.5 : speed, spin, top, grav ? { clear: 0.12, dive: 45 }
       : feather ? { clear: 0.15, preferHigh: true }
@@ -1436,6 +1438,10 @@ export class Match {
     const hidden = fr > 0.18 && fr < 0.8 && !!this.local && this.local.team !== lh.team;
     if (hidden !== this.shHidden) { this.shHidden = hidden; this.fx.emit(sp, SKILL.phantom.color, 30, 3, 0.4); }
     this.shuttleObj.visible = !hidden;
+    const bg = this.scene.background, bright = this.domShown?.size && bg?.isColor ? (bg.r * 0.3 + bg.g * 0.59 + bg.b * 0.11) > 0.45 : false;
+    const hk = bright ? 1 : 0.6, hm = this.shHalo.material;
+    this.shHalo.position.copy(sp); this.shHalo.visible = !hidden && this.state !== "boss";
+    hm.opacity += (hk - hm.opacity) * Math.min(1, dt * 6); this.shHalo.scale.setScalar(bright ? 0.75 : 0.6);
     this.blob.position.set(sp.x, 0.07, sp.z);
     this.blob.visible = (sh.flying || this.state === "serve") && !hidden;
     this.blob.scale.setScalar(1 + Math.min(sp.y, 8) * 0.05);
@@ -1647,4 +1653,18 @@ function makeGhost(name) {
   tag.scale.set(1.6, 0.4, 1); tag.position.y = 1.55; g.add(tag);
   g.renderOrder = 7;
   return g;
+}
+
+// camera-facing halo for the shuttle: dark outline ring (reads on bright backgrounds) + warm orange glow (reads on dark ones)
+function shuttleHalo() {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  const gr = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  gr.addColorStop(0, "rgba(255,170,60,0.0)"); gr.addColorStop(0.32, "rgba(255,150,40,0.55)"); gr.addColorStop(0.62, "rgba(255,110,30,0.25)"); gr.addColorStop(1, "rgba(255,110,30,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  g.lineWidth = 7; g.strokeStyle = "rgba(20,12,30,0.95)"; g.beginPath(); g.arc(64, 64, 30, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 3; g.strokeStyle = "rgba(255,200,90,1)"; g.beginPath(); g.arc(64, 64, 25, 0, Math.PI * 2); g.stroke();
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, fog: false }));
+  sp.renderOrder = 6; sp.scale.setScalar(0.6);
+  return sp;
 }

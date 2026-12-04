@@ -37,6 +37,7 @@ import { saveClip, loadClip, replayBar, replaysBody } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
+import { gfx, pixelRatio } from "./gfx.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -72,10 +73,16 @@ const GradeShader = {
 class Game {
   async start() {
     const canvas = document.getElementById("c");
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // the GPU can drop the WebGL context (driver reset, out of video memory). Without handling it the canvas just went blank
+    // (the beige page background: "my whole screen turned white") and stayed that way, and after a GPU crash Chrome blocks 3D
+    // for the site for a few minutes, so reloading didn't help either. Now: a message, and a reload once the GPU is back.
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.gpuLost(); });
+    canvas.addEventListener("webglcontextrestored", () => location.reload());
+    try { this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !gfx().perf }); }
+    catch (e) { gpuBlocked(); throw e; }
+    this.renderer.setPixelRatio(pixelRatio());
     this.renderer.setSize(innerWidth, innerHeight);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !gfx().low;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.9;
@@ -107,14 +114,32 @@ class Game {
   look() { return normalizeLook(profile().look); }
 
   setView(view) {
-    if (this.view) this.view.dispose();
+    if (this.view && this.view !== view) this.view.dispose();   // (same view = Settings changed the graphics: rebuild the passes only)
     this.view = view;
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(view.scene, view.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.45, 1.15));
-    this.composer.addPass((this.grade = new ShaderPass(GradeShader)));
-    this.composer.addPass(new OutputPass());
+    this.applyGfx();
+    const g = gfx();
+    this.composer?.dispose?.(); this.composer = null; this.grade = null;
+    // Performance mode: no post-processing at all (the renderer tone-maps straight to the screen)
+    if (!g.perf) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(view.scene, view.camera));
+      if (!g.low) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.45, 1.15));
+      this.composer.addPass((this.grade = new ShaderPass(GradeShader)));
+      this.composer.addPass(new OutputPass());
+    }
     this.resize();
+  }
+  // Settings → graphics: resolution + shadows (materials recompile when shadows switch)
+  applyGfx() {
+    const g = gfx(), R = this.renderer, sh = !g.low;
+    R.setPixelRatio(pixelRatio());
+    if (R.shadowMap.enabled !== sh) { R.shadowMap.enabled = sh; this.view?.scene?.traverse((o) => { for (const m of [].concat(o.material || [])) m.needsUpdate = true; }); }
+  }
+  gpuLost() {
+    if (document.getElementById("gpulost")) return;
+    document.body.append(h("div", { id: "gpulost", class: "gpulost" }, h("b", {}, "Graphics reset"),
+      h("span", {}, "Your graphics card dropped the game's 3D view (usually out of video memory). It will come back by itself; if it doesn't, reload in a minute. Settings → Low graphics / Performance mode helps on this PC."),
+      h("button", { class: "btn", onclick: () => location.reload() }, "Reload now")));
   }
 
   resize() {
@@ -126,7 +151,7 @@ class Game {
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
     if (this.grade) this.grade.uniforms.uTime.value = t / 1000;
-    if (this.view) { this.view.update(dt); this.composer.render(); }
+    if (this.view) { this.view.update(dt); if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera); }
   }
 
   setWarp(k) { if (this.grade) this.grade.uniforms.uWarp.value = k; }
@@ -374,6 +399,15 @@ class Game {
   }
 }
 
+// WebGL could not start: after a GPU crash Chrome blocks 3D for a site for a few minutes. Say so, and retry by itself.
+function gpuBlocked() {
+  document.getElementById("loading")?.classList.add("done");
+  document.body.append(h("div", { class: "gpulost" }, h("b", {}, "3D graphics are paused"),
+    h("span", {}, "Your browser turned off 3D for this page after a graphics crash. It usually comes back within a few minutes (restarting the browser fixes it at once). Retrying every 20 seconds…"),
+    h("button", { class: "btn", onclick: () => location.reload() }, "Retry now")));
+  setTimeout(() => location.reload(), 20000);
+}
+
 // game settings (saved in profile.settings): camera view
 function settings() {
   const box = h("div", { class: "col", style: "gap:8px" });
@@ -382,8 +416,15 @@ function settings() {
     box.innerHTML = "";
     const seg = h("div", { class: "seg" }, ...[["Third person", "third"], ["First person", "first"]].map(([n, v]) =>
       h("button", { class: cur === v ? "on" : "", onclick: () => { update((q) => (q.settings.camera = v)); sfx.ui(); draw(); } }, n)));
+    const g = gfx();
+    const toggle = (key, on, label, text) => h("div", { class: "col", style: "gap:6px;margin-top:10px" }, h("div", { class: "lbl" }, label),
+      h("div", { class: "seg" }, ...[["Off", false], ["On", true]].map(([n, v]) => h("button", { class: on === v ? "on" : "", onclick: () => {
+        update((q) => (q.settings[key] = v)); sfx.ui(); window.__game?.setView?.(window.__game.view); draw(); } }, n))),
+      h("div", { class: "muted", style: "font-size:13px" }, text));
     box.append(h("div", { class: "lbl" }, "Camera"), seg,
       h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms)."),
+      toggle("lowFx", g.low, "Low graphics & VFX", "No glow (bloom) or shadows, about a third of the particles in hits, techniques, domains and the sky."),
+      toggle("perf", g.perf, "Performance mode", "Renders at a lower resolution with no post-processing and no anti-aliasing (applies fully after a reload). Use it if the game stutters."),
       accountBox(draw));
   };
   draw();

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { fxK } from "./gfx.js";
 
 // Additive particles: colors fade to black, which reads as transparent with additive blending.
 const N = 1200;
@@ -37,6 +38,7 @@ export class FX {
 
   emit(p, color, n = 30, speed = 6, life = 0.6, up = 0, grav = 6) {
     const c = new THREE.Color(color);
+    if (n > 1) n = Math.max(1, Math.round(n * fxK()));   // Settings → Low graphics & VFX
     for (let k = 0; k < n; k++) {
       const i = this.i; this.i = (this.i + 1) % N;
       this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
