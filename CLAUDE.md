@@ -254,6 +254,10 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   are applied by `mountRacket`; bossmodel's hand-follow uses `userData.base`.
 - Boss balance check (owner's ask): bot-vs-boss sim in the browser (challenger = BotBrain on the local player, render off,
   `m.update(1/30)` loop, challenger's technique removed: Sandevistan skews it). All bosses beat Nightmare; Frieza level 1 is the easiest.
+- Play → Bosses lists `BOSS_ORDER` (bosses.js) easiest → hardest with a labelled strip + rank chips. First win = rewards CLAIMABLE
+  (`bossrewards.js`: technique, racketReward, ¥300×mult, 1-2 Technique Scrolls; `profile.bossClaimed`; old saves that already own the
+  technique count as claimed): Claim button on the card / end screen → `showRewards` full-screen "REWARDS OBTAINED" reveal (`.rwpop`).
+  `techK(p, boss)`: a boss technique in a player's hands scales ×0.9 (easiest boss) .. ×1 (hardest): durations × k, cooldown ÷ k.
 - Boss models: Frieza ships (`boss_frieza.glb`, ChrisLee, CC BY 4.0, credited); Aizen / Sukuna (game rips) are local-bosses only.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.
 

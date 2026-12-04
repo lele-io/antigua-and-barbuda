@@ -1,5 +1,6 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
-import { BOSSES, BOSS_IDS } from "./bosses.js";
+import { BOSSES, BOSS_IDS, BOSS_ORDER } from "./bosses.js";
+import { bossClaimable, claimBoss } from "./bossrewards.js";
 import { h } from "./ui.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
 import { profile, update } from "./save.js";
@@ -369,18 +370,25 @@ export function openPlay(host, start, extraTabs = []) {
   drawNote();
   // ---- Bosses: special bots with their own technique, entrance and awakening (bosses.js). Beat one once to get its technique.
   const beat = p.bossBeat || {}, own = p.skills || {};
-  const bosses = h("div", { class: "bossgrid" }, ...BOSS_IDS.map((id) => {
-    const B = BOSSES[id], S = SKILL[B.skill], n = beat[id] || 0;
+  // listed easiest to hardest (BOSS_ORDER, from the balance runs); a first clear leaves a Claim button for the rewards (bossrewards.js)
+  const order = [...BOSS_ORDER, ...BOSS_IDS.filter((id) => !BOSS_ORDER.includes(id))];
+  const bossList = h("div", { class: "bossgrid" });
+  const bosses = h("div", { class: "col", style: "gap:8px;align-items:stretch" },
+    h("div", { class: "bossorder" }, h("b", {}, "Easiest"), h("i"), h("span", {}, "ordered from easiest to hardest"), h("i"), h("b", {}, "Hardest")), bossList);
+  const drawBosses = () => { bossList.innerHTML = ""; bossList.append(...order.map((id, rank) => {
+    const B = BOSSES[id], S = SKILL[B.skill], n = beat[id] || 0, own = profile().skills || {}, claim = bossClaimable(id);
     // compact card: emblem, name, one line of facts (tier · Yen · reward), Fight. The blurb is the hover tooltip.
     const rw = S ? S.name : B.racketReward ? RACKET[B.racketReward]?.name : "";
-    return h("div", { class: "bosscard", style: `--bc:${B.color}`, title: B.blurb },
-      h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 30)),
+    return h("div", { class: "bosscard" + (claim ? " claim" : ""), style: `--bc:${B.color}`, title: B.blurb },
+      h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 30), h("span", { class: "bk-rank" }, String(rank + 1))),
       h("div", { class: "bk-mid" },
         h("div", { class: "bk-name" }, B.name, n ? h("span", { class: "bk-won" }, "✓") : null),
         h("div", { class: "bk-facts" }, h("b", {}, B.level >= 0.95 ? "Nightmare" : "Expert"), ` · ¥×${B.mult}`),
-        rw ? h("div", { class: "bk-rw" + (own[S?.id] ? " got" : "") }, (own[S?.id] ? "✓ " : "🔒 ") + rw) : null),
-      h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));
-  }));
+        rw ? h("div", { class: "bk-rw" + (own[S?.id] ? " got" : "") }, (claim ? "★ Rewards ready: " : own[S?.id] ? "✓ " : "🔒 ") + rw) : null),
+      claim ? h("button", { class: "btn hot bossbtn claimbtn", onclick: () => { sfx.ui(); claimBoss(id, drawBosses); } }, "Claim")
+        : h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));
+  })); };
+  drawBosses();
   const tabs = [["Casual", casual], ["Bosses", bosses], ...extraTabs];
   const body = h("div", {});
   const bar = h("div", { class: "tabs" });

@@ -94,6 +94,15 @@ Object.assign(BOSSES, {
   },
 });
 export const BOSS_IDS = Object.keys(BOSSES);
+// easiest to hardest, from the bot-vs-boss balance runs (Play → Bosses lists them in this order)
+export const BOSS_ORDER = ["frieza", "dio", "aizen", "hisoka", "ironclad", "higuruma", "sukuna", "akaza", "whitebeard", "madara", "shigaraki"];
+// a boss technique in a PLAYER's hands is a tiny bit weaker the easier its boss is (owner's ask): easiest ×0.9 .. hardest ×1
+// (durations × k, cooldown ÷ k). The bosses themselves always use the full version.
+export function techK(p, skillBoss) {
+  if (!skillBoss || p.boss) return 1;
+  const i = BOSS_ORDER.indexOf(skillBoss);
+  return i < 0 ? 1 : 0.9 + 0.1 * i / (BOSS_ORDER.length - 1);
+}
 export const bossDef = (id) => BOSSES[id] || BOSSES.ironclad;
 
 // the roster entry of a boss bot (main.startMatch / online party vs boss)

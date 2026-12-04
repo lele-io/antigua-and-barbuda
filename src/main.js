@@ -27,6 +27,7 @@ import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
 import { preloadBossModel, CREDITS } from "./bossmodel.js";
+import { bossClaimable, claimBoss } from "./bossrewards.js";
 import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
@@ -278,23 +279,20 @@ class Game {
       if (won && (cfg.level ?? 0) >= 0.95 && cfg.type !== "online") st.nightmareWins = (st.nightmareWins || 0) + 1;
     });
     const reward = matchRewards(r, cfg);
-    // first win over a boss: its technique is yours
-    const bt = won && !r.aborted && cfg.boss ? SKILL[bossDef(cfg.boss).skill] : null;
+    // first win over a boss: its rewards (technique, weapon, Yen, scrolls) wait to be claimed (bossrewards.js; also Play → Bosses)
     let techWon = null, trialRes = null, wallRes = null;
+    if (won && !r.aborted && cfg.boss && bossClaimable(cfg.boss)) {
+      const btn = h("button", { class: "btn hot claimbtn", onclick: () => { sfx.ui(); claimBoss(cfg.boss, () => box.remove()); } }, "Claim rewards");
+      const box = h("div", { class: "techwon firstclear", style: `--sk:${bossDef(cfg.boss).color}` }, h("div", {}, h("small", {}, "First clear!"), h("b", {}, bossDef(cfg.boss).name + " defeated"), h("span", { class: "muted" }, "Technique, weapon, Yen and scrolls")), btn);
+      techWon = box;
+    }
     if (cfg.wall && !r.aborted) wallRes = h("div", { class: "trialres" }, `Rally vs The Wall: ${r.stats.longest || 0} shots`, h("div", { class: "muted", style: "font:700 13px Nunito" }, `Best: ${profile().stats.wallBest || 0}`));
     if (cfg.trial && TRIAL[cfg.trial]) {
       const t = recordTrial(cfg.trial, r);
       trialRes = h("div", { class: "trialres" }, `Court Trial · ${TRIAL[cfg.trial].name}`, h("span", { class: "tr-stars" }, starText(t.stars)),
         t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
     }
-    // Adam Smasher also drops his racket (bosses.js racketReward)
-    const rr = won && !r.aborted && cfg.boss ? RACKET[bossDef(cfg.boss).racketReward] : null;
-    let racketWon = null;
-    if (rr && !profile().inv[rr.id]) {
-      update((q) => { q.inv[rr.id] = 1; });
-      racketWon = h("div", { class: "techwon", style: `--sk:${rr.accent}` }, racketIcon(rr), h("div", {}, h("small", {}, "Boss racket unlocked"), h("b", {}, rr.name), h("span", { class: "muted" }, rr.perk ? `${rr.perk.name}: ${rr.perk.text}` : "")));
-    }
-    if (bt && !(profile().skills || {})[bt.id]) { update((q) => { q.skills = q.skills || {}; q.skills[bt.id] = 1; }); techWon = h("div", { class: "techwon", style: `--sk:${bt.color}` }, skillGlyph(bt.id, 44), h("div", {}, h("small", {}, "Boss technique unlocked"), h("b", {}, bt.name), h("span", { class: "muted" }, "Equip it in Loadout → Techniques"))); }
+    const racketWon = null;
     chatVisible(true); chatInGame(false);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
     const stat = (label, v) => h("div", {}, h("span", {}, label), h("b", {}, String(v)));
