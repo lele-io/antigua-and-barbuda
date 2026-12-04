@@ -7,6 +7,16 @@ import { profile } from "./save.js";
 import { binds, keyName } from "./keybinds.js";
 
 const STAT = { move: "speed", jump: "jump", reach: "reach", shot: "shot power", chargeTime: "charge time", dashCd: "dash cooldown" };
+// the awakening box for a technique (guide cards + Loadout → Techniques detail)
+export function awakenBlock(id) {
+  const A = AWAKEN[id];
+  return A ? h("div", { class: "tg-aw" },
+    h("div", { class: "tg-awh" }, h("small", {}, "AWAKENING"), h("b", {}, A.name), h("span", {}, `${A.dur} s`)),
+    h("div", { class: "tg-text" }, A.text),
+    h("div", { class: "tg-stats" }, Object.entries(A.m).map(([k, v]) => h("span", {}, pct(k, v)))),
+    h("div", { class: "tg-text muted", style: "font-size:12px" }, `Fill the awakening bar by hitting and winning points, then press ${keyName(binds().awaken)}.`))
+    : h("div", { class: "tg-noaw" }, "No awakening (uncommon)");
+}
 const pct = (k, v) => `${STAT[k] || k} ${v >= 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`;
 const ORDER = ["mythical", "legendary", "epic", "rare", "uncommon"];
 
@@ -28,11 +38,7 @@ export function techGuide() {
               h("small", {}, [S.arm ? "next shot" : S.dur ? `${S.dur} s` : "instant", `${S.cd} s cooldown`, S.pass ? "Rally Pass" : null].filter(Boolean).join(" · "))),
             S.id === eq ? h("span", { class: "tg-tag eq" }, "EQUIPPED") : own[S.id] ? h("span", { class: "tg-tag" }, "OWNED") : null),
           h("div", { class: "tg-text" }, S.text),
-          A ? h("div", { class: "tg-aw" },
-            h("div", { class: "tg-awh" }, h("small", {}, "AWAKENING"), h("b", {}, A.name), h("span", {}, `${A.dur} s`)),
-            h("div", { class: "tg-text" }, A.text),
-            h("div", { class: "tg-stats" }, Object.entries(A.m).map(([k, v]) => h("span", {}, pct(k, v)))))
-            : h("div", { class: "tg-noaw" }, "No awakening (uncommon)")));
+          awakenBlock(S.id)));
       }
     }
   };

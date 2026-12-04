@@ -258,6 +258,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (`bossrewards.js`: technique, racketReward, ¥300×mult, 1-2 Technique Scrolls; `profile.bossClaimed`; old saves that already own the
   technique count as claimed): Claim button on the card / end screen → `showRewards` full-screen "REWARDS OBTAINED" reveal (`.rwpop`).
   `techK(p, boss)`: a boss technique in a player's hands scales ×0.9 (easiest boss) .. ×1 (hardest): durations × k, cooldown ÷ k.
+- Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 8 wall titans (5 on duty, all 8
+  while he's awake) walk sideline to sideline on his half; a shuttle inside one (`TITAN_R` 2 m, 11 m tall) is sent back as his shot
+  (`match.titanSave`, host / offline). Technique `rumbling` → `trampled`; domain "paths" (tree of light); arena "rumble" (broken Wall).
+  Custom looks: upload `founder` / `wall_titan` models on dev.html (titans use `bossModelClone("wall_titan")`, else primitives).
+- computeShot: a shot aimed inside the court that would land out (too fast for the solver, e.g. Death Beam) is re-solved slower.
+- Loadout → Techniques: sorted rarest first; the detail shows the awakening (`awakenBlock` from techguide.js).
 - Boss models: Frieza ships (`boss_frieza.glb`, ChrisLee, CC BY 4.0, credited); Aizen / Sukuna (game rips) are local-bosses only.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.
 

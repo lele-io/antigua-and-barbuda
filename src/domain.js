@@ -32,6 +32,7 @@ export const THEME = {
   timestop: { top: "#2a2a1a", bot: "#d8c86a", floor: "#2a2618", floor2: "#ffe86a", pat: 3, part: "motes", pc: "#fff6c8", n: 200, fog: "#6a6440", invert: true },
   compass:  { top: "#020818", bot: "#1a2a5a", floor: "#050a20", floor2: "#7a9aff", pat: 0, part: "snow", pc: "#c8d8ff", n: 300, fog: "#0c1640", moon: "#f2f4ff" },
   quake:    { top: "#f4f8ff", bot: "#7aa8d8", floor: "#1a5a8a", floor2: "#bfe6ff", pat: 3, part: "streaks", pc: "#e8f4ff", n: 260, fog: "#9ac0e8" },
+  paths:    { top: "#02061a", bot: "#2a5a9a", floor: "#cbb48e", floor2: "#fff4c8", pat: 0, part: "motes", pc: "#bfe8ff", n: 420, fog: "#1a2a4a" },   // Founding Titan: the Paths
   ruins:    { top: "#1a1a1e", bot: "#6a6a70", floor: "#222226", floor2: "#9aa3ad", pat: 5, part: "ash", pc: "#c8c8d0", n: 500, fog: "#3a3a40" },
 };
 export const DOMAIN_OF = {
@@ -40,7 +41,7 @@ export const DOMAIN_OF = {
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",
   shrine: "shrine", titan: "steam", colossal: "steam", thorns: "forest",
-  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins", quake: "quake",
+  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins", quake: "quake", rumbling: "paths",
 };
 
 // ---- particle sprites (canvas)

@@ -17,7 +17,7 @@ import { toonRamp } from "./assets.js";
 // "dio_stand" = The World, DIO's stand (attachStand).
 const models = {};
 const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
-const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki"];
+const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan"];
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0"];
@@ -47,6 +47,8 @@ export async function preloadBossModel() {
   }));
 }
 export const hasBossModel = (id = "ironclad") => !!models[id];
+// a standalone copy of an uploaded model (the Founding Titan's "wall_titan" walkers, titans.js); null if there is none
+export const bossModelClone = (id) => (models[id] ? cloneSkinned(models[id]) : null);
 
 function prepare(scene) {
   scene.updateMatrixWorld(true);

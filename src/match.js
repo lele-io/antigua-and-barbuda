@@ -8,6 +8,7 @@ import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke, setCourtScale, releaseCourt } from "./shuttle.js";
 import { buildCyberArena } from "./cyberarena.js";
 import { buildBossArena } from "./bossarena.js";
+import { startRumbling } from "./titans.js";
 import { startDomain, DOMAIN_OF } from "./domain.js";
 import { airCrack } from "./quakefx.js";
 import { techGuide } from "./techguide.js";
@@ -157,6 +158,8 @@ export class Match {
     this.ui?.lockState(inp.locked);
     this.resetPositions();
     this.boss = this.players.find((p) => p.boss) || null;
+    // Founding Titan: wall titans march across his half (titans.js); anything that runs into one is sent back (titanSave)
+    if (this.boss && bossDef(this.boss.boss).titans) this.rumbling = startRumbling(this.scene, this.boss.side);
     if (opts_bossIntro(this)) this.startBossIntro(); else this.setState("intro");
   }
 
@@ -248,6 +251,10 @@ export class Match {
 
   tick(dt) {
     this.time += dt; this.stateT += dt;
+    if (this.rumbling) {
+      this.rumbling.active = this.boss?.buffs.awaken || this.boss?.remoteBuffs?.includes("awaken") ? 8 : 5;
+      this.rumbling.update(dt, (w) => { if (Math.abs(w.z) < COURT.arenaZ + 1) this.fx.shake(0.12); });
+    }
     if (this.opts.oneRally && this.state === "rally") this.wallT = (this.wallT || 0) + dt;   // The Wall: time in the rally (HUD)
     const input = this.game.input;
     if (this.state === "boss") { if (this.stateT > BOSS_INTRO) this.endBossIntro(); input.endTick(); return; }
@@ -306,7 +313,7 @@ export class Match {
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
-    if (this.wallSave()) return;
+    if (this.wallSave() || this.titanSave()) return;
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
     if (this.state !== "rally" || !this.authority) {
       // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
@@ -636,6 +643,11 @@ export class Match {
         if (smash) this.vfx.beam(at, at.clone().addScaledVector(dir, 4), "#c77dff", 0.3);
         break;
       }
+      case "titan": {   // Founding Titan: a bony fist the size of a car
+        this.fx.emit(at, "#e8d8b8", smash ? 60 : 26, smash ? 7 : 4, 0.6, -1, 3);
+        if (smash) { this.fx.ring(p.pos.clone().setY(0.06), "#e8d8b8", 5, 0.6); this.fx.shake(0.4); }
+        break;
+      }
       case "decay": {   // Shigaraki: everything he touches turns to dust
         this.fx.emit(at, "#9aa3ad", smash ? 70 : 30, smash ? 6 : 3, 0.9, -1, 5); this.fx.emit(at, "#5a5048", 20, 2, 1, -1, 7);
         if (smash) this.fx.ring(p.pos.clone().setY(0.06), "#9aa3ad", 4, 0.6);
@@ -714,6 +726,7 @@ export class Match {
     // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
     if (S.id === "overclock") this.warp = { p, t: S.dur };
     // Gura Gura no Mi (armed): a low rumble now, the real crack comes on the next hit (quakeCrack)
+    if (S.id === "rumbling") { this.fx.shake(1.2); sfx.boom(); this.ui?.popGlowC?.("THE RUMBLING", S.color); }
     if (S.id === "quake") { this.fx.shake(0.5); this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 5, 0.6); }
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
@@ -835,6 +848,28 @@ export class Match {
   }
 
   // The Wall: a shot it couldn't reach is about to land (or leave the arena) on its side -> it dives there and returns it anyway
+  // The Rumbling: a shuttle flying into a wall titan on the boss's side bounces straight back as the boss's shot (host / offline)
+  titanSave() {
+    const sh = this.shuttle, B = this.boss;
+    if (!this.rumbling || !B || this.state !== "rally" || !sh.flying || sh.netted || sh.lastTeam === B.team || (this.net && !this.opts.isHost)) return false;
+    if (sh.p[0] * B.side < 0.5) return false;
+    const w = this.rumbling.hitBy(sh.p);
+    if (!w) return false;
+    sh.p[1] = Math.max(1.2, Math.min(sh.p[1], COURT.ceiling - 1));
+    sh.p[0] = B.side * Math.max(0.8, sh.p[0] * B.side);
+    this.prevShuttle.set(...sh.p);
+    const pw = B.swing.power; B.swing.power = 0.45;
+    const hit = this.computeShot(B, this.brains.get(B)?.aim || [-B.side * 6, 0], false, 0.2);
+    B.swing.power = pw;
+    hit.base = sh.hitId;
+    this.applyHit(hit);
+    this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
+    const at = new THREE.Vector3(...sh.p);
+    this.fx.emit(at, "#e8d8b8", 40, 6, 0.6, -1, 3); this.fx.shake(0.6); sfx.boom();
+    this.ui?.popGlowC?.("SENT BACK!", "#e8d8b8");
+    return true;
+  }
+
   wallSave() {
     const sh = this.shuttle;
     if (this.state !== "rally" || !sh.flying || sh.netted || (this.net && !this.opts.isHost)) return false;
@@ -977,6 +1012,15 @@ export class Match {
       : smash && from[1] < 2.15 ? { clear: 0.2, dive: SMASH_DIVE }   // a low smash (Ironclad / Meteor) may rise a little first
       : smash ? { clear: 0.1, maxApex: from[1] + 0.6, dive: SMASH_DIVE }
       : serving ? { clear: 0.2, maxApex: 2.5 } : { clear: 0.3, preferHigh });
+    // a boosted drive (Death Beam etc.) can be too fast for the solver to land: if a shot aimed INSIDE the court would fly out,
+    // take pace off until it lands in (owner: Frieza kept hitting it out of the court)
+    if (!serving && !smash && !grav && !feather && Math.abs(tx) <= COURT.halfL && Math.abs(tz) <= COURT.halfW) {
+      for (let k = 0; k < 4; k++) {
+        const L = simulate({ p: [...from], v: sol.v, s: spin * Math.sqrt(sol.speedFrac || 1), t: top, dv: 0 }).land;
+        if (Math.abs(L[0]) <= COURT.halfL - 0.1 && Math.abs(L[1]) <= COURT.halfW - 0.1) break;
+        speed *= 0.85; sol = solveShot(from, [tx, tz], speed, spin, top, { clear: 0.3, preferHigh });
+      }
+    }
     // anti net-camping: the solver likes the flattest arc, which skims the tape right into a net camper's racket.
     // If an opponent stands within CAMP_DIST of the net, a normal shot instead crosses above their standing reach
     // and drops deep behind them (they have to turn and run, or time a jump). Falls back to the normal shot if no
@@ -1453,7 +1497,7 @@ export class Match {
     this.vfx.dispose();
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
-    this.fx.dispose(); this.env.dispose();
+    this.fx.dispose(); this.env.dispose(); this.rumbling?.dispose();
     releaseCourt(this);
     this.world.free();
     this.scene.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });

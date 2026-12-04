@@ -1,6 +1,7 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
 import { BOSSES, BOSS_IDS, BOSS_ORDER } from "./bosses.js";
 import { bossClaimable, claimBoss } from "./bossrewards.js";
+import { awakenBlock } from "./techguide.js";
 import { h } from "./ui.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
 import { profile, update } from "./save.js";
@@ -114,7 +115,8 @@ export function openLoadout(host, lobby, onChange) {
     grid.innerHTML = "";
     if (section === "skills") {
       const own = profile().skills || {};
-      for (const sk of SKILLS) {
+      // rarest first, like the Techniques guide (owner: order them by rarity); catalog order inside a rarity
+      for (const sk of [...SKILLS].sort((a, b) => RARITY[b.rarity].tier - RARITY[a.rarity].tier)) {
         const n = own[sk.id] || 0;
         if (sk.boss && !BOSSES[sk.boss] && !n) continue;   // legacy boss technique, its boss is gone
         grid.append(h("button", {
@@ -144,7 +146,8 @@ export function openLoadout(host, lobby, onChange) {
           : h("button", { class: "btn hot", onclick: () => { update((q) => (q.skill = sk.id)); sfx.ui(); onChange && onChange(); draw(); } }, "Equip")),
       h("div", { class: "muted", style: "margin:8px 0" }, sk.text),
       h("div", { class: "row", style: "justify-content:flex-start;gap:8px" }, h("span", { class: "chip" }, `Cooldown ${sk.cd} s`), sk.dur ? h("span", { class: "chip" }, `Lasts ${sk.dur} s`) : null,
-        h("span", { class: "chip" }, `Key: ${keyName(binds().skill)}`)));
+        h("span", { class: "chip" }, `Key: ${keyName(binds().skill)}`)),
+      awakenBlock(sk.id));   // owner: show the awakening right where you pick the technique
   };
   const drawFuse = () => {
     const r = RACKET[sel], rk = rank(sel), n = p.inv[sel] || 0, cost = fuseCost(sel), max = rk >= MAX_RANK;

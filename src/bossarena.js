@@ -201,6 +201,23 @@ const ARENAS = {
       around(6, 80, 120, (x, z, i) => { const s = kit.ship(i % 2 ? "#6a3a1a" : "#f2f0ec", "#f8f8f8"); s.position.set(x, -4, z); s.rotation.y = rr(0, 6); s.scale.setScalar(2); g.add(s); });
     },
   },
+  rumble: {   // Founding Titan: the Rumbling: a flattened countryside under a smoky orange sky, the broken Wall behind him, steam
+    sky: ["#3a2a2a", "#e88a4a", "#4a3028"], sun: { dir: [0.2, 0.18, -0.9], color: "#ffd09a", size: 50, halo: "#ff8a4a" }, fog: ["#a8705a", 50, 260],
+    hemi: ["#ffe0c8", "#5a3a2a", 1.7], light: ["#ffd8b0", 2.0], floor: "#6a5a44", courtA: "#8a7a62", courtB: "#82725a",
+    build(g, sx) {
+      const wall = M("#a89a86"), wallD = M("#8a7c6a");
+      // the Wall: a huge curved stretch far behind him, with a gap smashed through it
+      for (let i = -9; i <= 9; i++) { if (Math.abs(i) < 2) continue; const a = i * 0.07, r = 140; const seg = box(16, 50 - Math.abs(i) * 0.6, 8, i % 2 ? wall : wallD); seg.position.set(sx * Math.cos(a) * r, 22, Math.sin(a) * r); seg.rotation.y = -a; g.add(seg); }
+      around(12, 60, 90, (x, z) => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rr(2, 6), 0), wallD); r.position.set(x, 1, z); r.rotation.set(rr(0, 3), rr(0, 3), 0); g.add(r); });
+      // trampled town: roofless houses and splintered beams around the court
+      const plaster = [M("#d8ccb8"), M("#c8b89e")], beam = M("#5a3a22");
+      around(30, 20, 50, (x, z, i) => { const w = rr(4, 7), h = rr(1, 3.5); g.add(at(box(w, h, w * 0.8, plaster[i % 2]), x, h / 2, z)); const b2 = box(0.3, 0.3, rr(3, 6), beam); b2.position.set(x + rr(-2, 2), h + 0.2, z); b2.rotation.set(rr(-0.4, 0.4), rr(0, 3), rr(-0.3, 0.3)); g.add(b2); });
+      // giant footprints pressed into the fields
+      around(14, 18, 34, (x, z) => { const f = new THREE.Mesh(new THREE.CircleGeometry(2.4, 14), M("#4a3e30")); f.rotation.x = -Math.PI / 2; f.scale.y = 1.7; f.position.set(x, 0.02, z); g.add(f); });
+      // steam columns on the horizon
+      around(10, 90, 160, (x, z) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(6, 12, 60, 12, 1, true), GLOW("#f2e0d0", 0.08)); s.position.set(x, 30, z); g.add(s); });
+    },
+  },
   kamino: {   // Shigaraki: a ward's back streets at night: apartment blocks, wires, vending machines, a dim bar sign
     sky: ["#05040a", "#1e1a24", "#05040a"], fog: ["#1a1820", 40, 220], hemi: ["#d8d0e8", "#3a3430", 2.1], light: ["#d8d0e8", 1.8],
     floor: "#3a3a3e", courtA: "#6e6a72", courtB: "#68646c",
