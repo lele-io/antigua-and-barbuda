@@ -4,6 +4,7 @@ import { h } from "./ui.js";
 import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
+import { POLL } from "./poll.js";
 import "./dev.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
@@ -97,6 +98,32 @@ async function bimgPost(body, payload) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
 }
+// the title-screen poll: vote counts + the typed "Other" answers (relay POST /poll/<id>/answers, dev-signed)
+function pollCard() {
+  const load = async () => {
+    S.pollNote = "Loading…"; render();
+    try {
+      const m = await devSign({ t: "pollread", at: Date.now(), id: POLL.id });
+      const r = await fetch(RELAY + "/poll/" + POLL.id + "/answers", { method: "POST", body: JSON.stringify(m) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status === 404 ? "The relay doesn't have poll answers yet — redeploy it." : j.error || "relay said " + r.status);
+      S.poll = j; S.pollNote = "";
+    } catch (e) { S.pollNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't load: " + (e.message || e); }
+    render();
+  };
+  if (!S.poll && !S.pollNote) load();
+  const P = S.poll, c = (P && P.counts) || {}, total = Object.values(c).reduce((a, b) => a + b, 0);
+  return h("div", { class: "card" }, h("h2", {}, "Poll answers"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q),
+    h("div", { class: "row" }, ...POLL.opts.map(([v, l]) => h("span", { class: "chip" }, `${l}: ${c[v] || 0}${total ? ` (${Math.round(((c[v] || 0) / total) * 100)}%)` : ""}`)),
+      h("button", { onclick: load }, "Refresh")),
+    h("div", { class: "sub", style: "margin:10px 0 4px" }, `"Other" answers (${(P && P.answers ? P.answers.length : 0)})`),
+    P && P.answers && P.answers.length
+      ? h("div", { class: "pans" }, ...P.answers.map((a) => h("div", { class: "pan" }, h("b", {}, a.name || "anonymous"), h("span", { class: "sub" }, " · " + new Date(a.at).toLocaleString()), h("div", {}, a.text))))
+      : h("div", { class: "sub" }, "None yet."),
+    h("div", { class: "sub" }, S.pollNote || ""));
+}
+
 // game switches (relay /flags): bosses that can be switched on and off for everyone
 function flagsCard() {
   if (!S.flags) {
@@ -298,7 +325,7 @@ function render() {
     keyCard(),
     h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg),
   ];
-  if (devJwk()) parts.push(flagsCard(), approvedCard(), imageCard(), modelCard());
+  if (devJwk()) parts.push(flagsCard(), pollCard(), approvedCard(), imageCard(), modelCard());
   if (devJwk() && S.data) parts.push(manualCard(), namesCard(), devicesCard(), ipCard());
   app.append(...parts.filter(Boolean));
 }

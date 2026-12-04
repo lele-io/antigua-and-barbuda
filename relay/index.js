@@ -6,7 +6,9 @@
 //   - Rooms named mm-<mode> are matchmaking queues: clients send {k:"queue", name, rating, racket};
 //     the room answers {k:"match", room, host, size, players:[{id,name,racket,team}]} once a match is formed
 //     (full lobby, or after a wait in team modes with bots filling the gaps).
-//   GET /poll/<id> -> {yes, no}; POST /poll/<id> {voter, v:"yes"|"no"} -> {yes, no} (one vote per voter id, can change)
+//   GET /poll/<id> -> {counts: {option: n}}; POST /poll/<id> {voter, v, text?, name?} -> same (one vote per voter id, can change;
+//   v = an option id [a-z0-9]{1,12}; v "other" may carry a typed answer, max 300 chars)
+//   POST /poll/<id>/answers {p, sig} (dev-signed {t:"pollread", at, id}) -> {counts, answers: [{text, name, at}]} for dev.html
 //   GET /chat, /names -> public chat + usernames (chat.js)
 //   POST /gate, /gate/unlock, /gate/dev -> password gate + device bans (gate.js). Game sockets (/ws, /chat) and name
 //   claims need the device id + gate token (?dv=&t=, or {i, t} in the /names body): banned or locked devices are refused.
@@ -14,7 +16,7 @@
 //   GET/POST /parties -> public party list (parties.js)
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";
-import { Chat, chatRoute } from "./chat.js";
+import { Chat, chatRoute, devOk } from "./chat.js";
 import { Gate, gateRoute, gateAdmit } from "./gate.js";
 import { Store, storeRoute } from "./store.js";
 import { Parties, partiesRoute } from "./parties.js";
@@ -39,7 +41,16 @@ export default {
     if (parts[0] === "poll") {
       const id = parts[1] || "";
       if (!ROOM_RE.test(id)) return json({ error: "bad poll" }, 400);
-      const res = await env.POLL.get(env.POLL.idFromName(id)).fetch(req);
+      let fwd = req;
+      if (parts[2] === "answers") {   // the typed answers are for the developer only
+        if (req.method !== "POST") return json({ error: "method" }, 405);
+        let j; try { j = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+        if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
+        let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
+        if (p.t !== "pollread" || p.id !== id || Math.abs(Date.now() - p.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
+        fwd = new Request("https://poll/answers", { method: "GET" });
+      } else if (parts[2]) return json({ error: "not found" }, 404);
+      const res = await env.POLL.get(env.POLL.idFromName(id)).fetch(fwd);
       return new Response(res.body, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
     }
     const party = await partiesRoute(req, env, parts, json, (d, t) => gateAdmit(env, req, d, t));   // /parties (parties.js)
@@ -60,24 +71,36 @@ export default {
 };
 export { Chat, Gate, Store, Parties };
 
-// yes/no poll: counts + each voter's current choice (so re-voting moves the vote instead of adding one)
+// poll: counts per option + each voter's current choice (re-voting moves the vote instead of adding one) + typed "other" answers
+// (one per voter, "t:<voter>" = {text, name, at}). Old yes/no polls stored "yes"/"no" keys: they are folded into the counts map.
+const OPT_RE = /^[a-z0-9]{1,12}$/;
 export class Poll extends DurableObject {
   async fetch(req) {
     const st = this.ctx.storage;
-    const counts = async () => ({ yes: (await st.get("yes")) || 0, no: (await st.get("no")) || 0 });
+    const counts = async () => {
+      const c = (await st.get("c")) || {};
+      for (const k of ["yes", "no"]) { const n = await st.get(k); if (n) c[k] = Math.max(c[k] || 0, n); }
+      return c;
+    };
+    if (new URL(req.url).pathname === "/answers") {   // only reached through the dev-signed route above
+      const list = [...(await st.list({ prefix: "t:" })).values()].sort((a, b) => b.at - a.at);
+      return json({ counts: await counts(), answers: list });
+    }
     if (req.method === "POST") {
       let body; try { body = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
-      const voter = String(body?.voter || ""), v = body?.v;
-      if (!ID_RE.test(voter) || (v !== "yes" && v !== "no")) return json({ error: "bad vote" }, 400);
-      const prev = await st.get("v:" + voter);
+      const voter = String(body?.voter || ""), v = String(body?.v || "");
+      if (!ID_RE.test(voter) || !OPT_RE.test(v)) return json({ error: "bad vote" }, 400);
+      const prev = await st.get("v:" + voter), c = await counts();
       if (prev !== v) {
-        const c = await counts();
-        if (prev === "yes" || prev === "no") c[prev] = Math.max(0, c[prev] - 1);
-        c[v]++;
-        await st.put({ yes: c.yes, no: c.no, ["v:" + voter]: v });
+        if (prev && c[prev]) c[prev] = Math.max(0, c[prev] - 1);
+        c[v] = (c[v] || 0) + 1;
+        await st.put({ c, ["v:" + voter]: v });
       }
+      const text = typeof body.text === "string" ? body.text.trim().slice(0, 300) : "";
+      if (v === "other" && text) await st.put("t:" + voter, { text, name: String(body.name || "").slice(0, 20), at: Date.now() });
+      else if (v !== "other") await st.delete("t:" + voter);
     }
-    return json(await counts());
+    return json({ counts: await counts() });
   }
 }
 

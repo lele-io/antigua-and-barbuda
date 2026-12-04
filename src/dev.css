@@ -40,3 +40,5 @@ label.cb { display: flex; gap: 8px; align-items: center; color: var(--text2); fo
 .bwrap { background: #000; border-radius: 10px; overflow: hidden; display: grid; place-items: center; min-height: 80px; }
 .bprev { display: block; max-width: 100%; max-height: 260px; object-fit: contain; }
 .bnone { padding: 18px; color: #aaa; }
+.pans { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
+.pan { padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .05); }

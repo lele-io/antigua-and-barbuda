@@ -694,3 +694,6 @@ body:has(.clash) .chg-log, body:has(.clash) .chg-in, body:has(.clash) .chg-hint,
 .dbhit span { display: inline-block; margin-top: 6px; padding: 4px 12px; border-radius: 10px; background: rgba(14, 12, 18, .8); border: 2px solid var(--dc); font: 800 17px Nunito; color: #fff; }
 @keyframes dbhit { 0% { transform: translateX(-50%) scale(1.6); opacity: 0; } 8% { transform: translateX(-50%) scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(-50%) translateY(-14px); opacity: 0; } }
 .hud.spectating .dblist { display: none; }
+.poll .pother { display: flex; gap: 6px; margin-top: 8px; }
+.poll .ptext { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--raised); color: var(--text); font: 700 14px Nunito; }
+.poll .psend { padding: 8px 12px; border-radius: 10px; border: 0; background: var(--clay); color: #fff; font-family: "Lilita One"; font-size: 15px; cursor: pointer; }

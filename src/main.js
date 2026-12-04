@@ -32,6 +32,7 @@ import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
+import { pollCard } from "./poll.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
@@ -153,6 +154,7 @@ class Game {
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("howto"); } }, iconEl("help"), h("u", {}, "How to play")),
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("techs"); } }, iconEl("help"), h("u", {}, "Techniques")),
             h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Settings"))))),
+      pollCard(),
       h("div", { class: "bottombar" },
         (this.eventsBtn = small("events", "clover", "Events", "events")),
         (this.passBtn = small("pass", "pass", "Pass", "pass")),
