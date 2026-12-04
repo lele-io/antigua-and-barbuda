@@ -33,6 +33,7 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { pollCard } from "./poll.js";
+import { saveClip, loadClip, replayBar, replaysBody } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
@@ -94,6 +95,9 @@ class Game {
     this.last = performance.now();
     window.__game = this; // handy for testing in the console
     this.goTitle();
+    // dev.html "Watch" links: ?replay=<id>
+    const rp = new URLSearchParams(location.search).get("replay");
+    if (rp) this.watchReplay(rp, "video").catch((e) => this.toast(e.message));
     // public chat (ported from One in a Cupidium) + the username prompt on first launch
     initChat({ toast: (t) => this.toast(t), onName: () => this.drawTopbar(), doing: () => !this.lobby && this.matchCfg ? (this.matchCfg.type === "online" ? "playing with friends" : "playing vs bots") : "in the menu" });
     this.renderer.setAnimationLoop((t) => this.frame(t));
@@ -136,6 +140,7 @@ class Game {
 
   // ---------------------------------------------------------------- title screen
   goTitle() {
+    this.pendingClip = null;   // an unsaved replay is dropped once you leave the end screen
     this.clearUI(); this.menu = null; chatVisible(true); chatInGame(false);
     const lobby = new Lobby(this);
     this.lobby = lobby;
@@ -161,7 +166,8 @@ class Game {
         small("summon", "summon", "Summon", "summon"),
         small("loadout", "loadout", "Loadout", "loadout"),
         small("custom", "custom", "Customize", "customize"),
-        small("players", "players", "Leaderboards", "players")));
+        small("players", "players", "Leaderboards", "players"),
+        small("replays", "replay", "Replays", "replays")));
     this.drawTopbar();
   }
 
@@ -208,6 +214,7 @@ class Game {
     else if (id === "play") pn = openPlay(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); });
     else if (id === "friends") pn = panel(this.ui, "Party", null, privateTab(this));
     else if (id === "players") pn = openPlayers(this.ui);
+    else if (id === "replays") pn = panel(this.ui, "Replays", null, replaysBody(this));
     else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
     else if (id === "events") pn = openEvents(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar(), sub);
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
@@ -239,6 +246,7 @@ class Game {
     const base = cfg.base || cfg;
     if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && Math.random() < 0.04) { const live = BOSS_IDS.filter(bossLive); cfg = { ...cfg, boss: live[Math.floor(Math.random() * live.length)], bossSurprise: true, base }; }
     else cfg = { ...cfg, base };
+    this.pendingClip = null;
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; chatVisible(false);
     // in-game chat (press / to type); typing releases the game's held keys so your player stops
     chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
@@ -252,7 +260,8 @@ class Game {
       teamSize: cfg.size, localId: cfg.localId || "me", pointsToWin: cfg.points || (cfg.size === 1 ? 11 : 15), ui: hud, players,
       net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace,   // Easy / Normal: the whole game is a bit slower
       bossIntro: !!cfg.boss, courtK: cfg.courtK || 1, oneRally: !!cfg.wall,
-      onEnd: (r) => setTimeout(() => this.endScreen(r, cfg), 1200),
+      // the recording waits in memory for the end screen's "Save replay?" (No = dropped)
+      onEnd: (r) => { this.pendingClip = !r.aborted && m.rec?.frames.length ? m.rec.pack(cfg, names).catch(() => null) : null; setTimeout(() => this.endScreen(r, cfg), 1200); },
     });
     const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };
     this.matchCfg = cfg;
@@ -296,6 +305,7 @@ class Game {
         t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
     }
     const racketWon = null;
+    const clipBox = this.pendingClip ? this.clipPrompt() : null;
     chatVisible(true); chatInGame(false);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
     const stat = (label, v) => h("div", {}, h("span", {}, label), h("b", {}, String(v)));
@@ -304,12 +314,48 @@ class Game {
         h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : cfg.wall ? "Rally over" : won ? "Victory" : "Defeat"),
         h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),
         h("div", { class: "endstats" }, stat("Hits", r.stats.hits), stat("Smashes", r.stats.smashes), stat("Longest rally", r.stats.longest)),
-        wallRes, reward, techWon, racketWon, trialRes,
+        wallRes, reward, techWon, racketWon, trialRes, clipBox,
         cfg.type === "online" && !r.aborted ? rematchBox(this, cfg) : null,
         h("div", { class: "row" },
           cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
           // a Court Trial goes back to the Trials list (Events page), not the bare title screen
           h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); if (cfg.trial) this.openMenu("events", "trials"); } }, cfg.trial ? "Back to Trials" : "Menu")))));
+  }
+
+  // end screen: keep this match as a replay? Save uploads it (unposted, Replays → My replays); No throws it away
+  clipPrompt() {
+    const pending = this.pendingClip;
+    const msg = h("span", {}, "Save this match's replay?");
+    const yes = h("button", { class: "btn sm hot", onclick: async () => {
+      sfx.ui(); yes.disabled = no.disabled = true; msg.textContent = "Saving…";
+      try {
+        const rec = await pending; if (!rec) throw new Error("Nothing was recorded");
+        await saveClip(rec); this.pendingClip = null;
+        msg.textContent = "Saved! Find it in Replays → My replays."; yes.remove(); no.remove();
+      } catch (e) { msg.textContent = e.message; yes.disabled = no.disabled = false; }
+    } }, "Save replay");
+    const no = h("button", { class: "btn sm", onclick: () => { sfx.ui(); this.pendingClip = null; box.remove(); } }, "No");
+    const box = h("div", { class: "clipask" }, msg, h("div", { class: "row" }, yes, no));
+    return box;
+  }
+
+  // play a saved replay (replay.js): a Match whose players are puppets fed from the recording
+  async watchReplay(id, view = "video") {
+    const clip = await loadClip(id);
+    this.menu?.close();
+    this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; this.pendingClip = null; chatVisible(false);
+    const hud = new MatchHUD(this.ui, clip.names, false);
+    const m = new Match(this, {
+      teamSize: clip.size, localId: null, pointsToWin: clip.points, ui: hud, players: clip.players.map((pd) => ({ ...pd, kind: "remote" })),
+      spectate: true, names: clip.names, myName: profile().name, pace: 1, bossIntro: false, courtK: clip.courtK || 1, oneRally: !!clip.oneRally,
+      replay: { clip, view }, onEnd: () => {},
+    });
+    const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };
+    this.matchCfg = null;
+    hud.onMenu(() => this.goTitle());
+    this.setView(m);
+    this.ui.append(replayBar(m, () => this.goTitle()));
+    return m;
   }
 
   // spectators get no rewards: just the result, and they follow the host into a rematch

@@ -19,6 +19,7 @@ import { profile } from "./save.js";
 import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skillGlyph } from "./skills.js";
 import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK } from "./bosses.js";
+import { Recorder, ReplayDriver } from "./replay.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -76,6 +77,9 @@ export class Match {
     if (bossOpt) this.courtK = Math.max(this.courtK, bossDef(bossOpt.boss).court || 1);   // Founding Titan: room for his titans
     setCourtScale(this.courtK, this);
     this.build();
+    // replays (replay.js): every played match is recorded; opts.replay plays one back (all players are puppets)
+    if (opts.replay) { this.replay = new ReplayDriver(this, opts.replay.clip, opts.replay.view); this.setReplayView(opts.replay.view); this.replay.seek(0); }
+    else if (!this.spectate) this.rec = new Recorder(this);
   }
 
   build() {
@@ -146,6 +150,7 @@ export class Match {
     // losing the pointer lock without Alt (Esc, alt-tab) pauses a game vs bots, like most PC games
     inp.onLockChange = (on) => { this.ui?.lockState(on); if (!on && inp.wantLock && !inp.altHeld) this.setPaused(true); };
     this.onKeyDown = (e) => {
+      if (this.replay && !e.repeat && (e.code === "KeyK" || e.code === binds().pause)) { this.replay.paused = !this.replay.paused; return; }
       if (inp.capture || e.repeat || e.code !== binds().pause) return;
       if (this.paused) this.setPaused(false); else if (this.canPause()) this.setPaused(true);
       else if (this.net) this.ui?.pop("Can't pause an online match", "#ffd23d", true);
@@ -153,13 +158,14 @@ export class Match {
     this.onHidden = () => { if (document.hidden) this.setPaused(true); };
     addEventListener("keydown", this.onKeyDown); document.addEventListener("visibilitychange", this.onHidden);
     const pb = this.ui?.pauseBtn;
-    if (pb) { if (this.net) pb.remove(); else pb.onclick = (e) => { e.stopPropagation(); sfx.ui(); this.setPaused(true); }; }
+    if (pb) { if (this.net || this.opts.replay) pb.remove(); else pb.onclick = (e) => { e.stopPropagation(); sfx.ui(); this.setPaused(true); }; }
     if (this.spectate) {
       // ghost camera: start high behind the near baseline, looking at the court
       this.ghostCam = { pos: new THREE.Vector3(0, 9, 19), yaw: -Math.PI / 2, pitch: 0.42 };
       this.ui?.root.classList.add("spectating");
       this.ui?.root.append(h("div", { class: "spectag" }, h("b", {}, "SPECTATING"),
         h("span", {}, "WASD move · E up · Q down · ", keyNameOf("dash"), " fast · ", keyNameOf("menu"), " ×2 leave")));
+      if (this.opts.replay) this.ui?.root.querySelector(".spectag")?.remove();
     }
     if (this.local || this.spectate) inp.setWantLock(true);
     this.ui?.lockState(inp.locked);
@@ -239,6 +245,7 @@ export class Match {
 
   // ---------------------------------------------------------------- per-tick
   update(dt) {
+    if (this.replay) return this.updateReplay(dt);
     if (this.paused) { this.render(0, this.acc / TICK); return; }
     this.slowmo = Math.max(0, this.slowmo - dt);
     // Overclock (anyone's, online too): counted in real time; the world slows, the user keeps moving (see tick)
@@ -314,6 +321,22 @@ export class Match {
       for (let i = 0; i < 2; i++) this.stepShuttle(PHYS.dt);
     }
     this.net?.tick?.(dt);
+    this.rec?.tick(dt);
+  }
+
+  // replay playback: the driver poses every player and the shuttle from the recording; no physics, no rules
+  updateReplay(dt) {
+    const inp = this.game.input;
+    this.time += dt;
+    this.replay.update(Math.min(dt, 0.1));
+    this.rumbling?.update(dt, () => {});
+    if (inp.actPressed("menu")) this.requestLeave();
+    inp.endTick();
+    this.render(dt, 1);
+  }
+  setReplayView(v) {
+    this.game.input.setWantLock(v === "ghost");
+    if (v === "ghost" && this.ghostCam) { this.ghostCam.pos.copy(this.camera.position); }
   }
 
   stepShuttle(dt) {
@@ -362,6 +385,7 @@ export class Match {
 
   onPoint(team, reason, at) {
     this.state = "point"; this.stateT = 0;
+    this.rec?.event("p", team, reason);
     this.shuttle.flying = false;
     const mine = this.local ? team === this.local.team : team === 0;
     for (const q of this.players) this.gainAwk(q, q.team === team ? 0.1 : 0.04);   // points (a little for the team that lost it, too)
@@ -413,7 +437,7 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- pause (offline only: online the others keep playing)
-  canPause() { return !this.net && this.state !== "over"; }
+  canPause() { return !this.net && !this.replay && this.state !== "over"; }
   setPaused(on) {
     if (on === !!this.paused || (on && !this.canPause())) return;
     this.paused = on;
@@ -1155,6 +1179,7 @@ export class Match {
     sh.p = [...h.p]; sh.v = [...h.v]; sh.s = h.s; sh.t = h.t; sh.dv = h.dv || 0; sh.j = h.j || null; sh.jt = 0;
     sh.flying = true; sh.lastTeam = h.team; sh.lastHitter = h.by; sh.netted = false;
     sh.hitId = (h.base ?? sh.hitId) + 1; this.lastHit = h; this.lastHitFlight = sh.hitId;
+    this.rec?.event("h", h.by, h.kind, Math.round((h.c || 0) * 100) / 100, h.pf ? 1 : 0);
     // Gura Gura no Mi: the air cracks like glass where it was hit and the game stops while the crack spreads (every client)
     if (h.sk === "quake") this.quakeCrack(p, new THREE.Vector3(...h.p));
     // Murakumogiri's Tremor perk: smashes shake the court (each client slows its own player / the host's bots)
@@ -1439,6 +1464,7 @@ export class Match {
     }
 
     // third-person orbit camera (Roblox-style): right-drag to turn, wheel to zoom, follows your player
+    if (this.replay?.view === "video") { this.replay.renderCam(dt); return this.offscreenArrow(sp, sh); }
     if (this.spectate) { this.renderGhostCam(dt); return this.offscreenArrow(sp, sh); }
     const c = this.cam, look = this.game.input.takeLook();
     c.yaw += look.dx * 0.0035;

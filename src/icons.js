@@ -15,6 +15,7 @@ export const ICONS = {
   keyboard: S(`<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 9.5h.01M9.3 9.5h.01M12.6 9.5h.01M15.9 9.5h.01M18 9.5h.01M6 12.5h.01M18 12.5h.01M8.5 15h7"/><path d="M9.3 12.5h5.3"/>`),
   shuttle: S(`<circle cx="12" cy="18" r="2.6"/><path d="M9.6 16.8L6 5.5h12l-3.6 11.3"/><path d="M10 5.5l1 11M14 5.5l-1 11"/>`),
   shuttles: S(`<circle cx="9" cy="18" r="2.2"/><path d="M7 17L4 7.5h10L11 17"/><path d="M15.5 16.5l3-9.5"/><circle cx="17.2" cy="18" r="1.8"/><path d="M14 7.5h6.5"/>`),
+  replay: S(`<circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5.2-3.2z" fill="currentColor"/><path d="M3.5 12H2M22 12h-1.5"/>`),
   players: S(`<path d="M4 20V12h4v8M10 20V6h4v14M16 20v-5h4v5"/><path d="M3 20h18"/><path d="M12 2.5l.8 1.6 1.7.2-1.25 1.2.3 1.7-1.55-.8-1.55.8.3-1.7L9.5 4.3l1.7-.2z" fill="currentColor" stroke="none"/>`),
   clover: S(`<path d="M12 12c-2.8-.2-4.6-1.7-4.6-3.6A2.4 2.4 0 0 1 12 7.1a2.4 2.4 0 0 1 4.6 1.3c0 1.9-1.8 3.4-4.6 3.6z"/><path d="M12 12c-2.8.2-4.6 1.7-4.6 3.6A2.4 2.4 0 0 0 12 16.9a2.4 2.4 0 0 0 4.6-1.3c0-1.9-1.8-3.4-4.6-3.6z"/><path d="M12 12l2.5 8.5"/>`),
 };
