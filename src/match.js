@@ -27,6 +27,7 @@ const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
 const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game in extreme slow motion while it spreads (0.5 s while he's awakened)
 const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
+const CLASH_READY = 1.8; // s (real time): the second domain is announced first (JJS style) and nobody's presses count yet
 const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
@@ -164,7 +165,7 @@ export class Match {
       this.ghostCam = { pos: new THREE.Vector3(0, 9, 19), yaw: -Math.PI / 2, pitch: 0.42 };
       this.ui?.root.classList.add("spectating");
       this.ui?.root.append(h("div", { class: "spectag" }, h("b", {}, "SPECTATING"),
-        h("span", {}, "WASD move · E up · Q down · ", keyNameOf("dash"), " fast · ", keyNameOf("menu"), " ×2 leave")));
+        h("span", {}, "WASD move · ", keyNameOf("ghostUp"), " up · ", keyNameOf("ghostDown"), " down · ", keyNameOf("ghostFast"), " fast · hold ", keyNameOf("cursor"), " for the mouse · ", keyNameOf("menu"), " ×2 leave")));
       if (this.opts.replay) this.ui?.root.querySelector(".spectag")?.remove();
     }
     if (this.local || this.spectate) inp.setWantLock(true);
@@ -593,16 +594,26 @@ export class Match {
         h("div", { class: "cl-flash" }), h("div", { class: "cl-title" }, "DOMAIN CLASH"),
         h("div", { class: "cl-row" }, side(L), h("div", { class: "cl-vs" }, "VS"), side(R)),
         h("div", { class: "cl-bar" }, h("i", { class: "cl-a" }), h("span", { class: "cl-seam" })),
-        h("div", { class: "cl-mash" }, mine ? "MASH! CLICK / SPACE" : "CLASH!"), h("div", { class: "cl-time" }, h("i")));
+        h("div", { class: "cl-mash" }, mine ? "MASH! CLICK / SPACE" : "CLASH!"), h("div", { class: "cl-time" }, h("i")),
+        // the second domain gets its own announcement (it used to start the tug-of-war without warning): who, what, countdown
+        h("div", { class: "cl-intro", style: `--cc:${col(b)}` }, h("small", {}, `${b.name} · Domain Expansion`), h("b", {}, AWAKEN[b.skill]?.name || "Domain"),
+          h("span", { class: "cl-count" }, mine ? "GET READY TO MASH" : "GET READY")));
+      el.classList.add("ready");
       this.ui.root.append(el);
     }
-    this.clash = { L, R, t: 0, P: 0, n: {}, send: 0, el, end: false };
+    this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, send: 0, el, end: false };
     sfx.boom(); this.fx.shake(1.2); this.ui?.flash();
   }
   clashRef(q) { return AWAKEN[q.skill]?.ref || (q.boss ? 1.2 : 1); }
   tickClash(dt) {
     const c = this.clash; c.t += dt;
     const inp = this.game.input, me = this.local;
+    if (c.t < 0) {   // the announcement: presses don't count yet
+      const cd = c.el?.querySelector(".cl-count"), n = Math.ceil(-c.t * 3 / CLASH_READY);
+      if (cd && c.cd !== n) { c.cd = n; cd.textContent = (this.local === c.L.p || this.local === c.R.p ? "GET READY TO MASH · " : "GET READY · ") + n; }
+      return;
+    }
+    if (c.el?.classList.contains("ready")) { c.el.classList.remove("ready"); sfx.boom(); this.fx.shake(0.8); }
     // presses: you (if you're in it), bots on the host / offline
     for (const s of [c.L, c.R]) {
       const q = s.p;
@@ -1028,7 +1039,10 @@ export class Match {
     let tx = THREE.MathUtils.clamp(aim[0] * ox, 0.9, COURT.halfL - 0.25) * ox;
     let tz = THREE.MathUtils.clamp(aim[1], -COURT.halfW + 0.25, COURT.halfW - 0.25);
     // (kept small: playtesters said aiming "only worked half the time" when this was 0.15 + 1.1·c² + 0.5 dash)
-    const err = 0.06 + 0.4 * closeness * closeness + (p.dashT > 0 ? 0.2 : 0) + (smash ? 0.15 : 0);
+    // players (not bots) are much more accurate (owner: aiming at the lines "sometimes doesn't even go there"); swerves and
+    // techniques that move the landing spot come after this and are unchanged
+    const err = p.kind === "bot" ? 0.06 + 0.4 * closeness * closeness + (p.dashT > 0 ? 0.2 : 0) + (smash ? 0.15 : 0)
+      : 0.03 + 0.12 * closeness * closeness + (p.dashT > 0 ? 0.06 : 0) + (smash ? 0.04 : 0);
     const a = Math.random() * Math.PI * 2, r = Math.random() * err;
     tx += Math.cos(a) * r; tz += Math.sin(a) * r;
     const drop = c === 0 && Math.abs(tx) < 3.2;
@@ -1356,15 +1370,15 @@ export class Match {
       const ty = -g.yaw + Math.PI / 2; body.rotation.y += Math.atan2(Math.sin(ty - body.rotation.y), Math.cos(ty - body.rotation.y)) * Math.min(1, dt * 8);
     }
   }
-  // free-fly camera for spectators: WASD along where you look (flat), E up, Q down, dash key = fast
+  // free-fly camera for spectators / replays: WASD along where you look (flat), ghostUp / ghostDown / ghostFast binds (Space / L-Shift / L-Ctrl)
   renderGhostCam(dt) {
     const c = this.ghostCam, inp = this.game.input, look = inp.takeLook();
     c.yaw += look.dx * 0.0035; c.pitch = THREE.MathUtils.clamp(c.pitch + look.dy * 0.0035, -1.45, 1.45);
     let fwd = 0, right = 0, up = 0;
     if (inp.act("forward")) fwd += 1; if (inp.act("back")) fwd -= 1;
     if (inp.act("right")) right += 1; if (inp.act("left")) right -= 1;
-    if (inp.down("KeyE")) up += 1; if (inp.down("KeyQ")) up -= 1;
-    const sp = (inp.act("dash") ? 22 : 9) * dt, fx = Math.cos(c.yaw), fz = Math.sin(c.yaw);
+    if (inp.act("ghostUp")) up += 1; if (inp.act("ghostDown")) up -= 1;   // default Space / L-Shift (Settings → Controls)
+    const sp = (inp.act("ghostFast") ? 22 : 9) * dt, fx = Math.cos(c.yaw), fz = Math.sin(c.yaw);
     const n = Math.hypot(fwd, right) || 1;
     c.pos.x += ((fx * fwd - fz * right) / n) * sp; c.pos.z += ((fz * fwd + fx * right) / n) * sp; c.pos.y += up * sp;
     c.pos.x = THREE.MathUtils.clamp(c.pos.x, -45, 45); c.pos.z = THREE.MathUtils.clamp(c.pos.z, -35, 35); c.pos.y = THREE.MathUtils.clamp(c.pos.y, 0.4, 30);

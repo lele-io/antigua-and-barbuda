@@ -10,6 +10,7 @@ import { RELAY_URL } from "./net.js";
 import { profile } from "./save.js";
 import { h } from "./ui.js";
 import { sfx } from "./sfx.js";
+import { binds, keyName } from "./keybinds.js";
 
 export const REC_HZ = 20;
 const MAX_T = 20 * 60;                                              // record at most 20 minutes of game time
@@ -209,7 +210,9 @@ export function replayBar(m, onExit) {
     if (!drag) range.value = String(Math.round((R.t / (R.dur || 1)) * 1000));
     time.textContent = `${fmt(R.t)} / ${fmt(R.dur)}`;
     wrap.classList.toggle("video", R.view === "video");
-    help.textContent = R.view === "ghost" ? "Ghost: WASD fly · E up · Q down · mouse look · hold Alt for the cursor · K pause" : "Video · K pause";
+    const k = (a) => keyName(binds()[a]);
+    help.textContent = (R.view === "ghost" ? `Ghost: WASD fly · ${k("ghostUp")} up · ${k("ghostDown")} down · ${k("ghostFast")} fast · mouse look · ` : "Video · ")
+      + `hold ${k("cursor")} to unlock the mouse · K pause`;
     requestAnimationFrame(tick);
   };
   const wrap = h("div", { class: "rpwrap" }, help, bar);
@@ -239,7 +242,7 @@ export function replaysBody(game) {
   };
   const card = (c) => {
     const when = new Date(c.at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(c.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-    const watch = (v) => h("button", { class: "btn sm" + (v === "video" ? " hot" : ""), onclick: (e) => { sfx.ui(); e.target.disabled = true; game.watchReplay(c.id, v).catch((er) => { game.toast(er.message); e.target.disabled = false; }); } }, v === "video" ? "Watch video" : "Watch as ghost");
+    const watch = (v) => h("button", { class: "btn sm" + (v === "video" ? " hot" : ""), onclick: (e) => { sfx.ui(); e.target.disabled = true; game.watchReplay(c.id, v).catch((er) => { game.toast(er.message); e.target.disabled = false; }); } }, "Watch");   // Ghost view = the Ghost button in the replay's own control bar
     const mine = c.mine ? [
       c.posted ? h("button", { class: "btn sm", onclick: (e) => act(c, "unpost", e.target) }, "Unpost") : h("button", { class: "btn sm cool", onclick: (e) => act(c, "post", e.target) }, "Post"),
       h("button", { class: "btn sm bad", onclick: (e) => { if (confirm("Delete this replay?")) act(c, "del", e.target); } }, "Delete"),
@@ -248,7 +251,7 @@ export function replaysBody(game) {
       h("div", { class: "rc-top" }, h("b", {}, `${c.names?.[0] ?? "?"}  ${c.score?.[0] ?? 0} – ${c.score?.[1] ?? 0}  ${c.names?.[1] ?? "?"}`),
         c.mine ? h("span", { class: "rchip" + (c.posted ? " on" : "") }, c.posted ? "Posted" : "Not posted") : null),
       h("div", { class: "rc-sub" }, `${c.mode || "Match"} · ${fmt(c.dur || 0)} · ${c.by || "?"} · ${when}`),
-      h("div", { class: "rc-row" }, watch("video"), watch("ghost"), ...mine));
+      h("div", { class: "rc-row" }, watch("video"), ...mine));
   };
   draw();
   listClips().then((c) => { clips = c; draw(); }).catch((e) => { err = e.message; draw(); });

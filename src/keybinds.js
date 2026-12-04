@@ -5,8 +5,9 @@ import { profile, update } from "./save.js";
 export const ACTIONS = [
   ["forward", "Move forward"], ["back", "Move back"], ["left", "Move left"], ["right", "Move right"],
   ["swing", "Swing (hold = power)"], ["jump", "Jump"], ["dash", "Dash"], ["skill", "Use skill"], ["awaken", "Awakening (when the bar is full)"], ["cursor", "Hold to free the cursor"], ["menu", "Back to menu (press twice)"], ["pause", "Pause (vs bots)"], ["chat", "Chat (type a message)"],
+  ["ghostUp", "Ghost camera: up (spectate / replay)"], ["ghostDown", "Ghost camera: down"], ["ghostFast", "Ghost camera: fast"],
 ];
-export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", skill: "KeyQ", awaken: "KeyG", cursor: "AltLeft", menu: "KeyM", pause: "KeyP", chat: "Slash" };
+export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", skill: "KeyQ", awaken: "KeyG", cursor: "AltLeft", menu: "KeyM", pause: "KeyP", chat: "Slash", ghostUp: "Space", ghostDown: "ShiftLeft", ghostFast: "ControlLeft" };
 
 export function binds() {
   const k = profile().settings?.keys || {};
@@ -17,7 +18,9 @@ export function binds() {
 export function setBind(action, code) {
   const cur = binds();
   const old = cur[action];
-  for (const a of Object.keys(cur)) if (a !== action && cur[a] === code) cur[a] = old;
+  // (ghost camera binds are their own group: they share keys with jump / dash on purpose, so no swap across groups)
+  const grp = (a) => a.startsWith("ghost");
+  for (const a of Object.keys(cur)) if (a !== action && grp(a) === grp(action) && cur[a] === code) cur[a] = old;
   cur[action] = code;
   update((p) => { p.settings = { ...(p.settings || {}), keys: cur }; });
 }
