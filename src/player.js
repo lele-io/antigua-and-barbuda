@@ -21,7 +21,13 @@ export const chargeTier = (c) => (c >= 1 ? 3 : c >= 0.66 ? 2 : c >= 0.33 ? 1 : 0
 export const TEAM_COLORS = ["#3d8bff", "#ff4d6d"];
 
 // racket in the HandR bone: the bone's +Y runs from the wrist to the fingertips, so the handle simply continues the arm
-export function mountRacket(r) { r.rotation.set(0, Math.PI / 2, 0); r.position.set(0, 0.02, 0.0); r.scale.setScalar(1.3); return r; }
+export function mountRacket(r) {
+  // rot: polearms cross the fist (shaft upright, blade up) instead of pointing along the fingers; grip: held up the shaft, not by the butt
+  r.rotation.set(...(r.userData.rot || [0, Math.PI / 2, 0])); r.position.set(0, 0.02, 0); r.scale.setScalar(1.3);
+  if (r.userData.grip) r.translateY(-r.userData.grip * 1.3);
+  r.userData.base = r.position.clone();
+  return r;
+}
 
 // lift a model's colors with self-light (emissive = its own color / texture), so it reads against dark arenas
 function brighten(root, k = 0.55) {
@@ -116,7 +122,7 @@ export class Player {
     if (b.cleaved) { d.move *= 0.8; d.reach *= 0.8; }                   // Sukuna: Cleave & Dismantle
     if (b.valkyrie) { d.reach *= 1.3; d.move *= 1.15; }                 // Water Magic: Valkyrie Armor
     if (b.zephyr) { d.move *= 1.2; d.jump *= 1.12; d.dashCd *= 0.5; }   // Wind Magic: Spirit of Zephyr
-    if (b.timestop) { d.move *= 0.03; d.jump *= 0.05; d.dashCd *= 20; }  // DIO: The World
+    if (b.timestop) { d.move *= 0.3; d.jump *= 0.5; d.dashCd *= 2.5; }  // DIO: The World (owner: a full freeze was a free point; now heavy, not stuck)
     if (b.quaked) { d.move *= 0.5; d.jump *= 0.4; d.dashCd *= 3; }      // Whitebeard: Gura Gura no Mi
     if (b.decayed) { d.reach *= 0.75; d.shot *= 0.85; }                 // Shigaraki: Decay
     if (b.susanoo) { d.reach *= 1.5; d.shot *= 1.12; }                  // Madara: Susanoo

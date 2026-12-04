@@ -64,13 +64,13 @@ const ARENAS = {
     },
   },
   heavens: {   // Hisoka: the fighting floor high up the tower: stone ring, packed stands, big screens, ceiling lights
-    sky: ["#14101c", "#2a2030", "#14101c"], fog: ["#2a2030", 50, 200], hemi: ["#fff0e0", "#3a3040", 1.5], light: ["#ffffff", 2.2],
-    floor: "#3a3440", courtA: "#9a948a", courtB: "#8a847a",
+    sky: ["#14101c", "#2a2030", "#14101c"], fog: ["#2a2030", 50, 200], hemi: ["#fff0e0", "#3a3040", 1.3], light: ["#fff4e8", 1.6],
+    floor: "#3a3440", floorY: -1.2, courtA: "#9a948a", courtB: "#8a847a",   // floorY: the stone ring is the floor here; the ground sits below it (same height = flicker)
     build(g) {
       const tiles = canvasTex(256, 256, (x, w) => { x.fillStyle = "#b8b0a2"; x.fillRect(0, 0, w, w); x.strokeStyle = "#8a8276"; x.lineWidth = 4; for (let i = 0; i <= w; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, w); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); } });
       tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(8, 6);
       const ring = new THREE.Mesh(new THREE.BoxGeometry(34, 0.8, 24), new THREE.MeshToonMaterial({ map: tiles, gradientMap: toonRamp() }));
-      ring.position.y = -0.41; g.add(ring);
+      ring.position.y = -0.42; g.add(ring);
       // stands: tiers all around with a crowd of little heads
       const tier = M("#4a3a4a"), N = 900, heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshToonMaterial({ gradientMap: toonRamp() }), N);
       const m4 = new THREE.Matrix4(), col = new THREE.Color();
@@ -79,7 +79,7 @@ const ARENAS = {
       g.add(heads);
       for (const x of [-1, 1]) { const scr = box(16, 9, 0.5, basic({ color: "#2a6aa8" })); scr.position.set(x * 30, 18, 0); face(scr); g.add(scr); g.add(at(box(17, 10, 0.4, M("#1a1a20")), x * 30.4, 18, 0)); }
       g.add(at(cyl(60, 60, 2, M("#1a141c"), 32), 0, 34, 0));
-      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; g.add(at(ball(0.8, M("#fff6e0", 3), 8), Math.cos(a) * 18, 32, Math.sin(a) * 12)); const b = cone(4, 32, GLOW("#fff6e0", 0.05), 16); b.position.set(Math.cos(a) * 12, 16, Math.sin(a) * 8); g.add(b); }
+      for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * 6.28; g.add(at(ball(0.7, M("#fff0d8", 0.8), 8), Math.cos(a) * 20, 32, Math.sin(a) * 14)); }   // a few dim ceiling lamps (owner: was too bright)
     },
   },
   shibuya: {   // Sukuna: a big Tokyo crossing at night: zebra stripes, towers of lit windows, screens, a round tower
@@ -248,7 +248,7 @@ export function buildBossArena(scene, id, k = 1) {
     if (id !== "mobydick") { const pl = add(new THREE.Mesh(new THREE.BoxGeometry(AX * 2 + 8, 1.2, AZ * 2 + 8), M(A.floor))); pl.position.y = -0.61; pl.receiveShadow = true; }
   } else {
     const fl = add(new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshToonMaterial({ color: A.floor, gradientMap: toonRamp() })));
-    fl.rotation.x = -Math.PI / 2; fl.position.y = -0.01; fl.receiveShadow = true;
+    fl.rotation.x = -Math.PI / 2; fl.position.y = A.floorY ?? -0.01; fl.receiveShadow = true;
   }
   const g = add(new THREE.Group());
   A.build(g, 1);

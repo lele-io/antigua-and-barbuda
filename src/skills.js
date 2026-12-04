@@ -53,12 +53,12 @@ export const SKILLS = [
     text: "Invisible slashes cut the other team down for 4 s: 20% slower and 20% less reach." },
   { id: "hypnosis", name: "Kyoka Suigetsu", rarity: "mythical", cd: 15, dur: 0, arm: true, color: "#8a63e0", boss: "aizen",
     text: "Complete hypnosis: your next shot swerves to the far sideline and turns invisible to the other team for most of its flight." },
-  { id: "deathbeam", name: "Death Beam", rarity: "mythical", cd: 12, dur: 0, arm: true, color: "#c77dff", boss: "frieza",
-    text: "Your next shot is a Death Beam: 35% faster." },
+  { id: "deathbeam", name: "Death Beam", rarity: "mythical", cd: 9, dur: 0, arm: true, color: "#c77dff", boss: "frieza",
+    text: "Your next shot is a Death Beam: 45% faster." },
   { id: "susanoo", name: "Susanoo", rarity: "mythical", cd: 22, dur: 6, color: "#6a3ad8", boss: "madara",
     text: "A giant spectral warrior swings for you for 6 s: +50% reach and 12% harder shots." },
   { id: "zawarudo", name: "The World", rarity: "mythical", cd: 20, dur: 0, color: "#ffd23d", boss: "dio",
-    text: "ZA WARUDO! Time stops for the other team: they are frozen in place for 1.4 s." },
+    text: "ZA WARUDO! Time nearly stops for the other team: they crawl at 30% speed for 0.9 s." },
   { id: "compass", name: "Destructive Death: Compass Needle", rarity: "mythical", cd: 20, dur: 7, color: "#ff4a7a", boss: "akaza",
     text: "Senses every shot for 7 s: 25% faster, +20% reach and charges in half the time." },
   { id: "quake", name: "Gura Gura no Mi", rarity: "mythical", cd: 18, dur: 0, arm: true, color: "#cfe8ff", boss: "whitebeard",
@@ -78,7 +78,7 @@ export const DEBUFF = {
   domain: { name: "Domain", color: "#5a3dff", dur: 4 },
   burnout: { name: "Burnout", color: "#8a8a92", dur: 6 },          // lost a domain clash: technique + awakening sealed
   quaked: { name: "Quaked", color: "#cfe8ff", dur: 2 },            // Whitebeard: Gura Gura no Mi
-  timestop: { name: "Time Stopped", color: "#ffd23d", dur: 1.4 },  // DIO: The World
+  timestop: { name: "Time Stopped", color: "#ffd23d", dur: 0.9 },  // DIO: The World
   decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },          // Shigaraki: Decay
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
   gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },
