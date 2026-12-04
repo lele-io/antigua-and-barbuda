@@ -31,6 +31,8 @@ const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed),
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
+const TITAN_SPEED = 0.7;  // and slower than a normal shot
+const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const NET_TOUCH = 1;      // m (owner: 1 m): a player this close to the net (centre to net plane) is "touching" it...
 const NET_SMASH = 0.08;   // ...and their smash only comes off this often (the rest become normal shots)
@@ -870,11 +872,13 @@ export class Match {
     if (sh.p[0] * B.side < 0.5) return false;
     const w = this.rumbling.hitBy(sh.p);
     if (!w) return false;
-    sh.p[1] = Math.max(1.2, Math.min(sh.p[1], COURT.ceiling - 1));
-    sh.p[0] = B.side * Math.max(0.8, sh.p[0] * B.side);
+    sh.p[1] = Math.max(1.2, Math.min(sh.p[1], 3.5));   // swatted from about hand height (from 10 m up they came down like smashes)
+    sh.p[0] = B.side * Math.max(3, sh.p[0] * B.side);   // swatted from at least 3 m back (point-blank at the net landed in 0.3 s, unreturnable)
     this.prevShuttle.set(...sh.p);
-    const pw = B.swing.power; B.swing.power = 0.45;
-    const hit = this.computeShot(B, this.brains.get(B)?.aim || [-B.side * 6, 0], false, 0.2);
+    // titans swat blindly (owner: a human should still get 1-3 points): a random spot on the other half, not the hardest one
+    const pw = B.swing.power; B.swing.power = TITAN_POWER;
+    const aim = [-B.side * (2.5 + Math.random() * (COURT.halfL - 3.5)), (Math.random() * 2 - 1) * (COURT.halfW - 1.2)];
+    const hit = this.computeShot(B, aim, false, 0.2);
     B.swing.power = pw;
     hit.base = sh.hitId;
     this.applyHit(hit);
@@ -1009,6 +1013,7 @@ export class Match {
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
     if (camping) speed *= CAMP_SPEED;
+    if (p.behind && !serving) speed *= TITAN_SPEED;   // wall titans' swats (titanSave)
     if (p.wall) speed *= Math.min(1.15, 0.75 + this.stats.rally * 0.007);   // The Wall starts gentle and speeds up as the rally grows (owner: a bit easier)
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }

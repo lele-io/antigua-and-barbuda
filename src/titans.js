@@ -14,7 +14,7 @@ import { COURT } from "./shuttle.js";
 
 const H = 11;             // m: titan height (they tower over the 18 m court)
 export const TITAN_R = 3.0;   // m: body + arm reach: a shuttle this close is swatted back
-const LOW_R = 6.3;        // m: reach for a shuttle below 3 m (about to land)
+const LOW_R = 5.4;        // m: reach for a shuttle below 3 m (about to land)
 const SPEED = 1.35;       // m/s walking speed
 
 const toon = (c, e = 0) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), emissive: new THREE.Color(e ? c : 0), emissiveIntensity: e || 1 });
