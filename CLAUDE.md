@@ -234,7 +234,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (debuff immunity in `debuffFoes` + cleanse), `colossal` (steam: foes pushed 3 m back + `scorched`), `odm` (ODM Gear: `startOdm` /
   `tickOdm` = 0.32 s grapple arc to the incoming shot's landing spot, anchor lines via `vfx.bolt`).
 - Own technique cut-in is a compact band on the left edge (`.skcut.mine`), not across the middle (it covered player + shuttle).
-- Leaderboards page (`players.js`, menu id "players"): relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
+- Leaderboards page (`players.js`, menu id "players"): boards include "The Wall" (`wl` = stats.wallBest; replaced Adam Smasher wins). Relay `GET /board`; each account save uploads its `publicCard` (`x-acct-pub`, `Store.boardPut`).
 - Account sync is VERSIONED (fixes rackets missing on another device): saves carry `x-acct-at`; upload sends `x-acct-base` (409 if another device
   saved since → pull + `onRemoteProfile` toast); boot + tab-visible pull with `x-acct-since` (204 = unchanged). A device never uploads before it
   has pulled once. First pull after the update merges local+remote (max) once (`mergeOld`).
@@ -267,8 +267,10 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Bosses, party boss picker, casual surprises, and its technique from Loadout / guide unless owned. Founding Titan is OFF by default
   (owner pulled it; flag `founder` turns it on).
 - Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 10 wall titans (9 on duty, all 10
-  while he's awake) walk back and forth INSIDE his half (turn at the sidelines); a shuttle within `TITAN_R` 3 m (`LOW_R` 6.3 m below 3 m
-  height) of one is sent back as his shot (`match.titanSave`, host / offline). `behind: true`: Eren never hits (`tryHit`, bot.js), his
+  while he's awake) walk back and forth INSIDE his half (turn at the sidelines); a shuttle within `TITAN_R` 3 m (`LOW_R` 5.4 m below 3 m
+  height) of one is sent back as his shot (`match.titanSave`, host / offline): swatted from ≥ 3 m back and ≤ 3.5 m high, at a RANDOM
+  spot, power `TITAN_POWER` 0.3, speed × `TITAN_SPEED` 0.7 (point-blank swats at the net were unreturnable). Tuned so a human-like bot
+  (0.22-0.34 s reactions, aim error, legendary R1 + Sandevistan) scores 0-3 a match; the perfect Nightmare bot can win. `behind: true`: Eren never hits (`tryHit`, bot.js), his
   player is an invisible stand-in and never serves (you serve every point, `awardPoint`); the visible Eren is a giant statue hanging behind the arena (public/models/
   founding_titan.glb, self-study CC BY, credited; or an uploaded `founder` model), boss intro: titans step aside to the sidelines
   (`rumbling.part`) and the camera rises straight down the middle to him. `court: 1.3` → courtK.
