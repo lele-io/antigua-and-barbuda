@@ -31,7 +31,8 @@ import { bossClaimable, claimBoss } from "./bossrewards.js";
 import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
-import { bossPlayer, bossDef, BOSS_IDS } from "./bosses.js";
+import { loadFlags } from "./flags.js";
+import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
 
@@ -234,7 +235,7 @@ class Game {
     const p = profile();
     // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
     const base = cfg.base || cfg;
-    if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && Math.random() < 0.04) cfg = { ...cfg, boss: BOSS_IDS[Math.floor(Math.random() * BOSS_IDS.length)], bossSurprise: true, base };
+    if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && Math.random() < 0.04) { const live = BOSS_IDS.filter(bossLive); cfg = { ...cfg, boss: live[Math.floor(Math.random() * live.length)], bossSurprise: true, base }; }
     else cfg = { ...cfg, base };
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; chatVisible(false);
     // in-game chat (press / to type); typing releases the game's held keys so your player stops
@@ -416,6 +417,7 @@ function howTo() {
 
 // the approval gate comes first (gate.js): nothing else loads until this device is approved; then the ban check (ban.js)
 // then, with an account, the newest save from the relay (another device may have saved since this one last ran)
+loadFlags();
 gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
   const g = new Game();
   preloadBossModel();   // the owner's custom Ironclad model (dev.html), if one was uploaded

@@ -262,6 +262,8 @@ export class Match {
     this.time += dt; this.stateT += dt;
     if (this.rumbling) {
       this.rumbling.active = this.boss?.buffs.awaken || this.boss?.remoteBuffs?.includes("awaken") ? 10 : 7;
+      this.rumbling.part = this.state === "boss";
+      if (this.rumbling.part && !this.rumbling.parted) { this.rumbling.parted = true; for (const w of this.rumbling.walkers) w.z = (w.z >= 0 ? 1 : -1) * (COURT.halfW + 1.9); }
       this.rumbling.update(dt, () => this.fx.shake(0.12));
       this.tickHeat(dt);
     }
@@ -1497,7 +1499,8 @@ export class Match {
       this.env.update(dt);
       const S = this.rumbling?.statueAt || new THREE.Vector3(B.side * 35, 16, 0), k = THREE.MathUtils.smoothstep(t, 0.2, 4.4);
       // rises above the 11 m titans so they never cover him (owner: they blocked the whole cutscene)
-      this.camera.position.set(-B.side * (12 - 4 * k), 4 + 13 * k, 13 - 4 * k);
+      // straight down the middle: the titans stand aside at both sidelines (titans.js `part`)
+      this.camera.position.set(-B.side * (12 - 4 * k), 4 + 13 * k, 0);
       this.camera.lookAt(new THREE.Vector3(B.side * 6, 6, 0).lerp(S, k));
       if (this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
       return;

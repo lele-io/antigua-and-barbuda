@@ -1,0 +1,19 @@
+// Game switches set on dev.html (relay GET /flags, dev-signed POST). Cached in localStorage so the menus are right before the
+// fetch returns; applied to the boss list (bosses.js BOSS_OFF). Today: `founder` = Founding Titan on (default off).
+import { RELAY_URL } from "./net.js";
+import { BOSS_OFF } from "./bosses.js";
+
+const KEY = "rallyriot.flags";
+const OPTIONAL = ["founder"];   // bosses that are off unless their flag is true
+function apply(f) {
+  for (const id of OPTIONAL) { if (f && f[id]) BOSS_OFF.delete(id); else BOSS_OFF.add(id); }
+}
+try { apply(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* bad cache: defaults */ }
+export async function loadFlags() {
+  try {
+    const r = await fetch(RELAY_URL + "/flags", { cache: "no-store" });
+    if (!r.ok) return;
+    const f = await r.json();
+    localStorage.setItem(KEY, JSON.stringify(f)); apply(f);
+  } catch (e) { /* relay down: keep the cached switches */ }
+}

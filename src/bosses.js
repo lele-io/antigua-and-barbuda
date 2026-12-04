@@ -102,6 +102,10 @@ Object.assign(BOSSES, {
   },
 });
 export const BOSS_IDS = Object.keys(BOSSES);
+// bosses switched off on dev.html (relay /flags, flags.js): kept in the code, hidden from every menu and never picked as a surprise.
+// Founding Titan is off unless the flag `founder` is true.
+export const BOSS_OFF = new Set(["founder"]);
+export const bossLive = (id) => !BOSS_OFF.has(id);
 // easiest to hardest, from the bot-vs-boss balance runs (Play → Bosses lists them in this order)
 export const BOSS_ORDER = ["frieza", "dio", "aizen", "hisoka", "ironclad", "higuruma", "sukuna", "akaza", "whitebeard", "madara", "shigaraki", "founder"];
 // a boss technique in a PLAYER's hands is a tiny bit weaker the easier its boss is (owner's ask): easiest ×0.9 .. hardest ×1

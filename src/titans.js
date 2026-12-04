@@ -130,8 +130,13 @@ export function startRumbling(scene, side, count = 10) {
       walkers.forEach((w, i) => (w.obj.visible = i < this.active));
       for (const w of walkers) {
         if (!w.obj.visible) continue;
-        w.z += w.dir * SPEED * dt;
-        if (w.z * w.dir > W) { w.z = w.dir * W; w.dir = -w.dir; }
+        if (this.part) {   // boss intro: they step aside to both sidelines so the camera sees the Founding Titan down the middle
+          const side = w.z >= 0 ? 1 : -1;
+          w.dir = side; w.z = Math.min(W + 2.5, Math.abs(w.z) + SPEED * 4 * dt) * side;
+        } else {
+          w.z += w.dir * SPEED * dt;
+          if (w.z * w.dir > W) { w.z = w.dir * W; w.dir = -w.dir; }
+        }
         w.yaw += ((w.dir > 0 ? 0 : Math.PI) - w.yaw) * Math.min(1, dt * 2.5);   // turns round at the sideline
         const step = Math.sin(t * 1.6 + w.ph);
         w.obj.position.set(w.x, Math.abs(step) * 0.25, w.z);

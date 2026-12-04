@@ -97,6 +97,30 @@ async function bimgPost(body, payload) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
 }
+// game switches (relay /flags): bosses that can be switched on and off for everyone
+function flagsCard() {
+  if (!S.flags) {
+    S.flags = {};
+    fetch(RELAY + "/flags", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((f) => { S.flags = f || {}; render(); }).catch(() => { S.flagNote = "Couldn't read the switches (relay down or not redeployed yet)."; render(); });
+  }
+  const set = async (k, v) => {
+    S.flagNote = "Saving…"; render();
+    try {
+      const m = await devSign({ t: "flags", at: Date.now(), flags: { [k]: v } });
+      const r = await fetch(RELAY + "/flags", { method: "POST", body: JSON.stringify(m) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /flags yet — redeploy it." : j.error || "relay said " + r.status);
+      S.flags = j.flags; S.flagNote = "Saved. Players get it the next time they load the game.";
+    } catch (e) { S.flagNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't save: " + (e.message || e); }
+    render();
+  };
+  const on = !!S.flags.founder;
+  return h("div", { class: "card" }, h("h2", {}, "Game switches"),
+    h("div", { class: "row" }, h("b", {}, "Founding Titan boss"), h("span", { class: "sub" }, on ? "ON: in Play → Bosses, party vs Boss and casual surprises" : "OFF: hidden everywhere (code kept)"),
+      h("button", { class: on ? "bad" : "hot", onclick: () => set("founder", !on) }, on ? "Turn off" : "Turn on")),
+    h("div", { class: "sub" }, S.flagNote || ""));
+}
+
 function imageCard() {
   const prev = h("img", { class: "bprev", alt: "", src: RELAY + "/bimg?v=" + (S.bimgV || 0) });
   prev.onerror = () => { prev.replaceWith(h("div", { class: "sub bnone" }, "No custom image: blocked devices see the plain \"This page isn't available\" text page.")); };
@@ -274,7 +298,7 @@ function render() {
     keyCard(),
     h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg),
   ];
-  if (devJwk()) parts.push(approvedCard(), imageCard(), modelCard());
+  if (devJwk()) parts.push(flagsCard(), approvedCard(), imageCard(), modelCard());
   if (devJwk() && S.data) parts.push(manualCard(), namesCard(), devicesCard(), ipCard());
   app.append(...parts.filter(Boolean));
 }
