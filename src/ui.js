@@ -1,5 +1,5 @@
 import { binds, keyName } from "./keybinds.js";
-import { SKILL, AWAKEN } from "./skills.js";
+import { SKILL, AWAKEN, DEBUFF } from "./skills.js";
 
 // DOM overlay: match HUD (score, banners, charge/dash meters) and the simple screens.
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -31,6 +31,7 @@ export class MatchHUD {
       h("div", { class: "banner" }), h("div", { class: "pops" }), h("div", { class: "flash" }),
       h("div", { class: "rallychip" }, h("b", {}, "0"), h("span", {}, "rally")),
       h("div", { class: "servehint" }), h("div", { class: "crosshair" }), h("div", { class: "lockbadge" }, "Click to grab the camera"),
+      h("div", { class: "dblist" }),
       h("div", { class: "meters" },
         h("div", { class: "meter charge" }, h("i"), h("span", {}, "Power")),
         h("div", { class: "meter dash" }, h("i"), h("span", {}, "Dash", h("kbd", {}, keyName(binds().dash)))),
@@ -68,6 +69,13 @@ export class MatchHUD {
     $(".pops", this.root).append(p); setTimeout(() => p.remove(), 1100);
   }
   // a pop in a skill's own color (white core, colored glow)
+  // a debuff just landed on you: a big banner with what it does (stays ~2 s, owner: it used to flash by unreadably)
+  debuffHit(k) {
+    const D = DEBUFF[k]; if (!D) return;
+    const old = $(".dbhit", this.root); if (old) old.remove();
+    const el = h("div", { class: "dbhit", style: `--dc:${D.color}` }, h("b", {}, D.name.toUpperCase() + "!"), D.fx ? h("span", {}, D.fx) : null);
+    this.root.append(el); setTimeout(() => el.remove(), 2200);
+  }
   popGlowC(text, color) {
     const p = h("div", { class: "pop skillpop", style: `color:#fff;text-shadow:0 0 14px ${color},0 0 28px ${color}` }, text);
     $(".pops", this.root).append(p); setTimeout(() => p.remove(), 1100);
@@ -114,6 +122,23 @@ export class MatchHUD {
       const on = !!S && left > 0, mode = on ? (aw ? "aw" : "sk") : "";
       if (v.dataset.m !== mode || (on && v.dataset.c !== S.color)) { v.dataset.m = mode; v.dataset.c = on ? S.color : ""; v.className = "skvig" + (on ? " on " + mode : ""); if (on) v.style.setProperty("--vc", S.color); }
       v.classList.toggle("ending", on && left <= 3);
+    }
+    // debuffs on you: one chip each (name, what it does, a draining timer) for as long as it lasts
+    {
+      const L = this.dbL || (this.dbL = $(".dblist", this.root)), max = this.dbMax || (this.dbMax = {});
+      const on = Object.keys(DEBUFF).filter((k) => p.buffs[k] > 0), key = on.join();
+      for (const k of Object.keys(max)) if (!on.includes(k)) delete max[k];
+      for (const k of on) max[k] = Math.max(max[k] || 0, p.buffs[k]);
+      if (L.dataset.k !== key) {
+        L.dataset.k = key; L.innerHTML = "";
+        for (const k of on) L.append(h("div", { class: "dbchip", style: `--dc:${DEBUFF[k].color}`, "data-k": k },
+          h("b", {}, DEBUFF[k].name), h("span", {}, DEBUFF[k].fx || ""), h("em", {}), h("i", {})));
+      }
+      for (const el of L.children) {
+        const k = el.dataset.k, left = p.buffs[k] || 0;
+        el.lastChild.style.width = Math.max(0, left / (max[k] || 1)) * 100 + "%";
+        const t = left.toFixed(1) + "s"; if (el.children[2].textContent !== t) el.children[2].textContent = t;
+      }
     }
     const ch = p.swing.st === "charge" ? p.swing.charge : 0;
     const c = $(".charge i", this.root); c.style.width = ch * 100 + "%"; c.classList.toggle("full", ch >= 1);
