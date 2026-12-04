@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { fxK } from "./gfx.js";
 import { getModel } from "./assets.js";
 
 // Golden-hour sky world shared by the match and the title screen:
@@ -61,11 +62,11 @@ export function buildEnv(scene, { shadowSize = 16, sunDir = new THREE.Vector3(-0
   const rim = add(new THREE.DirectionalLight("#8fc8ff", 0.45)); rim.position.set(30, 12, -30);
 
   // drifting motes (gold, additive) + petals (pink)
-  const N = 160, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+  const N = Math.round(160 * fxK()), pos = new Float32Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = (rnd() - 0.5) * 50; pos[i * 3 + 1] = rnd() * 12; pos[i * 3 + 2] = (rnd() - 0.5) * 34; seed[i] = rnd() * 100; }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   const motes = add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.16, color: "#ffe2a0", map: dot(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
-  const NP = 60, ppos = new Float32Array(NP * 3);
+  const NP = Math.round(60 * fxK()), ppos = new Float32Array(NP * 3);
   for (let i = 0; i < NP; i++) { ppos[i * 3] = (rnd() - 0.5) * 50; ppos[i * 3 + 1] = rnd() * 14; ppos[i * 3 + 2] = (rnd() - 0.5) * 34; }
   const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(ppos, 3));
   const petals = add(new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.2, color: "#ffb7c9", map: petal(), transparent: true, depthWrite: false, alphaTest: 0.2 })));

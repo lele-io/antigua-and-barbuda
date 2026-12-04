@@ -358,7 +358,8 @@ export function buildProps(themeId, ownerX = 0) {
     },
     // domain clash: keep only the props on this domain's side of the seam
     split(keep, seam) { for (const o of items) o.userData.hidden = keep !== 0 && keep * (o.position.x - seam) < 0; },
-    dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.gradientMap) o.material.dispose?.(); }); group.parent?.remove(group); },
+    // (canvas textures too: each domain paints new ones, up to 1024², and leaking them every awakening filled GPU memory)
+    dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map?.isCanvasTexture) m.map.dispose(); if (!m.gradientMap) m.dispose?.(); } }); group.parent?.remove(group); },
   };
 }
 

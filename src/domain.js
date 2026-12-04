@@ -4,6 +4,7 @@
 // THEME = look per world; DOMAIN_OF = which world each technique (AWAKEN key) opens.
 import * as THREE from "three";
 import { buildProps } from "./domainprops.js";
+import { fxK } from "./gfx.js";
 
 // top / bot: sky gradient, floor / floor2: floor colors, pat: sky + floor pattern (0 none, 1 rays, 2 grid, 3 rings, 4 stripes, 5 cracks)
 // part: particle kind, pc: particle color, n: particle count, fog: fog color
@@ -125,7 +126,7 @@ export function startDomain(scene, themeId, x, z, hide, ownerX = x) {
   // the set pieces of this world (domainprops.js), around the court centre, rising out of the ground
   const props = buildProps(themeId, ownerX); scene.add(props.group);
   // particles inside the dome (world space, around the court)
-  const N = T.n, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+  const N = Math.round(T.n * fxK()), pos = new Float32Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 70 - x; pos[i * 3 + 1] = Math.random() * 22; pos[i * 3 + 2] = (Math.random() - 0.5) * 50 - z; seed[i] = Math.random() * 100; }
   const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: SIZE[T.part] || 0.3, color: T.pc, map: sprite(T.part), transparent: true, opacity: 0,

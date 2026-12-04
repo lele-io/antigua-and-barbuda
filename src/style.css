@@ -738,3 +738,8 @@ body:has(.rpwrap.video) .hud .lockbadge { display: none; }
 .cl-intro b { font: clamp(44px, 7vw, 96px)/1 "Lilita One"; color: var(--cc); transform: skew(-8deg); text-shadow: 0 5px 0 #000, 0 0 40px var(--cc); }
 .cl-count { margin-top: 10px; font: clamp(22px, 2.6vw, 34px) "Lilita One"; color: #fff; text-shadow: 0 3px 0 #000; animation: clmash .25s ease-in-out infinite alternate; }
 @keyframes clintro { from { transform: scale(1.5); opacity: 0; } to { transform: none; opacity: 1; } }
+/* GPU reset / 3D blocked message (main.js gpuLost / gpuBlocked) */
+.gpulost { position: fixed; inset: 0; z-index: 9000; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center;
+  background: radial-gradient(circle at 50% 40%, #2a2238, #120e18); color: #f4ead8; }
+.gpulost b { font: 400 34px "Lilita One", sans-serif; letter-spacing: .5px; }
+.gpulost span { max-width: 52ch; font-size: 15px; opacity: .85; }

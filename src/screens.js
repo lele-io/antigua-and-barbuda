@@ -382,12 +382,14 @@ export function openPlay(host, start, extraTabs = []) {
     const B = BOSSES[id], S = SKILL[B.skill], n = beat[id] || 0, own = profile().skills || {}, claim = bossClaimable(id);
     // compact card: emblem, name, one line of facts (tier · Yen · reward), Fight. The blurb is the hover tooltip.
     const rw = S ? S.name : B.racketReward ? RACKET[B.racketReward]?.name : "";
+    // owned = the technique, or (bosses without one, like Adam Smasher) the signature weapon, or the rewards were claimed
+    const got = !claim && (S ? !!own[S.id] : B.racketReward ? !!(profile().inv || {})[B.racketReward] || !!(profile().bossClaimed || {})[id] : false);
     return h("div", { class: "bosscard" + (claim ? " claim" : ""), style: `--bc:${B.color}`, title: B.blurb },
       h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 30), h("span", { class: "bk-rank" }, String(rank + 1))),
       h("div", { class: "bk-mid" },
         h("div", { class: "bk-name" + (B.name.length > 12 ? " long" : "") }, B.name, n ? h("span", { class: "bk-won" }, "✓") : null),
         h("div", { class: "bk-facts" }, `¥×${B.mult}`),
-        rw ? h("div", { class: "bk-rw" + (own[S?.id] ? " got" : "") }, (claim ? "★ Rewards ready: " : own[S?.id] ? "✓ " : "🔒 ") + rw) : null),
+        rw ? h("div", { class: "bk-rw" + (got ? " got" : "") }, (claim ? "★ Rewards ready: " : got ? "✓ " : "🔒 ") + rw) : null),
       claim ? h("button", { class: "btn hot bossbtn claimbtn", onclick: () => { sfx.ui(); claimBoss(id, drawBosses); } }, "Claim")
         : h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));
   })); };

@@ -339,7 +339,11 @@ function makeKatana(r) {
   const glow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 0.01), new THREE.MeshBasicMaterial({ color: r.accent, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   glow.position.y = 0.69; glow.material.name = "Accent";
   g.add(hilt, guard, blade, glow);
-  return wFinish(g, [hilt, guard], guard.material, r.accent);
+  const out = wFinish(g, [hilt, guard], guard.material, r.accent);
+  // held like a real sword (owner: it pointed straight out of the fingers like a racket): the hilt crosses the fist, blade up,
+  // gripped halfway along the hilt (same mounting as Whitebeard's bisento, mountRacket)
+  out.userData.rot = [-Math.PI / 2, 0, 0]; out.userData.grip = 0.11;
+  return out;
 }
 // Hisoka's joker card: a playing card the size of a paddle face (canvas texture), held at its corner
 let jokerTex = null;
