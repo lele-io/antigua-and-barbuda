@@ -74,7 +74,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   own side (`at[0] * p.side > 0`). Reach = 1.45 + 0.1·stat. Aim error is small (0.06 + 0.4·closeness² +0.2 dash).
   Anti net-camping (`CAMP_DIST` 2.2 m, computeShot): if an opponent stands that close to the net, normal shots (not
   smashes/serves) are re-solved to cross above that player's standing reach (1.25 + reach) and land deep behind them.
-  Owner rejected a net-touch fault rule. Instead: a player touching the net (`NET_TOUCH` 0.68 m) only smashes `NET_SMASH` (8%) of the time.
+  Owner rejected a net-touch fault rule. Instead: a player touching the net (`NET_TOUCH` 1 m) only smashes `NET_SMASH` (8%) of the time.
   Pause (vs bots only): P / HUD button / losing pointer lock / tab hidden → `match.setPaused`. Summon: "Skip animation"
   (`lobby.skipSummon`). Title-screen community poll (`poll.js`, relay `Poll` DO: GET/POST /poll/<id>).
 - `gate.js` device gate (runs FIRST: `gateBoot()` in main.js; the "This page isn't available / DEVICE_NOT_APPROVED" page is up before anything loads and only
