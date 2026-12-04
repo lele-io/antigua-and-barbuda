@@ -144,9 +144,10 @@ function timeStop(g, sx) {
   around(9, 18, 28, (x, z) => { const c = clockFace(rr(2.5, 5)); c.position.set(x, rr(8, 18), z); face(c); c.rotation.z = rr(-0.4, 0.4); c.userData.spin = rr(-0.05, 0.05); g.add(c); });
   const brass = M("#b8902a", 0.15);
   around(10, 20, 32, (x, z) => { const k = gear(rr(1.5, 3.5), brass); k.position.set(x, rr(6, 20), z); k.rotation.y = rr(0, 3); g.add(k); });
-  // Cairo rooftops: sandstone blocks with domes and a minaret
-  const sand = M("#c8a878"), sand2 = M("#a8885a");
-  around(18, 24, 34, (x, z, i) => { const w = rr(4, 7), h = rr(5, 12); g.add(at(box(w, h, w, i % 2 ? sand : sand2), x, h / 2, z)); if (i % 3 === 0) g.add(at(ball(w * 0.35, sand2, 16), x, h, z)); if (i % 5 === 0) g.add(at(cyl(0.5, 0.7, h + 7, sand, 10), x + w * 0.4, (h + 7) / 2, z), at(cone(0.8, 2, sand2, 10), x + w * 0.4, h + 8, z)); });
+  // frozen debris hanging mid-air (knives, a few broken stones): nothing falls while time is stopped
+  const steel = M("#d8dce8", 0.2);
+  around(40, 13, 26, (x, z) => { const kf = cone(0.08, 0.9, steel, 4); kf.position.set(x, rr(1.5, 7), z); kf.rotation.set(rr(0, 3), rr(0, 3), rr(0, 3)); g.add(kf); });
+  around(14, 16, 30, (x, z) => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rr(0.4, 1.2), 0), M("#8a7a5a")); r.position.set(x, rr(3, 12), z); r.rotation.set(rr(0, 3), rr(0, 3), 0); g.add(r); });
   // the road roller, dropping from the sky behind DIO
   const rd = new THREE.Group(); rd.position.set(sx * 16, 9, rr(-3, 3)); rd.rotation.set(0.5, sx > 0 ? -1.2 : 1.9, 0.3); g.add(rd);
   const yel = M("#f2c81a"), blk = M("#1f1b24");
@@ -341,3 +342,6 @@ export function buildProps(themeId, ownerX = 0) {
     dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.gradientMap) o.material.dispose?.(); }); group.parent?.remove(group); },
   };
 }
+
+// shared kit for the boss arenas (bossarena.js)
+export const kit = { M, GLOW, box, cyl, ball, cone, at, face, around, rr, canvasTex, skullPile, ship, clockFace, gear, reseed: (n) => { seed = n; }, sets };

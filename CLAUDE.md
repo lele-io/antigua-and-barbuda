@@ -244,6 +244,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   so every GLTFLoader needs `.setMeshoptDecoder(MeshoptDecoder)` (assets.js, bossmodel.js). Rapier + models load in parallel (main.js);
   vite.config.js splits `three` and `rapier` (4.3 MB, base64 wasm) into their own chunks so deploys don't re-download them.
 - Blender mesh cut-outs use `cut_verts` (world-space, origin-independent) — local v.co checks silently failed before.
+- Boss home maps (`bossarena.js` `buildBossArena(scene, id, k)`, picked by `arena:` in bosses.js; same shape as cyberarena): colony (Higuruma),
+  heavens (Hisoka), shibuya (Sukuna), karakura (Aizen), conquest (Frieza, red planet; Namek is his DOMAIN), valley (Madara), cairo (DIO),
+  train (Akaza), mobydick (Whitebeard), kamino (Shigaraki). Owner rule: a boss's map must never be the same place as its awakening domain.
+  Props come from `kit` exported by domainprops.js. Air crack (quakefx.js) is ONE flat 2D crack plane (white lines + dark edge, no glow,
+  no dome) that faces the camera once and then stays fixed (owner's Marineford refs); the old DOM `.qcrack` overlay is no longer used.
+- Boss models: Frieza ships (`boss_frieza.glb`, ChrisLee, CC BY 4.0, credited); Aizen / Sukuna (game rips) are local-bosses only.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.
 
 ## Gotchas
