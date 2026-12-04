@@ -266,8 +266,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   client `flags.js` (`loadFlags` at boot, cached in `rallyriot.flags`) → `BOSS_OFF` / `bossLive` (bosses.js) hide a boss from Play →
   Bosses, party boss picker, casual surprises, and its technique from Loadout / guide unless owned. Founding Titan is OFF by default
   (owner pulled it; flag `founder` turns it on).
-- Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 10 wall titans (7 on duty, all 10
-  while he's awake) walk back and forth INSIDE his half (turn at the sidelines); a shuttle within `TITAN_R` 3 m (`LOW_R` 6 m below 3 m
+- Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 10 wall titans (9 on duty, all 10
+  while he's awake) walk back and forth INSIDE his half (turn at the sidelines); a shuttle within `TITAN_R` 3 m (`LOW_R` 6.3 m below 3 m
   height) of one is sent back as his shot (`match.titanSave`, host / offline). `behind: true`: Eren never hits (`tryHit`, bot.js), his
   player is an invisible stand-in and never serves (you serve every point, `awardPoint`); the visible Eren is a giant statue hanging behind the arena (public/models/
   founding_titan.glb, self-study CC BY, credited; or an uploaded `founder` model), boss intro: titans step aside to the sidelines
