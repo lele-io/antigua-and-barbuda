@@ -697,3 +697,11 @@ body:has(.clash) .chg-log, body:has(.clash) .chg-in, body:has(.clash) .chg-hint,
 .poll .pother { display: flex; gap: 6px; margin-top: 8px; }
 .poll .ptext { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--raised); color: var(--text); font: 700 14px Nunito; }
 .poll .psend { padding: 8px 12px; border-radius: 10px; border: 0; background: var(--clay); color: #fff; font-family: "Lilita One"; font-size: 15px; cursor: pointer; }
+/* the poll stands out (owner's ask): a warm glowing border that breathes */
+.poll { border: 2px solid #ffd76a; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4), 0 0 18px rgba(255, 207, 92, .45), 0 0 42px rgba(240, 122, 66, .25);
+  animation: rise .4s var(--ease), pollglow 2.4s ease-in-out .4s infinite; }
+.poll .ptag { text-shadow: 0 0 8px rgba(255, 207, 92, .7); }
+@keyframes pollglow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 150, 40, .6), 0 0 18px 4px rgba(255, 170, 40, .75), 0 0 40px 8px rgba(255, 110, 30, .45); }
+  50% { box-shadow: 0 0 0 3px rgba(255, 190, 60, .9), 0 0 28px 8px rgba(255, 190, 50, 1), 0 0 64px 16px rgba(255, 110, 30, .7); }
+}

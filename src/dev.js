@@ -318,16 +318,27 @@ function ipCard() {
       h("td", { style: "text-align:right" }, h("button", { class: "good", onclick: () => act({ act: "unban", ip: b.ip }) }, "Unban")))))));
 }
 
+// categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered
+const CATS = [
+  ["game", "Game", "Switches and the community poll", () => [flagsCard(), pollCard()]],
+  ["players", "Players", "Usernames, devices and bans", () => (S.data ? [namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
+  ["access", "Access", "Which devices may open the game", () => [approvedCard()]],
+  ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],
+  ["key", "Dev key", "This device's developer key", () => [keyCard()]],
+];
 function render() {
   app.innerHTML = "";
-  const parts = [
-    h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"), h("span", { class: "sub" }, "Approved devices, blocked-page image, Ironclad model & bans")),
-    keyCard(),
-    h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg),
-  ];
-  if (devJwk()) parts.push(flagsCard(), pollCard(), approvedCard(), imageCard(), modelCard());
-  if (devJwk() && S.data) parts.push(manualCard(), namesCard(), devicesCard(), ipCard());
-  app.append(...parts.filter(Boolean));
+  const head = h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"));
+  const msg = h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg);
+  if (!devJwk()) { app.append(head, keyCard(), msg); return; }
+  let cat = S.cat || localStorage.getItem("rallyriot.devcat") || "game";
+  if (!CATS.some((c) => c[0] === cat)) cat = "game";
+  const C = CATS.find((c) => c[0] === cat);
+  const nav = h("nav", { class: "dnav" }, ...CATS.map(([id, name, sub]) => h("button", {
+    class: "dcat" + (id === cat ? " on" : ""), onclick: () => { S.cat = id; localStorage.setItem("rallyriot.devcat", id); render(); },
+  }, h("b", {}, name), h("span", {}, sub))));
+  const main = h("div", { class: "dmain" }, h("div", { class: "dtitle" }, h("h2", {}, C[1]), h("span", { class: "sub" }, C[2])), msg, ...C[3]().filter(Boolean));
+  app.append(head, h("div", { class: "dlayout" }, nav, main));
 }
 
 render();
