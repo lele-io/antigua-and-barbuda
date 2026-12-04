@@ -1,7 +1,7 @@
 // Online play with friends: parties (share a 5-letter code; public ones are listed under Active parties, anyone can
 // spectate as a ghost). The room doubles as the game room:
 // the host sends {k:"start", roster} and everyone builds the same Match.
-import { BOSS_IDS, bossDef } from "./bosses.js";
+import { BOSS_IDS, bossDef, bossLive } from "./bosses.js";
 import { h } from "./ui.js";
 import { connect, Session, RELAY_URL } from "./net.js";
 import { gateToken } from "./ban.js";
@@ -119,7 +119,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   // mode: normal teams, or everyone in the party (up to 4) on one side against Ironclad (3-4 players: a bigger court)
   let mode = "teams", bossId = "ironclad";
   const modeSeg = h("div", { class: "seg" }), bossSeg = h("div", { class: "seg" });
-  const drawBoss = () => { bossSeg.innerHTML = ""; for (const id of BOSS_IDS) bossSeg.append(h("button", { class: bossId === id ? "on bossseg" : "", onclick: () => { bossId = id; drawBoss(); draw(); } }, bossDef(id).name)); bossSeg.style.display = mode === "boss" ? "" : "none"; };
+  const drawBoss = () => { bossSeg.innerHTML = ""; for (const id of BOSS_IDS.filter(bossLive)) bossSeg.append(h("button", { class: bossId === id ? "on bossseg" : "", onclick: () => { bossId = id; drawBoss(); draw(); } }, bossDef(id).name)); bossSeg.style.display = mode === "boss" ? "" : "none"; };
   const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
   const visSeg = h("div", { class: "seg" });
   const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };

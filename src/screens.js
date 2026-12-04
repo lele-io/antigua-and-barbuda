@@ -1,5 +1,5 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
-import { BOSSES, BOSS_IDS, BOSS_ORDER } from "./bosses.js";
+import { BOSSES, BOSS_IDS, BOSS_ORDER, bossLive } from "./bosses.js";
 import { bossClaimable, claimBoss } from "./bossrewards.js";
 import { awakenBlock } from "./techguide.js";
 import { h } from "./ui.js";
@@ -118,7 +118,7 @@ export function openLoadout(host, lobby, onChange) {
       // rarest first, like the Techniques guide (owner: order them by rarity); catalog order inside a rarity
       for (const sk of [...SKILLS].sort((a, b) => RARITY[b.rarity].tier - RARITY[a.rarity].tier)) {
         const n = own[sk.id] || 0;
-        if (sk.boss && !BOSSES[sk.boss] && !n) continue;   // legacy boss technique, its boss is gone
+        if (sk.boss && (!BOSSES[sk.boss] || !bossLive(sk.boss)) && !n) continue;   // legacy boss technique (its boss is gone or switched off)
         grid.append(h("button", {
           class: "rcard skcard" + (n ? "" : " locked") + (sk.id === skSel ? " sel" : "") + (sk.id === profile().skill ? " eq" : ""), style: `--rc:${RARITY[sk.rarity].color}`,
           onclick: () => { if (!n) return; skSel = sk.id; sfx.ui(); draw(); },
@@ -374,7 +374,7 @@ export function openPlay(host, start, extraTabs = []) {
   // ---- Bosses: special bots with their own technique, entrance and awakening (bosses.js). Beat one once to get its technique.
   const beat = p.bossBeat || {}, own = p.skills || {};
   // listed easiest to hardest (BOSS_ORDER, from the balance runs); a first clear leaves a Claim button for the rewards (bossrewards.js)
-  const order = [...BOSS_ORDER, ...BOSS_IDS.filter((id) => !BOSS_ORDER.includes(id))];
+  const order = [...BOSS_ORDER, ...BOSS_IDS.filter((id) => !BOSS_ORDER.includes(id))].filter(bossLive);
   const bossList = h("div", { class: "bossgrid" });
   const bosses = h("div", { class: "col", style: "gap:8px;align-items:stretch" },
     h("div", { class: "bossorder" }, h("b", {}, "Easiest"), h("i"), h("span", {}, "ordered from easiest to hardest"), h("i"), h("b", {}, "Hardest")), bossList);

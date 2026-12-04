@@ -16,6 +16,7 @@
 //   GET  /bmodel           the custom Ironclad model (.glb, same upload format with t:"bmodel", 12 MB max);
 //                          ?info -> {at, size} (404 = none); ?v=<at> -> the file, cached for good (the at changes on every upload)
 //   GET  /bmodel/<boss id>  the same for any boss (payload carries id); GET /bmodels -> {id: at} of every uploaded boss model
+//   GET  /flags            game switches set on dev.html, e.g. {founder: false}; POST /flags {p, sig}: dev-signed {t:"flags", at, flags}
 import { DurableObject } from "cloudflare:workers";
 import { devOk } from "./chat.js";
 
@@ -74,6 +75,18 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     const r = await b.bimgSet(q.at, buf, ct);
     if (r.ok && index) await index.bmodelMark(bid || "ironclad", q.at);
     return json(r);
+  }
+  if (parts[0] === "flags") {
+    const st = env.STORE.get(env.STORE.idFromName("__flags__"));
+    if (req.method === "GET") return new Response(JSON.stringify((await st.flagsGet()) || {}), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    const body = await req.text(); if (body.length > 4000) return json({ error: "too large" }, 413);
+    let j; try { j = JSON.parse(body); } catch (e) { return json({ error: "bad json" }, 400); }
+    if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
+    let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
+    if (p.t !== "flags" || typeof p.at !== "number" || !p.flags || typeof p.flags !== "object" || Math.abs(Date.now() - p.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
+    const flags = {}; for (const [k, v] of Object.entries(p.flags)) if (/^[a-z_]{2,24}$/.test(k)) flags[k] = !!v;
+    return json(await st.flagsSet(flags));
   }
   if (parts[0] === "approved") {
     const gate = env.STORE.get(env.STORE.idFromName("__approved__"));
@@ -153,6 +166,8 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
 // "__approved__": { gate: {p, sig, at} }.  "__acct__<name>": { a: {s: salt, h: sha256(salt+key)}, f: failures, s0.. / sn: gzipped save pieces }.
 // "__rate__": at most 10 new accounts per hour per network.
 export class Store extends DurableObject {
+  async flagsGet() { return (await this.ctx.storage.get("flags")) || {}; }
+  async flagsSet(f) { const cur = (await this.ctx.storage.get("flags")) || {}; const next = { ...cur, ...f }; await this.ctx.storage.put("flags", next); return { ok: true, flags: next }; }
   async approvedGet() { return (await this.ctx.storage.get("gate")) || null; }
   async approvedSet(g) { const cur = await this.ctx.storage.get("gate"); if (cur && cur.at >= g.at) return { ok: false, error: "older" }; await this.ctx.storage.put("gate", g); return { ok: true }; }
 
