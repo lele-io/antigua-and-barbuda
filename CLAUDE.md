@@ -324,5 +324,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 
 ## Next / ideas
 - TODO (owner, remind next session): add domain expansions + domain map changes (domes, set pieces, clashes, awakening cutscenes) to replays.
+- TODO (owner, remind next session): team domain clashes (2v2/3v3): let teammates' clicks push their side too (today only the two domain owners mash, `tickClash`). Ask before building.
 - Relay deployed: https://rally-riot-relay.jacob-liulele.workers.dev (set in `.env.production`). Auto-deploys on push to main when `relay/` changes (`.github/workflows/relay.yml`, repo secret `CLOUDFLARE_API_TOKEN`); manual: `cd relay && npx wrangler deploy`.
 - Profiles/ratings are local only; a server-side leaderboard would need a DO keyed by player.
