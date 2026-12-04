@@ -30,7 +30,7 @@ const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed),
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
-const NET_TOUCH = 0.6;    // m: a player this close to the net (centre to net plane) is "touching" it...
+const NET_TOUCH = 0.68;   // m (owner: a tiny bit wider than 0.6): a player this close to the net (centre to net plane) is "touching" it...
 const NET_SMASH = 0.08;   // ...and their smash only comes off this often (the rest become normal shots)
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
@@ -923,7 +923,7 @@ export class Match {
     if (ph) delete A.phantom;
     if (!serving && A.darkness) { delete A.darkness; ph = 1; speed *= 1.15; sk = sk || "darkness"; }   // (legacy) Dimension Slash
     if (!serving && A.quake) { delete A.quake; speed *= 1.15; sk = sk || "quake"; }                  // Whitebeard: the air cracks on contact
-    if (!serving && A.deathbeam) { delete A.deathbeam; speed *= 1.35; sk = sk || "deathbeam"; }       // Frieza: Death Beam
+    if (!serving && A.deathbeam) { delete A.deathbeam; speed *= 1.45; sk = sk || "deathbeam"; }       // Frieza: Death Beam
     const hyp = !serving && !!A.hypnosis;                                                          // Aizen: forced swerve + hidden
     if (hyp) { delete A.hypnosis; ph = 1; sk = sk || "hypnosis"; }
     const lateral = tz - from[2];

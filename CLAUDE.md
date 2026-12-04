@@ -74,7 +74,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   own side (`at[0] * p.side > 0`). Reach = 1.45 + 0.1·stat. Aim error is small (0.06 + 0.4·closeness² +0.2 dash).
   Anti net-camping (`CAMP_DIST` 2.2 m, computeShot): if an opponent stands that close to the net, normal shots (not
   smashes/serves) are re-solved to cross above that player's standing reach (1.25 + reach) and land deep behind them.
-  Owner rejected a net-touch fault rule. Instead: a player touching the net (`NET_TOUCH` 0.6 m) only smashes `NET_SMASH` (8%) of the time.
+  Owner rejected a net-touch fault rule. Instead: a player touching the net (`NET_TOUCH` 0.68 m) only smashes `NET_SMASH` (8%) of the time.
   Pause (vs bots only): P / HUD button / losing pointer lock / tab hidden → `match.setPaused`. Summon: "Skip animation"
   (`lobby.skipSummon`). Title-screen community poll (`poll.js`, relay `Poll` DO: GET/POST /poll/<id>).
 - `gate.js` device gate (runs FIRST: `gateBoot()` in main.js; the "This page isn't available / DEVICE_NOT_APPROVED" page is up before anything loads and only
@@ -185,7 +185,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   rally length (`stats.wallBest`), Yen = 4n + 0.08n² (`payout`). Never smashes (power ≤ 0.45, `computeShot`), speeds up with the
   rally (0.82 → 1.3×), never misses: `match.wallSave` (stepShuttle, offline / host) dives to any shot about to land / leave on its side.
 - Boss roster = villains the heroes fight (owner: not protagonist-side, many series): ironclad, higuruma, hisoka, sukuna (`shrine` → `cleaved`),
-  aizen (`hypnosis` = forced swerve + hidden), frieza (`deathbeam` +35% speed), madara (`susanoo` buff), dio (`zawarudo` → `timestop` 1.4 s),
+  aizen (`hypnosis` = forced swerve + hidden), frieza (`deathbeam` +35% speed), madara (`susanoo` buff), dio (`zawarudo` → `timestop` 0.9 s: 30% move / 50% jump, not a freeze; a full freeze was a free point),
   akaza (`compass` buff), shigaraki (`decay` → `decayed`). gojo/yami/luffy/asta were removed; their techniques (`infinity`, `darkness`)
   stay as legacy save keys, hidden in Loadout / guide unless owned. Trial t8 = Sukuna.
 - Awakening domains (`domain.js`, owner's ask): `match.openDomain` on every awakening → `startDomain` grows a themed world (sky dome shader,
@@ -249,6 +249,11 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   train (Akaza), mobydick (Whitebeard), kamino (Shigaraki). Owner rule: a boss's map must never be the same place as its awakening domain.
   Props come from `kit` exported by domainprops.js. Air crack (quakefx.js) is ONE flat 2D crack plane (white lines + dark edge, no glow,
   no dome) that faces the camera once and then stays fixed (owner's Marineford refs); the old DOM `.qcrack` overlay is no longer used.
+- Weapons from real models: `weapon_bisento.glb` (Whitebeard's Murakumogiri cut from VorLucky's CC BY model, credited) loads with the
+  core models; `toToon` keeps texture maps. Weapon `userData.grip` (hold up the shaft) + `userData.rot` (shaft across the fist, blade up)
+  are applied by `mountRacket`; bossmodel's hand-follow uses `userData.base`.
+- Boss balance check (owner's ask): bot-vs-boss sim in the browser (challenger = BotBrain on the local player, render off,
+  `m.update(1/30)` loop, challenger's technique removed: Sandevistan skews it). All bosses beat Nightmare; Frieza level 1 is the easiest.
 - Boss models: Frieza ships (`boss_frieza.glb`, ChrisLee, CC BY 4.0, credited); Aizen / Sukuna (game rips) are local-bosses only.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.
 

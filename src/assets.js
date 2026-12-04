@@ -6,7 +6,7 @@ import { RACKET } from "./rackets.js";
 import { normalizeLook, HATS_COVER_HAIR, OUTFIT_FIT } from "./looks.js";
 
 const RACKET_FAMILIES = ["classic", "aero", "blade", "storm", "seraph", "celestial"];
-const NAMES = ["court", "lobby", "backdrop", "avatar", "shuttle", ...RACKET_FAMILIES.map((f) => "racket_" + f)];
+const NAMES = ["court", "lobby", "backdrop", "avatar", "shuttle", "weapon_bisento", ...RACKET_FAMILIES.map((f) => "racket_" + f)];
 const models = {};
 
 // ---- art style: cel shading (3-band toon ramp) + inverted-hull ink outlines
@@ -24,7 +24,7 @@ function toToon(m) {
   const t = new THREE.MeshToonMaterial({
     name: m.name, color: m.color.clone(), gradientMap: toonRamp(),
     emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0), emissiveIntensity: m.emissiveIntensity ?? 1,
-    transparent: m.transparent, opacity: m.opacity, side: m.side,
+    transparent: m.transparent, opacity: m.opacity, side: m.side, map: m.map || null,   // textured models (weapon_bisento) keep their texture
   });
   return t;
 }
@@ -230,6 +230,15 @@ function makePaddle(r) {
 // Whitebeard's bisento (Murakumogiri): long dark pole, golden collar, broad curved blade. Same layout as the rackets
 // (butt at the origin, up +Y); about 1.6x a racket's length so it reads as a polearm in a 1.7x boss's hand.
 function makeBisento(r) {
+  // the real Murakumogiri from Whitebeard's model (public/models/weapon_bisento.glb: "One Piece - WhiteBeard" by VorLucky, CC BY 4.0;
+  // butt at the origin, 1.3 m up +Y). Held a third of the way up the shaft like a polearm (userData.grip), not by the butt.
+  if (models.weapon_bisento) {
+    const w = getModel("weapon_bisento"), g = new THREE.Group(); g.add(w);
+    const ms = []; w.traverse((o) => { if (o.isMesh) ms.push(o); });
+    for (const o of ms) { const ol = new THREE.Mesh(o.geometry, outlineMaterial()); ol.userData.outline = true; o.add(ol); }
+    g.userData.accent = new THREE.Color(r.accent); g.userData.grip = 0.42; g.userData.rot = [-Math.PI / 2, 0, 0];
+    return g;
+  }
   const g = new THREE.Group(), toon = (c, e) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), emissive: e ? new THREE.Color(c) : new THREE.Color(0), emissiveIntensity: e || 1 });
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.86, 10), toon(r.frame)); pole.position.y = 0.43; pole.material.name = "Frame";
   const butt = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), toon(r.accent)); butt.position.y = 0.0;

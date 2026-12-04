@@ -50,9 +50,9 @@ Object.assign(BOSSES, {
       mouth: "smirk", face: "none", build: "athletic", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#8a63e0" },
   },
   frieza: {
-    name: "FRIEZA", title: "Emperor of the Universe", color: "#c77dff", arena: "conquest", scale: 1.0, level: 0.85, mult: 3, racket: "comet", skill: "deathbeam", hands: "beam",
+    name: "FRIEZA", title: "Emperor of the Universe", color: "#c77dff", arena: "conquest", scale: 1.1, level: 1, mult: 4, racket: "comet", skill: "deathbeam", hands: "beam",
     tag: "DRAGON BALL · GALACTIC TYRANT", sub: "I'll make you regret it with every shot.", tapes: ["✦ GALACTIC EMPIRE · ", "DEATH BEAM · GOLDEN FORM · "],
-    blurb: "Fires Death Beam drives that fly 35% faster. His awakening turns him golden.",
+    blurb: "Fires Death Beam drives that fly 45% faster. His awakening turns him golden.",
     look: { skin: "#f2f0ec", hair: "crew", hairColor: "#f2f0ec", outfit: "tank", c1: "#f2f0ec", c2: "#8a63e0", eyes: "#d83a3f", eyeStyle: "sharp", brows: "raised",
       mouth: "smirk", face: "none", build: "slim", hat: "halo", eyewear: "none", neck: "none", wrist: "none", hatColor: "#8a63e0", hatBand: "#8a63e0" },
   },

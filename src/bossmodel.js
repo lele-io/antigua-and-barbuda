@@ -19,7 +19,8 @@ const models = {};
 const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
 const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki"];
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
-  "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game"];
+  "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
+  "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0"];
 const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
 export async function preloadBossModel() {
   for (const [id, f] of Object.entries(FILES)) {
@@ -162,7 +163,7 @@ function retarget(player, m, opts, moveRacket) {
       }
       if (moveRacket && mHand && hand && player.racketObj) {
         m.updateMatrixWorld(true);
-        player.racketObj.position.copy(rBase).add(hand.worldToLocal(mHand.getWorldPosition(_v)));
+        player.racketObj.position.copy(player.racketObj.userData.base || rBase).add(hand.worldToLocal(mHand.getWorldPosition(_v)));
       }
     },
   };
