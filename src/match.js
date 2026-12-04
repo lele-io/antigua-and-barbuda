@@ -1496,8 +1496,9 @@ export class Match {
       this.fx.update(dt, new THREE.Vector3(...this.shuttle.p), false);
       this.env.update(dt);
       const S = this.rumbling?.statueAt || new THREE.Vector3(B.side * 35, 16, 0), k = THREE.MathUtils.smoothstep(t, 0.2, 4.4);
-      this.camera.position.set(-B.side * (1 + 3 * k), 1.4 + 2.5 * k, 6 - 2 * k);
-      this.camera.lookAt(new THREE.Vector3(B.side * 6, 5, 0).lerp(S, k));
+      // rises above the 11 m titans so they never cover him (owner: they blocked the whole cutscene)
+      this.camera.position.set(-B.side * (12 - 4 * k), 4 + 13 * k, 13 - 4 * k);
+      this.camera.lookAt(new THREE.Vector3(B.side * 6, 6, 0).lerp(S, k));
       if (this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
       return;
     }
