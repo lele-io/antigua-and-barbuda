@@ -512,7 +512,7 @@ export class Match {
     if (this.clash) this.startCine(p, S, A);
     else if (D && !D.done && !D.ending && D.owner !== p && D.owner.team !== p.team && this.players.includes(D.owner)) this.startClash(D.owner, p);
     else { this.startCine(p, S, A); this.openDomain(p); }
-    if (A.debuff) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // boss awakenings: the debuff lasts the whole awakening
+    if (A.debuff && !p.behind) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // (Founding Titan: his heat bursts are the only debuff)   // boss awakenings: the debuff lasts the whole awakening
     if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
   }
   // awakening domain (domain.js): the arena turns into the technique's themed world until the awakening ends
@@ -742,7 +742,7 @@ export class Match {
     if (S.id === "quake") { this.fx.shake(0.5); this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 5, 0.6); }
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
-    if (db) this.debuffFoes(p, db, DEBUFF[db].dur * techK(p, S.boss));
+    if (db && !p.behind) this.debuffFoes(p, db, DEBUFF[db].dur * techK(p, S.boss));
     if (S.id === "odm" && p !== this.local && p.kind !== "bot") this.odmLines(p, p.pos.clone());   // (the owner already drew them)
     if (S.id === "titan") { const at = p.pos.clone().setY(0.1); this.fx.ring(at, S.color, 6, 0.6); this.fx.emit(at.setY(1.5), "#fff2c0", 120, 9, 0.8, 2, 4); this.fx.shake(mine ? 0.9 : 0.5); sfx.boom?.(); }
     // Colossal Titan: a steam blast shoves the other team back from the net (each client moves its own player / the host's bots)
