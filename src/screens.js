@@ -386,7 +386,7 @@ export function openPlay(host, start, extraTabs = []) {
       h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 30), h("span", { class: "bk-rank" }, String(rank + 1))),
       h("div", { class: "bk-mid" },
         h("div", { class: "bk-name" + (B.name.length > 12 ? " long" : "") }, B.name, n ? h("span", { class: "bk-won" }, "✓") : null),
-        h("div", { class: "bk-facts" }, h("b", {}, B.level >= 0.95 ? "Nightmare" : "Expert"), ` · ¥×${B.mult}`),
+        h("div", { class: "bk-facts" }, `¥×${B.mult}`),
         rw ? h("div", { class: "bk-rw" + (own[S?.id] ? " got" : "") }, (claim ? "★ Rewards ready: " : own[S?.id] ? "✓ " : "🔒 ") + rw) : null),
       claim ? h("button", { class: "btn hot bossbtn claimbtn", onclick: () => { sfx.ui(); claimBoss(id, drawBosses); } }, "Claim")
         : h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));
