@@ -199,6 +199,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Push = presses × `AWAKEN[id].ref` (bosses 1.2 default); bots mash 4 + 5·level/s. Host / offline decides: clients send `clm` counts, host
   sends `clp` push + `clr` winner id ("" = both shatter if < 6% apart). Winner's domain fills the arena; loser's `shatter()`s and gets
   `burnout` (BURNOUT 6 s: no technique / awakening; JJK burnt-out technique). 3rd awakening during a clash = cutscene only.
+  The clash opens with `CLASH_READY` 1.8 s: the second domain's name is announced (`.cl-intro`, countdown, `.clash.ready`) and presses
+  don't count yet (c.t starts negative). Player aim error is ~1/3 of the bots' (computeShot `err`, `p.kind !== "bot"`).
 - Whitebeard's `quake` is a next-shot technique: the armed hit calls `match.quakeCrack` on every client (applyHit, `h.sk`): air-crack
   billboards (`quakefx.js`, canvas fracture textures) + screen crack `.qcrack`, sim frozen ×0.02 for `QUAKE_STOP` 1 s (0.4 s while awake),
   then `quaked` on foes. Clash hides the in-game chat (`body:has(.clash)`). The Wall HUD: `.wallbar` rally + time (`match.wallT`) replaces the
@@ -209,6 +211,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (`pendingClip`). Title bottom bar → Replays (`replaysBody`): Posted / My replays (Post, Unpost, Delete). `Game.watchReplay(id, view)` =
   Match with `opts.replay` (`ReplayDriver`: all players kind "remote" posed via setRemote, no physics/rules, `updateReplay`), view
   "ghost" (spectator free cam) or "video" (`renderCam` side broadcast camera), control bar `replayBar` (K pause, speed, scrub).
+  Cards have one Watch button (Ghost is the toggle inside the replay bar). Ghost camera binds `ghostUp`/`ghostDown`/`ghostFast` (Space /
+  L-Shift / L-Ctrl, own swap group in setBind since they share keys with jump/dash).
   dev.html → Replays lists every clip (Watch = `?replay=<id>`, Delete dev-signed `{t:"clipdel"}`). No privacy notes (owner: 5 friends).
 - dev.html is split into categories (`CATS` in dev.js: Game / Replays / Players / Access / Assets / Dev key, sidebar, remembered in `rallyriot.devcat`).
 - Title-screen poll (`poll.js` `POLL`, card `.poll` right side, glowing border `pollglow`): options + "Other" with a typed answer. Relay Poll DO keeps a counts map,
@@ -319,5 +323,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - [x] Art pass: floating-ruins court, shrine title screen, hooded avatar (Blender v2 builders), toon + outlines, sky/clouds.
 
 ## Next / ideas
+- TODO (owner, remind next session): add domain expansions + domain map changes (domes, set pieces, clashes, awakening cutscenes) to replays.
 - Relay deployed: https://rally-riot-relay.jacob-liulele.workers.dev (set in `.env.production`). Auto-deploys on push to main when `relay/` changes (`.github/workflows/relay.yml`, repo secret `CLOUDFLARE_API_TOKEN`); manual: `cd relay && npx wrangler deploy`.
 - Profiles/ratings are local only; a server-side leaderboard would need a DO keyed by player.
