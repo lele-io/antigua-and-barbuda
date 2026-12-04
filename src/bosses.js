@@ -94,7 +94,7 @@ Object.assign(BOSSES, {
   },
   // a joke boss (owner's ask): the hardest one. Wall titans march across his half and send back anything that hits them (titans.js)
   founder: {
-    name: "FOUNDING TITAN", title: "The Rumbling", color: "#e8d8b8", arena: "rumble", scale: 2.2, level: 1, mult: 10, racket: "abyss", skill: "rumbling", hands: "titan", titans: true,
+    name: "FOUNDING TITAN", title: "The Rumbling", color: "#e8d8b8", arena: "rumble", scale: 2.2, level: 1, mult: 10, racket: "abyss", skill: "rumbling", hands: "titan", titans: true, behind: true, court: 1.3,
     tag: "ATTACK ON TITAN · THE RUMBLING", sub: "Keep moving forward.", tapes: ["⛰ THE RUMBLING · ", "WALL TITANS · KEEP MOVING FORWARD · "],
     blurb: "A joke boss. Wall titans march across his side of the court and send back anything that hits them. Find the gaps.",
     look: { skin: "#e8dcc4", hair: "long", hairColor: "#3a2a22", outfit: "tank", c1: "#e8dcc4", c2: "#8a6a5a", eyes: "#9adfff", eyeStyle: "sharp", brows: "angry",

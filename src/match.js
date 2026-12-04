@@ -31,6 +31,7 @@ const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed),
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
+const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const NET_TOUCH = 1;      // m (owner: 1 m): a player this close to the net (centre to net plane) is "touching" it...
 const NET_SMASH = 0.08;   // ...and their smash only comes off this often (the rest become normal shots)
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
@@ -67,6 +68,8 @@ export class Match {
     this.stats = { smashes: 0, hits: 0, longest: 0, rally: 0, perfects: 0, swerves: 0, skills: 0, dashes: 0 };
     this.warp = null; this.warpK = 0; this.afterimg = new Map();   // Overclock: {p, t real s}, green grade 0..1, player -> Afterimages
     this.courtK = opts.courtK || 1;   // > 1: a bigger court (3-4 players vs Ironclad)
+    const bossOpt = (opts.players || []).find((q) => q.boss);
+    if (bossOpt) this.courtK = Math.max(this.courtK, bossDef(bossOpt.boss).court || 1);   // Founding Titan: room for his titans
     setCourtScale(this.courtK, this);
     this.build();
   }
@@ -160,6 +163,9 @@ export class Match {
     this.boss = this.players.find((p) => p.boss) || null;
     // Founding Titan: wall titans march across his half (titans.js); anything that runs into one is sent back (titanSave)
     if (this.boss && bossDef(this.boss.boss).titans) this.rumbling = startRumbling(this.scene, this.boss.side);
+    // a boss that never plays (Founding Titan, bosses.js `behind`): his player is an invisible stand-in that only serves
+    if (this.boss && bossDef(this.boss.boss).behind) { this.boss.behind = true; this.boss.root.visible = false; this.resetPositions(); }
+    this.heatT = 6; this.heats = [];
     if (opts_bossIntro(this)) this.startBossIntro(); else this.setState("intro");
   }
 
@@ -207,6 +213,7 @@ export class Match {
       const h = this.homeFor(p);
       const k = this.courtK;
       if (p === this.server) p.place(p.side * 6.5 * k, this.serveZ());
+      else if (p.behind) p.place(p.side * (COURT.halfL + 3), 0);   // Founding Titan's stand-in waits out of play
       else if (p.team === this.serveTeam && Math.hypot(h[0] - p.side * 6.5 * k, h[1] - this.serveZ()) < 2) p.place(p.side * 3.6 * k, -Math.sign(this.serveZ()) * 2.6 * k);
       else p.place(h[0], h[1]);
       p.locked = false;
@@ -252,8 +259,9 @@ export class Match {
   tick(dt) {
     this.time += dt; this.stateT += dt;
     if (this.rumbling) {
-      this.rumbling.active = this.boss?.buffs.awaken || this.boss?.remoteBuffs?.includes("awaken") ? 8 : 5;
-      this.rumbling.update(dt, (w) => { if (Math.abs(w.z) < COURT.arenaZ + 1) this.fx.shake(0.12); });
+      this.rumbling.active = this.boss?.buffs.awaken || this.boss?.remoteBuffs?.includes("awaken") ? 10 : 7;
+      this.rumbling.update(dt, () => this.fx.shake(0.12));
+      this.tickHeat(dt);
     }
     if (this.opts.oneRally && this.state === "rally") this.wallT = (this.wallT || 0) + dt;   // The Wall: time in the rally (HUD)
     const input = this.game.input;
@@ -796,6 +804,7 @@ export class Match {
     if (p !== this.local && p.kind !== "bot") return; // remote players report their own hits
     if (p.kind === "bot" && this.net && !this.opts.isHost) return; // host runs the bots
     const serving = this.state === "serve" && this.server === p && !sh.flying;
+    if (p.behind && !serving) return;   // the Founding Titan never hits: only his wall titans send shots back
     if (!serving && (this.state !== "rally" || !sh.flying || sh.lastTeam === p.team)) return;
     const hc = p.hitCenter();
     // swept test: a fast shuttle moves ~0.5 m per tick, so check the whole path since last tick, not just where it is now
@@ -867,7 +876,50 @@ export class Match {
     const at = new THREE.Vector3(...sh.p);
     this.fx.emit(at, "#e8d8b8", 40, 6, 0.6, -1, 3); this.fx.shake(0.6); sfx.boom();
     this.ui?.popGlowC?.("SENT BACK!", "#e8d8b8");
+    this.gainAwk(B, 0.06);
     return true;
+  }
+
+  // Wall titans give off scorching heat (the heat that burned Hange): every few seconds of a rally one titan flares up and a burst
+  // of heat lands on a spot near a player on the other team; after a 1.1 s warning circle anyone still inside is scorched.
+  // Host / offline picks the spot ({k:"ht"}); every client then plays it and scorches only its own player (and the host its bots).
+  tickHeat(dt) {
+    const B = this.boss;
+    if (B && this.state === "rally" && (!this.net || this.opts.isHost)) {
+      this.heatT -= dt * (B.buffs.awaken ? 1.6 : 1);
+      if (this.heatT <= 0) {
+        this.heatT = 5 + Math.random() * 3;
+        const foes = this.players.filter((q) => q.team !== B.team);
+        const q = foes[Math.floor(Math.random() * foes.length)];
+        if (q) {
+          const at = [q.pos.x + q.vel.x * 0.6 + (Math.random() - 0.5) * 1.6, q.pos.z + q.vel.z * 0.6 + (Math.random() - 0.5) * 1.6];
+          this.heatBlast(at); this.net?.send({ k: "ht", at });
+        }
+      }
+    }
+    for (const H of this.heats) {
+      H.t += dt;
+      if (!H.boom && H.t > 1.1) {
+        H.boom = true;
+        const p = new THREE.Vector3(H.at[0], 0.2, H.at[1]);
+        this.fx.emit(p, "#ff6a2a", 70, 7, 0.7, -2, 5); this.fx.emit(p, "#ffd27a", 40, 5, 0.5, -1, 3); this.fx.emit(p.setY(1.5), "#f2e8e0", 50, 3, 1.4, 4, 6);
+        this.fx.ring(new THREE.Vector3(H.at[0], 0.06, H.at[1]), "#ff6a2a", HEAT_R * 2.2, 0.5); this.fx.shake(0.35); sfx.boom();
+        for (const q of this.players) if (B && q.team !== B.team && Math.hypot(q.pos.x - H.at[0], q.pos.z - H.at[1]) < HEAT_R) {
+          if (q.buffs.armored) continue;
+          this.vfx.hitOn(q, DEBUFF.scorched.color);
+          if (q === this.local || (q.kind === "bot" && (!this.net || this.opts.isHost))) { q.buffs.scorched = Math.max(q.buffs.scorched || 0, DEBUFF.scorched.dur); q.refreshD(); }
+          if (q === this.local) this.ui?.popGlowC?.("SCORCHED!", DEBUFF.scorched.color);
+        }
+      }
+    }
+    this.heats = this.heats.filter((H) => H.t < 1.4);
+  }
+  heatBlast(at) {
+    this.heats.push({ at, t: 0 });
+    const w = this.rumbling?.nearest(at[0], at[1]); if (w) w.hot = 1.2;
+    this.fx.ring(new THREE.Vector3(at[0], 0.06, at[1]), "#ff6a2a", HEAT_R * 2, 1.1);
+    this.fx.ring(new THREE.Vector3(at[0], 0.06, at[1]), "#ffd27a", HEAT_R * 1.2, 1.1);
+    if (this.local && this.boss && this.local.team !== this.boss.team && Math.hypot(this.local.pos.x - at[0], this.local.pos.z - at[1]) < HEAT_R + 2) this.ui?.pop("HEAT! Get out of the circle", "#ff6a2a");
   }
 
   wallSave() {
@@ -1152,6 +1204,7 @@ export class Match {
     if (m.k === "st") {
       const lag = this.net.lagFrom(m.rt);
       for (const s of m.list || []) { const p = this.players.find((q) => q.id === s.id); if (p && p.kind === "remote") p.setRemote(s, lag); }
+    } else if (m.k === "ht") { if (this.rumbling) this.heatBlast(m.at);
     } else if (m.k === "sk") {
       const p = this.players.find((q) => q.id === m.id), S = SKILL[m.s];
       if (p && S && p !== this.local && p.kind !== "bot" && (this.state === "rally" || this.state === "serve")) this.skillGoes(p, S);
@@ -1429,6 +1482,16 @@ export class Match {
   // Ironclad drops from the sky onto his side of the court; the camera watches from the net, then pushes in on the visor
   renderBoss(dt) {
     const B = this.boss, t = this.stateT, base = B.pos.clone(), bc = bossDef(B.boss).color;
+    if (B.behind) {   // Founding Titan: no drop-in; the camera tilts up from the court past his marching titans to him
+      if (t > 2.6 && !this.bossRoared) { this.bossRoared = true; sfx.growl(); this.bossEl?.classList.add("named"); this.fx.shake(0.8); }
+      this.fx.update(dt, new THREE.Vector3(...this.shuttle.p), false);
+      this.env.update(dt);
+      const S = this.rumbling?.statueAt || new THREE.Vector3(B.side * 35, 16, 0), k = THREE.MathUtils.smoothstep(t, 0.2, 4.4);
+      this.camera.position.set(-B.side * (1 + 3 * k), 1.4 + 2.5 * k, 6 - 2 * k);
+      this.camera.lookAt(new THREE.Vector3(B.side * 6, 5, 0).lerp(S, k));
+      if (this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
+      return;
+    }
     const fall = Math.max(0, 1.45 - t), y = fall > 0 ? Math.min(16, fall * fall * 7.5) : 0;
     B.root.position.set(base.x, y, base.z);
     if (fall <= 0 && !this.bossLanded) {
