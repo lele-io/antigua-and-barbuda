@@ -182,9 +182,11 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Events page (`events.js`/`events.css`, title bottom bar "Events", badge `eventsClaimable`): Rally Check-in (7 days, weekly),
   Court Trials (8 stages via `trialCfg` → startMatch `trial`/`solo`, 1-3 stars `trialStars`, monthly, star milestones, new stars pay
   tokens), the weekly operation (moved out of the Pass page; steps pay `STEP_TOK` tokens) and Token Exchange (weekly stock, `p.event.tok/shop`).
+- The Wall looks like a stone wall (`stoneWall` in player.js: brick body on the Chest bone + stone limbs on the arm / leg bones,
+  avatar meshes and racket hidden), player-sized, animated by the normal bot poses.
 - The Wall (Play → Casual "vs The Wall", `cfg.wall` → bots get `wall`): ONE rally (`opts.oneRally` → `winner()`), the score is the
   rally length (`stats.wallBest`), Yen = 4n + 0.08n² (`payout`). Never smashes (power ≤ 0.45, `computeShot`), speeds up with the
-  rally (0.82 → 1.3×), never misses: `match.wallSave` (stepShuttle, offline / host) dives to any shot about to land / leave on its side.
+  rally (0.75 → 1.15×, owner: a bit easier), never misses: `match.wallSave` (stepShuttle, offline / host) dives to any shot about to land / leave on its side.
 - Boss roster = villains the heroes fight (owner: not protagonist-side, many series): ironclad, higuruma, hisoka, sukuna (`shrine` → `cleaved`),
   aizen (`hypnosis` = forced swerve + hidden), frieza (`deathbeam` +35% speed), madara (`susanoo` buff), dio (`zawarudo` → `timestop` 0.9 s: 30% move / 50% jump, not a freeze; a full freeze was a free point),
   akaza (`compass` buff), shigaraki (`decay` → `decayed`). gojo/yami/luffy/asta were removed; their techniques (`infinity`, `darkness`)

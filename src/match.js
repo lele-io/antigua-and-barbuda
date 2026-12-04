@@ -1005,7 +1005,7 @@ export class Match {
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
     if (camping) speed *= CAMP_SPEED;
-    if (p.wall) speed *= Math.min(1.3, 0.82 + this.stats.rally * 0.01);   // The Wall starts gentle and speeds up as the rally grows
+    if (p.wall) speed *= Math.min(1.15, 0.75 + this.stats.rally * 0.007);   // The Wall starts gentle and speeds up as the rally grows (owner: a bit easier)
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
     if (spark) { speed *= 1.3; sk = "spark"; }

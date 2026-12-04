@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { makeAvatar, makeRacket } from "./assets.js";
+import { makeAvatar, makeRacket, toonRamp, outlineMaterial } from "./assets.js";
 import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
@@ -21,6 +21,50 @@ export const chargeTier = (c) => (c >= 1 ? 3 : c >= 0.66 ? 2 : c >= 0.33 ? 1 : 0
 export const TEAM_COLORS = ["#3d8bff", "#ff4d6d"];
 
 // racket in the HandR bone: the bone's +Y runs from the wrist to the fingertips, so the handle simply continues the arm
+// The Wall (owner: "an actual stone wall"): the avatar's body is swapped for a brick wall the size of a player, with stone arms
+// and legs on the same bones, so it runs, jumps and swings like any bot (the racket stays for the hit maths, invisible).
+// Pieces are built in world space at the rest pose and attached to their bones (Object3D.attach keeps the world transform).
+function stoneWall(av) {
+  av.updateMatrixWorld(true);
+  av.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.visible = false; });
+  const B = (n) => av.getObjectByName(n), at = (n) => B(n).getWorldPosition(new THREE.Vector3());
+  const toon = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp() });
+  const stones = ["#a89a86", "#9a8c78", "#b5a892", "#8f8170"].map(toon), mortar = toon("#5e554a"), moss = toon("#6f8a4a");
+  const box = (w, h, d, mat, x, y, z, bone) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const o = new THREE.Mesh(m.geometry, outlineMaterial()); o.userData.outline = true; m.add(o);
+    m.position.set(x, y, z); m.castShadow = true; B(bone).attach(m); return m;
+  };
+  // the wall: bricks in offset rows from the hips to head height, on the chest so it leans into swings
+  const top = 1.62 * av.scale.y, bot = at("Hips").y - 0.05, W = 0.95, D = 0.34, rows = 6, rh = (top - bot) / rows;
+  box(W - 0.04, top - bot - 0.02, D - 0.06, mortar, 0, (top + bot) / 2, 0, "Chest");
+  for (let r = 0; r < rows; r++) {
+    const off = r % 2 ? 0.5 : 0, n = 3, bw = W / n, y = bot + rh * (r + 0.5);
+    for (let i = -1; i <= n; i++) {
+      const x0 = Math.max(-W / 2, (i - off) * bw - W / 2), x1 = Math.min(W / 2, (i + 1 - off) * bw - W / 2);
+      if (x1 - x0 < 0.05) continue;
+      box(x1 - x0 - 0.025, rh - 0.025, D, stones[(r * 3 + i + 8) % 4], (x0 + x1) / 2, y, 0, "Chest");
+    }
+  }
+  box(W * 0.5, 0.05, D * 1.04, moss, -0.12, top - 0.01, 0, "Chest");                                    // a bit of moss on top
+  for (const s of [-1, 1]) box(0.07, 0.1, 0.03, toon("#1e1a16"), s * 0.15, top - rh * 1.4, D / 2 + 0.005, "Chest");   // two little eyes
+  // stone limbs along the arm / leg bones
+  const limb = (a, b, t, bone) => {
+    const A = at(a), Bp = b ? at(b) : A.clone().add(new THREE.Vector3(0, -0.12, 0)), L = A.distanceTo(Bp);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t, L + t * 0.4, t), stones[Math.floor(L * 100) % 4]);
+    const o = new THREE.Mesh(m.geometry, outlineMaterial()); o.userData.outline = true; m.add(o);
+    m.position.copy(A).add(Bp).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), Bp.clone().sub(A).normalize());
+    m.castShadow = true; B(bone).attach(m);
+  };
+  for (const s of ["L", "R"]) {
+    limb("Arm" + s, "Forearm" + s, 0.13, "Arm" + s); limb("Forearm" + s, "Hand" + s, 0.12, "Forearm" + s); limb("Hand" + s, null, 0.15, "Hand" + s);
+    limb("Leg" + s, "Shin" + s, 0.17, "Leg" + s); limb("Shin" + s, "Foot" + s, 0.15, "Shin" + s);
+    const f = at("Foot" + s); box(0.2, 0.1, 0.28, stones[3], f.x, Math.max(0.05, f.y - 0.04), f.z + 0.05, "Foot" + s);
+  }
+  return true;
+}
+
 export function mountRacket(r) {
   // rot: polearms cross the fist (shaft upright, blade up) instead of pointing along the fingers; grip: held up the shaft, not by the butt
   r.rotation.set(...(r.userData.rot || [0, Math.PI / 2, 0])); r.position.set(0, 0.02, 0); r.scale.setScalar(1.3);
@@ -151,6 +195,7 @@ export class Player {
     this.hand.add(this.racketObj);
     this.accent = this.racketObj.userData.accent;
     if (this.hands) { this.racketObj.visible = false; this.accent = new THREE.Color(bossDef(this.boss).color); }
+    if (this.wall) { this.racketObj.visible = false; this.accent = new THREE.Color("#c9b99a"); if (!this.stone) this.stone = stoneWall(this.avatar); }
   }
 
   place(x, z) {
