@@ -92,10 +92,18 @@ Object.assign(BOSSES, {
     look: { skin: "#e8dcd0", hair: "messy", hairColor: "#c8d0d8", outfit: "hoodie", c1: "#1f1b24", c2: "#33263d", eyes: "#d83a3f", eyeStyle: "narrow", brows: "soft",
       mouth: "smirk", face: "scar", build: "slim", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#1f1b24", hatBand: "#9aa3ad" },
   },
+  // a joke boss (owner's ask): the hardest one. Wall titans march across his half and send back anything that hits them (titans.js)
+  founder: {
+    name: "FOUNDING TITAN", title: "The Rumbling", color: "#e8d8b8", arena: "rumble", scale: 2.2, level: 1, mult: 10, racket: "abyss", skill: "rumbling", hands: "titan", titans: true,
+    tag: "ATTACK ON TITAN · THE RUMBLING", sub: "Keep moving forward.", tapes: ["⛰ THE RUMBLING · ", "WALL TITANS · KEEP MOVING FORWARD · "],
+    blurb: "A joke boss. Wall titans march across his side of the court and send back anything that hits them. Find the gaps.",
+    look: { skin: "#e8dcc4", hair: "long", hairColor: "#3a2a22", outfit: "tank", c1: "#e8dcc4", c2: "#8a6a5a", eyes: "#9adfff", eyeStyle: "sharp", brows: "angry",
+      mouth: "grin", face: "scar", build: "strong", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#3a2a22", hatBand: "#e8d8b8" },
+  },
 });
 export const BOSS_IDS = Object.keys(BOSSES);
 // easiest to hardest, from the bot-vs-boss balance runs (Play → Bosses lists them in this order)
-export const BOSS_ORDER = ["frieza", "dio", "aizen", "hisoka", "ironclad", "higuruma", "sukuna", "akaza", "whitebeard", "madara", "shigaraki"];
+export const BOSS_ORDER = ["frieza", "dio", "aizen", "hisoka", "ironclad", "higuruma", "sukuna", "akaza", "whitebeard", "madara", "shigaraki", "founder"];
 // a boss technique in a PLAYER's hands is a tiny bit weaker the easier its boss is (owner's ask): easiest ×0.9 .. hardest ×1
 // (durations × k, cooldown ÷ k). The bosses themselves always use the full version.
 export function techK(p, skillBoss) {

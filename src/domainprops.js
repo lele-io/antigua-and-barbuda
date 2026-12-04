@@ -284,8 +284,27 @@ function infiniteVoid(g) {
   const core = new THREE.Mesh(new THREE.SphereGeometry(3, 20, 14), GLOW("#fff2e0", 0.6)); core.position.copy(gal.position); g.add(core);
   for (let i = 0; i < 5; i++) { const rg = new THREE.Mesh(new THREE.TorusGeometry(14 + i * 5, 0.06, 4, 80), GLOW("#8fb8ff", 0.25)); rg.rotation.x = Math.PI / 2; rg.position.y = 0.05; rg.userData.flat = true; g.add(rg); }
 }
+// Founding Titan: the Paths: endless pale sand under a starry sky, the great glowing tree of light behind him, branching up
+function paths(g, sx) {
+  const light = GLOW("#bfe8ff", 0.55), core = M("#e8f6ff", 2);
+  const branch = (x, y, z, len, r, ang, tilt, depth) => {
+    const c = cyl(r * 0.6, r, len, depth < 2 ? core : light, 6);
+    const dir = new THREE.Vector3(Math.sin(tilt) * Math.cos(ang), Math.cos(tilt), Math.sin(tilt) * Math.sin(ang));
+    c.position.set(x + dir.x * len / 2, y + dir.y * len / 2, z + dir.z * len / 2);
+    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); g.add(c);
+    if (depth > 3) return;
+    const ex = x + dir.x * len, ey = y + dir.y * len, ez = z + dir.z * len;
+    for (let k = 0; k < 3; k++) branch(ex, ey, ez, len * rr(0.55, 0.75), r * 0.55, ang + rr(-1.4, 1.4), Math.min(1.3, tilt + rr(0.2, 0.6)), depth + 1);
+  };
+  branch(sx * 34, 0, 0, 16, 1.6, 0, 0, 0);
+  g.add(at(ball(5, GLOW("#bfe8ff", 0.25), 16), sx * 34, 14, 0));
+  const dune = M("#cbb48e");
+  around(22, 22, 60, (x, z) => { const d = ball(rr(4, 10), dune, 16); d.scale.y = 0.18; d.position.set(x, 0, z); g.add(d); });
+  around(50, 14, 40, (x, z) => g.add(at(ball(0.12, GLOW("#bfe8ff", 0.9), 6), x, rr(0.5, 12), z)));   // drifting light motes
+}
 // --- shorter sets for the other worlds
 const sets = {
+  paths: (g, sx) => paths(g, sx),
   shrine: (g, sx) => malevolentShrine(g, sx),
   court: (g, sx) => courtroom(g, sx),
   circus: (g) => circus(g),

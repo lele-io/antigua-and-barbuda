@@ -125,7 +125,7 @@ function imageCard() {
 
 // boss models (relay /bmodel/<id>, index /bmodels): a .glb per boss that replaces its default look in every match. Models
 // ripped from games live only here, never in the repo. Several files at once: each file named <boss id>.glb goes to that boss.
-const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand"];
+const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan"];
 function modelCard() {
   const status = h("div", { class: "sub", style: "line-height:1.6" }, S.bmNote || "Checking…");
   if (!S.bmIdx) fetch(RELAY + "/bmodels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((m) => { S.bmIdx = m; render(); }).catch(() => { status.textContent = "Couldn't reach the relay."; });

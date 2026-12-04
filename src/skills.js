@@ -65,6 +65,8 @@ export const SKILLS = [
     text: "Your next hit cracks the air like glass: time stops for a second while the crack spreads, then the other team is knocked off balance for 2 s (50% slower, can barely jump or dash) and the shot flies 15% faster." },
   { id: "decay", name: "Decay", rarity: "mythical", cd: 20, dur: 0, color: "#9aa3ad", boss: "shigaraki",
     text: "Everything he touches crumbles: the other team gets 25% less reach and 15% weaker shots for 4 s." },
+  { id: "rumbling", name: "The Rumbling", rarity: "mythical", cd: 16, dur: 0, color: "#e8d8b8", boss: "founder",
+    text: "The ground shakes under a million feet: the other team is trampled (40% slower, dash on a long cooldown) for 2.5 s." },
   // legacy boss techniques (their bosses were removed; kept so saves that own them still work)
   { id: "darkness", name: "Dark Magic: Dimension Slash", rarity: "mythical", cd: 15, dur: 0, arm: true, color: "#5b3a9e", boss: "yami",
     text: "Your next shot is cloaked in darkness: 15% faster and invisible to the other team for most of its flight." },
@@ -79,7 +81,8 @@ export const DEBUFF = {
   burnout: { name: "Burnout", color: "#8a8a92", dur: 6 },          // lost a domain clash: technique + awakening sealed
   quaked: { name: "Quaked", color: "#cfe8ff", dur: 2 },            // Whitebeard: Gura Gura no Mi
   timestop: { name: "Time Stopped", color: "#ffd23d", dur: 0.9 },  // DIO: The World
-  decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },          // Shigaraki: Decay
+  decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },
+  trampled: { name: "Trampled", color: "#e8d8b8", dur: 2.5 },      // Founding Titan: The Rumbling          // Shigaraki: Decay
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
   gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },
   scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5 },
@@ -87,7 +90,7 @@ export const DEBUFF = {
   cleaved: { name: "Cleaved", color: "#c8102e", dur: 4 },          // Sukuna      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed" };
+export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", rumbling: "trampled" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -136,6 +139,7 @@ export const AWAKEN = {
   zawarudo: { name: "The World: Over Heaven", dur: 9, m: { move: 1.15 }, text: "Time stops again every 3 s; 15% faster." },
   compass: { name: "Destructive Death: Annihilation Type", dur: 10, m: { shot: 1.1 }, text: "Compass Needle the whole time, 10% harder shots." },
   quake: { name: "Island Shaker", ref: 1.25, dur: 10, m: { shot: 1.12, reach: 1.1 }, text: "Every hit cracks the air (shorter freezes); harder shots, more reach." },
+  rumbling: { name: "Keep Moving Forward", dur: 12, m: { reach: 1.15 }, debuff: "trampled", text: "Twice the wall titans; the other team stays trampled the whole time." },
   decay: { name: "Catastrophe", dur: 10, m: { reach: 1.1 }, debuff: "decayed", text: "The court crumbles: the other team stays decayed the whole time." },
   darkness: { name: "Black Moon", dur: 10, m: { move: 1.12, shot: 1.08 }, text: "Every shot is a Dimension Slash; faster feet, harder shots." },
   infinity: { name: "Unlimited Void", ref: 1.35, dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
@@ -194,6 +198,7 @@ const G = {
   zawarudo: `<circle cx="12" cy="13" r="8"/><path d="M12 13V8M12 13l3 2M9 2h6M12 2v3"/>`,
   compass: `<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 7l2 5-2 5-2-5z" fill="currentColor"/>`,
   quake: `<circle cx="12" cy="12" r="9"/><path d="M12 3l-1 5 3 3-3 3 2 7M3 12l5-1 3 1M21 12l-5 1-2-1M7 5l2 3M17 19l-2-3"/>`,
+  rumbling: `<path d="M3 20h18"/><path d="M5 20l3-9 3 4 3-7 3 5 2-3 2 10"/><path d="M8 6c0-1 .5-2 1.5-2M14 3c1 0 1.5 1 1.5 2" opacity=".6"/>`,
   decay: `<path d="M8 21V11a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0v4a2 2 0 0 1 4 0v4c0 2-2 4-5 4z"/><path d="M5 6l1 1M3 10h2M8 3l.5 1.5" stroke-dasharray="1 2"/>`,
   darkness: `<path d="M16 3a9 9 0 1 0 5 14A7 7 0 0 1 16 3z"/><path d="M4 20L20 4" stroke-dasharray="2 2"/>`,
   verdict: `<path d="M12 3v18M7 21h10"/><path d="M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>`,
