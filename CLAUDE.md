@@ -267,7 +267,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   player is an invisible stand-in and never serves (you serve every point, `awardPoint`); the visible Eren is a giant statue hanging behind the arena (public/models/
   founding_titan.glb, self-study CC BY, credited; or an uploaded `founder` model), boss intro tilts up to it. `court: 1.3` → courtK.
   Heat (Hange): `tickHeat` every 5-8 s puts a warning circle (`HEAT_R` 2.2 m) by a foe, 1.1 s later anyone inside is `scorched`
-  (online `{k:"ht"}`). Technique `rumbling` → `trampled`; domain "paths" (tree of light); arena "rumble" (broken Wall).
+  (online `{k:"ht"}`) = his ONLY debuff (he never uses `rumbling`, his awakening only brings all titans + faster heat; `rumbling` → `trampled`
+  still works for players who own it); domain "paths" (tree of light); arena "rumble" (broken Wall).
   Wall titans: `bossModelClone("wall_titan")` (rigged with game bone names → legs/arms swung by `rigBones`), else primitives. The
   Colossal Titan rip used for it lives in local-bosses/wall_titan.glb (owner uploads it on dev.html, never commit).
 - computeShot: a shot aimed inside the court that would land out (too fast for the solver, e.g. Death Beam) is re-solved slower.

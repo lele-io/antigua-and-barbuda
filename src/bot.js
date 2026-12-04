@@ -92,7 +92,7 @@ export class BotBrain {
     // techniques (bosses): fire it while a shot comes at us (next-shot ones then shape the return), awaken as soon as the bar is full
     if (p.skill && m.state === "rally" && !p.buffs.confiscated) {
       if (p.awk >= 1 && !p.buffs.awaken && sh.flying && sh.lastTeam !== p.team) inp.awaken = true;
-      else if (this.techRoll && p.skillCd <= 0 && sh.flying && sh.lastTeam !== p.team && m.flightT > 0.15) { inp.skill = true; this.techRoll = false; }
+      else if (this.techRoll && !p.behind && p.skillCd <= 0 && sh.flying && sh.lastTeam !== p.team && m.flightT > 0.15) { inp.skill = true; this.techRoll = false; }
     }
 
     // drift a little toward the shuttle's side when idle, like a real player covering
