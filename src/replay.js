@@ -85,23 +85,23 @@ export async function saveClip(rec) {
   const meta = { ...rec.meta, o: owner(), by: profile().name };
   const r = await fetch(`${RELAY_URL}/clips`, { method: "POST", headers: { "x-clip": encodeURIComponent(JSON.stringify(meta)) }, body: rec.data });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.error || "Couldn't save the replay");
+  if (!r.ok || !j.ok) throw new Error(j.error || "Couldn't save the clip");
   return j.id;
 }
 export async function listClips() {
   const r = await fetch(`${RELAY_URL}/clips?o=${encodeURIComponent(owner())}`, { cache: "no-store" });
-  if (!r.ok) throw new Error("Couldn't load replays");
+  if (!r.ok) throw new Error("Couldn't load clips");
   return (await r.json()).clips || [];
 }
 export async function loadClip(id) {
   const r = await fetch(`${RELAY_URL}/clips/${id}`);
-  if (!r.ok) throw new Error("That replay is gone");
+  if (!r.ok) throw new Error("That clip is gone");
   return unpack(await gunzip(new Uint8Array(await r.arrayBuffer())));
 }
 export async function clipAct(id, act) {
   const r = await fetch(`${RELAY_URL}/clips/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ o: owner(), act }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.error || "Couldn't change the replay");
+  if (!r.ok || !j.ok) throw new Error(j.error || "Couldn't change the clip");
   return j;
 }
 
@@ -221,18 +221,26 @@ export function replayBar(m, onExit) {
 }
 
 // ---------------------------------------------------------------- Replays page (title screen)
+// red dot on the title screen's Clips button: someone else posted a clip since you last opened the page
+const SEEN = "rallyriot.clipsSeen";
+const postedAt = (c) => c.pAt || c.at || 0;
+export async function newClips() {
+  try { const seen = +localStorage.getItem(SEEN) || 0; return (await listClips()).some((c) => c.posted && !c.mine && postedAt(c) > seen); } catch { return false; }
+}
+function markSeen(clips) { const t = Math.max(Date.now(), ...clips.map(postedAt)); try { localStorage.setItem(SEEN, String(t)); } catch {} }
+
 export function replaysBody(game) {
   let tab = "posted", clips = null, err = "";
   const box = h("div", { class: "replays" });
   const draw = () => {
     box.innerHTML = "";
-    const tabs = h("div", { class: "rtabs" }, ...[["posted", "Posted"], ["mine", "My replays"]].map(([id, label]) =>
+    const tabs = h("div", { class: "rtabs" }, ...[["posted", "Posted"], ["mine", "My clips"]].map(([id, label]) =>
       h("button", { class: "rtab" + (tab === id ? " on" : ""), onclick: () => { sfx.ui(); tab = id; draw(); } }, label)));
     box.append(tabs);
     if (err) { box.append(h("div", { class: "muted" }, err)); return; }
     if (!clips) { box.append(h("div", { class: "muted" }, "Loading…")); return; }
     const list = clips.filter((c) => (tab === "posted" ? c.posted : c.mine));
-    if (!list.length) box.append(h("div", { class: "muted rempty" }, tab === "posted" ? "No posted replays yet. Save one after a match, then post it from My replays." : "No saved replays yet. After a match, press Save replay on the end screen."));
+    if (!list.length) box.append(h("div", { class: "muted rempty" }, tab === "posted" ? "No posted clips yet. Save one after a match, then post it from My clips." : "No saved clips yet. After a match, press Save clip on the end screen."));
     for (const c of list) box.append(card(c));
   };
   const act = async (c, a, btn) => {
@@ -245,7 +253,7 @@ export function replaysBody(game) {
     const watch = (v) => h("button", { class: "btn sm" + (v === "video" ? " hot" : ""), onclick: (e) => { sfx.ui(); e.target.disabled = true; game.watchReplay(c.id, v).catch((er) => { game.toast(er.message); e.target.disabled = false; }); } }, "Watch");   // Ghost view = the Ghost button in the replay's own control bar
     const mine = c.mine ? [
       c.posted ? h("button", { class: "btn sm", onclick: (e) => act(c, "unpost", e.target) }, "Unpost") : h("button", { class: "btn sm cool", onclick: (e) => act(c, "post", e.target) }, "Post"),
-      h("button", { class: "btn sm bad", onclick: (e) => { if (confirm("Delete this replay?")) act(c, "del", e.target); } }, "Delete"),
+      h("button", { class: "btn sm bad", onclick: (e) => { if (confirm("Delete this clip?")) act(c, "del", e.target); } }, "Delete"),
     ] : [];
     return h("div", { class: "rcard" },
       h("div", { class: "rc-top" }, h("b", {}, `${c.names?.[0] ?? "?"}  ${c.score?.[0] ?? 0} – ${c.score?.[1] ?? 0}  ${c.names?.[1] ?? "?"}`),
@@ -254,6 +262,6 @@ export function replaysBody(game) {
       h("div", { class: "rc-row" }, watch("video"), ...mine));
   };
   draw();
-  listClips().then((c) => { clips = c; draw(); }).catch((e) => { err = e.message; draw(); });
+  listClips().then((c) => { clips = c; markSeen(c); game.clipDot?.(false); draw(); }).catch((e) => { err = e.message; draw(); });
   return box;
 }

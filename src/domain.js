@@ -42,7 +42,7 @@ export const DOMAIN_OF = {
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",
   shrine: "shrine", titan: "steam", colossal: "steam", thorns: "forest",
-  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins", quake: "quake", rumbling: "paths",
+  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins", quake: "quake", rumbling: "paths", quickhack: "cyber",
 };
 
 // ---- particle sprites (canvas)

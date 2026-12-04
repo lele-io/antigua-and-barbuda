@@ -33,11 +33,15 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { pollCard } from "./poll.js";
-import { saveClip, loadClip, replayBar, replaysBody } from "./replay.js";
+import { saveClip, loadClip, replayBar, replaysBody, newClips } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
 import { gfx, pixelRatio } from "./gfx.js";
+import { trailColor, titleOf } from "./cosmetics.js";
+import { applyCfgMods, simResult, openSim, simClaimable } from "./modes.js";
+import { challengeTab } from "./challenge.js";
+import { openTrade, tradeWaiting } from "./trade.js";
 
 const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
 
@@ -173,32 +177,50 @@ class Game {
     this.topbar = h("div", { class: "topbar" });
     const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, iconEl(ic), label));
     const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, iconEl(ic), label));
+    // layout (owner: 7 bottom buttons + 5 above was too many): three big buttons on the left (Play, Simulation, Party),
+    // five in the bottom bar (Pass, Events, Summon, Loadout, Social ▸ Leaderboards / Clips / Trade), and the help /
+    // techniques / settings / customize shortcuts as small icon buttons on the player card (drawTopbar)
+    const socialMenu = h("div", { class: "popmenu", hidden: true },
+      small("players", "players", "Leaderboards", "players"),
+      (this.clipsBtn = small("replays", "replay", "Clips", "replays")),
+      (this.tradeBtn = small("trade", "trade", "Trade", "trade")));
+    const socialBtn = (this.socialBtn = h("button", { class: "sbtn social", onclick: (e) => { e.stopPropagation(); sfx.ui(); socialMenu.hidden = !socialMenu.hidden; } }, h("span", { class: "tin" }, iconEl("social"), "Social")));
+    const closePop = () => (socialMenu.hidden = true);
+    socialMenu.addEventListener("click", closePop);
+    this.ui.addEventListener("click", (e) => { if (!socialBtn.contains(e.target)) closePop(); });
     this.ui.append(
       this.topbar,
       h("div", { class: "title" },
         h("div", { class: "logo big" }, h("span", { class: "l1" }, "RALLY"), h("span", { class: "l2" }, "RIOT")),
         h("div", { class: "tbtns" },
           big("go", "play", "Play", "play"),
-          big("friends", "friends", "PARTY", "friends"),
-          h("div", { class: "howlinks" },
-            h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("howto"); } }, iconEl("help"), h("u", {}, "How to play")),
-            h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("techs"); } }, iconEl("help"), h("u", {}, "Techniques")),
-            h("button", { class: "howto", onclick: () => { sfx.ui(); this.openMenu("controls"); } }, iconEl("keyboard"), h("u", {}, "Settings"))))),
+          h("div", { class: "tbrow" },
+            (this.simBtn = big("sim", "holo", "SIMULATION", "sim")),
+            big("friends", "friends", "PARTY", "friends")))),
       pollCard(),
       h("div", { class: "bottombar" },
-        (this.eventsBtn = small("events", "clover", "Events", "events")),
         (this.passBtn = small("pass", "pass", "Pass", "pass")),
+        (this.eventsBtn = small("events", "clover", "Events", "events")),
         small("summon", "summon", "Summon", "summon"),
         small("loadout", "loadout", "Loadout", "loadout"),
-        small("custom", "custom", "Customize", "customize"),
-        small("players", "players", "Leaderboards", "players"),
-        small("replays", "replay", "Replays", "replays")));
+        h("div", { class: "popwrap" }, socialBtn, socialMenu)));
     this.drawTopbar();
+    // glowing red dot on Clips when someone posted a new clip (cleared when the Clips page opens)
+    const lob = lobby, poll = () => {
+      if (this.lobby !== lob) return clearInterval(this.clipPoll);
+      Promise.all([newClips(), tradeWaiting()]).then(([clips, trades]) => { if (this.lobby !== lob) return; this.clipDot(clips, clips || trades > 0); this.tradeDot(trades); });
+    };
+    clearInterval(this.clipPoll); this.clipPoll = setInterval(poll, 90e3); poll();
+  }
+  tradeDot(n) { const b = this.tradeBtn; if (!b) return; b.querySelector(".badge")?.remove(); if (n) b.append(h("span", { class: "badge" }, String(n))); }
+  clipDot(on, social = on) {
+    for (const [b, v] of [[this.clipsBtn, on], [this.socialBtn, social]]) { if (!b) continue; b.querySelector(".newdot")?.remove(); if (v) b.append(h("span", { class: "newdot", title: "Something new" })); }
   }
 
   drawTopbar() {
     // red dot on the Pass button while a pass tier is waiting to be claimed
     if (this.passBtn) { const n = claimable(); this.passBtn.querySelector(".badge")?.remove(); if (n) this.passBtn.append(h("span", { class: "badge" }, String(n))); }
+    if (this.simBtn) { const n = simClaimable(); this.simBtn.querySelector(".badge")?.remove(); if (n) this.simBtn.append(h("span", { class: "badge" }, String(n))); }
     if (this.eventsBtn) { const n = eventsClaimable(); this.eventsBtn.querySelector(".badge")?.remove(); if (n) this.eventsBtn.append(h("span", { class: "badge" }, String(n))); }
     if (!this.topbar) return;
     const p = profile(), r = RACKET[p.equipped];
@@ -219,8 +241,10 @@ class Game {
       } });
     this.topbar.innerHTML = "";
     // one player card: you, your racket, then your currencies
+    const ib = (ic, title, id) => h("button", { class: "ibtn", title, onclick: () => { sfx.ui(); this.openMenu(id); } }, iconEl(ic), h("span", {}, title));
+    this.topbar.append(h("div", { class: "quick" }, ib("custom", "Customize", "customize"), ib("book", "Techniques", "techs"), ib("help", "How to play", "howto"), ib("gear", "Settings", "controls")));
     this.topbar.append(h("div", { class: "pcard" },
-      h("div", { class: "me" }, racketIcon(r), h("div", {}, name, h("div", { class: "eqr" }, r.name, rarityBadge(r.rarity)))),
+      h("div", { class: "me" }, racketIcon(r), h("div", {}, name, titleOf() ? h("div", { class: "ptitle", style: `--tc:${titleOf().color}` }, titleOf().name) : null, h("div", { class: "eqr" }, r.name, rarityBadge(r.rarity)))),
       h("div", { class: "wallet" },
         h("span", { class: "cur yen", title: "Yen Crystals" }, item("yen", 20), h("b", {}, p.yen.toLocaleString())),
         h("span", { class: "cur spin", title: "Spins" }, item("spin", 20), h("b", {}, p.spins)),
@@ -236,10 +260,12 @@ class Game {
     let pn;
     if (id === "loadout") pn = openLoadout(this.ui, L, () => this.drawTopbar());
     else if (id === "summon") pn = openSummon(this.ui, L, () => this.drawTopbar());
-    else if (id === "play") pn = openPlay(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); });
+    else if (id === "play") pn = openPlay(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, [["Challenge", challengeTab((cfg) => { pn.close(); this.startMatch(cfg); })]]);
     else if (id === "friends") pn = panel(this.ui, "Party", null, privateTab(this));
     else if (id === "players") pn = openPlayers(this.ui);
-    else if (id === "replays") pn = panel(this.ui, "Replays", null, replaysBody(this));
+    else if (id === "replays") pn = panel(this.ui, "Clips", null, replaysBody(this));
+    else if (id === "sim") pn = openSim(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar(), sub);
+    else if (id === "trade") pn = openTrade(this.ui, () => this.drawTopbar());
     else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
     else if (id === "events") pn = openEvents(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar(), sub);
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
@@ -275,16 +301,22 @@ class Game {
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; chatVisible(false);
     // in-game chat (press / to type); typing releases the game's held keys so your player stops
     chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
-    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: p.equipped, rank: (p.ranks || {})[p.equipped] || 0, skill: p.skill || "", kind: "local", look: this.look() },
+    // (Simulation modes may pick the racket / technique for this match: cfg.racket / cfg.skill; "" = no technique)
+    const myRk = cfg.racket || p.equipped, mySk = cfg.skill != null ? cfg.skill : p.skill || "";
+    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: myRk, rank: (p.ranks || {})[myRk] || 0, skill: mySk, kind: "local", look: this.look(), trail: trailColor() },
       ...this.botPlayers(cfg.size, cfg.level, cfg.solo ? 0 : cfg.size - 1, !!cfg.wall)];
-    if (cfg.boss && !cfg.players) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id, cfg.boss); }
+    if (cfg.boss && !cfg.players && !cfg.bosses) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id, cfg.boss); }
+    // Boss Brawl: every enemy seat is a boss (cfg.bosses)
+    if (cfg.bosses && !cfg.players) cfg.bosses.forEach((b, i) => { const ks = players.map((q, j) => (q.team === 1 ? j : -1)).filter((j) => j >= 0); if (ks[i] != null) players[ks[i]] = this.bossPlayer(players[ks[i]].id, b); });
+    if (!cfg.players) applyCfgMods(players, cfg);   // Virtual Crisis modifiers + Simulation buffs / boss scaling (modes.js)
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
     const hud = new MatchHUD(this.ui, names, localTeam === 1);
     const m = new Match(this, {
       teamSize: cfg.size, localId: cfg.localId || "me", pointsToWin: cfg.points || (cfg.size === 1 ? 11 : 15), ui: hud, players,
-      net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace,   // Easy / Normal: the whole game is a bit slower
-      bossIntro: !!cfg.boss, courtK: cfg.courtK || 1, oneRally: !!cfg.wall,
+      net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: (cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace) * (cfg.paceK || 1),   // Easy / Normal: the whole game is a bit slower
+      bossIntro: !!cfg.boss || !!cfg.bosses, courtK: cfg.courtK || 1, oneRally: !!cfg.wall,
+      timeLimit: cfg.timeLimit || 0, startScore: cfg.startScore, noMarker: !!cfg.noMarker, hawkEye: !!cfg.hawkEye, paceK: cfg.paceK,
       // the recording waits in memory for the end screen's "Save replay?" (No = dropped)
       onEnd: (r) => { this.pendingClip = !r.aborted && m.rec?.frames.length ? m.rec.pack(cfg, names).catch(() => null) : null; setTimeout(() => this.endScreen(r, cfg), 1200); },
     });
@@ -302,6 +334,7 @@ class Game {
     cfg?.net?.close?.();
     this.goTitle();
     if (cfg?.trial) this.openMenu("events", "trials");
+    else if (cfg?.sim) this.openMenu("sim", cfg.sim.mode);
   }
 
   endScreen(r, cfg) {
@@ -312,7 +345,7 @@ class Game {
       st.best = Math.max(st.best || 0, r.stats.longest); st.perfects = (st.perfects || 0) + (r.stats.perfects || 0); st.swerves = (st.swerves || 0) + (r.stats.swerves || 0);
       st.skills = (st.skills || 0) + (r.stats.skills || 0);
       if (cfg.wall) st.wallBest = Math.max(st.wallBest || 0, r.stats.longest || 0);
-      if (won && cfg.boss) { st.bossWins = (st.bossWins || 0) + 1; q.bossBeat = q.bossBeat || {}; q.bossBeat[cfg.boss] = (q.bossBeat[cfg.boss] || 0) + 1; }
+      if (won && cfg.boss) { st.bossWins = (st.bossWins || 0) + 1; q.bossBeat = q.bossBeat || {}; for (const b of cfg.bosses || [cfg.boss]) q.bossBeat[b] = (q.bossBeat[b] || 0) + 1; }
       if (won && (cfg.level ?? 0) >= 0.95 && cfg.type !== "online") st.nightmareWins = (st.nightmareWins || 0) + 1;
     });
     const reward = matchRewards(r, cfg);
@@ -330,6 +363,7 @@ class Game {
         t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
     }
     const racketWon = null;
+    const simRes = simResult(r, cfg);   // Simulation modes / Stamp Campaign / Virtual Crisis (modes.js)
     const clipBox = this.pendingClip ? this.clipPrompt() : null;
     chatVisible(true); chatInGame(false);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
@@ -339,10 +373,12 @@ class Game {
         h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : cfg.wall ? "Rally over" : won ? "Victory" : "Defeat"),
         h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),
         h("div", { class: "endstats" }, stat("Hits", r.stats.hits), stat("Smashes", r.stats.smashes), stat("Longest rally", r.stats.longest)),
-        wallRes, reward, techWon, racketWon, trialRes, clipBox,
+        wallRes, reward, techWon, racketWon, trialRes, simRes, clipBox,
         cfg.type === "online" && !r.aborted ? rematchBox(this, cfg) : null,
         h("div", { class: "row" },
-          cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
+          cfg.sim && ["gate", "end"].includes(cfg.sim.mode) ? h("button", { class: "btn hot", onclick: () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); } }, "Continue run")
+            : cfg.sim ? h("button", { class: "btn hot", onclick: () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); } }, "Back to Simulation")
+            : cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
           // a Court Trial goes back to the Trials list (Events page), not the bare title screen
           h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); if (cfg.trial) this.openMenu("events", "trials"); } }, cfg.trial ? "Back to Trials" : "Menu")))));
   }
@@ -350,15 +386,15 @@ class Game {
   // end screen: keep this match as a replay? Save uploads it (unposted, Replays → My replays); No throws it away
   clipPrompt() {
     const pending = this.pendingClip;
-    const msg = h("span", {}, "Save this match's replay?");
+    const msg = h("span", {}, "Save this match as a clip?");
     const yes = h("button", { class: "btn sm hot", onclick: async () => {
       sfx.ui(); yes.disabled = no.disabled = true; msg.textContent = "Saving…";
       try {
         const rec = await pending; if (!rec) throw new Error("Nothing was recorded");
         await saveClip(rec); this.pendingClip = null;
-        msg.textContent = "Saved! Find it in Replays → My replays."; yes.remove(); no.remove();
+        msg.textContent = "Saved! Find it in Clips → My clips."; yes.remove(); no.remove();
       } catch (e) { msg.textContent = e.message; yes.disabled = no.disabled = false; }
-    } }, "Save replay");
+    } }, "Save clip");
     const no = h("button", { class: "btn sm", onclick: () => { sfx.ui(); this.pendingClip = null; box.remove(); } }, "No");
     const box = h("div", { class: "clipask" }, msg, h("div", { class: "row" }, yes, no));
     return box;

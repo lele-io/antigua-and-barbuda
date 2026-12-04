@@ -18,5 +18,10 @@ export const ICONS = {
   replay: S(`<circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5.2-3.2z" fill="currentColor"/><path d="M3.5 12H2M22 12h-1.5"/>`),
   players: S(`<path d="M4 20V12h4v8M10 20V6h4v14M16 20v-5h4v5"/><path d="M3 20h18"/><path d="M12 2.5l.8 1.6 1.7.2-1.25 1.2.3 1.7-1.55-.8-1.55.8.3-1.7L9.5 4.3l1.7-.2z" fill="currentColor" stroke="none"/>`),
   clover: S(`<path d="M12 12c-2.8-.2-4.6-1.7-4.6-3.6A2.4 2.4 0 0 1 12 7.1a2.4 2.4 0 0 1 4.6 1.3c0 1.9-1.8 3.4-4.6 3.6z"/><path d="M12 12c-2.8.2-4.6 1.7-4.6 3.6A2.4 2.4 0 0 0 12 16.9a2.4 2.4 0 0 0 4.6-1.3c0-1.9-1.8-3.4-4.6-3.6z"/><path d="M12 12l2.5 8.5"/>`),
+  gear: S(`<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.3"/>`),
+  book: S(`<path d="M4 5.5c2.7-1 5.3-1 8 .7 2.7-1.7 5.3-1.7 8-.7v13c-2.7-1-5.3-1-8 .7-2.7-1.7-5.3-1.7-8-.7z"/><path d="M12 6.2v13"/>`),
+  social: S(`<circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/>`),
+  trade: S(`<path d="M4 8.5h14l-3.5-3.5"/><path d="M20 15.5H6l3.5 3.5"/>`),
+  holo: S(`<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>`),
 };
 export const iconEl = (k, cls = "") => { const s = h("span", { class: "ico " + cls }); s.innerHTML = ICONS[k] || ""; return s; };

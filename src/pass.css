@@ -157,3 +157,37 @@
 .pp-evfn { font: 15px "Lilita One"; color: var(--chalk); }
 .pp-evsteps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 860px) { .pp-evsteps, .pp-evhead { grid-template-columns: 1fr; } }
+
+/* ---------- Edgerunners season (cyberpunk skin): neon yellow / cyan / hot pink, scanlines, glitch title ---------- */
+.ppage.cyber { --pg: #fcee0a; --pg2: #ff2d6e; --pline: rgba(0, 240, 255, .18);
+  background: radial-gradient(90% 80% at 15% 35%, rgba(255, 45, 110, .16), transparent 55%), radial-gradient(80% 70% at 90% 100%, rgba(0, 240, 255, .14), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(0, 240, 255, .035) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, rgba(10, 8, 20, .98), rgba(4, 4, 10, .99)); }
+.cyber .pp-name { position: relative; color: #fcee0a; text-shadow: 3px 0 #ff2d6e, -3px 0 #00f0ff; letter-spacing: .06em; font-style: italic; }
+.cyber .pp-name::after { content: attr(data-t); position: absolute; left: 0; top: 0; color: #00f0ff; clip-path: inset(40% 0 45% 0); transform: translateX(4px); animation: ppglitch 2.6s steps(2) infinite; }
+@keyframes ppglitch { 0%, 88% { opacity: 0; } 90% { opacity: 1; transform: translateX(-5px); } 94% { opacity: 1; transform: translateX(6px); clip-path: inset(10% 0 70% 0); } 100% { opacity: 0; } }
+.cyber .pp-season b { color: #00f0ff; letter-spacing: .12em; }
+.cyber .pp-badge { border-color: #00f0ff; background: linear-gradient(135deg, rgba(0, 240, 255, .25), rgba(255, 45, 110, .1)); box-shadow: 0 0 18px rgba(0, 240, 255, .35); }
+.cyber .pp-bar i { background: linear-gradient(90deg, #ff2d6e, #fcee0a); box-shadow: 0 0 12px rgba(252, 238, 10, .6); }
+.cyber .pp-card.g { background: linear-gradient(180deg, rgba(255, 45, 110, .16), rgba(255, 45, 110, .03)); border-color: rgba(255, 45, 110, .35); }
+.cyber .pp-rl.g { color: #ff2d6e; border-color: rgba(255, 45, 110, .4); background: rgba(255, 45, 110, .08); }
+.cyber .pp-goldbox { border-color: rgba(255, 45, 110, .5); background: linear-gradient(90deg, rgba(255, 45, 110, .16), rgba(0, 240, 255, .03)); }
+.cyber .pp-gname { color: #ff2d6e; }
+.cyber .pp-halo { background: radial-gradient(circle, rgba(0, 240, 255, .22), transparent 62%); border-color: rgba(0, 240, 255, .3); }
+.pp-buytier { display: grid; gap: 1px; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+.pp-buytier small { font: 700 11px Nunito; opacity: .7; }
+.pp-buytier:disabled { opacity: .45; }
+.pp-pins { display: flex; flex-direction: column; gap: 8px; margin-top: 34px; flex: none; }
+.pp-pins .pp-pin { margin-top: 0; height: auto; min-height: 112px; padding: 8px 0; }
+.pp-pins .pp-pin.racket { min-height: 150px; border-color: #00f0ff; background: radial-gradient(circle at 50% 40%, rgba(0, 240, 255, .3), rgba(255, 45, 110, .06) 70%); }
+.pp-pins .pp-pin.racket .pp-pink { color: #00f0ff; }
+.pp-pin.bonus { min-height: 74px !important; border-color: rgba(252, 238, 10, .5); }
+.pp-pin.bonus.ready { animation: ppready 1.6s ease-in-out infinite; border-color: #fcee0a; }
+.pp-card.racket::after, .pp-card.trail::after { background: #00f0ff; }
+.pp-card.title::after { background: #ff2d6e; }
+.pp-card.racket, .pp-card.trail, .pp-card.title { background: linear-gradient(180deg, rgba(0, 240, 255, .18), rgba(0, 240, 255, .03)); border-color: rgba(0, 240, 255, .45); }
+.rkart { display: inline-grid; place-items: center; }
+.trart { display: inline-grid; place-items: center; filter: drop-shadow(0 0 8px var(--tc)); }
+.ttart { display: inline-block; padding: 3px 7px; border: 1px solid var(--tc); color: var(--tc); font-family: "Lilita One"; letter-spacing: .06em; text-transform: uppercase; text-align: center; line-height: 1.1;
+  background: color-mix(in srgb, var(--tc) 12%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--tc) 40%, transparent); }
+.pp-artico.ttart { font-size: 28px !important; }

@@ -21,6 +21,10 @@
 //                          {o, by, names, score, dur, mode}) saves one (unposted, 30 per owner);  POST /clips/<id> {o, act: post|unpost|del}
 //                          changes your own; dev-signed {p, sig} with {t:"clipdel", at, id} deletes anyone's (dev.html)
 //   GET  /flags            game switches set on dev.html, e.g. {founder: false}; POST /flags {p, sig}: dev-signed {t:"flags", at, flags}
+//   GET  /trades?u=<name>  trade offers to or from that username (open ones + finished ones from the last 7 days)
+//   POST /trades           {act:"new", from, fk, to, give:{rk:[],sk:[]}, want:{rk:[],sk:[]}} -> {id}; the sender's client already
+//                          took the `give` items out of its save (escrow). POST /trades/<id> {act, by, k}: accept / decline (the
+//                          receiver), cancel / collect (the sender, k must match fk). Items move in the clients' saves.
 import { DurableObject } from "cloudflare:workers";
 import { devOk } from "./chat.js";
 
@@ -80,6 +84,16 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     }
     if (!j || !["post", "unpost", "del"].includes(j.act)) return json({ error: "bad act" }, 400);
     return json(await b.clipSet(id, String(j.o || ""), j.act, false));
+  }
+  if (parts[0] === "trades") {
+    const b = env.STORE.get(env.STORE.idFromName("__trades__")), id = parts[1] || "";
+    if (req.method === "GET") return new Response(JSON.stringify({ trades: await b.tradeList(String(url.searchParams.get("u") || "").slice(0, 24)) }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    let j; try { j = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+    if (!j || typeof j !== "object") return json({ error: "bad" }, 400);
+    if (!id) return json(await b.tradeNew(j));
+    if (!/^[a-z0-9]{6,24}$/.test(id)) return json({ error: "bad id" }, 400);
+    return json(await b.tradeAct(id, j));
   }
   if (parts[0] === "board" && req.method === "GET") {
     const b = env.STORE.get(env.STORE.idFromName("__board__"));
@@ -261,10 +275,41 @@ export class Store extends DurableObject {
     if (e) { await this.ctx.storage.put("b:" + to, { ...e, n: name, t: Date.now() }); await this.ctx.storage.delete("b:" + from); }
   }
   // "__clips__": match replays. "c:<id>" = info, "cd:<id>:<i>" = the gzipped recording in 100 kB pieces
+  // "__trades__": "t:<id>" = one trade offer
+  async tradeList(u) {
+    const week = Date.now() - 7 * 864e5, lc = u.toLowerCase();
+    const all = [...(await this.ctx.storage.list({ prefix: "t:" })).values()];
+    for (const t of all) if (t.at < Date.now() - 30 * 864e5) await this.ctx.storage.delete("t:" + t.id);   // tidy very old ones
+    return all.filter((t) => (t.from.toLowerCase() === lc || t.to.toLowerCase() === lc) && (t.st === "open" || t.st === "accepted" || t.st === "declined" || t.st === "cancelled" || t.at > week))
+      .map(({ fk, ...t }) => t).sort((a, b) => b.at - a.at);
+  }
+  async tradeNew(j) {
+    const ids = (a) => (Array.isArray(a) ? a.slice(0, 8).map((x) => String(x).replace(/[^a-z0-9_-]/gi, "").slice(0, 24)).filter(Boolean) : []);
+    const side = (o) => ({ rk: ids(o?.rk), sk: ids(o?.sk) });
+    const from = String(j.from || "").slice(0, 24), to = String(j.to || "").slice(0, 24), fk = String(j.fk || "").slice(0, 80);
+    if (!from || !to || !fk || from.toLowerCase() === to.toLowerCase()) return { ok: false, error: "Pick another player to trade with." };
+    const give = side(j.give), want = side(j.want);
+    if (!give.rk.length && !give.sk.length) return { ok: false, error: "Offer at least one item." };
+    const mine = [...(await this.ctx.storage.list({ prefix: "t:" })).values()].filter((t) => t.from === from && t.st === "open").length;
+    if (mine >= 10) return { ok: false, error: "You have 10 open offers: cancel one first." };
+    const t = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), from, to, fk, give, want, st: "open", at: Date.now() };
+    await this.ctx.storage.put("t:" + t.id, t);
+    return { ok: true, id: t.id };
+  }
+  async tradeAct(id, j) {
+    const t = await this.ctx.storage.get("t:" + id); if (!t) return { ok: false, error: "That offer is gone." };
+    const by = String(j.by || ""), act = j.act, sender = String(j.k || "") === t.fk;
+    if ((act === "accept" || act === "decline") && t.st === "open" && by.toLowerCase() === t.to.toLowerCase()) t.st = act === "accept" ? "accepted" : "declined";
+    else if (act === "cancel" && t.st === "open" && sender) t.st = "cancelled";
+    else if (act === "collect" && sender && ["accepted", "declined", "cancelled"].includes(t.st)) { t.got = t.st; t.st = "done"; }
+    else return { ok: false, error: t.st === "open" || (act === "collect" && !sender) ? "Not allowed." : "That offer was already " + (t.st === "done" ? "finished" : t.st) + "." };
+    t.at2 = Date.now(); await this.ctx.storage.put("t:" + id, t);
+    const { fk, ...out } = t; return { ok: true, trade: out };
+  }
   async clipList() { return [...(await this.ctx.storage.list({ prefix: "c:" })).values()].sort((a, b) => b.at - a.at); }
   async clipPut(meta, buf) {
     const mine = (await this.clipList()).filter((c) => c.o === meta.o).length;
-    if (mine >= 30) return { ok: false, error: "You have 30 saved replays: delete one first (Replays → My replays)." };
+    if (mine >= 30) return { ok: false, error: "You have 30 saved clips: delete one first (Clips → My clips)." };
     const n = Math.ceil(buf.length / 1e5);
     for (let i = 0; i < n; i++) await this.ctx.storage.put(`cd:${meta.id}:${i}`, buf.slice(i * 1e5, (i + 1) * 1e5));
     await this.ctx.storage.put("c:" + meta.id, { ...meta, n, size: buf.length });
@@ -276,10 +321,10 @@ export class Store extends DurableObject {
     return cat(parts);
   }
   async clipSet(id, o, act, dev) {
-    const m = await this.ctx.storage.get("c:" + id); if (!m) return { ok: false, error: "That replay is gone." };
-    if (!dev && m.o !== o) return { ok: false, error: "That replay isn't yours." };
+    const m = await this.ctx.storage.get("c:" + id); if (!m) return { ok: false, error: "That clip is gone." };
+    if (!dev && m.o !== o) return { ok: false, error: "That clip isn't yours." };
     if (act === "del") { for (let i = 0; i < m.n; i++) await this.ctx.storage.delete(`cd:${id}:${i}`); await this.ctx.storage.delete("c:" + id); return { ok: true }; }
-    m.posted = act === "post"; await this.ctx.storage.put("c:" + id, m);
+    m.posted = act === "post"; if (m.posted) m.pAt = Date.now(); await this.ctx.storage.put("c:" + id, m);   // pAt: the title screen's "new clip" dot
     return { ok: true, posted: m.posted };
   }
   async boardList() { return [...(await this.ctx.storage.list({ prefix: "b:" })).values()]; }

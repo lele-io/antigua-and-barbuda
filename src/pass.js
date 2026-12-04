@@ -11,8 +11,14 @@ import { sfx } from "./sfx.js";
 import { iconEl } from "./icons.js";
 import { item, yenAmt, ITEM_NAME } from "./tickets.js";
 import { SKILL, skillGlyph } from "./skills.js";
+import { RACKET } from "./rackets.js";
+import { TRAILS, TITLES, giveCos } from "./cosmetics.js";
+import { racketIcon } from "./screens.js";
 
-export const TIERS = 30, XP_PER_TIER = 400, GOLD_PRICE = 4000;
+// Rally Pass seasons last 2 weeks (owner's poll result) and have 50 tiers; past tier 50 every XP_PER_TIER more XP is a repeatable
+// bonus reward (bonusReward). Tiers can also be bought with weekly event tokens (TIER_TOK each).
+export const TIERS = 50, XP_PER_TIER = 400, GOLD_PRICE = 4000, TIER_TOK = 60, SEASON_WEEKS = 2;
+export const SEASON_THEME = { name: "Edgerunners", tag: "RALLY PASS // EDGERUNNERS" };
 const DAILY = { n: 4, xp: 150, yen: 100 }, WEEKLY = { n: 5, xp: 600, yen: 300 };
 
 // m = one finished match: { won, level (bots only), online, size, hits, smashes, longest, myPoints, margin, perfects, swerves, skills,
@@ -66,8 +72,15 @@ export const STEP_RW = { xp: 350, yen: 250 }, STEP_TOK = 40, FIN_TOK = 120;   //
 const pad = (n) => String(n).padStart(2, "0");
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const weekStart = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };   // Monday
-export const seasonKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+export const seasonKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;   // monthly (Court Trials)
 export const seasonName = (d = new Date()) => d.toLocaleString("en", { month: "long" });
+// pass seasons: two-week blocks of Monday-starting weeks (everyone shares the same boundaries)
+const passNo = (d = new Date()) => Math.floor(weekNo(d) / SEASON_WEEKS);
+export const passKey = (d = new Date()) => "S" + passNo(d);
+export function passEnd(d = new Date()) {
+  const ws = weekStart(d), left = SEASON_WEEKS - (((weekNo(d) % SEASON_WEEKS) + SEASON_WEEKS) % SEASON_WEEKS);
+  ws.setDate(ws.getDate() + 7 * left); return ws;
+}
 export function untilText(ms) {
   const hrs = Math.max(0, ms) / 3.6e6;
   return hrs >= 48 ? `${Math.floor(hrs / 24)}d` : hrs >= 1 ? `${Math.floor(hrs)}h` : `${Math.max(1, Math.ceil(hrs * 60))}m`;
@@ -85,9 +98,13 @@ function pick(seedStr, key, count) {
 const isGot = (c) => c.got !== false && c.done;
 const ready = (c) => c.done && !isGot(c);
 
-// pass tier rewards
+// pass tier rewards (Edgerunners season: cyberpunk exclusives on the milestone tiers)
 export function tierReward(t) {
-  if (t === TIERS) return { skill: "overclock" };
+  if (t === TIERS) return { racket: "monowire" };          // Lucy's monowire
+  if (t === 30) return { skill: "overclock" };             // Sandevistan
+  if (t === 40) return { title: "edgerunner" };
+  if (t === 20) return { trail: "nightcity" };
+  if (t === 45) return { trail: "sandy" };
   if (t % 10 === 0) return { lucky: 1, spins: 2 };
   if (t % 5 === 0) return { lucky: 1 };
   if (t % 4 === 0) return { scrolls: 1 };
@@ -96,7 +113,12 @@ export function tierReward(t) {
 }
 // Gold track (unlocked once per season with Yen, never real money): a bigger reward on every tier
 export function goldReward(t) {
-  if (t === TIERS) return { lucky: 3, spins: 5, scrolls: 3 };
+  if (t === TIERS) return { title: "legend", lucky: 3, spins: 5, scrolls: 3 };
+  if (t === 45) return { racket: "mantis" };               // Mantis Blades
+  if (t === 35) return { skill: "quickhack" };             // Lucy's Quickhack
+  if (t === 25) return { trail: "monowire" };
+  if (t === 15) return { title: "netrunner" };
+  if (t === 8) return { trail: "braindance" };
   if (t % 10 === 0) return { lucky: 2, scrolls: 1 };
   if (t % 7 === 0) return { scrolls: 2 };
   if (t % 5 === 0) return { lucky: 1, spins: 1 };
@@ -104,12 +126,23 @@ export function goldReward(t) {
   if (t % 2 === 0) return { spins: 2 };
   return { yen: 300 + t * 15 };
 }
+// past the last tier: one of these every XP_PER_TIER XP, as many times as you like (k = 1, 2, ...)
+export function bonusReward(k) {
+  if (k % 10 === 0) return { lucky: 2, scrolls: 1 };
+  if (k % 5 === 0) return { lucky: 1 };
+  if (k % 3 === 0) return { scrolls: 1 };
+  if (k % 2 === 0) return { spins: 1 };
+  return { yen: 400 };
+}
 const plural = (n, a) => `${n} ${a}${n > 1 ? "s" : ""}`;
-export const rewardText = (r) => [r.skill && SKILL[r.skill]?.name, r.yen && `¥${r.yen}`, r.spins && plural(r.spins, "spin"), r.dspins && plural(r.dspins, "daily spin"),
+export const rewardText = (r) => [r.racket && RACKET[r.racket]?.name, r.trail && TRAILS[r.trail]?.name + " trail", r.title && `"${TITLES[r.title]?.name}" title`, r.skill && SKILL[r.skill]?.name, r.yen && `¥${r.yen}`, r.spins && plural(r.spins, "spin"), r.dspins && plural(r.dspins, "daily spin"),
   r.lucky && `${r.lucky} lucky`, r.scrolls && plural(r.scrolls, "scroll")].filter(Boolean).join(" + ");
 export function grant(p, r) {
   p.yen += r.yen || 0; p.spins += r.spins || 0; p.lucky += r.lucky || 0;
   p.dspins = (p.dspins || 0) + (r.dspins || 0); p.scrolls = (p.scrolls || 0) + (r.scrolls || 0);
+  if (r.racket) { p.inv[r.racket] = (p.inv[r.racket] || 0) + 1; }   // a second copy is a fuse duplicate (Loadout → Fuse)
+  if (r.trail && !giveCos(p, "trail", r.trail)) p.yen += 1000;
+  if (r.title && !giveCos(p, "title", r.title)) p.yen += 500;
   if (r.skill) {
     p.skills = p.skills || {};
     if (p.skills[r.skill]) { p.yen += 2000; p.scrolls += 3; }   // already have it (an earlier season): Yen + scrolls instead
@@ -117,10 +150,11 @@ export function grant(p, r) {
   }
 }
 export const tierOfXp = (xp) => Math.min(TIERS, Math.floor(xp / XP_PER_TIER));
+export const bonusOfXp = (xp) => Math.max(0, Math.floor(xp / XP_PER_TIER) - TIERS);   // bonus rewards reached past the last tier
 
 // roll over days / weeks / seasons (mutates the profile; call inside update)
 function refresh(p) {
-  const day = dayKey(), week = dayKey(weekStart()), season = seasonKey();
+  const day = dayKey(), week = dayKey(weekStart()), season = passKey();
   if (!p.quests) p.quests = {};
   const q = p.quests;
   if (q.day !== day) { q.day = day; q.daily = pick("d" + day, "d", DAILY.n); }
@@ -133,28 +167,31 @@ function refresh(p) {
     // a new month: anything you reached but forgot to claim is paid out, then the pass starts over
     if (p.pass) {
       const top = tierOfXp(p.pass.xp);
+      // (an old monthly season: its tiers were laid out for 30, pay them with that season's table length)
       for (let t = 1; t <= top; t++) {
         if (!p.pass.claimed.includes(t)) grant(p, tierReward(t));
         if (p.pass.gold && !(p.pass.claimedGold || []).includes(t)) grant(p, goldReward(t));
       }
+      for (let k = (p.pass.bonus || 0) + 1; k <= bonusOfXp(p.pass.xp); k++) grant(p, bonusReward(k));
     }
-    p.pass = { season, xp: 0, claimed: [], gold: false, claimedGold: [] };
+    p.pass = { season, xp: 0, claimed: [], gold: false, claimedGold: [], bonus: 0 };
   }
   if (!p.pass.claimedGold) p.pass.claimedGold = [];
+  if (p.pass.bonus == null) p.pass.bonus = 0;
 }
 export function state() { update(refresh); return profile(); }
 export const eventDef = (p) => EVENTS.find((e) => e.id === p.event.id) || EVENTS[0];
 
 // everything that can be claimed right now
 function openList(p) {
-  const tier = tierOfXp(p.pass.xp), o = { free: [], gold: [], daily: [], weekly: [], ev: [], fin: false };
+  const tier = tierOfXp(p.pass.xp), o = { free: [], gold: [], daily: [], weekly: [], ev: [], fin: false, bonus: Math.max(0, bonusOfXp(p.pass.xp) - p.pass.bonus) };
   for (let t = 1; t <= tier; t++) { if (!p.pass.claimed.includes(t)) o.free.push(t); if (p.pass.gold && !p.pass.claimedGold.includes(t)) o.gold.push(t); }
   p.quests.daily.forEach((c, i) => ready(c) && o.daily.push(i));
   p.quests.weekly.forEach((c, i) => ready(c) && o.weekly.push(i));
   const E = eventDef(p);
   E.steps.forEach(([, n], i) => p.event.n[i] >= n && !p.event.got[i] && o.ev.push(i));
   o.fin = !p.event.fin && E.steps.every(([, n], i) => p.event.n[i] >= n);
-  o.count = o.free.length + o.gold.length + o.daily.length + o.weekly.length;   // the event steps live on the Events page
+  o.count = o.free.length + o.gold.length + o.daily.length + o.weekly.length + o.bonus;   // the event steps live on the Events page
   o.evCount = o.ev.length + (o.fin ? 1 : 0);
   return o;
 }
@@ -198,8 +235,9 @@ export function recordMatch(m) {
     refresh(p);
     out.tierFrom = tierOfXp(p.pass.xp);
     out.xp = 60 + (m.won ? 50 : 0) + (m.level >= 0.95 ? 100 : m.level >= 0.85 ? 60 : m.level >= 0.4 ? 30 : 0) + (m.online ? 40 : 0) + (m.boss ? 80 : 0);
+    out.xp = Math.round(out.xp * Math.max(0.2, m.xpK || 1));   // Virtual Crisis modifiers scale XP like Yen
     out.done = bump(p, (id, C) => (C.ev ? 0 : C.inc(m)));
-    p.pass.xp = Math.min(TIERS * XP_PER_TIER, p.pass.xp + out.xp);
+    p.pass.xp += out.xp;   // no cap: XP past the last tier earns bonus rewards
     out.tierTo = tierOfXp(p.pass.xp);
   });
   return out;
@@ -217,8 +255,20 @@ export function claimSet(o) {
     const E = eventDef(q);
     for (const i of o.ev || []) if (q.event.n[i] >= E.steps[i][1] && !q.event.got[i]) { q.event.got[i] = true; xp += STEP_RW.xp; q.yen += STEP_RW.yen; q.event.tok = (q.event.tok || 0) + STEP_TOK; }
     if (o.fin && !q.event.fin && E.steps.every(([, n], i) => q.event.n[i] >= n)) { q.event.fin = true; grant(q, E.fin); q.event.tok = (q.event.tok || 0) + FIN_TOK; }
-    q.pass.xp = Math.min(TIERS * XP_PER_TIER, q.pass.xp + xp);
+    q.pass.xp += xp;
+    if (o.bonus) { const top = bonusOfXp(q.pass.xp); for (let k = q.pass.bonus + 1; k <= top; k++) grant(q, bonusReward(k)); q.pass.bonus = top; }
   });
+}
+// buy pass tiers with the weekly event's tokens (TIER_TOK each): fills up to the next tier boundary
+export function buyTier() {
+  let ok = false;
+  update((q) => {
+    refresh(q);
+    const tok = (q.event && q.event.tok) || 0; if (tok < TIER_TOK) return;
+    q.event.tok = tok - TIER_TOK;
+    q.pass.xp = (Math.floor(q.pass.xp / XP_PER_TIER) + 1) * XP_PER_TIER; ok = true;
+  });
+  return ok;
 }
 export function claimAll() { const o = openList(state()); o.ev = []; o.fin = false; if (o.count) claimSet(o); return o.count; }
 export function eventClaimable() { return openList(state()).evCount; }
@@ -228,6 +278,9 @@ export function eventClaimable() { return openList(state()).evCount; }
 // season header with the tier badge + XP bar + Claim all on top, Rewards / Missions / Event tabs, and a two-row reward track
 // (Free above, Gold below) with the next milestone (every 10 tiers) pinned at its right end.
 const DESC = {
+  racket: (r) => (RACKET[r.racket]?.blurb || "") + " Pass exclusive weapon." + (RACKET[r.racket]?.perk ? ` Perk: ${RACKET[r.racket].perk.text}` : ""),
+  trail: (r) => (TRAILS[r.trail]?.text || "") + " Pick it in Customize → Edgerunner.",
+  title: (r) => `A name title shown under your name. Pick it in Customize → Edgerunner.`,
   skill: (r) => SKILL[r.skill]?.text + " Pass exclusive.",
   lucky: () => "A Lucky Spin summons a racket that is always Rare or better.",
   scrolls: () => "Technique Scrolls summon anime-style skills in the Summon Altar's Techniques section.",
@@ -235,10 +288,13 @@ const DESC = {
   spins: () => "Summons a racket at the Summon Altar.",
   yen: () => "Yen Crystals buy spins and scrolls at the Summon Altar.",
 };
-const mainKind = (r) => (r.skill ? "skill" : r.lucky ? "lucky" : r.scrolls ? "scrolls" : r.dspins ? "dspins" : r.spins ? "spins" : "yen");
+const mainKind = (r) => (r.racket ? "racket" : r.skill ? "skill" : r.trail ? "trail" : r.title ? "title" : r.lucky ? "lucky" : r.scrolls ? "scrolls" : r.dspins ? "dspins" : r.spins ? "spins" : "yen");
 export function rewardName(r) {
   const parts = [];
-  if (r.skill) parts.push(SKILL[r.skill]?.name + " (skill)");
+  if (r.racket) parts.push(RACKET[r.racket]?.name);
+  if (r.trail) parts.push(TRAILS[r.trail]?.name + " (shuttle trail)");
+  if (r.title) parts.push(`"${TITLES[r.title]?.name}" (title)`);
+  if (r.skill) parts.push(SKILL[r.skill]?.name + " (technique)");
   if (r.lucky) parts.push(`Lucky Spin ×${r.lucky}`);
   if (r.scrolls) parts.push(`Technique Scroll ×${r.scrolls}`);
   if (r.dspins) parts.push(`Daily Spin ×${r.dspins}`);
@@ -250,13 +306,16 @@ const KIND_ITEM = { lucky: "lucky", scrolls: "scroll", dspins: "daily", spins: "
 export function rewardArt(r, cls, size) {
   const k = mainKind(r);
   if (k === "skill") { const e = h("span", { class: cls + " skart" }); e.append(skillGlyph(r.skill, size)); return e; }
+  if (k === "racket") { const e = h("span", { class: cls + " rkart" }); const ic = racketIcon(RACKET[r.racket]); ic.style.transform = `scale(${size / 54})`; e.append(ic); return e; }
+  if (k === "trail") { const c = TRAILS[r.trail]?.color || "#fff"; const e = h("span", { class: cls + " trart", style: `--tc:${c};width:${size}px;height:${size}px` }); e.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}"><path d="M3 18 C9 16 13 10 19 5" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".45"/><path d="M5 17 C10 15 14 10 19 5" stroke="${c}" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="19" cy="5" r="2.6" fill="#fff"/></svg>`; return e; }
+  if (k === "title") { const T = TITLES[r.title] || {}; return h("span", { class: cls + " ttart", style: `--tc:${T.color};font-size:${Math.max(10, size / 5)}px` }, T.name || "Title"); }
   const e = h("span", { class: cls }); e.append(item(KIND_ITEM[k], size)); return e;
 }
-const rewardNum = (r) => (r.skill ? "" : r.yen && !r.spins && !r.lucky && !r.scrolls && !r.dspins ? r.yen.toLocaleString() : "×" + (r.lucky || r.scrolls || r.dspins || r.spins));
+const rewardNum = (r) => (r.skill || r.racket || r.trail || r.title ? "" : r.yen && !r.spins && !r.lucky && !r.scrolls && !r.dspins ? r.yen.toLocaleString() : "×" + (r.lucky || r.scrolls || r.dspins || r.spins));
 
 export function openPass(host, onChange) {
   let tab = 0, sel = null;   // sel = { t, gold }: the reward shown in the showcase
-  const page = h("div", { class: "ppage" });
+  const page = h("div", { class: "ppage cyber" });
   const close = () => { page.remove(); removeEventListener("keydown", esc); };
   const esc = (e) => { if (e.code === "Escape") api.close(); };
   addEventListener("keydown", esc);
@@ -265,7 +324,7 @@ export function openPass(host, onChange) {
   const draw = () => {
     const p = state(), now = new Date();
     const xp = p.pass.xp, tier = tierOfXp(xp), maxed = tier >= TIERS, gold = !!p.pass.gold;
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const end = passEnd(now), bonus = bonusOfXp(xp), tok = (p.event && p.event.tok) || 0;
     if (!sel) sel = { t: TIERS, gold: false };
     const scroll = page.querySelector(".pp-track")?.scrollLeft;
     page.innerHTML = "";
@@ -280,19 +339,20 @@ export function openPass(host, onChange) {
     const open = openList(p);
 
     // ---- header
-    const xpK = maxed ? 1 : (xp % XP_PER_TIER) / XP_PER_TIER;
     const head = h("div", { class: "pp-head" },
-      h("div", { class: "pp-title" }, h("div", { class: "pp-name" }, "Rally Pass"), h("div", { class: "pp-season" }, `${seasonName(now)} season · ends in ${untilText(end - now)}`)),
+      h("div", { class: "pp-title" }, h("div", { class: "pp-name", "data-t": "RALLY PASS" }, "RALLY PASS"), h("div", { class: "pp-season" }, h("b", {}, "// " + SEASON_THEME.name.toUpperCase()), ` · season ends in ${untilText(end - now)}`)),
       h("div", { class: "pp-tabs" }, ...["Rewards", "Missions"].map((n, k) => {
         const dot = k === 1 ? open.daily.length + open.weekly.length : open.free.length + open.gold.length;
         return h("button", { class: k === tab ? "on" : "", onclick: () => { tab = k; sfx.ui(); draw(); } }, n, dot ? h("span", { class: "pp-dot" }, String(dot)) : null);
       })),
       h("div", { class: "pp-lvl" },
         h("button", { class: "btn hot pp-claimall", disabled: !open.count, onclick: () => { claimSet({ ...open, ev: [], fin: false }); sfx.summon(3); redraw(); } }, open.count ? `Claim all (${open.count})` : "Nothing to claim"),
+        h("button", { class: "btn pp-buytier", disabled: tok < TIER_TOK, title: "Buy one tier with the weekly event's tokens (Events page)",
+          onclick: () => { if (buyTier()) { sfx.summon(2); redraw(); } } }, h("div", {}, maxed ? "Buy bonus" : "Buy tier", " · ", h("span", { class: "tok sm" }), ` ${TIER_TOK}`), h("small", {}, `${tok} tokens`)),
         h("div", { class: "pp-badge" }, h("b", {}, String(tier))),
         h("div", { class: "pp-xp" },
-          h("div", { class: "pp-xpt" }, h("span", {}, "Tier"), h("span", {}, maxed ? "MAX" : `${xp % XP_PER_TIER} / ${XP_PER_TIER} XP`)),
-          h("div", { class: "pp-bar" }, h("i", { style: `width:${xpK * 100}%` })))),
+          h("div", { class: "pp-xpt" }, h("span", {}, maxed ? `Bonus ${bonus + 1}` : "Tier"), h("span", {}, `${xp % XP_PER_TIER} / ${XP_PER_TIER} XP`)),
+          h("div", { class: "pp-bar" }, h("i", { style: `width:${(xp % XP_PER_TIER) / XP_PER_TIER * 100}%` })))),
       h("button", { class: "x", onclick: () => { sfx.ui(); api.close(); } }, "✕"));
 
     let main;
@@ -319,7 +379,7 @@ export function openPass(host, onChange) {
       };
       const cols = h("div", { class: "pp-cols" });
       for (let t = 1; t <= TIERS; t++)
-        cols.append(h("div", { class: "pp-col" + (t <= tier ? " done" : "") + (t === tier + 1 ? " next" : "") + (t % 10 === 0 ? " mile" : "") },
+        cols.append(h("div", { class: "pp-col" + (t <= tier ? " done" : "") + (t === tier + 1 ? " next" : "") + (t % 10 === 0 || mainKind(tierReward(t)) !== "yen" && ["racket", "skill", "trail", "title"].includes(mainKind(tierReward(t))) ? " mile" : "") },
           h("div", { class: "pp-tn" }, String(t)), card(t, false), card(t, true)));
       const track = h("div", { class: "pp-track" }, cols);
       track.addEventListener("wheel", (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { track.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -327,10 +387,15 @@ export function openPass(host, onChange) {
         if (scroll != null) track.scrollLeft = scroll;
         else { const c = cols.children[Math.max(0, tier - 2)]; if (c) track.scrollLeft = c.getBoundingClientRect().left - cols.getBoundingClientRect().left - 12; }
       });
-      // pinned at the end of the track: the season's exclusive skill
-      const mr = tierReward(TIERS);
-      const pin = h("button", { class: "pp-pin skill", onclick: () => { sfx.ui(); sel = { t: TIERS, gold: false }; draw(); } },
-        h("div", { class: "pp-pink" }, `Tier ${TIERS} · exclusive`), rewardArt(mr, "pp-pico", 72), h("div", { class: "pp-pinn" }, SKILL[mr.skill].name));
+      // pinned at the end of the track: the season's exclusive weapon (Lucy's monowire), then the repeatable bonus rewards
+      const mr = tierReward(TIERS), bonusReady = Math.max(0, bonus - p.pass.bonus), nb = bonusReward(p.pass.bonus + 1);
+      const pin = h("div", { class: "pp-pins" },
+        h("button", { class: "pp-pin racket", onclick: () => { sfx.ui(); sel = { t: TIERS, gold: false }; draw(); } },
+          h("div", { class: "pp-pink" }, `Tier ${TIERS} · exclusive`), rewardArt(mr, "pp-pico", 72), h("div", { class: "pp-pinn" }, rewardName(mr))),
+        h("button", { class: "pp-pin bonus" + (bonusReady ? " ready" : ""), title: "Past tier " + TIERS + ": a bonus reward every " + XP_PER_TIER + " XP, forever",
+          onclick: () => { sfx.ui(); if (bonusReady) claim({ bonus: bonusReady }); } },
+          h("div", { class: "pp-pink" }, bonusReady ? `${bonusReady} bonus ready!` : `Bonus ${p.pass.bonus + 1} · repeats`), rewardArt(nb, "pp-pico", 46),
+          h("div", { class: "pp-pinn" }, bonusReady ? "Claim" : maxed ? `${XP_PER_TIER - (xp % XP_PER_TIER)} XP to go` : `After tier ${TIERS}`)));
 
       main = h("div", { class: "pp-main" }, show,
         h("div", { class: "pp-right" },
@@ -342,7 +407,7 @@ export function openPass(host, onChange) {
             h("div", { class: "pp-rows" }, h("div", { class: "pp-rl tn" }), h("div", { class: "pp-rl" }, "Free"), h("div", { class: "pp-rl g" }, "Gold")),
             track, pin),
           h("div", { class: "pp-foot" },
-            h("span", { class: "muted" }, "Play matches, finish missions and the weekly event (Events page) for XP. A new pass starts every month; unclaimed rewards are paid out then."))));
+            h("span", { class: "muted" }, `Play matches, finish missions and the weekly event (Events page) for XP, or buy tiers with event tokens. A new pass starts every ${SEASON_WEEKS} weeks; unclaimed rewards are paid out then. Past tier ${TIERS}, every ${XP_PER_TIER} XP pays a bonus reward.`))));
     } else if (tab === 1) {
       // ---- missions
       const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
