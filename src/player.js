@@ -124,8 +124,8 @@ export class Player {
     if (b.zephyr) { d.move *= 1.2; d.jump *= 1.12; d.dashCd *= 0.5; }   // Wind Magic: Spirit of Zephyr
     if (b.timestop) { d.move *= 0.3; d.jump *= 0.5; d.dashCd *= 2.5; }  // DIO: The World (owner: a full freeze was a free point; now heavy, not stuck)
     if (b.quaked) { d.move *= 0.5; d.jump *= 0.4; d.dashCd *= 3; }      // Whitebeard: Gura Gura no Mi
-    if (b.decayed) { d.reach *= 0.75; d.shot *= 0.85; }
-    if (b.trampled) { d.move *= 0.6; d.dashCd *= 3; }                   // Founding Titan: The Rumbling                 // Shigaraki: Decay
+    if (b.decayed) { d.reach *= 0.75; d.shot *= 0.85; }                 // Shigaraki: Decay
+    if (b.trampled) { d.move *= 0.6; d.dashCd *= 3; }                   // Founding Titan: The Rumbling
     if (b.susanoo) { d.reach *= 1.5; d.shot *= 1.12; }                  // Madara: Susanoo
     if (b.compass) { d.move *= 1.25; d.reach *= 1.2; d.chargeTime *= 0.5; }   // Akaza: Compass Needle
     if (b.titan) { d.reach *= 1.6; d.jump *= 1.15; d.shot *= 1.1; d.move *= 0.9; }   // Attack Titan form

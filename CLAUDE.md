@@ -258,10 +258,15 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (`bossrewards.js`: technique, racketReward, ¥300×mult, 1-2 Technique Scrolls; `profile.bossClaimed`; old saves that already own the
   technique count as claimed): Claim button on the card / end screen → `showRewards` full-screen "REWARDS OBTAINED" reveal (`.rwpop`).
   `techK(p, boss)`: a boss technique in a player's hands scales ×0.9 (easiest boss) .. ×1 (hardest): durations × k, cooldown ÷ k.
-- Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 8 wall titans (5 on duty, all 8
-  while he's awake) walk sideline to sideline on his half; a shuttle inside one (`TITAN_R` 2 m, 11 m tall) is sent back as his shot
-  (`match.titanSave`, host / offline). Technique `rumbling` → `trampled`; domain "paths" (tree of light); arena "rumble" (broken Wall).
-  Custom looks: upload `founder` / `wall_titan` models on dev.html (titans use `bossModelClone("wall_titan")`, else primitives).
+- Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 10 wall titans (7 on duty, all 10
+  while he's awake) walk back and forth INSIDE his half (turn at the sidelines); a shuttle within `TITAN_R` 3 m (`LOW_R` 6 m below 3 m
+  height) of one is sent back as his shot (`match.titanSave`, host / offline). `behind: true`: Eren never hits (`tryHit`, bot.js), his
+  player is an invisible stand-in that only serves; the visible Eren is a giant statue hanging behind the arena (public/models/
+  founding_titan.glb, self-study CC BY, credited; or an uploaded `founder` model), boss intro tilts up to it. `court: 1.3` → courtK.
+  Heat (Hange): `tickHeat` every 5-8 s puts a warning circle (`HEAT_R` 2.2 m) by a foe, 1.1 s later anyone inside is `scorched`
+  (online `{k:"ht"}`). Technique `rumbling` → `trampled`; domain "paths" (tree of light); arena "rumble" (broken Wall).
+  Wall titans: `bossModelClone("wall_titan")` (rigged with game bone names → legs/arms swung by `rigBones`), else primitives. The
+  Colossal Titan rip used for it lives in local-bosses/wall_titan.glb (owner uploads it on dev.html, never commit).
 - computeShot: a shot aimed inside the court that would land out (too fast for the solver, e.g. Death Beam) is re-solved slower.
 - Loadout → Techniques: sorted rarest first; the detail shows the awakening (`awakenBlock` from techguide.js).
 - Boss models: Frieza ships (`boss_frieza.glb`, ChrisLee, CC BY 4.0, credited); Aizen / Sukuna (game rips) are local-bosses only.

@@ -101,6 +101,7 @@ export class BotBrain {
     if (dl > 0.15) { const s = Math.min(1, dl / 0.6); inp.mx = (dx / dl) * s; inp.mz = (dz / dl) * s; }
     if (!urgent && !this.plan) { inp.mx *= 0.7; inp.mz *= 0.7; }
     inp.mx *= this.speedMul; inp.mz *= this.speedMul;
+    if (p.behind) { inp.mx = inp.mz = 0; inp.jump = inp.dash = inp.swing = false; }   // Founding Titan: watches from behind his titans
     return inp;
   }
 

@@ -81,8 +81,8 @@ export const DEBUFF = {
   burnout: { name: "Burnout", color: "#8a8a92", dur: 6 },          // lost a domain clash: technique + awakening sealed
   quaked: { name: "Quaked", color: "#cfe8ff", dur: 2 },            // Whitebeard: Gura Gura no Mi
   timestop: { name: "Time Stopped", color: "#ffd23d", dur: 0.9 },  // DIO: The World
-  decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },
-  trampled: { name: "Trampled", color: "#e8d8b8", dur: 2.5 },      // Founding Titan: The Rumbling          // Shigaraki: Decay
+  decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },          // Shigaraki: Decay
+  trampled: { name: "Trampled", color: "#e8d8b8", dur: 2.5 },      // Founding Titan: The Rumbling
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
   gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },
   scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5 },
