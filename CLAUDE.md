@@ -299,6 +299,37 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Boss models: Frieza ships (`boss_frieza.glb`, ChrisLee, CC BY 4.0, credited); Aizen / Sukuna (game rips) are local-bosses only.
 - Model material names the code relies on: avatar `Team` (+ customization names above); racket `Frame`, `Accent`, `Grip`, `Strings`; lobby `Portal`, `Crystal`.
 
+- Graphics settings (`gfx.js`): `profile.settings.lowFx` (particle counts × `fxK()` 0.35, no bloom) and `perf` (Performance mode: render scale
+  `RENDER_SCALE` 0.7, no antialias, no shadows, no post-processing composer). `Game.applyGfx` on setView. WebGL context loss → `gpuLost` overlay
+  (auto reload on restore); renderer creation failure (Chrome blocks 3D for a few minutes after a GPU reset) → `gpuBlocked` overlay, retries every 20 s.
+  The white-screen-after-awakening bug was GPU memory: domainprops canvas textures were never disposed (now in `dispose()`).
+- Shuttle halo (`shuttleHalo` in match.js): dark ring + orange glow sprite, stronger in bright domains (Aizen's white one).
+- Net rule (replaced NET_TOUCH / NET_SMASH / CAMP_SMASH): a non-boss player inside `CAMP_DIST` 2.2 m of the net never smashes; the shot becomes
+  a slow high lob deep into the far court ("Too close to the net!"). Bosses keep their own rules.
+- Input: `typing(e)` (input.js) = a text field focused or the chat hud typing → every hotkey and game key is ignored.
+- Title layout v2: big Play + SIMULATION / PARTY row; bottom bar Pass / Events / Summon / Loadout / Social (popup: Leaderboards, Clips, Trade);
+  top-right icon buttons Customize / Techniques / How to play / Settings. Replays are called **Clips** in the UI (code ids still "replays").
+  Red `.newdot` on Clips / Social when a clip was posted since `rallyriot.clipsSeen` (`newClips`, relay sets `pAt` on post) or a trade waits.
+- Rally Pass = Cyberpunk-themed (`.ppage.cyber`), 50 tiers, 2-week seasons (`passKey` = "S" + floor(week/2); `seasonKey` stays monthly for
+  trials), bonus rewards every `XP_PER_TIER` past tier 50 (`bonusReward`), `buyTier` = `TIER_TOK` 60 event tokens. Pass exclusives: Lucy's
+  Monowire (`monowire`, `makeMonowire`, perk `lash` reach ×1.1), Mantis Blades (`mantis`), technique `quickhack` (debuff `hacked`: move ×0.7,
+  reach ×0.85, screen glitch `body.hacked`; domain "cyber"), trails + titles in `cosmetics.js` (`p.cos`, Customize → Edgerunner; trail color is
+  sent online as `trail`). Aizen's katana: `userData.rot`/`grip` = held like a sword.
+- `Player` opts `mul` (stat multipliers applied last in `refreshD`), `omni` (technique list: rotates after each use, cd ×0.65), `awk` (start
+  awakening), `noAwaken`. Match opts `timeLimit` (`tickClock`, `.simclock`, leader wins at time), `startScore`, `noMarker`, `hawkEye`, `paceK`.
+- The Ascendant (`BOSSES.omni`, `special`: not in BOSS_IDS, Play → Challenge): every boss technique incl. `rumbling` (no titans), random arena
+  (`ARENA_POOL`), rewards = 3 Lucky + Yen/scrolls (no technique). Boss Brawl (`cfg.bosses`, 2-3 bosses, Expert teammates fill your side).
+- Simulation page (`modes.js`, title SIMULATION, `profile.sim`, weekly via `weekStart`): Virtual Crisis (`MODS` AOT:R-style modifiers →
+  `applyCfgMods` sets mul / start score / pace / markers + `cfg.rewardK`, which scales Yen and pass XP), Tactical Holograms (`HOLO` six levels
+  per boss, first clears pay), Thousand Gates (15-floor weekly roguelike, `BLESS` 1-of-3 after each floor, 2 lives), Endstate Gauntlet (bosses
+  in BOSS_ORDER, ×(1+0.06·round), a racket / technique used once is locked for the run), Wasteland Rush (120 s, `rushScore`), Tactical Simulacra
+  (6 seeded weekly objectives from `SIMU_POOL`), Stamp Campaign (Lollo-style: 3 daily tasks + daily stamp → `WHEEL`). `simResult` records
+  results on the end screen. Play → Challenge tab = `challenge.js`.
+- Trading (`trade.js`, relay `/trades` in store.js, DO "__trades__"): offer up to 4 rackets / techniques for up to 4 of theirs (or a gift).
+  Offered items leave the sender's save at once (escrow); the receiver accepts / declines by username; the sender collects (what they asked
+  for, or their items back) with `fk` = sha256 of their profile id. The relay only tracks state: items move in the clients' saves.
+  Weak spot: accept is by username only (no account check), fine for a friends-only game.
+
 ## Gotchas
 - `Element.append(null)` inserts the text "null" — only `h()` filters nulls.
 - Editing files while Playwright runs triggers a Vite full reload mid-test; wait for `__game.lobby` again.

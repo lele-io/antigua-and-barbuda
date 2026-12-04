@@ -15,6 +15,7 @@ export const PRICES = { spin: 250, spin10: 2250, lucky: 1200, scroll: 600, scrol
 export function difficultyMult(cfg) {
   if (cfg.type === "online") return { mult: 1.5, label: "Online" };
   if (cfg.wall) return { mult: 0.6, label: "The Wall" };   // practice: it never misses, it never smashes
+  if (cfg.bosses?.length > 1) return { mult: Math.round(cfg.bosses.reduce((a, id) => a + bossDef(id).mult, 0) / cfg.bosses.length * 1.5 * 10) / 10, label: "Boss Brawl" };
   if (cfg.boss) { const B = bossDef(cfg.boss); return { mult: B.mult, label: B.name.charAt(0) + B.name.slice(1).toLowerCase() }; }
   const l = cfg.level ?? 0.3;
   if (l >= 0.95) return { mult: 5, label: "Nightmare" };
@@ -37,7 +38,9 @@ export function payout(r, cfg) {
   if (r.won) yen = 100 + Math.max(0, mine - theirs) * 12 + (theirs === 0 ? 60 : 0) + ((cfg.level ?? 0) >= 0.95 ? 200 : 0);   // Nightmare wins get a flat bonus on top
   else yen = 30 + mine * 5;
   yen += Math.min(10, r.stats.smashes) * 3 + Math.min(15, r.stats.longest);
-  const { mult, label } = difficultyMult(cfg);
+  let { mult, label } = difficultyMult(cfg);
+  // Virtual Crisis / Simulation modes (modes.js): modifier reward multiplier on top
+  if (cfg.rewardK && cfg.rewardK !== 1) { mult = Math.round(mult * cfg.rewardK * 100) / 100; label += ` · ${cfg.rewardLabel || "modifiers"}`; }
   return { yen: Math.round(yen * mult), mult, label };
 }
 
@@ -81,7 +84,7 @@ export function matchRewards(r, cfg) {
     won: !!r.won, level: cfg.type === "online" ? null : cfg.wall ? 0.3 : cfg.level ?? 0.3, online: cfg.type === "online", size: cfg.size || 1,
     hits: r.stats.hits, smashes: r.stats.smashes, longest: r.stats.longest, myPoints: mine, margin: mine - theirs,
     perfects: r.stats.perfects || 0, swerves: r.stats.swerves || 0, skills: r.stats.skills || 0, dashes: r.stats.dashes || 0, boss: !!cfg.boss,
-    rarity: RARITY[(RACKET[profile().equipped] || RACKET.practice).rarity].tier,
+    rarity: RARITY[(RACKET[cfg.racket || profile().equipped] || RACKET.practice).rarity].tier, xpK: cfg.rewardK || 1,
   });
   return h("div", { class: "endreward" },
     h("div", {}, h("b", {}, "+", yenAmt(yen, 22)), "earned", mult !== 1 ? h("span", { class: "chip mult" }, `${label} ×${mult}`) : null),

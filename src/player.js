@@ -88,12 +88,15 @@ function brighten(root, k = 0.55) {
 }
 
 export class Player {
-  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false }) {
+  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false, mul = null, omni = null, awk = 0, noAwaken = false }) {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
     this.side = team === 0 ? -1 : 1; // which half of the court (sign of x)
     this.wall = !!wall;               // The Wall (bot): returns everything, never smashes (match.wallSave / computeShot)
     this.boss = boss;                 // "ironclad": smashes only (match.computeShot), bigger, armored
-    this.skill = skill || ""; this.awk = 0; this.skillCd = 0; this.buffs = {}; this.arm = {};   // skills.js: cooldown, timed buffs {id: s left}, next-shot effects
+    // mul: stat multipliers from Simulation modes / crisis modifiers (modes.js), applied last in refreshD:
+    //   { move, reach, shot, jump, chargeTime, dashCd, cd (technique cooldown) }. omni: a list of techniques it rotates through
+    this.mul = mul || null; this.omni = omni || null;
+    this.skill = skill || ""; this.awk = awk || 0; this.noAwaken = !!noAwaken; this.skillCd = 0; this.buffs = {}; this.arm = {};   // skills.js: cooldown, timed buffs {id: s left}, next-shot effects
     this.setRacket(racket, rank);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.prevPos = new THREE.Vector3();
     this.dashVel = new THREE.Vector3(); this.dashT = 0; this.dashCd = 0; this.airDash = false;
@@ -148,6 +151,8 @@ export class Player {
   // gameplay numbers = racket numbers changed by active skill buffs (Second Wind, Iron Wall, Flow State, Meteor Drive, Lightning Step, Frozen)
   refreshD() {
     const d = { ...this.d0 }, b = this.buffs || {};
+    if (RACKET[this.racketId]?.perk?.id === "lash") d.reach *= 1.1;   // Lucy's Monowire
+    if (b.hacked) { d.move *= 0.7; d.reach *= 0.85; }                   // Quickhack: Short Circuit (Rally Pass technique)
     if (b.wind) d.move *= 1.25;
     if (b.wall) d.reach *= 1.5;
     if (b.flow) { d.reach *= 1.35; d.chargeTime *= 0.5; }
@@ -176,6 +181,7 @@ export class Player {
     if (b.armored) { d.reach *= 1.25; d.shot *= 1.1; }                  // Armored Titan
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
     if (aw) for (const k in aw.m) d[k] *= aw.m[k];
+    if (this.mul) for (const k in this.mul) if (k in d) d[k] *= this.mul[k];
     this.d = d;
   }
   // tick buff timers (sim time); returns true if one ran out

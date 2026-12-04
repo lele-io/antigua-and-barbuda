@@ -9,6 +9,7 @@ import { buySpins } from "./economy.js";
 import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph } from "./skills.js";
 import { item, yenAmt } from "./tickets.js";
 import { questEvent } from "./pass.js";
+import { TRAILS, TITLES, cos } from "./cosmetics.js";
 import { binds, keyName } from "./keybinds.js";
 import { sfx } from "./sfx.js";
 import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
@@ -56,6 +57,8 @@ export function racketIcon(r, owned = true) {
     seraph: `<ellipse cx="20" cy="20" rx="12.5" ry="15.5"/>`,
     celestial: `<circle cx="20" cy="20" r="13"/>`,
     paddle: `<rect x="7" y="4" width="26" height="31" rx="9" fill="url(#${id})" fill-opacity=".9"/>`,
+    monowire: `<path d="M20 36 C6 30 6 6 20 4 C34 6 34 30 20 36 Z" stroke="${A}" stroke-width="1.6"/><path d="M20 36 C6 30 6 6 20 4 C34 6 34 30 20 36 Z" stroke="${A}" stroke-opacity=".35" stroke-width="4"/>`,
+    mantis: `<path d="M18 36 C24 24 26 12 14 2 C22 8 30 20 22 36 Z" fill="#d8dce6"/><path d="M22 36 C30 20 22 8 14 2" stroke="${A}" stroke-width="1.4"/>`,
   }[r.model] || `<ellipse cx="20" cy="20" rx="12" ry="15"/>`;
   const extra = {
     blade: `<path d="M33 11 L41 2 L35 14 Z M7 11 L-1 2 L5 14 Z" fill="${A}"/>`,
@@ -131,7 +134,7 @@ export function openLoadout(host, lobby, onChange) {
       const c = h("button", {
         class: "rcard" + (n ? "" : " locked") + (r.id === sel ? " sel" : "") + (r.id === p.equipped ? " eq" : "") + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}`,
         onclick: () => { if (!n) return; sel = r.id; fusing = false; sfx.ui(); lobby.setRacket(sel); draw(); },
-      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), r.exclusive && !n ? h("div", { class: "cnt" }, "BOSS") : null, n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, n && rk ? h("div", { class: "rank" }, rankName(rk)) : null);
+      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), r.exclusive && !n ? h("div", { class: "cnt" }, r.exclusive === "pass" ? "PASS" : "BOSS") : null, n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, n && rk ? h("div", { class: "rank" }, rankName(rk)) : null);
       grid.append(c);
     }
   };
@@ -428,6 +431,15 @@ export function openCustomize(host, lobby, onChange) {
     Outfit: () => [row("Outfit", chips(OUTFIT, "outfit")), row("Main color", swatches("c1", PALETTE)), row("Trim / shorts color", swatches("c2", PALETTE))],
     Accessories: () => [row("Head", chips(HAT, "hat")), row("Eyewear", chips(EYEWEAR, "eyewear")), row("Neck", chips(NECK, "neck")), row("Wrists", chips(WRIST, "wrist")),
       row("Accessory color", swatches("hatColor", PALETTE)), row("Accent color", swatches("hatBand", PALETTE))],
+    // Rally Pass cosmetics (Edgerunners season): shuttle trail + name title
+    Edgerunner: () => {
+      const c = cos(), pickCos = (key, id) => { update((q) => { q.cos = { ...cos(q), [key]: id }; }); sfx.ui(); onChange && onChange(); draw(); };
+      const opt = (key, id, label, color, owned) => h("button", { class: "opt" + (c[key] === id ? " on" : "") + (owned ? "" : " locked"), disabled: !owned, style: color ? `--tc:${color}` : "",
+        title: owned ? "" : "Unlock it in the Rally Pass", onclick: () => pickCos(key, id) }, color ? h("i", { class: "tcdot" }) : null, label, owned ? null : " 🔒");
+      return [row("Shuttle trail (your shots)", h("div", { class: "chipsel" }, opt("trail", "", "Default", null, true), ...Object.entries(TRAILS).map(([id, T]) => opt("trail", id, T.name, T.color, !!c.trails[id])))),
+        row("Name title", h("div", { class: "chipsel" }, opt("title", "", "None", null, true), ...Object.entries(TITLES).map(([id, T]) => opt("title", id, T.name, T.color, !!c.titles[id])))),
+        h("div", { class: "muted", style: "font-size:13px" }, "Trails and titles come from the Rally Pass (Edgerunners season).")];
+    },
   };
   let tab = "Body";
   const bar = h("div", { class: "tabs" });

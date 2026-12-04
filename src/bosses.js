@@ -101,7 +101,20 @@ Object.assign(BOSSES, {
       mouth: "grin", face: "scar", build: "strong", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#3a2a22", hatBand: "#e8d8b8" },
   },
 });
-export const BOSS_IDS = Object.keys(BOSSES);
+// THE ASCENDANT (owner's ask: "a boss that has every ability from all the bosses"): an original final boss for Play → Challenge.
+// `omni` = every boss technique, including the Founding Titan's Rumbling (but no wall titans); it switches to another after each
+// use (match.useSkill) and its cooldowns run 35% faster. `special`: not in the Bosses list, surprises or the party picker.
+// arena "random": a random boss home map each fight (match.build).
+BOSSES.omni = {
+  name: "THE ASCENDANT", title: "Bearer of Every Technique", color: "#f4f0ff", arena: "random", scale: 1.35, level: 1, mult: 8, racket: "genesis", skill: "verdict", special: true,
+  omni: ["verdict", "bungee", "shrine", "hypnosis", "deathbeam", "susanoo", "zawarudo", "compass", "quake", "decay", "rumbling"],
+  tag: "FINAL CHALLENGE · EVERY TECHNIQUE", sub: "Every domain. Every curse. Every power. All at once.", tapes: ["✦ ALL TECHNIQUES ONLINE · ", "SENTENCE · CLEAVE · TIME STOP · DECAY · QUAKE · "],
+  blurb: "Wields every boss technique, one after another, and awakens into any of their domains.",
+  look: { skin: "#e8e4f4", hair: "long", hairColor: "#f4f0ff", outfit: "cloak", c1: "#1a1030", c2: "#f4f0ff", eyes: "#8ffcff", eyeStyle: "sharp", brows: "raised",
+    mouth: "smirk", face: "none", build: "strong", hat: "halo", eyewear: "none", neck: "chain", wrist: "bands", hatColor: "#ffd23d", hatBand: "#8ffcff" },
+};
+export const BOSS_IDS = Object.keys(BOSSES).filter((id) => !BOSSES[id].special);
+export const ARENA_POOL = ["colony", "heavens", "shibuya", "karakura", "conquest", "valley", "cairo", "train", "mobydick", "kamino"];
 // bosses switched off on dev.html (relay /flags, flags.js): kept in the code, hidden from every menu and never picked as a surprise.
 // Founding Titan is off unless the flag `founder` is true.
 export const BOSS_OFF = new Set(["founder"]);
@@ -120,5 +133,6 @@ export const bossDef = (id) => BOSSES[id] || BOSSES.ironclad;
 // the roster entry of a boss bot (main.startMatch / online party vs boss)
 export function bossPlayer(bossId = "ironclad", id = "boss") {
   const B = bossDef(bossId);
-  return { id, name: B.name, team: 1, racket: B.racket, rank: 4, kind: "bot", level: B.level, boss: BOSSES[bossId] ? bossId : "ironclad", skill: B.skill || "", look: normalizeLook(B.look) };
+  return { id, name: B.name, team: 1, racket: B.racket, rank: 4, kind: "bot", level: B.level, boss: BOSSES[bossId] ? bossId : "ironclad", skill: B.skill || "", look: normalizeLook(B.look),
+    omni: B.omni ? [...B.omni] : undefined };
 }

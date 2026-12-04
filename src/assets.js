@@ -345,6 +345,48 @@ function makeKatana(r) {
   out.userData.rot = [-Math.PI / 2, 0, 0]; out.userData.grip = 0.11;
   return out;
 }
+// Lucy's monowire (Rally Pass, Edgerunners season): a chrome wrist emitter, and a glowing filament that lashes out into a
+// racket-sized teardrop loop with a loose tail. Self-lit (no outline on the wire) so it glows in the dark arenas.
+function makeMonowire(r) {
+  const g = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.023, 0.2, 10), wToon(r.frame)); grip.position.y = 0.1; grip.material.name = "Grip";
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 0.05, 12), wToon("#c9ccd6")); cuff.position.y = 0.2; cuff.material.name = "Frame";
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.005, 6, 16), wToon(r.accent, 1)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.215;
+  const wireMat = new THREE.MeshBasicMaterial({ color: r.accent, toneMapped: false }); wireMat.name = "Accent";
+  const glowMat = new THREE.MeshBasicMaterial({ color: r.frame2, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  // the loop (in the racket-face plane XY), from the emitter up and around
+  const pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * Math.PI * 2, w = 0.13 * Math.sin(a), y = 0.24 + 0.24 * (1 - Math.cos(a)) * (0.85 + 0.15 * Math.sin(a * 3));
+    pts.push(new THREE.Vector3(w * (1 + 0.15 * Math.sin(a * 2)), y + 0.02 * Math.sin(a * 5), 0.012 * Math.sin(a * 4)));
+  }
+  const loop = new THREE.CatmullRomCurve3(pts, true);
+  const wire = new THREE.Mesh(new THREE.TubeGeometry(loop, 120, 0.0035, 5, true), wireMat);
+  const halo = new THREE.Mesh(new THREE.TubeGeometry(loop, 80, 0.012, 6, true), glowMat);
+  // the loose tail that hangs off the emitter
+  const tail = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.22, 0), new THREE.Vector3(-0.05, 0.16, 0.04), new THREE.Vector3(-0.09, 0.05, 0.02), new THREE.Vector3(-0.07, -0.06, -0.03)]);
+  const tw = new THREE.Mesh(new THREE.TubeGeometry(tail, 30, 0.003, 5), wireMat);
+  // faint strings of light across the loop so it reads as a hitting face
+  const face = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: r.accent, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+  face.scale.set(0.13, 0.23, 1); face.position.y = 0.48; face.material.name = "Strings";
+  g.add(grip, cuff, ring, wire, halo, tw, face);
+  return wFinish(g, [grip, cuff], wireMat, r.accent);
+}
+// Mantis Blades (Rally Pass gold track): a forearm housing and a long curved, segmented blade with a hot pink edge
+function makeMantis(r) {
+  const g = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.2, 0.04), wToon(r.frame)); grip.position.y = 0.1; grip.material.name = "Grip";
+  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 12), wToon("#8a8f9a")); hinge.rotation.z = Math.PI / 2; hinge.position.y = 0.22; hinge.material.name = "Frame";
+  const s = new THREE.Shape();
+  s.moveTo(-0.025, 0); s.lineTo(0.03, 0); s.quadraticCurveTo(0.05, 0.35, -0.02, 0.62); s.lineTo(-0.06, 0.66); s.quadraticCurveTo(-0.01, 0.35, -0.025, 0);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, curveSegments: 14 }), wToon("#d8dce6", 0.15));
+  blade.geometry.translate(0, 0.24, -0.004); blade.material.name = "Strings";
+  const edgeMat = new THREE.MeshBasicMaterial({ color: r.accent, toneMapped: false }); edgeMat.name = "Accent";
+  const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.03, 0.24, 0), new THREE.Vector3(0.05, 0.59, 0), new THREE.Vector3(-0.055, 0.9, 0)), 20, 0.004, 4), edgeMat);
+  for (let k = 0; k < 4; k++) { const seg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.014), wToon("#3a3a44")); seg.position.set(0.003, 0.3 + k * 0.1, 0); g.add(seg); }
+  g.add(grip, hinge, blade, edge);
+  return wFinish(g, [grip, hinge, blade], edgeMat, r.accent);
+}
 // Hisoka's joker card: a playing card the size of a paddle face (canvas texture), held at its corner
 let jokerTex = null;
 function makeCard(r) {
@@ -377,6 +419,8 @@ export function makeRacket(id, model) {
   if (r.model === "gunbai") return makeGunbai(r);
   if (r.model === "katana") return makeKatana(r);
   if (r.model === "card") return makeCard(r);
+  if (r.model === "monowire") return makeMonowire(r);
+  if (r.model === "mantis") return makeMantis(r);
   const light = new THREE.Color(r.accent).lerp(new THREE.Color("#ffffff"), 0.7);
   const o = cloneWith("racket_" + r.model, {
     Frame: { color: r.frame }, Trim: { color: r.frame2 }, GripTape: { color: r.accent },

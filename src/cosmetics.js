@@ -1,0 +1,28 @@
+// Cosmetics (Rally Pass, Edgerunners season): shuttle trails (your shots leave this color) and name titles (shown under your
+// name on the player card and the in-match name tags). Owned in p.cos = { trails: {id: 1}, titles: {id: 1}, trail, title }.
+// Picked in Customize → Edgerunner. Ids are save keys (never rename).
+import { profile } from "./save.js";
+
+export const TRAILS = {
+  nightcity: { name: "Night City Neon", color: "#fcee0a", text: "Your shots leave a yellow neon streak." },
+  monowire: { name: "Monowire Arc", color: "#00f0ff", text: "Your shots leave Lucy's cyan wire glow." },
+  sandy: { name: "Sandevistan Ghost", color: "#3dff8a", text: "Your shots leave a green afterimage trail." },
+  braindance: { name: "Braindance", color: "#ff2d6e", text: "Your shots leave a hot pink recording trail." },
+};
+export const TITLES = {
+  edgerunner: { name: "Edgerunner", color: "#fcee0a" },
+  netrunner: { name: "Netrunner", color: "#00f0ff" },
+  legend: { name: "Night City Legend", color: "#ff2d6e" },
+  choom: { name: "Preem Choom", color: "#3dff8a" },
+};
+export const cos = (p = profile()) => p.cos || { trails: {}, titles: {}, trail: "", title: "" };
+export function giveCos(p, kind, id) {
+  p.cos = p.cos || { trails: {}, titles: {}, trail: "", title: "" };
+  const set = kind === "trail" ? p.cos.trails : p.cos.titles;
+  const had = !!set[id]; set[id] = 1;
+  if (kind === "trail" && !p.cos.trail) p.cos.trail = id;
+  if (kind === "title" && !p.cos.title) p.cos.title = id;
+  return !had;
+}
+export const trailColor = (p = profile()) => TRAILS[cos(p).trail]?.color || null;
+export const titleOf = (p = profile()) => TITLES[cos(p).title] || null;

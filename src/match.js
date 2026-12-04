@@ -19,7 +19,7 @@ import { typing } from "./input.js";
 import { profile } from "./save.js";
 import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skillGlyph } from "./skills.js";
 import { Afterimages, SkillVFX } from "./skillfx.js";
-import { bossDef, techK } from "./bosses.js";
+import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
@@ -63,7 +63,7 @@ export class Match {
     this.shErr = new THREE.Vector3();           // visual-only shuttle offset that eases out after a network correction
     this.stuckT = 0;                            // watchdog: how long the rally/point looks stuck (online)
     this.pointsToWin = opts.pointsToWin || 11;
-    this.score = [0, 0];
+    this.score = opts.startScore ? [...opts.startScore] : [0, 0];   // Simulation modes: head starts / deficits
     this.state = "intro"; this.stateT = 0; this.flightT = 0; this.time = 0;
     this.acc = 0; this.slowmo = 0; this.hitSeq = 0; this.hitstop = 0; this.fovKick = 0; this.ptStreak = { team: null, n: 0 };
     this.shuttle = { p: [0, 1.2, 0], v: [0, 0, 0], s: 0, t: 0, flying: false, lastTeam: null, lastHitter: null, hitId: 0, netted: false };
@@ -85,7 +85,8 @@ export class Match {
     const s = this.scene, R = this.RAPIER, w = this.world;
     // Ironclad fights happen on a neon rooftop in a rainy megacity at night (cyberarena.js); everything else on the floating island
     const bp = this.opts.players.find((p) => p.boss);
-    const ar = bp && bossDef(bp.boss).arena;
+    let ar = bp && bossDef(bp.boss).arena;
+    if (ar === "random") ar = ARENA_POOL[Math.floor(Math.random() * ARENA_POOL.length)];   // The Ascendant
     if (ar === "cyber") this.env = buildCyberArena(s, this.courtK);
     else if (ar) this.env = buildBossArena(s, ar, this.courtK);   // every other boss has its own home map (bossarena.js)
     else { this.courtObj = getModel("court"); s.add(this.courtObj); this.env = buildEnv(s, { shadowSize: 14 }); }
@@ -279,6 +280,9 @@ export class Match {
       this.tickHeat(dt);
     }
     if (this.opts.oneRally && this.state === "rally") this.wallT = (this.wallT || 0) + dt;   // The Wall: time in the rally (HUD)
+    // play clock (Simulation modes): counts during serves and rallies; with opts.timeLimit the match ends at the first point after it
+    if (this.state === "rally" || this.state === "serve") this.playT = (this.playT || 0) + dt;
+    if (this.opts.timeLimit) this.tickClock();
     const input = this.game.input;
     if (this.state === "boss") { if (this.stateT > BOSS_INTRO) this.endBossIntro(); input.endTick(); return; }
     if (this.state === "intro" && this.stateT > 1.6) this.setState("serve");
@@ -398,6 +402,7 @@ export class Match {
     this.fx.ring(where, reason === "in" ? "#ffe36b" : "#ff5c5c", 2.5);
     const label = reason === "in" ? "IN!" : reason === "out" ? "OUT!" : "FAULT!";
     const st = this.ptStreak; if (st.team === team) st.n++; else { st.team = team; st.n = 1; }
+    if (this.local && team === this.local.team) this.stats.streak = Math.max(this.stats.streak || 0, st.n);
     const sub = (this.spectate ? `Point to ${this.opts.names?.[team] ?? (team ? "the right side" : "the left side")}` : mine ? "Point to you" : "Point to them") + (st.n >= 3 ? ` · ${st.n} in a row` : "") + (this.stats.rally >= 8 ? ` · ${this.stats.rally}-shot rally` : "");
     this.ui?.banner(label, mine ? "#7dffb0" : "#ff7d9b", 1.4, sub);
     this.ui?.score(this.score, this.serveTeam);
@@ -416,8 +421,16 @@ export class Match {
     }
   }
 
+  tickClock() {
+    const left = Math.max(0, this.opts.timeLimit - (this.playT || 0));
+    if (!this.clockEl && this.ui?.root) { this.clockEl = h("div", { class: "simclock" }); this.ui.root.append(this.clockEl); }
+    if (this.clockEl) { const s = Math.ceil(left); this.clockEl.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; this.clockEl.classList.toggle("low", left < 15); }
+    if (left <= 0 && !this.timeUp) { this.timeUp = true; this.ui?.banner("TIME!", "#ffd23d", 1.4); }
+    if (this.timeUp && this.authority && (this.state === "serve" || this.state === "point" && this.stateT > 1.2) && this.state !== "over") this.finish();
+  }
   winner() {
     const [a, b] = this.score, cap = this.pointsToWin + 4;
+    if (this.timeUp) return a > b ? 0 : b > a ? 1 : 1 - (this.local?.team ?? 0);   // time's up: the leader wins (a tie goes against you)
     if (this.opts.oneRally && a + b > 0) return a > b ? 0 : 1;   // The Wall: one rally, the match ends with it
     if ((a >= this.pointsToWin && a - b >= 2) || a >= cap) return 0;
     if ((b >= this.pointsToWin && b - a >= 2) || b >= cap) return 1;
@@ -435,7 +448,7 @@ export class Match {
     this.state = "over";
     this.game.input.setWantLock(false); // free the cursor for the end screen
     const won = this.local ? w === this.local.team : null;
-    this.opts.onEnd?.({ won, winner: w, score: [...this.score], myPoints: this.local ? this.score[this.local.team] : 0, stats: { ...this.stats } });
+    this.opts.onEnd?.({ won, winner: w, score: [...this.score], myPoints: this.local ? this.score[this.local.team] : 0, stats: { ...this.stats, dur: this.playT || 0 } });
   }
 
   // ---------------------------------------------------------------- pause (offline only: online the others keep playing)
@@ -479,7 +492,7 @@ export class Match {
     if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }   // Deadly Sentencing
     if (p.buffs.burnout) { if (p === this.local) this.ui?.pop("Burnt out!", DEBUFF.burnout.color, true); return; }             // lost a domain clash
     const tk = techK(p, S.boss);   // boss techniques used by players: easier boss = slightly weaker
-    p.skillCd = S.cd / tk;
+    p.skillCd = S.cd / tk * (p.mul?.cd ?? 1) * (p.omni ? 0.65 : 1);
     if (p === this.local) this.stats.skills++;
     this.gainAwk(p, 0.05);
     // gameplay on the player who used it (each client runs its own player; the host runs the bots)
@@ -502,10 +515,12 @@ export class Match {
     p.refreshD();
     this.skillGoes(p, S);
     if (this.net && (p === this.local || p.kind === "bot")) this.net.send({ k: "sk", id: p.id, s: S.id });
+    // The Ascendant (modes.js): wields every boss technique, one after another (keeps the current one while awakened)
+    if (p.omni && !p.buffs.awaken) { const next = p.omni.filter((id) => id !== S.id); p.skill = next[Math.floor(Math.random() * next.length)] || p.skill; }
   }
   // ---------------------------------------------------------------- awakenings (skills.js AWAKEN)
   gainAwk(p, x) {
-    if (!p || !AWAKEN[p.skill] || p.buffs.awaken || p.buffs.confiscated || p.buffs.burnout || !(p === this.local || p.kind === "bot")) return;
+    if (!p || !AWAKEN[p.skill] || p.noAwaken || p.buffs.awaken || p.buffs.confiscated || p.buffs.burnout || !(p === this.local || p.kind === "bot")) return;
     const was = p.awk; p.awk = Math.min(1, p.awk + x);
     if (p === this.local && was < 1 && p.awk >= 1) { this.ui?.popGlowC?.("AWAKENING READY", AWAKEN_COLOR); sfx.ui(); }
   }
@@ -1242,6 +1257,9 @@ export class Match {
       this.fx.setTrail(h.sk ? SKILL[h.sk]?.color || col : tier ? tcol : col, h.sk ? 1 : pw * 0.6 + tier * 0.15); sfx.hit(pw, tier);
       if (h.kind === "drop") this.ui?.pop("DROP", col, true);
     }
+    // Rally Pass shuttle trail cosmetic (cosmetics.js): the hitter's own trail color, unless a technique colors the shot
+    const trail = p && !h.sk && this.opts.players?.find((q) => q.id === p.id)?.trail;
+    if (trail) this.fx.setTrail(trail, Math.max(this.fx.trailBoost, 0.9));
     if (h.pf) {
       this.fx.emit(at, "#fff3a8", 18, 3, 0.5, 1, 1); this.fx.ring(at, "#fff3a8", 1.6, 0.3, false);
       if (mine) { sfx.perfect(); if (h.kind !== "smash") this.ui?.pop("PERFECT!", "#fff3a8", true); }
@@ -1438,12 +1456,14 @@ export class Match {
     const hidden = fr > 0.18 && fr < 0.8 && !!this.local && this.local.team !== lh.team;
     if (hidden !== this.shHidden) { this.shHidden = hidden; this.fx.emit(sp, SKILL.phantom.color, 30, 3, 0.4); }
     this.shuttleObj.visible = !hidden;
+    // Quickhack (Rally Pass technique): your view glitches while you're short-circuited
+    const hkd = !!this.local?.buffs?.hacked; if (hkd !== this.hackedFx) { this.hackedFx = hkd; document.body.classList.toggle("hacked", hkd); }
     const bg = this.scene.background, bright = this.domShown?.size && bg?.isColor ? (bg.r * 0.3 + bg.g * 0.59 + bg.b * 0.11) > 0.45 : false;
     const hk = bright ? 1 : 0.6, hm = this.shHalo.material;
     this.shHalo.position.copy(sp); this.shHalo.visible = !hidden && this.state !== "boss";
     hm.opacity += (hk - hm.opacity) * Math.min(1, dt * 6); this.shHalo.scale.setScalar(bright ? 0.75 : 0.6);
     this.blob.position.set(sp.x, 0.07, sp.z);
-    this.blob.visible = (sh.flying || this.state === "serve") && !hidden;
+    this.blob.visible = (sh.flying || this.state === "serve") && !hidden && !this.opts.noMarker;
     this.blob.scale.setScalar(1 + Math.min(sp.y, 8) * 0.05);
     this.fx.update(dt, sp, sh.flying && !hidden);
     const sks = this.skShot, me = this.local, fp = this.firstPerson;
@@ -1459,8 +1479,8 @@ export class Match {
 
     // landing marker for shots coming at the local player's side
     {
-      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision || RACKET[Lp.racketId]?.perk?.id === "kiroshi") && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
-      this.landMark.visible = show;
+      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision || RACKET[Lp.racketId]?.perk?.id === "kiroshi" || this.opts.hawkEye && !this.opts.noMarker) && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
+      this.landMark.visible = show && !this.opts.noMarker;
       if (show) {
         const left = Math.max(0, ld.t - this.flightT), k = 1 - left / Math.max(0.05, ld.t);
         this.landMark.position.x = ld.x; this.landMark.position.z = ld.z;
@@ -1616,6 +1636,7 @@ export class Match {
     if (this.clash) { this.clash.el?.remove(); this.clash.L.D.close(); this.clash.R.D.close(); this.clash = null; }
     for (const d of this.fading || []) d.close();
     const inp = this.game.input; inp.setWantLock(false); inp.onLockChange = null;
+    document.body.classList.remove("hacked");
     removeEventListener("keydown", this.onKeyDown); document.removeEventListener("visibilitychange", this.onHidden);
     this.pauseEl?.remove();
     if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
