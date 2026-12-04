@@ -7,8 +7,9 @@ import { buildEnv } from "./env.js";
 import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke, setCourtScale, releaseCourt } from "./shuttle.js";
 import { buildCyberArena } from "./cyberarena.js";
+import { buildBossArena } from "./bossarena.js";
 import { startDomain, DOMAIN_OF } from "./domain.js";
-import { airCrack, crackDataURL } from "./quakefx.js";
+import { airCrack } from "./quakefx.js";
 import { techGuide } from "./techguide.js";
 import { RACKET } from "./rackets.js";
 import { binds, keyName } from "./keybinds.js";
@@ -73,7 +74,9 @@ export class Match {
     const s = this.scene, R = this.RAPIER, w = this.world;
     // Ironclad fights happen on a neon rooftop in a rainy megacity at night (cyberarena.js); everything else on the floating island
     const bp = this.opts.players.find((p) => p.boss);
-    if (bp && bossDef(bp.boss).arena === "cyber") this.env = buildCyberArena(s, this.courtK);
+    const ar = bp && bossDef(bp.boss).arena;
+    if (ar === "cyber") this.env = buildCyberArena(s, this.courtK);
+    else if (ar) this.env = buildBossArena(s, ar, this.courtK);   // every other boss has its own home map (bossarena.js)
     else { this.courtObj = getModel("court"); s.add(this.courtObj); this.env = buildEnv(s, { shadowSize: 14 }); }
 
     // static colliders: floor, arena walls, and an invisible divider so nobody crosses the net
@@ -591,7 +594,7 @@ export class Match {
     this.ui?.banner(won ? `${won.p.name.toUpperCase()}'S DOMAIN WINS` : "BOTH DOMAINS SHATTER", won ? SKILL[won.p.skill]?.color || "#fff" : "#fff", 1.6);
     if (lost === this.local || !won && (this.local === c.L.p || this.local === c.R.p)) this.ui?.popGlowC?.("BURNOUT: TECHNIQUE SEALED", DEBUFF.burnout.color);
   }
-  // Whitebeard's air crack at `at` (the contact point): 3D fracture billboards + a screen-glass crack overlay, a freeze,
+  // Whitebeard's air crack at `at` (the contact point): one flat crack hanging in the air (quakefx.js), slow motion,
   // then the quake knocks the other team off balance
   quakeCrack(p, at) {
     const stop = p?.buffs.awaken || (p?.remoteBuffs || []).includes("awaken") ? 0.5 : QUAKE_STOP;
@@ -600,13 +603,6 @@ export class Match {
     this.fx.shake(1.8); this.ui?.flash(); sfx.boom();
     this.fx.emit(at, "#e8f4ff", 80, 10, 0.6, 3, 2);
     if (p) this.debuffFoes(p, "quaked");
-    if (this.ui?.root) {
-      const v = at.clone().project(this.camera);
-      if (v.z < 1) {
-        const el = h("div", { class: "qcrack", style: `left:${((v.x + 1) / 2 * 100).toFixed(1)}%;top:${((1 - v.y) / 2 * 100).toFixed(1)}%;background-image:url(${this.crackURL ||= crackDataURL(3)});--qs:${stop}s` });
-        this.ui.root.append(el); setTimeout(() => el.remove(), (stop + 0.8) * 1000);
-      }
-    }
   }
   // bosses that fight without a weapon (bosses.js `hands`): what their hit looks like at the contact point `at`
   handHit(p, at, h) {

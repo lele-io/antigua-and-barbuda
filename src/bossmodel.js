@@ -16,9 +16,10 @@ import { toonRamp } from "./assets.js";
 // in the repo). In `npm run dev` the gitignored local-bosses/<id>.glb files win, so they can be tried before uploading.
 // "dio_stand" = The World, DIO's stand (attachStand).
 const models = {};
-const FILES = { hisoka: "boss_hisoka.glb" };
+const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
 const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki"];
-export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game"];
+export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
+  "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game"];
 const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
 export async function preloadBossModel() {
   for (const [id, f] of Object.entries(FILES)) {
