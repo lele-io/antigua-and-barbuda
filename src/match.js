@@ -34,6 +34,8 @@ const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const NET_TOUCH = 1;      // m (owner: 1 m): a player this close to the net (centre to net plane) is "touching" it...
 const NET_SMASH = 0.08;   // ...and their smash only comes off this often (the rest become normal shots)
+const CAMP_SMASH = 0.3;   // smash chance from inside CAMP_DIST (but outside NET_TOUCH)
+const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
@@ -980,6 +982,10 @@ export class Match {
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
     const atNet = Math.abs(p.pos.x) < NET_TOUCH && Math.abs(p.pos.z) < COURT.halfW + 0.6;
     if (smash && atNet && !boss && Math.random() > NET_SMASH) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
+    // camping the net (owner: hold-to-auto-return from right at the net beat Nightmare): inside CAMP_DIST a smash comes off only
+    // CAMP_SMASH of the time and every shot is cramped (CAMP_SPEED slower), so it can be read and returned
+    const camping = !serving && !boss && !p.boss && Math.abs(p.pos.x) < CAMP_DIST;
+    if (smash && camping && !atNet && Math.random() > CAMP_SMASH) smash = false;
     if (p.wall) smash = false;   // The Wall never smashes
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
     const spark = !serving && A.spark;   // Black Spark: a perfect hit, 30% faster
@@ -998,6 +1004,7 @@ export class Match {
     let speed = 0.9 * p.d.shot * (1 + 0.62 * c) * (smash ? 1.06 : 1) * (drop ? 0.72 : 1) * (serving ? 0.9 : 1);
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
+    if (camping) speed *= CAMP_SPEED;
     if (p.wall) speed *= Math.min(1.3, 0.82 + this.stats.rally * 0.01);   // The Wall starts gentle and speeds up as the rally grows
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
