@@ -554,7 +554,8 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .bk-emb { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--bc) 60%, transparent); }
 .bk-emb .skglyph { color: var(--bc) !important; filter: drop-shadow(0 0 6px var(--bc)); }
 .bk-mid { min-width: 0; }
-.bk-name { font: 21px/1.05 "Lilita One"; color: #fff; -webkit-text-stroke: .04em #111; paint-order: stroke fill; text-shadow: 2px 2px 0 color-mix(in srgb, var(--bc) 70%, #000); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-name { font: 21px/1.05 "Lilita One"; color: #fff; -webkit-text-stroke: .04em #111; paint-order: stroke fill; text-shadow: 2px 2px 0 color-mix(in srgb, var(--bc) 70%, #000); }
+.bk-name.long { font-size: 17px; }   /* long names (FOUNDING TITAN) wrap instead of being cut off */
 .bk-won { margin-left: 6px; font-size: 16px; color: #9dffb0; -webkit-text-stroke: 0; text-shadow: none; }
 .bk-facts { font: 700 12px Nunito; color: var(--text2); margin-top: 3px; }
 .bk-facts b { color: var(--bc); }
