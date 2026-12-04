@@ -14,7 +14,7 @@ import { COURT } from "./shuttle.js";
 
 const H = 11;             // m: titan height (they tower over the 18 m court)
 export const TITAN_R = 3.0;   // m: body + arm reach: a shuttle this close is swatted back
-const LOW_R = 6.0;        // m: reach for a shuttle below 3 m (about to land)
+const LOW_R = 6.3;        // m: reach for a shuttle below 3 m (about to land)
 const SPEED = 1.35;       // m/s walking speed
 
 const toon = (c, e = 0) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), emissive: new THREE.Color(e ? c : 0), emissiveIntensity: e || 1 });
@@ -114,7 +114,7 @@ function toonify(root) {
 // lanes on the boss's half (side = +1: x > 0), staggered so there is always some gap to aim at; every walker stays inside the
 // court (owner: they walk ON the court), turning round at the sidelines
 export function startRumbling(scene, side, count = 10) {
-  const lanes = [0.2, 0.62, 0.42, 0.85, 0.3, 0.72, 0.52, 0.95, 0.1, 0.36].map((f) => side * (1.4 + f * (COURT.halfL - 1.8)));
+  const lanes = [0.05, 0.62, 0.35, 0.85, 0.2, 0.72, 0.5, 0.95, 0.12, 0.42].map((f) => side * (1.4 + f * (COURT.halfL - 1.8)));
   const W = COURT.halfW - 0.6, walkers = [];
   for (let i = 0; i < count; i++) {
     const w = makeWalker(scene);
@@ -123,7 +123,7 @@ export function startRumbling(scene, side, count = 10) {
   }
   let t = 0, statue = null, disposed = false;
   const R = {
-    walkers, active: 7,   // walkers beyond `active` are off duty (hidden); the awakening brings all of them
+    walkers, active: 9,   // walkers beyond `active` are off duty (hidden); the awakening brings all of them
     statueAt: new THREE.Vector3(side * (COURT.arenaX + 16), 16, 0),   // where the Founding Titan hangs (boss intro camera)
     update(dt, onStomp) {
       t += dt;

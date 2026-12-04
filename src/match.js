@@ -261,7 +261,7 @@ export class Match {
   tick(dt) {
     this.time += dt; this.stateT += dt;
     if (this.rumbling) {
-      this.rumbling.active = this.boss?.buffs.awaken || this.boss?.remoteBuffs?.includes("awaken") ? 10 : 7;
+      this.rumbling.active = this.boss?.buffs.awaken || this.boss?.remoteBuffs?.includes("awaken") ? 10 : 9;
       this.rumbling.part = this.state === "boss";
       if (this.rumbling.part && !this.rumbling.parted) { this.rumbling.parted = true; for (const w of this.rumbling.walkers) w.z = (w.z >= 0 ? 1 : -1) * (COURT.halfW + 1.9); }
       this.rumbling.update(dt, () => this.fx.shake(0.12));
