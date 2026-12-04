@@ -264,7 +264,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 10 wall titans (7 on duty, all 10
   while he's awake) walk back and forth INSIDE his half (turn at the sidelines); a shuttle within `TITAN_R` 3 m (`LOW_R` 6 m below 3 m
   height) of one is sent back as his shot (`match.titanSave`, host / offline). `behind: true`: Eren never hits (`tryHit`, bot.js), his
-  player is an invisible stand-in that only serves; the visible Eren is a giant statue hanging behind the arena (public/models/
+  player is an invisible stand-in and never serves (you serve every point, `awardPoint`); the visible Eren is a giant statue hanging behind the arena (public/models/
   founding_titan.glb, self-study CC BY, credited; or an uploaded `founder` model), boss intro tilts up to it. `court: 1.3` → courtK.
   Heat (Hange): `tickHeat` every 5-8 s puts a warning circle (`HEAT_R` 2.2 m) by a foe, 1.1 s later anyone inside is `scorched`
   (online `{k:"ht"}`). Technique `rumbling` → `trampled`; domain "paths" (tree of light); arena "rumble" (broken Wall).

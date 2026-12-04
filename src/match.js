@@ -166,7 +166,7 @@ export class Match {
     // Founding Titan: wall titans march across his half (titans.js); anything that runs into one is sent back (titanSave)
     if (this.boss && bossDef(this.boss.boss).titans) this.rumbling = startRumbling(this.scene, this.boss.side);
     // a boss that never plays (Founding Titan, bosses.js `behind`): his player is an invisible stand-in that only serves
-    if (this.boss && bossDef(this.boss.boss).behind) { this.boss.behind = true; this.boss.root.visible = false; this.resetPositions(); }
+    if (this.boss && bossDef(this.boss.boss).behind) { this.boss.behind = true; this.boss.root.visible = false; this.serveTeam = 1 - this.boss.team; this.resetPositions(); }
     this.heatT = 6; this.heats = [];
     if (opts_bossIntro(this)) this.startBossIntro(); else this.setState("intro");
   }
@@ -349,6 +349,8 @@ export class Match {
     if (this.state !== "rally") return;
     this.score[team]++;
     if (team !== this.serveTeam) { this.serveTeam = team; } else this.serveIdx[team]++;
+    // the Founding Titan never serves (owner: his titans just walk; you keep trying to get past them)
+    if (this.boss?.behind && this.serveTeam === this.boss.team) { this.serveTeam = 1 - this.boss.team; this.serveIdx[this.serveTeam]++; }
     this.stats.longest = Math.max(this.stats.longest, this.stats.rally);
     this.net?.send({ k: "point", team, reason, at, score: this.score, serveTeam: this.serveTeam, serveIdx: this.serveIdx, hitId: this.shuttle.hitId });
     this.onPoint(team, reason, at);
