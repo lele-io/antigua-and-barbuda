@@ -202,7 +202,10 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Whitebeard's `quake` is a next-shot technique: the armed hit calls `match.quakeCrack` on every client (applyHit, `h.sk`): air-crack
   billboards (`quakefx.js`, canvas fracture textures) + screen crack `.qcrack`, sim frozen ×0.02 for `QUAKE_STOP` 1 s (0.4 s while awake),
   then `quaked` on foes. Clash hides the in-game chat (`body:has(.clash)`). The Wall HUD: `.wallbar` rally + time (`match.wallT`) replaces the
-  score. Bosses tab = compact one-line cards (blurb = tooltip). Community poll card removed from the title (poll.js / relay Poll kept).
+  score. Bosses tab = compact one-line cards (blurb = tooltip).
+- Title-screen poll (`poll.js` `POLL`, card `.poll` right side): options + "Other" with a typed answer. Relay Poll DO keeps a counts map,
+  one vote per voter, typed answers `t:<voter>`; dev.html "Poll answers" reads them via dev-signed `POST /poll/<id>/answers`
+  (`{t:"pollread",at,id}`). Current poll: `pass-length` (1 month / 2 weeks / 1 week / other).
 - Real boss models (`bossmodel.js`): `models[id]`; Ironclad from the relay upload, others shipped in `public/models` (`FILES`, ONLY freely
   licensed ones, credited in `CREDITS` = How to play → Credits). Hisoka = Sketchfab "Hisoka HxH" by CriticalMammal (CC BY 4.0), rigged in
   Blender (scene "hisoka_import": Rig bones placed by hand, auto weights, outline weights via Data Transfer; Hair/Character outline hulls
