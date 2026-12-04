@@ -774,7 +774,7 @@ export class Match {
       if (q.buffs.armored) { this.vfx.hitOn(q, "#e8dcc0"); continue; }   // Armored Titan: debuffs bounce off
       this.vfx.hitOn(q, DEBUFF[db].color);
       if (q === this.local || q.kind === "bot") { q.buffs[db] = Math.max(q.buffs[db] || 0, dur); q.refreshD(); }
-      if (q === this.local) this.ui?.popGlowC?.(DEBUFF[db].name.toUpperCase() + "!", DEBUFF[db].color);
+      if (q === this.local) this.ui?.debuffHit?.(db);
     }
   }
   // anime cut-in: a slanted color band with the technique's emblem and name (big for you, small for others)
@@ -914,7 +914,7 @@ export class Match {
           if (q.buffs.armored) continue;
           this.vfx.hitOn(q, DEBUFF.scorched.color);
           if (q === this.local || (q.kind === "bot" && (!this.net || this.opts.isHost))) { q.buffs.scorched = Math.max(q.buffs.scorched || 0, DEBUFF.scorched.dur); q.refreshD(); }
-          if (q === this.local) this.ui?.popGlowC?.("SCORCHED!", DEBUFF.scorched.color);
+          if (q === this.local) this.ui?.debuffHit?.("scorched");
         }
       }
     }

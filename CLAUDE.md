@@ -225,6 +225,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Adam Smasher: scale 2.0, racket `edgerunner` (rackets.js `exclusive: "ironclad"`, never summoned / given to bots, `racketReward`
   on first win; `perk` kiroshi = landing marker for every enemy shot). Boss intro camera scales with the boss size.
 - Black Clover techniques: `flame`, `portal` (back corner away from the receiver), `valkyrie`, `zephyr`, `thorns` (→ `rooted`).
+- Debuffs on you: HUD `.dblist` chips (name, `DEBUFF[k].fx` effect text, draining timer) + `ui.debuffHit` 2 s banner when one lands.
 - HUD `.skvig`: colored vignette while your timed technique / awakening runs (awakening = heavier frame + slow-turning light band),
   pulses in the last 3 s (ui.hud). Long technique names: `.skcut.long`.
 - Court Trials page = star track + 8 stage nodes (todo dashed + NEW, cleared filled + CLEARED, perfect gold) + one detail card;

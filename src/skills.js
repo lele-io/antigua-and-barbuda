@@ -74,20 +74,21 @@ export const SKILLS = [
     text: "Limitless for 5 s: +60% reach, every contact is PERFECT and the shuttle never gets past you." },
 ];
 // debuffs other players' skills put on you (not skills themselves): aura color + name
+// fx: what it does, shown in the HUD debuff list (ui.debuffs) and the banner when it lands
 export const DEBUFF = {
-  frozen: { name: "Frozen", color: "#9ff3ff", dur: 3 },
-  pressed: { name: "Overwhelmed", color: "#ffcc33", dur: 1.2 },
-  domain: { name: "Domain", color: "#5a3dff", dur: 4 },
-  burnout: { name: "Burnout", color: "#8a8a92", dur: 6 },          // lost a domain clash: technique + awakening sealed
-  quaked: { name: "Quaked", color: "#cfe8ff", dur: 2 },            // Whitebeard: Gura Gura no Mi
-  timestop: { name: "Time Stopped", color: "#ffd23d", dur: 0.9 },  // DIO: The World
-  decayed: { name: "Decayed", color: "#9aa3ad", dur: 4 },          // Shigaraki: Decay
-  trampled: { name: "Trampled", color: "#e8d8b8", dur: 2.5 },      // Founding Titan: The Rumbling
-  confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6 },   // Deadly Sentencing: no technique / awakening, -15% reach
-  gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5 },
-  scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5 },
-  rooted: { name: "Rooted", color: "#4fd06a", dur: 3 },            // Plant Magic: Thorny Bind
-  cleaved: { name: "Cleaved", color: "#c8102e", dur: 4 },          // Sukuna      // Colossal Titan's steam: 35% slower          // Bungee Gum: 35% slower
+  frozen: { name: "Frozen", color: "#9ff3ff", dur: 3, fx: "45% slower, weaker jump, slow dash" },
+  pressed: { name: "Overwhelmed", color: "#ffcc33", dur: 1.2, fx: "85% slower, weak jump, dash locked" },
+  domain: { name: "Domain", color: "#5a3dff", dur: 4, fx: "30% less reach, slower charge" },
+  burnout: { name: "Burnout", color: "#8a8a92", dur: 6, fx: "no technique, no awakening" },          // lost a domain clash: technique + awakening sealed
+  quaked: { name: "Quaked", color: "#cfe8ff", dur: 2, fx: "50% slower, weak jump, slow dash" },            // Whitebeard: Gura Gura no Mi
+  timestop: { name: "Time Stopped", color: "#ffd23d", dur: 0.9, fx: "70% slower, weak jump, slow dash" },  // DIO: The World
+  decayed: { name: "Decayed", color: "#9aa3ad", dur: 4, fx: "25% less reach, weaker shots" },          // Shigaraki: Decay
+  trampled: { name: "Trampled", color: "#e8d8b8", dur: 2.5, fx: "40% slower, slow dash" },      // Founding Titan: The Rumbling
+  confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6, fx: "no technique / awakening, 15% less reach" },   // Deadly Sentencing: no technique / awakening, -15% reach
+  gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5, fx: "35% slower, slow dash" },
+  scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5, fx: "35% slower" },
+  rooted: { name: "Rooted", color: "#4fd06a", dur: 3, fx: "25% slower, dash locked" },            // Plant Magic: Thorny Bind
+  cleaved: { name: "Cleaved", color: "#c8102e", dur: 4, fx: "20% slower, 20% less reach" },          // Sukuna
 };
 // which technique puts which debuff on the other team
 export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", rumbling: "trampled" };
