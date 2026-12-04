@@ -16,6 +16,10 @@
 //   GET  /bmodel           the custom Ironclad model (.glb, same upload format with t:"bmodel", 12 MB max);
 //                          ?info -> {at, size} (404 = none); ?v=<at> -> the file, cached for good (the at changes on every upload)
 //   GET  /bmodel/<boss id>  the same for any boss (payload carries id); GET /bmodels -> {id: at} of every uploaded boss model
+//   GET  /clips            every saved match replay's info, newest first (?o=<owner id> marks yours: `mine`; the owner id itself is never sent)
+//   GET  /clips/<id>       the replay (gzipped JSON);  POST /clips (body = gzipped replay, header x-clip = URL-encoded JSON
+//                          {o, by, names, score, dur, mode}) saves one (unposted, 30 per owner);  POST /clips/<id> {o, act: post|unpost|del}
+//                          changes your own; dev-signed {p, sig} with {t:"clipdel", at, id} deletes anyone's (dev.html)
 //   GET  /flags            game switches set on dev.html, e.g. {founder: false}; POST /flags {p, sig}: dev-signed {t:"flags", at, flags}
 import { DurableObject } from "cloudflare:workers";
 import { devOk } from "./chat.js";
@@ -37,7 +41,46 @@ function cleanPub(raw) {
 }
 async function sha256hex(buf) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", buf))); }
 
+const clipStr = (v, n) => String(v ?? "").slice(0, n);
+function cleanClip(raw) {
+  let j; try { j = JSON.parse(decodeURIComponent(raw || "")); } catch (e) { return null; }
+  if (!j || typeof j !== "object" || !/^[A-Za-z0-9_-]{4,40}$/.test(String(j.o || ""))) return null;
+  const names = Array.isArray(j.names) ? j.names.slice(0, 2).map((s) => clipStr(s, 24)) : ["?", "?"];
+  const score = Array.isArray(j.score) ? j.score.slice(0, 2).map((s) => Math.max(0, Math.min(999, Math.floor(+s || 0)))) : [0, 0];
+  return { o: j.o, by: clipStr(j.by, 24), names, score, dur: Math.max(0, Math.min(36000, Math.floor(+j.dur || 0))), mode: clipStr(j.mode, 40), posted: false, at: Date.now() };
+}
+
 export async function storeRoute(req, env, url, parts, json, CORS) {
+  if (parts[0] === "clips") {
+    const b = env.STORE.get(env.STORE.idFromName("__clips__")), id = parts[1] || "";
+    if (id && !/^[a-z0-9]{6,24}$/.test(id)) return json({ error: "bad id" }, 400);
+    if (req.method === "GET" && !id) {
+      const o = url.searchParams.get("o") || "";
+      const clips = (await b.clipList()).map(({ o: own, ...c }) => ({ ...c, mine: !!o && own === o }));
+      return new Response(JSON.stringify({ clips }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+    }
+    if (req.method === "GET") {
+      const d = await b.clipGet(id); if (!d) return json({ error: "gone" }, 404);
+      return new Response(d, { headers: { ...CORS, "content-type": "application/octet-stream", "cache-control": "public, max-age=31536000, immutable" } });
+    }
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    if (!id) {
+      const meta = cleanClip(req.headers.get("x-clip")); if (!meta) return json({ error: "bad clip" }, 400);
+      const buf = new Uint8Array(await req.arrayBuffer());
+      if (!buf.length || buf.length > 6e6) return json({ error: "That replay is too big to save." }, 413);
+      meta.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      return json(await b.clipPut(meta, buf));
+    }
+    let j; try { j = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+    if (j && typeof j.p === "string" && typeof j.sig === "string") {
+      if (!(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
+      let q; try { q = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
+      if (q.t !== "clipdel" || q.id !== id || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
+      return json(await b.clipSet(id, "", "del", true));
+    }
+    if (!j || !["post", "unpost", "del"].includes(j.act)) return json({ error: "bad act" }, 400);
+    return json(await b.clipSet(id, String(j.o || ""), j.act, false));
+  }
   if (parts[0] === "board" && req.method === "GET") {
     const b = env.STORE.get(env.STORE.idFromName("__board__"));
     return new Response(JSON.stringify({ list: await b.boardList() }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
@@ -216,6 +259,28 @@ export class Store extends DurableObject {
   async boardMove(from, to, name) {
     const e = await this.ctx.storage.get("b:" + from);
     if (e) { await this.ctx.storage.put("b:" + to, { ...e, n: name, t: Date.now() }); await this.ctx.storage.delete("b:" + from); }
+  }
+  // "__clips__": match replays. "c:<id>" = info, "cd:<id>:<i>" = the gzipped recording in 100 kB pieces
+  async clipList() { return [...(await this.ctx.storage.list({ prefix: "c:" })).values()].sort((a, b) => b.at - a.at); }
+  async clipPut(meta, buf) {
+    const mine = (await this.clipList()).filter((c) => c.o === meta.o).length;
+    if (mine >= 30) return { ok: false, error: "You have 30 saved replays: delete one first (Replays → My replays)." };
+    const n = Math.ceil(buf.length / 1e5);
+    for (let i = 0; i < n; i++) await this.ctx.storage.put(`cd:${meta.id}:${i}`, buf.slice(i * 1e5, (i + 1) * 1e5));
+    await this.ctx.storage.put("c:" + meta.id, { ...meta, n, size: buf.length });
+    return { ok: true, id: meta.id };
+  }
+  async clipGet(id) {
+    const m = await this.ctx.storage.get("c:" + id); if (!m) return null;
+    const parts = []; for (let i = 0; i < m.n; i++) parts.push(await this.ctx.storage.get(`cd:${id}:${i}`));
+    return cat(parts);
+  }
+  async clipSet(id, o, act, dev) {
+    const m = await this.ctx.storage.get("c:" + id); if (!m) return { ok: false, error: "That replay is gone." };
+    if (!dev && m.o !== o) return { ok: false, error: "That replay isn't yours." };
+    if (act === "del") { for (let i = 0; i < m.n; i++) await this.ctx.storage.delete(`cd:${id}:${i}`); await this.ctx.storage.delete("c:" + id); return { ok: true }; }
+    m.posted = act === "post"; await this.ctx.storage.put("c:" + id, m);
+    return { ok: true, posted: m.posted };
   }
   async boardList() { return [...(await this.ctx.storage.list({ prefix: "b:" })).values()]; }
 

@@ -203,7 +203,14 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   billboards (`quakefx.js`, canvas fracture textures) + screen crack `.qcrack`, sim frozen ×0.02 for `QUAKE_STOP` 1 s (0.4 s while awake),
   then `quaked` on foes. Clash hides the in-game chat (`body:has(.clash)`). The Wall HUD: `.wallbar` rally + time (`match.wallT`) replaces the
   score. Bosses tab = compact one-line cards (blurb = tooltip).
-- dev.html is split into categories (`CATS` in dev.js: Game / Players / Access / Assets / Dev key, sidebar, remembered in `rallyriot.devcat`).
+- Replays (`replay.js`, owner's ask): `Recorder` (Match.rec, every non-spectator match) snapshots 20/s of game time (players pos/facing/swing/
+  dash/charge, shuttle, state, score; column deltas) + events (`h` hit, `p` point, `b` buff list). The end screen asks "Save replay?"
+  (`Game.clipPrompt`): Save → gzip → relay `POST /clips` (Store DO "__clips__", unposted, 30 per owner = profile.id); No / leaving drops it
+  (`pendingClip`). Title bottom bar → Replays (`replaysBody`): Posted / My replays (Post, Unpost, Delete). `Game.watchReplay(id, view)` =
+  Match with `opts.replay` (`ReplayDriver`: all players kind "remote" posed via setRemote, no physics/rules, `updateReplay`), view
+  "ghost" (spectator free cam) or "video" (`renderCam` side broadcast camera), control bar `replayBar` (K pause, speed, scrub).
+  dev.html → Replays lists every clip (Watch = `?replay=<id>`, Delete dev-signed `{t:"clipdel"}`). No privacy notes (owner: 5 friends).
+- dev.html is split into categories (`CATS` in dev.js: Game / Replays / Players / Access / Assets / Dev key, sidebar, remembered in `rallyriot.devcat`).
 - Title-screen poll (`poll.js` `POLL`, card `.poll` right side, glowing border `pollglow`): options + "Other" with a typed answer. Relay Poll DO keeps a counts map,
   one vote per voter, typed answers `t:<voter>`; dev.html "Poll answers" reads them via dev-signed `POST /poll/<id>/answers`
   (`{t:"pollread",at,id}`). Current poll: `pass-length` (1 month / 2 weeks / 1 week / other).

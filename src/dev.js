@@ -124,6 +124,39 @@ function pollCard() {
     h("div", { class: "sub" }, S.pollNote || ""));
 }
 
+// every saved match replay (posted or not): watch (opens the game with ?replay=<id>) or delete (dev-signed {t:"clipdel"})
+function clipsCard() {
+  const load = async () => {
+    S.clipNote = "Loading…"; render();
+    try { const r = await fetch(RELAY + "/clips", { cache: "no-store" }); if (!r.ok) throw new Error("relay said " + r.status); S.clips = (await r.json()).clips || []; S.clipNote = ""; }
+    catch (e) { S.clipNote = "Couldn't load: " + (e.message || e); }
+    render();
+  };
+  const del = async (c) => {
+    if (!confirm(`Delete the replay ${c.names?.[0]} vs ${c.names?.[1]} saved by ${c.by}?`)) return;
+    try {
+      const m = await devSign({ t: "clipdel", at: Date.now(), id: c.id });
+      const r = await fetch(RELAY + "/clips/" + c.id, { method: "POST", body: JSON.stringify(m) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "relay said " + r.status);
+      S.clips = S.clips.filter((x) => x.id !== c.id); say("Replay deleted.");
+    } catch (e) { say("Couldn't delete: " + (e.message || e), true); }
+  };
+  if (!S.clips && !S.clipNote) load();
+  const L = S.clips || [], kb = (n) => (n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.round(n / 1e3) + " kB");
+  const dur = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between" }, h("h2", {}, `Replays (${L.length})`), h("button", { onclick: load }, "Refresh")),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Every saved replay, posted or not. Total " + kb(L.reduce((a, c) => a + (c.size || 0), 0)) + "."),
+    L.length ? h("table", { class: "tbl" },
+      h("tr", {}, h("th", {}, "Match"), h("th", {}, "Saved by"), h("th", {}, "When"), h("th", {}, "Status"), h("th", {}, "")),
+      ...L.map((c) => h("tr", {},
+        h("td", {}, h("b", {}, `${c.names?.[0]} ${c.score?.[0]} – ${c.score?.[1]} ${c.names?.[1]}`), h("div", { class: "why" }, `${c.mode} · ${dur(c.dur || 0)} · ${kb(c.size || 0)}`)),
+        h("td", {}, c.by || "?"), h("td", { class: "sub" }, new Date(c.at).toLocaleString()),
+        h("td", {}, h("span", { class: "chip " + (c.posted ? "ok" : "lock") }, c.posted ? "Posted" : "Not posted")),
+        h("td", {}, h("div", { class: "row" }, h("a", { href: "./?replay=" + c.id, target: "_blank" }, h("button", {}, "Watch")), h("button", { class: "bad", onclick: () => del(c) }, "Delete"))))))
+      : h("div", { class: "sub" }, S.clipNote || "No replays saved yet."),
+    S.clipNote && L.length ? h("div", { class: "sub" }, S.clipNote) : null);
+}
+
 // game switches (relay /flags): bosses that can be switched on and off for everyone
 function flagsCard() {
   if (!S.flags) {
@@ -321,6 +354,7 @@ function ipCard() {
 // categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered
 const CATS = [
   ["game", "Game", "Switches and the community poll", () => [flagsCard(), pollCard()]],
+  ["replays", "Replays", "Every saved match replay", () => [clipsCard()]],
   ["players", "Players", "Usernames, devices and bans", () => (S.data ? [namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
   ["access", "Access", "Which devices may open the game", () => [approvedCard()]],
   ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],
