@@ -203,7 +203,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   billboards (`quakefx.js`, canvas fracture textures) + screen crack `.qcrack`, sim frozen ×0.02 for `QUAKE_STOP` 1 s (0.4 s while awake),
   then `quaked` on foes. Clash hides the in-game chat (`body:has(.clash)`). The Wall HUD: `.wallbar` rally + time (`match.wallT`) replaces the
   score. Bosses tab = compact one-line cards (blurb = tooltip).
-- Title-screen poll (`poll.js` `POLL`, card `.poll` right side): options + "Other" with a typed answer. Relay Poll DO keeps a counts map,
+- dev.html is split into categories (`CATS` in dev.js: Game / Players / Access / Assets / Dev key, sidebar, remembered in `rallyriot.devcat`).
+- Title-screen poll (`poll.js` `POLL`, card `.poll` right side, glowing border `pollglow`): options + "Other" with a typed answer. Relay Poll DO keeps a counts map,
   one vote per voter, typed answers `t:<voter>`; dev.html "Poll answers" reads them via dev-signed `POST /poll/<id>/answers`
   (`{t:"pollread",at,id}`). Current poll: `pass-length` (1 month / 2 weeks / 1 week / other).
 - Real boss models (`bossmodel.js`): `models[id]`; Ironclad from the relay upload, others shipped in `public/models` (`FILES`, ONLY freely
