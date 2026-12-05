@@ -111,6 +111,10 @@ class Game {
     this.view = null;
     this.last = performance.now();
     window.__game = this; // handy for testing in the console
+    // closing the tab mid-match (e.g. Ctrl + W while holding W) asks first; built game only (dev reloads must not stop on it)
+    if (import.meta.env.PROD) addEventListener("beforeunload", (e) => {
+      const m = this.view; if (m?.local && !m.replay && m.state && m.state !== "over") { e.preventDefault(); e.returnValue = ""; }
+    });
     this.goTitle();
     // dev.html "Watch" links: ?replay=<id>
     const rp = new URLSearchParams(location.search).get("replay");
@@ -541,7 +545,7 @@ function controls(input) {
     setTimeout(() => {
       input.capture = (code) => {
         input.capture = null; waiting = null;
-        if (code !== "Escape") { setBind(a, code); sfx.ui(); }
+        if (code !== "Escape") { if (setBind(a, code) === false) window.__game?.toast("Ctrl can't be used: Ctrl + W closes the tab."); else sfx.ui(); }
         draw();
       };
     }, 60);

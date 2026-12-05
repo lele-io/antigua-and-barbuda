@@ -7,15 +7,19 @@ export const ACTIONS = [
   ["swing", "Swing (hold = power)"], ["jump", "Jump"], ["dash", "Dash"], ["skill", "Use skill"], ["awaken", "Awakening (when the bar is full)"], ["cursor", "Hold to free the cursor"], ["menu", "Back to menu (press twice)"], ["pause", "Pause (vs bots)"], ["chat", "Chat (type a message)"],
   ["ghostUp", "Ghost camera: up (spectate / replay)"], ["ghostDown", "Ghost camera: down"], ["ghostFast", "Ghost camera: fast"],
 ];
-export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", skill: "KeyQ", awaken: "KeyG", cursor: "AltLeft", menu: "KeyM", pause: "KeyP", chat: "Slash", ghostUp: "Space", ghostDown: "ShiftLeft", ghostFast: "ControlLeft" };
+export const DEFAULT_BINDS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", swing: "Mouse0", jump: "Space", dash: "ShiftLeft", skill: "KeyQ", awaken: "KeyG", cursor: "AltLeft", menu: "KeyM", pause: "KeyP", chat: "Slash", ghostUp: "Space", ghostDown: "ShiftLeft", ghostFast: "KeyF" };
+// Ctrl can't be bound: Ctrl + W (held while moving) closes the tab and pages can't stop it. Saved Ctrl binds fall back to the default.
+const NO_BIND = new Set(["ControlLeft", "ControlRight", "MetaLeft", "MetaRight"]);
 
 export function binds() {
-  const k = profile().settings?.keys || {};
+  const k = { ...(profile().settings?.keys || {}) };
+  for (const a in k) if (NO_BIND.has(k[a])) delete k[a];
   return { ...DEFAULT_BINDS, ...k };
 }
 
 // set one action; whatever action used that key before gets this action's old key (a swap, so nothing is left unbound)
 export function setBind(action, code) {
+  if (NO_BIND.has(code)) return false;   // see NO_BIND
   const cur = binds();
   const old = cur[action];
   // (ghost camera binds are their own group: they share keys with jump / dash on purpose, so no swap across groups)

@@ -1446,7 +1446,7 @@ export class Match {
       const ty = -g.yaw + Math.PI / 2; body.rotation.y += Math.atan2(Math.sin(ty - body.rotation.y), Math.cos(ty - body.rotation.y)) * Math.min(1, dt * 8);
     }
   }
-  // free-fly camera for spectators / replays: WASD along where you look (flat), ghostUp / ghostDown / ghostFast binds (Space / L-Shift / L-Ctrl)
+  // free-fly camera for spectators / replays: WASD along where you look (flat), ghostUp / ghostDown / ghostFast binds (Space / L-Shift / F)
   renderGhostCam(dt) {
     const c = this.ghostCam, inp = this.game.input, look = inp.takeLook();
     c.yaw += look.dx * 0.0035; c.pitch = THREE.MathUtils.clamp(c.pitch + look.dy * 0.0035, -1.45, 1.45);
