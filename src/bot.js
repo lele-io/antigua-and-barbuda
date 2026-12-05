@@ -7,14 +7,15 @@ import { simulate, solveShot, COURT } from "./shuttle.js";
 //   err: placement error scale   hunt: how hard it aims for open space (null = 0.4 + level)
 //   shot / loft / pull: non-smash shot speed, chance of a lofted shot, pull of the aim toward the receiver
 //   smashSpeed / smashPull: smash speed factor, smash aim pull toward the receiver   pace: whole-match shuttle pace   rackets: max rarity tier
+//   net: 0..1 skill at shots that drop near the net (faster read, run, lower and closer pickup, less misjudging)
 //   smashD: [reaction factor, chance] smash defense on that share of incoming smashes: faster reaction + swing assist (Normal only)
 export const TIERS = {
-  easy:   { react: [0.42, 0.2], smash: 0.05, err: 1.1, hunt: 0.1, shot: 0.78, loft: 0.85, pull: 0.5, smashSpeed: 0.86, smashPull: 0.65, pace: 0.85, rackets: 1 },
-  normal: { react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.45, 0.55] },
-  hard:   { react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3 },
-  expert: { react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true },
+  easy:   { net: 0, react: [0.42, 0.2], smash: 0.05, err: 1.1, hunt: 0.1, shot: 0.78, loft: 0.85, pull: 0.5, smashSpeed: 0.86, smashPull: 0.65, pace: 0.85, rackets: 1 },
+  normal: { net: 0.35, react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.45, 0.55] },
+  hard:   { net: 0.65, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3 },
+  expert: { net: 0.85, react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true },
   // Nightmare (1.0): instant reactions, and every shot is aimed at the spot that is hardest to reach from where you are (hardestAim)
-  nightmare: { react: [0.13, 0], smash: 0.75, err: 0.1, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
+  nightmare: { net: 1, react: [0.13, 0], smash: 0.75, err: 0.1, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
 };
 export const tierOf = (level) => (level < 0.25 ? "easy" : level < 0.35 ? "normal" : level < 0.7 ? "hard" : level < 0.95 ? "expert" : "nightmare");
 export const tierFor = (level) => TIERS[tierOf(level)];
@@ -54,6 +55,9 @@ export class BotBrain {
         // smash defense (tier.smashD): react faster to an incoming smash and let the swing fire when it reaches the racket
         this.vsSmash = m.lastHit?.kind === "smash" && !!this.tier.smashD && Math.random() < this.tier.smashD[1];   // only on some smashes
         this.lastHitSeen = sh.hitId; this.plan = null; this.replanT = this.react * (this.vsSmash ? this.tier.smashD[0] : 1); this.pickAim(false);
+        // net shots (owner: harder bots return drops near the net more often): tier.net speeds the read and the run
+        this.netK = this.wall ? 0 : this.netDrop() ? this.tier.net || 0 : 0;
+        this.replanT *= 1 - 0.5 * this.netK;
         this.smashRoll = Math.random() < this.smashChance; // decided once per incoming shot (was re-rolled every tick)
         this.techRoll = Math.random() < 0.5;   // bosses: use the technique on about half the incoming shots (when it's ready)
         this.power = this.level < 0.3 ? Math.random() * 0.35 : this.tier.steady ? 0.42 + 0.08 * Math.random() : 0.3 + 0.7 * Math.random() * this.level; // non-smash charge
@@ -100,7 +104,8 @@ export class BotBrain {
     const dx = goal.x - p.pos.x, dz = goal.z - p.pos.z, dl = Math.hypot(dx, dz);
     if (dl > 0.15) { const s = Math.min(1, dl / 0.6); inp.mx = (dx / dl) * s; inp.mz = (dz / dl) * s; }
     if (!urgent && !this.plan) { inp.mx *= 0.7; inp.mz *= 0.7; }
-    inp.mx *= this.speedMul; inp.mz *= this.speedMul;
+    const spd = this.plan && this.netK ? this.speedMul + (1 - this.speedMul) * this.netK : this.speedMul;
+    inp.mx *= spd; inp.mz *= spd;
     if (p.behind) { inp.mx = inp.mz = 0; inp.jump = inp.dash = inp.swing = false; }   // Founding Titan: watches from behind his titans
     return inp;
   }
@@ -131,6 +136,12 @@ export class BotBrain {
     return true;
   }
 
+  // does the incoming shot come down on my side within 3.2 m of the net?
+  netDrop() {
+    const sh = this.m.shuttle, r = simulate({ p: [...sh.p], v: [...sh.v], s: sh.s, t: sh.t, dv: sh.dv || 0 }, 4);
+    return !r.hitNet && Math.sign(r.land[0]) === this.p.side && Math.abs(r.land[0]) < 3.2;
+  }
+
   // earliest point on the predicted flight we can get to in time
   intercept() {
     const m = this.m, p = this.p, sh = m.shuttle;
@@ -139,8 +150,9 @@ export class BotBrain {
     simulate({ p: [...sh.p], v: [...sh.v], s: sh.s, t: sh.t, dv: sh.dv || 0 }, 4, (st, t) => {
       if (best || n++ % 3) return;
       const [x, y, z] = st.p;
-      if (Math.sign(x) !== p.side || Math.abs(x) < 0.4) return;
-      if (y < 0.35) return;
+      const nk = this.netK || 0;   // net-shot skill: take it closer to the net and lower
+      if (Math.sign(x) !== p.side || Math.abs(x) < 0.4 - 0.2 * nk) return;
+      if (y < 0.35 - 0.18 * nk) return;
       last = { x, y, z, t: m.flightT + t };
       if (y > maxH) return;
       const travel = Math.max(0, Math.hypot(x - p.pos.x, z - p.pos.z) - p.d.reach * 0.6);
@@ -150,7 +162,7 @@ export class BotBrain {
     let pl = best || last;
     if (!pl) return null;
     // weaker bots misjudge a bit
-    const err = (1 - this.level) * this.tier.err;
+    const err = (1 - this.level) * this.tier.err * (1 - 0.8 * (this.netK || 0));
     return { ...pl, x: pl.x + (Math.random() - 0.5) * err, z: pl.z + (Math.random() - 0.5) * err };
   }
 
