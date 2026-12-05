@@ -662,7 +662,12 @@ export class Match {
       // presses: everyone on either team (the domain owners count fully, teammates HELP each), bots on the host / offline
       const team = (q) => (q.team === c.L.p.team ? c.L : q.team === c.R.p.team ? c.R : null);
       if (me && team(me) && (inp.actPressed("swing") || inp.actPressed("jump"))) { c.n[me.id] = (c.n[me.id] || 0) + 1; c.el?.classList.remove("hit"); void c.el?.offsetWidth; c.el?.classList.add("hit"); sfx.ui(); }
-      if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind) c.n[q.id] = (c.n[q.id] || 0) + dt * clashRate(this.brains.get(q)?.level ?? 0.5);
+      // bots mash in bursts and lulls (owner: not one constant rate): every 0.25-0.9 s a new speed, 0.45-1.55× their average cps
+      if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind) {
+        const r = (c.rate ||= {})[q.id] ||= { k: 1, t: 0 };
+        if ((r.t -= dt) <= 0) { r.t = 0.25 + Math.random() * 0.65; r.k = 0.45 + Math.random() * 1.1; }
+        c.n[q.id] = (c.n[q.id] || 0) + dt * clashRate(this.brains.get(q)?.level ?? 0.5) * r.k;
+      }
       const pw = (s) => this.players.reduce((t, q) => t + (team(q) === s ? (c.n[q.id] || 0) * (q === s.p ? 1 : CLASH_HELP) : 0), 0) * this.clashRef(s.p);
       a = pw(c.L); b = pw(c.R);
       if (this.authority) c.P += ((a - b) / (a + b + 6) - c.P) * Math.min(1, dt * 6);
