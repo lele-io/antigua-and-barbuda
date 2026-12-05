@@ -315,4 +315,4 @@
 .bpic.big { width: min(420px, 34vw); height: min(520px, 62vh); border-radius: 0; }
 .bpic.big img { object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 0 24px var(--bc)); }
 .wu-emb:has(.bpic.big img) { filter: none; }
-.wu-por .bpic img { object-fit: cover; object-position: 50% 0; transform: scale(1.7); transform-origin: 50% 6%; }
+.wu-por .bpic img { object-fit: cover; object-position: 50% 0; transform: scale(1.22); transform-origin: 50% 0; }
