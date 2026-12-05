@@ -16,6 +16,9 @@ export class Lobby {
     this.scene = new THREE.Scene();
     this.env = buildEnv(this.scene, { shadowSize: 16, sunDir: new THREE.Vector3(0.6, 0.45, 0.65) });
     const lobby = getModel("lobby"); this.scene.add(lobby);
+    // the plaza grout sat exactly on the island's grass top (both y = 0): green stripes flickered through the tile gaps (owner). Lift the
+    // plaza (+ its tiles) a little so the grass is clearly underneath.
+    lobby.traverse((o) => { if (o.isMesh && /^(Plaza|tile)/.test(o.name) && !o.name.startsWith("PlazaRim")) o.position.y += 0.015; });
     this.crystal = lobby.getObjectByName("Crystal");
     this.crystalY = this.crystal.position.y; // bob around its own height (it used to be pinned to the floor)
     lobby.traverse((o) => { if (o.isMesh && o.material.name === "Portal") { o.material = o.material.clone(); this.portalMat = o.material; } });
@@ -27,7 +30,7 @@ export class Lobby {
 
     this.setLook(game.look());
 
-    this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 1000);
+    this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.3, 1000);
     this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3();
     this.menuOpen = false; this.summonSeq = null; this.time = 0;
     this.frame(true);
