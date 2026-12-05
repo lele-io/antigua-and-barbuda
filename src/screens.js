@@ -3,6 +3,7 @@ import { BOSSES, BOSS_IDS, BOSS_ORDER, bossLive } from "./bosses.js";
 import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR } from "./bossrewards.js";
 import { awakenBlock } from "./techguide.js";
 import { h } from "./ui.js";
+import { iconEl } from "./icons.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
 import { profile, update } from "./save.js";
 import { buySpins } from "./economy.js";
@@ -256,7 +257,7 @@ export function openSummon(host, lobby, hud) {
     wrap.append(
       h("div", { class: "cv-bg" }, h("div", { class: "cv-word" }, B.id === "scroll" ? "AWAKEN" : "SUMMON"), h("div", { class: "cv-art" + (F.sk ? " sk" : "") }, art), h("div", { class: "cv-dust" })),
       h("div", { class: "cv-top" },
-        h("div", { class: "cv-tl" }, item(B.id === "scroll" ? "scroll" : "spin", 34), h("b", {}, "Summon")),
+        h("div", { class: "cv-tl" }, iconEl("w_summon"), h("b", {}, "Summon")),
         h("div", { class: "cv-tr" }, kind === "scroll" ? cnt("scroll", "scroll") : [cnt("spin", "spin"), cnt("lucky", "lucky"), cnt("daily", "daily")], cnt("yen", "yen"),
           h("button", { class: "cv-ib", title: "Close", onclick: () => { sfx.ui(); api.close(); } }, "✕"))),
       h("div", { class: "cv-rail" }, ...BANNERS.map((b) => { const f = featured(b);
@@ -272,7 +273,7 @@ export function openSummon(host, lobby, hud) {
       h("div", { class: "cv-chip", style: `--rc:${frar.color}` }, h("div", { class: "cv-chip-ic" }, F.sk ? skillGlyph(F.sk.id, 40) : racketIcon(F.r)),
         h("div", {}, h("b", {}, fname), h("span", {}, stars(frar.tier))), h("small", {}, frar.name)),
       h("div", { class: "cv-icons" },
-        h("button", { title: "Buy tickets", onclick: () => { sfx.ui(); modal = "shop"; draw(); } }, "🛒"),
+        h("button", { title: "Buy tickets", onclick: () => { sfx.ui(); modal = "shop"; draw(); } }, iconEl("w_shop")),
         h("button", { title: "Drop rates", onclick: () => { sfx.ui(); modal = "rates"; draw(); } }, "▤"),
         h("button", { title: "How it works", onclick: () => { sfx.ui(); modal = "info"; draw(); } }, "i")),
       h("div", { class: "cv-btns" },

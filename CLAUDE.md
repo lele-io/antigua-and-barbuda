@@ -388,5 +388,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - WuWa-style screens (owner's screenshots): Simulation page (`simwu.css`), sim end screen `.screen.end.wuend` "Challenge Complete" (main.endScreen,
   `rewardTiles` from modes.js), reward pop-up = "Items Obtained" (`showRewards`), domain clash intro = `ClashPanels` (clashpanels.js, two slanted
   duotone live close-ups drawn in `Match.postRender`), awakening cutscene = three hard-cut shots (burst deferred to the wide shot, `quietVfx`).
+- Menu icons `w_events` / `w_shop` / `w_pass` / `w_summon` (icons.js, filled cream, after the owner's refs 63/64): title bottom bar + summon page.
 - Summon page (`openSummon`, `summon.css`, Convene-style): full-screen `.cv`, banner rail (`BANNERS`: spin / lucky / daily / scroll), featured item
   rotates weekly (`featured`, `weekNo`), ticket counters with + (opens the `buySpins` modal), round icon buttons (shop / rates / info), slanted ×1 / ×10.
