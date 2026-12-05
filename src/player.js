@@ -152,6 +152,7 @@ export class Player {
   refreshD() {
     const d = { ...this.d0 }, b = this.buffs || {};
     if (RACKET[this.racketId]?.perk?.id === "lash") d.reach *= 1.1;   // Lucy's Monowire
+    if (RACKET[this.racketId]?.perk?.id === "piston") d.shot *= 1.04;   // Gorilla Arms
     if (b.hacked) { d.move *= 0.7; d.reach *= 0.85; }                   // Quickhack: Short Circuit (Rally Pass technique)
     if (b.wind) d.move *= 1.25;
     if (b.wall) d.reach *= 1.5;
@@ -179,6 +180,7 @@ export class Player {
     if (b.compass) { d.move *= 1.25; d.reach *= 1.2; d.chargeTime *= 0.5; }   // Akaza: Compass Needle
     if (b.titan) { d.reach *= 1.6; d.jump *= 1.15; d.shot *= 1.1; d.move *= 0.9; }   // Attack Titan form
     if (b.armored) { d.reach *= 1.25; d.shot *= 1.1; }                  // Armored Titan
+    if (b.berserk) { d.shot *= 1.15; d.reach *= 1.1; d.jump *= 1.12; }  // Berserk implant (Rally Pass)
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
     if (aw) for (const k in aw.m) d[k] *= aw.m[k];
     if (this.mul) for (const k in this.mul) if (k in d) d[k] *= this.mul[k];
@@ -358,6 +360,7 @@ export class Player {
     }
     this.custom?.sync();   // custom boss model (bossmodel.js) copies the pose
     this.stand?.sync(dt);
+    this.racketObj.userData.anim?.(dt, s);   // animated weapons (Lucy's monowire)
     const m = this.racketObj.userData.accentMat;
     if (m) m.emissiveIntensity = 2.2 + (s.st === "charge" ? s.charge * 10 * (0.8 + 0.2 * Math.sin(this.animT * 8)) : 0);
     // charge tiers: announce each new tier once, spit sparks in the tier's color while holding

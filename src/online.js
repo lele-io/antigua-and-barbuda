@@ -124,7 +124,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
   const visSeg = h("div", { class: "seg" });
   const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };
-  const start = h("button", { class: "btn hot", disabled: true, onclick: () => go() }, "Start");   // enabled once the room is connected
+  const start = h("button", { class: "btn start", disabled: true, onclick: () => go() }, "Start");   // enabled once the room is connected
   const leave = h("button", { class: "btn", onclick: () => { done = true; conn.close(); party.bump(); box.replaceWith(privateTab(game)); } }, "Leave");
   box.append(h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), list, specLine, info,
     isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, modeSeg, bossSeg, sizeSeg, visSeg, start, leave) : h("div", { class: "row" }, leave));

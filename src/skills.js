@@ -32,6 +32,8 @@ export const SKILLS = [
   // Rally Pass (Edgerunners season) exclusive: Lucy's netrunning
   { id: "quickhack", name: "Quickhack: Short Circuit", rarity: "mythical", cd: 22, dur: 0, color: "#00f0ff", pass: true, fx: "bolt",
     text: "Jack into the other team's cyberware: for 3 s they run 30% slower and reach 15% less, and their screen glitches." },
+  { id: "berserk", name: "Berserk", rarity: "mythical", cd: 26, dur: 5, color: "#ff3b3b", pass: true, fx: "fire",
+    text: "Maine's Berserk implant floods your body: for 5 s you hit 15% harder, reach 10% further, jump higher and shrug off debuffs." },
   // Attack on Titan: titan shifts + ODM gear (owner's ask)
   { id: "titan", name: "Attack Titan", rarity: "epic", cd: 26, dur: 6, color: "#ffb35a", fx: "bolt",
     text: "Bite your hand and shift: for 6 s you are a 15 m class titan (well, almost): +60% reach, higher jumps, 10% harder shots, 10% slower feet." },
@@ -149,6 +151,7 @@ export const AWAKEN = {
   darkness: { name: "Black Moon", dur: 10, m: { move: 1.12, shot: 1.08 }, text: "Every shot is a Dimension Slash; faster feet, harder shots." },
   infinity: { name: "Unlimited Void", ref: 1.35, dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
   quickhack: { name: "System Reset", ref: 1.2, dur: 10, m: { reach: 1.1, move: 1.1 }, debuff: "hacked", text: "Breach protocol on the whole net: the other team stays short-circuited for the whole awakening; you run and reach 10% further." },
+  berserk: { name: "Cyberpsychosis", ref: 1.15, dur: 9, m: { shot: 1.12, reach: 1.1, move: 1.08 }, text: "Berserk the whole time and past the limit: harder shots, more reach, faster feet." },
   overclock: { name: "Cyberskeleton", dur: 9, m: { move: 1.2, reach: 1.3, chargeTime: 0.5, shot: 1.1 }, text: "The world stays slowed for 9 s while your cyberskeleton goes past its limits: more speed, reach and power." },
 };
 export const AWAKEN_COLOR = "#fff2b0";
@@ -211,6 +214,7 @@ const G = {
   bungee: `<path d="M5 5c4 0 3 6 7 6s3-6 7-6"/><path d="M5 19c4 0 3-6 7-6s3 6 7 6" opacity=".6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>`,
   infinity: `<path d="M12 12c-2-3-4-4.5-6-4.5a4.5 4.5 0 0 0 0 9c2 0 4-1.5 6-4.5s4-4.5 6-4.5a4.5 4.5 0 0 1 0 9c-2 0-4-1.5-6-4.5z"/>`,
   quickhack: `<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M8 9l2 2-2 2M12 13h4"/>`,
+  berserk: `<path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8l5.5-.8z"/><path d="M12 8v4M12 14v.5"/>`,
   overclock: `<circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l4 2.5"/><path d="M2 12h2M20 12h2M12 2v1.5" /><path d="M5 5l1.3 1.3M17.7 17.7L19 19"/>`,
 };
 export function skillGlyph(id, size = 24) {

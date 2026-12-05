@@ -17,7 +17,7 @@ import { RACKET, randomRacket } from "./rackets.js";
 import { profile, update } from "./save.js";
 import { audioUnlock, sfx } from "./sfx.js";
 import { privateTab, rematchBox } from "./online.js";
-import { iconEl } from "./icons.js";
+import { iconEl, icon2 } from "./icons.js";
 import { tierFor } from "./bot.js";
 import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
 import { matchRewards } from "./economy.js";
@@ -27,7 +27,7 @@ import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
 import { preloadBossModel, CREDITS } from "./bossmodel.js";
-import { bossClaimable, claimBoss } from "./bossrewards.js";
+import { bossClaimable, claimBoss, addShards, SHARDS_FOR } from "./bossrewards.js";
 import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
@@ -175,8 +175,10 @@ class Game {
     this.lobby = lobby;
     this.setView(lobby);
     this.topbar = h("div", { class: "topbar" });
-    const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, iconEl(ic), label));
-    const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, iconEl(ic), label));
+    // TOY_IC: the toy skin's icon for each button (dev.html → Game switches → UI style; CSS shows one of the two icons)
+    const TOY_IC = { play: "t_play", holo: "t_globe", friends: "t_party", pass: "t_ticket", clover: "t_cal", summon: "t_sparkle", loadout: "t_rackets", social: "t_chat" };
+    const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
+    const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
     // layout (owner: 7 bottom buttons + 5 above was too many): three big buttons on the left (Play, Simulation, Party),
     // five in the bottom bar (Pass, Events, Summon, Loadout, Social ▸ Leaderboards / Clips / Trade), and the help /
     // techniques / settings / customize shortcuts as small icon buttons on the player card (drawTopbar)
@@ -184,7 +186,7 @@ class Game {
       small("players", "players", "Leaderboards", "players"),
       (this.clipsBtn = small("replays", "replay", "Clips", "replays")),
       (this.tradeBtn = small("trade", "trade", "Trade", "trade")));
-    const socialBtn = (this.socialBtn = h("button", { class: "sbtn social", onclick: (e) => { e.stopPropagation(); sfx.ui(); socialMenu.hidden = !socialMenu.hidden; } }, h("span", { class: "tin" }, iconEl("social"), "Social")));
+    const socialBtn = (this.socialBtn = h("button", { class: "sbtn social", onclick: (e) => { e.stopPropagation(); sfx.ui(); socialMenu.hidden = !socialMenu.hidden; } }, h("span", { class: "tin" }, ...icon2("social", "t_chat"), h("span", { class: "tl" }, "Social"))));
     const closePop = () => (socialMenu.hidden = true);
     socialMenu.addEventListener("click", closePop);
     this.ui.addEventListener("click", (e) => { if (!socialBtn.contains(e.target)) closePop(); });
@@ -241,8 +243,8 @@ class Game {
       } });
     this.topbar.innerHTML = "";
     // one player card: you, your racket, then your currencies
-    const ib = (ic, title, id) => h("button", { class: "ibtn", title, onclick: () => { sfx.ui(); this.openMenu(id); } }, iconEl(ic), h("span", {}, title));
-    this.topbar.append(h("div", { class: "quick" }, ib("custom", "Customize", "customize"), ib("book", "Techniques", "techs"), ib("help", "How to play", "howto"), ib("gear", "Settings", "controls")));
+    const ib = (ic, t, title, id) => h("button", { class: "ibtn", title, onclick: () => { sfx.ui(); this.openMenu(id); } }, ...icon2(ic, t), h("span", {}, title));
+    this.topbar.append(h("div", { class: "quick" }, ib("custom", "t_brush", "Customize", "customize"), ib("book", "t_bolt", "Techniques", "techs"), ib("help", "t_help", "How to play", "howto"), ib("gear", "t_gear", "Settings", "controls")));
     this.topbar.append(h("div", { class: "pcard" },
       h("div", { class: "me" }, racketIcon(r), h("div", {}, name, titleOf() ? h("div", { class: "ptitle", style: `--tc:${titleOf().color}` }, titleOf().name) : null, h("div", { class: "eqr" }, r.name, rarityBadge(r.rarity)))),
       h("div", { class: "wallet" },
@@ -275,7 +277,7 @@ class Game {
     pn.wrap.classList.add("panel-" + id);
     const c = pn.close;
     pn.close = () => { c(); L.menuOpen = false; this.ui.classList.remove("panel-open"); if (this.menu === pn) this.menu = null; };
-    pn.wrap.querySelector(".x").onclick = () => { sfx.ui(); pn.close(); };
+    const xb = pn.wrap.querySelector(".x"); if (xb) xb.onclick = () => { sfx.ui(); pn.close(); };   // (Simulation has its own Back / Close)
     this.menu = pn;
   }
 
@@ -340,12 +342,19 @@ class Game {
   endScreen(r, cfg) {
     const won = r.won;
     if (cfg.spectate) return this.spectateEnd(r, cfg);
+    const shardRes = [];
     if (!r.aborted) update((q) => {
       const st = q.stats; st.matches++; if (won) st.wins++; st.smashes += r.stats.smashes;
       st.best = Math.max(st.best || 0, r.stats.longest); st.perfects = (st.perfects || 0) + (r.stats.perfects || 0); st.swerves = (st.swerves || 0) + (r.stats.swerves || 0);
       st.skills = (st.skills || 0) + (r.stats.skills || 0);
       if (cfg.wall) st.wallBest = Math.max(st.wallBest || 0, r.stats.longest || 0);
-      if (won && cfg.boss) { st.bossWins = (st.bossWins || 0) + 1; q.bossBeat = q.bossBeat || {}; for (const b of cfg.bosses || [cfg.boss]) q.bossBeat[b] = (q.bossBeat[b] || 0) + 1; }
+      if (won && cfg.boss) {
+        st.bossWins = (st.bossWins || 0) + 1; q.bossBeat = q.bossBeat || {};
+        for (const b of cfg.bosses || [cfg.boss]) {
+          const again = (q.bossBeat[b] || 0) > 0; q.bossBeat[b] = (q.bossBeat[b] || 0) + 1;
+          const s = again && addShards(q, b); if (s) shardRes.push(s);   // refights: weapon shards toward a duplicate (Fuse)
+        }
+      }
       if (won && (cfg.level ?? 0) >= 0.95 && cfg.type !== "online") st.nightmareWins = (st.nightmareWins || 0) + 1;
     });
     const reward = matchRewards(r, cfg);
@@ -362,7 +371,8 @@ class Game {
       trialRes = h("div", { class: "trialres" }, `Court Trial · ${TRIAL[cfg.trial].name}`, h("span", { class: "tr-stars" }, starText(t.stars)),
         t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
     }
-    const racketWon = null;
+    const racketWon = shardRes.length ? h("div", { class: "simres shardres" }, ...shardRes.map((s) => h("div", {},
+      `+${s.n} ${s.weapon} shards (${s.have}/${SHARDS_FOR})`, s.made ? h("b", { class: "simrw" }, ` · Duplicate ${s.weapon} forged! Fuse it in the Loadout.`) : null))) : null;
     const simRes = simResult(r, cfg);   // Simulation modes / Stamp Campaign / Virtual Crisis (modes.js)
     const clipBox = this.pendingClip ? this.clipPrompt() : null;
     chatVisible(true); chatInGame(false);
@@ -376,9 +386,9 @@ class Game {
         wallRes, reward, techWon, racketWon, trialRes, simRes, clipBox,
         cfg.type === "online" && !r.aborted ? rematchBox(this, cfg) : null,
         h("div", { class: "row" },
-          cfg.sim && ["gate", "end"].includes(cfg.sim.mode) ? h("button", { class: "btn hot", onclick: () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); } }, "Continue run")
+          cfg.sim && ["gate", "end"].includes(cfg.sim.mode) ? h("button", { class: "btn start", onclick: () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); } }, "Continue run")
             : cfg.sim ? h("button", { class: "btn hot", onclick: () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); } }, "Back to Simulation")
-            : cfg.type === "casual" ? h("button", { class: "btn hot", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
+            : cfg.type === "casual" ? h("button", { class: "btn start", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
           // a Court Trial goes back to the Trials list (Events page), not the bare title screen
           h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); if (cfg.trial) this.openMenu("events", "trials"); } }, cfg.trial ? "Back to Trials" : "Menu")))));
   }

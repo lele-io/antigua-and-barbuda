@@ -8,12 +8,18 @@ export const TRAILS = {
   monowire: { name: "Monowire Arc", color: "#00f0ff", text: "Your shots leave Lucy's cyan wire glow." },
   sandy: { name: "Sandevistan Ghost", color: "#3dff8a", text: "Your shots leave a green afterimage trail." },
   braindance: { name: "Braindance", color: "#ff2d6e", text: "Your shots leave a hot pink recording trail." },
+  trauma: { name: "Trauma Team", color: "#7fd8ff", text: "Your shots leave a clinical blue-white streak. Platinum coverage." },
+  psycho: { name: "Cyberpsycho", color: "#ff1f3d", text: "Your shots leave a red glitching streak." },
+  moon: { name: "To the Moon", color: "#e8ecff", text: "Your shots leave a pale moonlight trail." },
 };
 export const TITLES = {
   edgerunner: { name: "Edgerunner", color: "#fcee0a" },
   netrunner: { name: "Netrunner", color: "#00f0ff" },
   legend: { name: "Night City Legend", color: "#ff2d6e" },
   choom: { name: "Preem Choom", color: "#3dff8a" },
+  psycho: { name: "Cyberpsycho", color: "#ff1f3d" },
+  gonk: { name: "Gonk Survivor", color: "#ffb35a" },
+  moon: { name: "See You on the Moon", color: "#e8ecff" },
 };
 export const cos = (p = profile()) => p.cos || { trails: {}, titles: {}, trail: "", title: "" };
 export function giveCos(p, kind, id) {

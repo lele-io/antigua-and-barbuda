@@ -22,7 +22,7 @@ export function challengeTab(start) {
       h("div", { class: "ch-mid" }, h("div", { class: "ch-tag" }, "Final boss"), h("b", {}, A.name, beat ? h("span", { class: "bk-won" }, " ✓") : null),
         h("div", { class: "muted" }, `${A.blurb} Includes the Founding Titan's Rumbling (no wall titans). Nightmare brain, random arena. ¥×${A.mult}.`)),
       claim ? h("button", { class: "btn hot", onclick: () => { sfx.ui(); claimBoss("omni", draw); } }, "Claim")
-        : h("button", { class: "btn hot", onclick: () => { sfx.ui(); start({ type: "casual", size: 1, level: A.level, boss: "omni" }); } }, "Fight")));
+        : h("button", { class: "btn start", onclick: () => { sfx.ui(); start({ type: "casual", size: 1, level: A.level, boss: "omni" }); } }, "Fight")));
     // ---- Boss Brawl
     const pool = brawlPool();
     const brawlBox = h("div", { class: "chcard brawl" },
@@ -31,7 +31,7 @@ export function challengeTab(start) {
         h("div", { class: "seg wrap" }, ...pool.map((id) => h("button", { class: brawl.includes(id) ? "on" : "", style: `--bc:${BOSSES[id].color}`,
           onclick: () => { brawl = brawl.includes(id) ? brawl.filter((x) => x !== id) : [...brawl, id].slice(-3); sfx.ui(); draw(); } }, BOSSES[id].name)))),
       h("div", { class: "col", style: "gap:6px" },
-        h("button", { class: "btn hot", disabled: brawl.length < 2, onclick: () => start({ type: "casual", size: brawl.length, level: 0.85, bosses: [...brawl], boss: brawl[0], names: ["Your team", "The Bosses"], points: 15 }) }, `Fight ${brawl.length || ""}`),
+        h("button", { class: "btn start", disabled: brawl.length < 2, onclick: () => start({ type: "casual", size: brawl.length, level: 0.85, bosses: [...brawl], boss: brawl[0], names: ["Your team", "The Bosses"], points: 15 }) }, `Fight ${brawl.length || ""}`),
         h("button", { class: "btn sm", onclick: () => { brawl = [...pool].sort(() => Math.random() - 0.5).slice(0, 2 + (Math.random() < 0.5 ? 1 : 0)); sfx.ui(); draw(); } }, "Random")));
     box.append(brawlBox);
     // ---- Virtual Crisis

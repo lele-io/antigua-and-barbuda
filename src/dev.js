@@ -157,7 +157,7 @@ function clipsCard() {
     S.clipNote && L.length ? h("div", { class: "sub" }, S.clipNote) : null);
 }
 
-// game switches (relay /flags): bosses that can be switched on and off for everyone
+// game switches (relay /flags): switches that apply to everyone (UI style)
 function flagsCard() {
   if (!S.flags) {
     S.flags = {};
@@ -174,10 +174,12 @@ function flagsCard() {
     } catch (e) { S.flagNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't save: " + (e.message || e); }
     render();
   };
-  const on = !!S.flags.founder;
+  // (the Founding Titan switch was removed at the owner's ask; he stays off)
+  const toy = !!S.flags.toyui;
   return h("div", { class: "card" }, h("h2", {}, "Game switches"),
-    h("div", { class: "row" }, h("b", {}, "Founding Titan boss"), h("span", { class: "sub" }, on ? "ON: in Play → Bosses, party vs Boss and casual surprises" : "OFF: hidden everywhere (code kept)"),
-      h("button", { class: on ? "bad" : "hot", onclick: () => set("founder", !on) }, on ? "Turn off" : "Turn on")),
+    h("div", { class: "row" }, h("b", {}, "UI style"), h("span", { class: "sub" }, toy ? "TOY: the sprite-sheet buttons and logo (cream, amaranth, cocoa)" : "CLASSIC: the original slanted buttons"),
+      h("button", { class: "", disabled: !toy, onclick: () => set("toyui", false) }, "Classic"),
+      h("button", { class: "hot", disabled: toy, onclick: () => set("toyui", true) }, "Toy")),
     h("div", { class: "sub" }, S.flagNote || ""));
 }
 

@@ -279,8 +279,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   `techK(p, boss)`: a boss technique in a player's hands scales ×0.9 (easiest boss) .. ×1 (hardest): durations × k, cooldown ÷ k.
 - Game switches: relay `GET/POST /flags` (store.js, DO "__flags__", dev-signed `{t:"flags",at,flags}`), dev.html "Game switches" card,
   client `flags.js` (`loadFlags` at boot, cached in `rallyriot.flags`) → `BOSS_OFF` / `bossLive` (bosses.js) hide a boss from Play →
-  Bosses, party boss picker, casual surprises, and its technique from Loadout / guide unless owned. Founding Titan is OFF by default
-  (owner pulled it; flag `founder` turns it on).
+  Bosses, party boss picker, casual surprises, and its technique from Loadout / guide unless owned. Founding Titan is OFF (owner pulled it;
+  flag `founder`; its dev.html switch was removed). Flag `toyui` = UI style switch (dev.html → Game switches: Classic / Toy).
 - Founding Titan (`founder`, joke boss, hardest; owner's ask): `titans: true` → `startRumbling` (titans.js): 10 wall titans (9 on duty, all 10
   while he's awake) walk back and forth INSIDE his half (turn at the sidelines); a shuttle within `TITAN_R` 3 m (`LOW_R` 5.4 m below 3 m
   height) of one is sent back as his shot (`match.titanSave`, host / offline): swatted from ≥ 3 m back and ≤ 3.5 m high, at a RANDOM
@@ -311,8 +311,12 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   top-right icon buttons Customize / Techniques / How to play / Settings. Replays are called **Clips** in the UI (code ids still "replays").
   Red `.newdot` on Clips / Social when a clip was posted since `rallyriot.clipsSeen` (`newClips`, relay sets `pAt` on post) or a trade waits.
 - Rally Pass = Cyberpunk-themed (`.ppage.cyber`), 50 tiers, 2-week seasons (`passKey` = "S" + floor(week/2); `seasonKey` stays monthly for
-  trials), bonus rewards every `XP_PER_TIER` past tier 50 (`bonusReward`), `buyTier` = `TIER_TOK` 60 event tokens. Pass exclusives: Lucy's
-  Monowire (`monowire`, `makeMonowire`, perk `lash` reach ×1.1), Mantis Blades (`mantis`), technique `quickhack` (debuff `hacked`: move ×0.7,
+  trials), bonus rewards every `XP_PER_TIER` past tier 50 (`bonusReward`), `buyTier` costs `tierPrice(xp)` tokens (100 + 8·next tier, owner: 60 was too cheap).
+  Old monthly `p.pass.season` keys are migrated to the current two-week key (progress kept). `p.pass.v2` pays changed tiers already claimed once.
+  More Edgerunners content: Gorilla Arms (`gorilla`, free 25, perk `piston`), Rebecca's Guts (`guts`, gold 30), technique `berserk` (free 15,
+  debuff immune like armored), trails trauma/psycho/moon, titles choom/gonk/psycho/moon. Pass exclusives: Lucy's
+  Monowire (`monowire`, `makeMonowire`: a real wire, not a racket: vertex-shader-bent tube animated by `userData.anim(dt, swing)` which
+  Player calls every frame; perk `lash` reach ×1.1), Mantis Blades (`mantis`), technique `quickhack` (debuff `hacked`: move ×0.7,
   reach ×0.85, screen glitch `body.hacked`; domain "cyber"), trails + titles in `cosmetics.js` (`p.cos`, Customize → Edgerunner; trail color is
   sent online as `trail`). Aizen's katana: `userData.rot`/`grip` = held like a sword.
 - `Player` opts `mul` (stat multipliers applied last in `refreshD`), `omni` (technique list: rotates after each use, cd ×0.65), `awk` (start
@@ -321,9 +325,13 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (`ARENA_POOL`), rewards = 3 Lucky + Yen/scrolls (no technique). Boss Brawl (`cfg.bosses`, 2-3 bosses, Expert teammates fill your side).
 - Simulation page (`modes.js`, title SIMULATION, `profile.sim`, weekly via `weekStart`): Virtual Crisis (`MODS` AOT:R-style modifiers →
   `applyCfgMods` sets mul / start score / pace / markers + `cfg.rewardK`, which scales Yen and pass XP), Tactical Holograms (`HOLO` six levels
-  per boss, first clears pay), Thousand Gates (15-floor weekly roguelike, `BLESS` 1-of-3 after each floor, 2 lives), Endstate Gauntlet (bosses
-  in BOSS_ORDER, ×(1+0.06·round), a racket / technique used once is locked for the run), Wasteland Rush (120 s, `rushScore`), Tactical Simulacra
-  (6 seeded weekly objectives from `SIMU_POOL`), Stamp Campaign (Lollo-style: 3 daily tasks + daily stamp → `WHEEL`). `simResult` records
+  per boss, first clears pay; VI also gives the boss's weapon via `holoReward`), Thousand Gates (15-floor weekly roguelike, `BLESS` 1-of-3 after each floor, 2 lives),
+  Endstate Matrix (WuWa Matrix: weekly seeded rotation `matrixWeek` of `MATRIX_N` 5 bosses = one round, `MATRIX_ROUNDS` 6, ×`matK` (+8%/round),
+  Nightmare brain from round 3, racket/technique locked until the round ends, one loss ends the run; best = bosses beaten), Wasteland Rush
+  (120 s, `rushScore`), Tactical Simulacra (6 seeded weekly objectives from `SIMU_POOL`), Stamp Campaign (Lollo-style spinning prize wheel
+  `campBody`: conic-gradient disc, result rolled first then the disc spins to it; tasks on the side).
+  Page layout = WuWa-style (`.simpage.ws` in modes.css): hub of tall cards (`NAV`, `ART`), detail = info/rewards left (`hero` → `.sd-left`), mode
+  right; draw() keeps scroll positions (picking a modifier used to jump to the top). `simResult` records
   results on the end screen. Play → Challenge tab = `challenge.js`.
 - Trading (`trade.js`, relay `/trades` in store.js, DO "__trades__"): offer up to 4 rackets / techniques for up to 4 of theirs (or a gift).
   Offered items leave the sender's save at once (escrow); the receiver accepts / declines by username; the sender collects (what they asked
@@ -354,7 +362,19 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - [x] Art pass: floating-ruins court, shrine title screen, hooded avatar (Blender v2 builders), toon + outlines, sky/clouds.
 
 ## Next / ideas
-- TODO (owner, remind next session): add domain expansions + domain map changes (domes, set pieces, clashes, awakening cutscenes) to replays.
-- TODO (owner, remind next session): team domain clashes (2v2/3v3): let teammates' clicks push their side too (today only the two domain owners mash, `tickClash`). Ask before building.
 - Relay deployed: https://rally-riot-relay.jacob-liulele.workers.dev (set in `.env.production`). Auto-deploys on push to main when `relay/` changes (`.github/workflows/relay.yml`, repo secret `CLOUDFLARE_API_TOKEN`); manual: `cd relay && npx wrangler deploy`.
 - Profiles/ratings are local only; a server-side leaderboard would need a DO keyed by player.
+
+## Later additions
+- Replays now carry awakenings / domains / clashes: `rec.event("aw", id, skill)` (awakenGoes) and `("ce", winner, push timeline 10/s)`
+  (endClash). Playback: ReplayDriver.event "aw" → `m.awakenGoes`; a clash takes its result from `clashAfter()`; `updateReplay` holds the
+  recording (×0.03) while a cutscene / clash runs in real time; seek drops them.
+- Team domain clash: everyone on either domain owner's team mashes (`tickClash`), teammates count `CLASH_HELP` 0.5 each and get a
+  "HELP <name>! MASH!" prompt (`.clash.helper`); clients send `clm` for themselves, host sums per team; bots on both teams mash.
+- Boss weapon duplicates: refight wins pay `SHARD_WIN` 2 shards (`addShards`, bossrewards.js, `p.shards[boss]`), `SHARDS_FOR` 20 → +1 copy;
+  shown on Play → Bosses cards and the end screen; Tactical Holograms VI gives a copy.
+- Start buttons = `.btn.start` (bright yellow, owner: make start buttons pop).
+- Toy UI skin (owner's sprite sheet): `<html class="skin-toy">` from flag `toyui` (flags.js; index.html applies the cached flag before load).
+  Buttons rebuilt in CSS (style.css "TOY UI skin": `--b` base / `--l` lip / `--t` text, palette vars --amaranth etc.), icons = icons.js `t_*`
+  (`icon2(classic, toy)` puts both in the markup), logo = public/ui/logo.png (cropped from the sheet, `--ui-logo`). Boss Fight = skull mask,
+  claim/gold = gift mask.

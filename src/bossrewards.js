@@ -24,6 +24,19 @@ export function bossRewards(id) {
   return out;
 }
 
+// Duplicate boss weapons (for Fuse): refights pay weapon shards (SHARD_WIN per win once the weapon is yours), SHARDS_FOR shards
+// make one copy; Tactical Holograms VI (modes.js) gives one copy on its first clear. p.shards = { bossId: n }.
+export const SHARDS_FOR = 20, SHARD_WIN = 2;
+export function addShards(q, id, n = SHARD_WIN) {
+  const R = BOSSES[id]?.racketReward; if (!R || !RACKET[R] || !(q.inv || {})[R]) return null;
+  q.shards = q.shards || {};
+  let have = (q.shards[id] || 0) + n, made = 0;
+  while (have >= SHARDS_FOR) { have -= SHARDS_FOR; made++; }
+  q.shards[id] = have; if (made) q.inv[R] = (q.inv[R] || 0) + made;
+  return { id, n, have, made, weapon: RACKET[R].name };
+}
+export const shardsOf = (id, p = profile()) => (p.shards || {})[id] || 0;
+
 export function bossClaimable(id, p = profile()) {
   if (!(p.bossBeat || {})[id] || (p.bossClaimed || {})[id]) return false;
   const S = BOSSES[id].special ? null : SKILL[BOSSES[id].skill];

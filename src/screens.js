@@ -1,6 +1,6 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
 import { BOSSES, BOSS_IDS, BOSS_ORDER, bossLive } from "./bosses.js";
-import { bossClaimable, claimBoss } from "./bossrewards.js";
+import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR } from "./bossrewards.js";
 import { awakenBlock } from "./techguide.js";
 import { h } from "./ui.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
@@ -57,7 +57,9 @@ export function racketIcon(r, owned = true) {
     seraph: `<ellipse cx="20" cy="20" rx="12.5" ry="15.5"/>`,
     celestial: `<circle cx="20" cy="20" r="13"/>`,
     paddle: `<rect x="7" y="4" width="26" height="31" rx="9" fill="url(#${id})" fill-opacity=".9"/>`,
-    monowire: `<path d="M20 36 C6 30 6 6 20 4 C34 6 34 30 20 36 Z" stroke="${A}" stroke-width="1.6"/><path d="M20 36 C6 30 6 6 20 4 C34 6 34 30 20 36 Z" stroke="${A}" stroke-opacity=".35" stroke-width="4"/>`,
+    monowire: `<rect x="15" y="31" width="8" height="7" rx="2" fill="#c9ccd6"/><path d="M19 31 C10 25 30 20 18 13 C8 8 28 6 24 2" stroke="${A}" stroke-width="1.6"/><path d="M19 31 C10 25 30 20 18 13 C8 8 28 6 24 2" stroke="${A}" stroke-opacity=".35" stroke-width="4.5"/>`,
+    gorilla: `<rect x="9" y="12" width="22" height="20" rx="6" fill="${F}"/><path d="M11 14h18M11 19h18" stroke="${A}" stroke-width="2"/><rect x="13" y="30" width="14" height="7" rx="2" fill="#8a8f9a"/>`,
+    guts: `<rect x="17" y="2" width="9" height="24" rx="2" fill="${F}"/><rect x="15" y="24" width="12" height="7" rx="2" fill="${A}"/><path d="M18 30 L14 38 L20 38 L22 31 Z" fill="#2a2a30"/>`,
     mantis: `<path d="M18 36 C24 24 26 12 14 2 C22 8 30 20 22 36 Z" fill="#d8dce6"/><path d="M22 36 C30 20 22 8 14 2" stroke="${A}" stroke-width="1.4"/>`,
   }[r.model] || `<ellipse cx="20" cy="20" rx="12" ry="15"/>`;
   const extra = {
@@ -371,7 +373,7 @@ export function openPlay(host, start, extraTabs = []) {
     h("div", { class: "lbl" }, "Bot skill"), seg([["Easy", 0.2], ["Normal", 0.3], ["Hard", 0.4], ["Expert", 0.85], ["Nightmare", 1]], () => level, (v) => { level = v; update((q) => (q.settings.bot = v)); drawNote(); }),
     note,
     h("div", { class: "row", style: "justify-content:flex-start;margin-top:6px" },
-      h("button", { class: "btn hot", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
+      h("button", { class: "btn start", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
       h("button", { class: "btn", onclick: () => start({ type: "casual", size, level: 0.85, wall: true }) }, h("div", {}, "vs The Wall"), h("small", {}, `one rally · how long can you last? · best ${p.stats.wallBest || 0}`))));
   drawNote();
   // ---- Bosses: special bots with their own technique, entrance and awakening (bosses.js). Beat one once to get its technique.
@@ -391,7 +393,7 @@ export function openPlay(host, start, extraTabs = []) {
       h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 30), h("span", { class: "bk-rank" }, String(rank + 1))),
       h("div", { class: "bk-mid" },
         h("div", { class: "bk-name" + (B.name.length > 12 ? " long" : "") }, B.name, n ? h("span", { class: "bk-won" }, "✓") : null),
-        h("div", { class: "bk-facts" }, `¥×${B.mult}`),
+        h("div", { class: "bk-facts" }, `¥×${B.mult}`, B.racketReward && (profile().inv || {})[B.racketReward] ? h("span", { class: "bk-shards", title: `Refights pay weapon shards: ${SHARDS_FOR} make a duplicate ${RACKET[B.racketReward]?.name} (Fuse). Tactical Holograms VI gives one too.` }, ` · ◆ ${shardsOf(id)}/${SHARDS_FOR}`) : null),
         rw ? h("div", { class: "bk-rw" + (got ? " got" : "") }, (claim ? "★ Rewards ready: " : got ? "✓ " : "🔒 ") + rw) : null),
       claim ? h("button", { class: "btn hot bossbtn claimbtn", onclick: () => { sfx.ui(); claimBoss(id, drawBosses); } }, "Claim")
         : h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));

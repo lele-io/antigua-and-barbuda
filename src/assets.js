@@ -345,32 +345,52 @@ function makeKatana(r) {
   out.userData.rot = [-Math.PI / 2, 0, 0]; out.userData.grip = 0.11;
   return out;
 }
-// Lucy's monowire (Rally Pass, Edgerunners season): a chrome wrist emitter, and a glowing filament that lashes out into a
-// racket-sized teardrop loop with a loose tail. Self-lit (no outline on the wire) so it glows in the dark arenas.
+// Lucy's monowire (Rally Pass, Edgerunners season): a real monowire, not a racket (owner's ask). A small chrome emitter on the
+// back of the hand and ONE glowing filament (~1 m) that hangs loose and snakes while idle, pulls taut while charging and
+// cracks like a whip on a swing. The wire is a straight tube bent in the vertex shader (uniforms driven by userData.anim,
+// which Player calls every frame), so it costs nothing per frame. Self-lit so it glows in the dark arenas.
 function makeMonowire(r) {
   const g = new THREE.Group();
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.023, 0.2, 10), wToon(r.frame)); grip.position.y = 0.1; grip.material.name = "Grip";
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 0.05, 12), wToon("#c9ccd6")); cuff.position.y = 0.2; cuff.material.name = "Frame";
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.005, 6, 16), wToon(r.accent, 1)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.215;
-  const wireMat = new THREE.MeshBasicMaterial({ color: r.accent, toneMapped: false }); wireMat.name = "Accent";
-  const glowMat = new THREE.MeshBasicMaterial({ color: r.frame2, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  // the loop (in the racket-face plane XY), from the emitter up and around
-  const pts = [];
-  for (let i = 0; i <= 40; i++) {
-    const a = (i / 40) * Math.PI * 2, w = 0.13 * Math.sin(a), y = 0.24 + 0.24 * (1 - Math.cos(a)) * (0.85 + 0.15 * Math.sin(a * 3));
-    pts.push(new THREE.Vector3(w * (1 + 0.15 * Math.sin(a * 2)), y + 0.02 * Math.sin(a * 5), 0.012 * Math.sin(a * 4)));
-  }
-  const loop = new THREE.CatmullRomCurve3(pts, true);
-  const wire = new THREE.Mesh(new THREE.TubeGeometry(loop, 120, 0.0035, 5, true), wireMat);
-  const halo = new THREE.Mesh(new THREE.TubeGeometry(loop, 80, 0.012, 6, true), glowMat);
-  // the loose tail that hangs off the emitter
-  const tail = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.22, 0), new THREE.Vector3(-0.05, 0.16, 0.04), new THREE.Vector3(-0.09, 0.05, 0.02), new THREE.Vector3(-0.07, -0.06, -0.03)]);
-  const tw = new THREE.Mesh(new THREE.TubeGeometry(tail, 30, 0.003, 5), wireMat);
-  // faint strings of light across the loop so it reads as a hitting face
-  const face = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: r.accent, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
-  face.scale.set(0.13, 0.23, 1); face.position.y = 0.48; face.material.name = "Strings";
-  g.add(grip, cuff, ring, wire, halo, tw, face);
-  return wFinish(g, [grip, cuff], wireMat, r.accent);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.07, 12), wToon(r.frame)); cuff.position.y = 0.035; cuff.material.name = "Grip";
+  const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.04, 10), wToon("#c9ccd6")); pod.position.y = 0.09; pod.material.name = "Frame";
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 14), new THREE.MeshBasicMaterial({ color: r.accent, toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.105;
+  const U = { uT: { value: 0 }, uAmp: { value: 0.16 }, uLen: { value: 1 }, uCrack: { value: 0 } };
+  const bend = (m) => {
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = "uniform float uT, uAmp, uLen, uCrack;\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        float s = clamp((position.y - 0.11) / 0.95, 0.0, 1.0);
+        float a = uAmp * pow(s, 1.4);
+        float w = uT * 5.0 - s * 9.0;
+        transformed.y = 0.11 + (position.y - 0.11) * uLen;
+        transformed.x += a * sin(w) + uCrack * pow(s, 2.0) * 0.35 * sin(uT * 40.0 - s * 14.0);
+        transformed.z += a * 0.7 * cos(w * 0.8 + 1.3) - pow(s, 2.0) * (0.12 + uAmp * 0.6);`);
+    };
+    m.customProgramCacheKey = () => "monowire";
+    return m;
+  };
+  const wireMat = bend(new THREE.MeshBasicMaterial({ color: r.accent, toneMapped: false })); wireMat.name = "Accent";
+  const glowMat = bend(new THREE.MeshBasicMaterial({ color: r.frame2, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const tube = (rad, seg) => { const geo = new THREE.CylinderGeometry(rad, rad * 0.6, 0.95, 5, seg, true); geo.translate(0, 0.11 + 0.475, 0); return geo; };
+  const wire = new THREE.Mesh(tube(0.0035, 48), wireMat), halo = new THREE.Mesh(tube(0.013, 32), glowMat);
+  wire.frustumCulled = halo.frustumCulled = false;
+  g.add(cuff, pod, ring, wire, halo);
+  // Player.pose → anim(dt, swing): loose and snaking at rest, taut while charging, a whip crack on the swing
+  let crack = 0;
+  g.userData.anim = (dt, sw) => {
+    U.uT.value += dt;
+    const st = sw?.st, ch = st === "charge" ? sw.charge || 0 : 0;
+    if (st === "swing") crack = 1;
+    crack = Math.max(0, crack - dt * 3.2);
+    const amp = st === "swing" ? 0.05 : st === "charge" ? 0.14 - ch * 0.1 : 0.16;
+    U.uAmp.value += (amp - U.uAmp.value) * Math.min(1, dt * 10);
+    const len = st === "swing" ? 1.12 : st === "charge" ? 1 + ch * 0.08 : 0.92;
+    U.uLen.value += (len - U.uLen.value) * Math.min(1, dt * 14);
+    U.uCrack.value = crack;
+  };
+  const out = wFinish(g, [cuff, pod], wireMat, r.accent);
+  out.userData.grip = 0.03;
+  return out;
 }
 // Mantis Blades (Rally Pass gold track): a forearm housing and a long curved, segmented blade with a hot pink edge
 function makeMantis(r) {
@@ -386,6 +406,37 @@ function makeMantis(r) {
   for (let k = 0; k < 4; k++) { const seg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.014), wToon("#3a3a44")); seg.position.set(0.003, 0.3 + k * 0.1, 0); g.add(seg); }
   g.add(grip, hinge, blade, edge);
   return wFinish(g, [grip, hinge, blade], edgeMat, r.accent);
+}
+// Gorilla Arms (Rally Pass): a chunky chrome fist worn over the hand, orange-lit knuckle pistons. No handle: you punch it.
+function makeGorilla(r) {
+  const g = new THREE.Group();
+  const fist = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.11), wToon(r.frame)); fist.position.y = 0.06; fist.material.name = "Frame";
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.12), wToon(r.frame2)); plate.position.y = 0.0; plate.material.name = "Grip";
+  const litMat = new THREE.MeshBasicMaterial({ color: r.accent, toneMapped: false }); litMat.name = "Accent";
+  const knuckles = [];
+  for (let k = 0; k < 4; k++) {
+    const kn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.12), wToon("#c9ccd6")); kn.position.set(-0.048 + k * 0.032, 0.14, 0); g.add(kn); knuckles.push(kn);
+    const lit = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.008, 0.124), litMat); lit.position.set(-0.048 + k * 0.032, 0.115, 0); g.add(lit);
+  }
+  for (const sx of [-1, 1]) { const pis = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8), wToon("#8a8f9a")); pis.position.set(sx * 0.072, 0.03, 0); g.add(pis); }
+  g.add(fist, plate);
+  const out = wFinish(g, [fist, plate], litMat, r.accent);
+  out.userData.grip = 0.04; out.scale.setScalar(1.25);
+  return out;
+}
+// Rebecca's Guts (Rally Pass gold track): a stubby shotgun that's mostly barrel, teal with hot pink trim, held by its grip
+function makeGuts(r) {
+  const g = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.05), wToon("#2a2a30")); grip.position.y = 0.07; grip.rotation.z = 0.25; grip.material.name = "Grip";
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.08), wToon(r.frame)); body.position.y = 0.2; body.material.name = "Frame";
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 14), wToon(r.frame)); barrel.position.y = 0.48;
+  const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.05, 0.05, 14), wToon(r.accent)); muzzle.position.y = 0.7;
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), new THREE.MeshBasicMaterial({ color: "#0a0a0e" })); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.726;
+  const stripeMat = new THREE.MeshBasicMaterial({ color: r.accent, toneMapped: false }); stripeMat.name = "Accent";
+  for (const y of [0.34, 0.58]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.02, 14), stripeMat); st.position.y = y; g.add(st); }
+  const pump = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.07), wToon(r.frame2)); pump.position.set(0, 0.45, 0.05);
+  g.add(grip, body, barrel, muzzle, hole, pump);
+  return wFinish(g, [grip, body, barrel, muzzle], stripeMat, r.accent);
 }
 // Hisoka's joker card: a playing card the size of a paddle face (canvas texture), held at its corner
 let jokerTex = null;
@@ -421,6 +472,8 @@ export function makeRacket(id, model) {
   if (r.model === "card") return makeCard(r);
   if (r.model === "monowire") return makeMonowire(r);
   if (r.model === "mantis") return makeMantis(r);
+  if (r.model === "gorilla") return makeGorilla(r);
+  if (r.model === "guts") return makeGuts(r);
   const light = new THREE.Color(r.accent).lerp(new THREE.Color("#ffffff"), 0.7);
   const o = cloneWith("racket_" + r.model, {
     Frame: { color: r.frame }, Trim: { color: r.frame2 }, GripTape: { color: r.accent },
