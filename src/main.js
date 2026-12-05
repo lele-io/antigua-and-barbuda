@@ -104,6 +104,9 @@ class Game {
     document.getElementById("loading").classList.add("done");
 
     addEventListener("resize", () => this.resize());
+    // menus fit the window (owner: pages were cut off on short laptop screens): --fit scales every menu page (.fitpage) down to 0.6
+    const fit = () => document.documentElement.style.setProperty("--fit", String(Math.max(0.6, Math.min(1, innerHeight / 860, innerWidth / 1440))));
+    fit(); addEventListener("resize", fit);
     this.view = null;
     this.last = performance.now();
     window.__game = this; // handy for testing in the console
@@ -280,7 +283,7 @@ class Game {
     else if (id === "techs") pn = panel(this.ui, "Techniques & Awakenings", null, techGuide());
     else if (id === "customize") pn = openCustomize(this.ui, L, () => {});
     else if (id === "controls") pn = panel(this.ui, "Settings", () => { this.input.capture = null; }, settings(), h("div", { class: "lbl", style: "margin-top:18px" }, "Controls"), controls(this.input));
-    pn.wrap.classList.add("panel-" + id);
+    pn.wrap.classList.add("panel-" + id, "fitpage");
     const c = pn.close;
     pn.close = () => { c(); L.menuOpen = false; this.ui.classList.remove("panel-open"); if (this.menu === pn) this.menu = null; };
     const xb = pn.wrap.querySelector(".x"); if (xb) xb.onclick = () => { sfx.ui(); pn.close(); };   // (Simulation has its own Back / Close)
