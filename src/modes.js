@@ -20,6 +20,7 @@ import { RACKET, RARITY } from "./rackets.js";
 import { SKILL, skillGlyph } from "./skills.js";
 import { racketIcon } from "./screens.js";
 import { iconEl } from "./icons.js";
+import { showRewards } from "./bossrewards.js";
 import "./modes.css";
 import "./simwu.css";
 
@@ -232,7 +233,8 @@ function spinWheel(p) {
 // ================================================================ results (main.endScreen)
 export function simResult(r, cfg) {
   if (r.aborted) return null;
-  const lines = []; let rw = null;
+  const lines = [], objs = []; let rw = null;
+  const giveAll = (p, g) => { giveAllReal(p, g); objs.push(g); };   // (the end screen shows these as item tiles)
   update((p) => {
     const S = sim(p);
     // Stamp Campaign tasks count every finished match
@@ -289,9 +291,25 @@ export function simResult(r, cfg) {
     }
   });
   if (!lines.length && !rw) return null;
-  return h("div", { class: "simres" }, ...lines.map((t) => h("div", {}, t)), rw ? h("div", { class: "simrw" }, "Rewards: ", h("b", {}, rw)) : null,
+  const el = h("div", { class: "simres" }, ...lines.map((t) => h("div", {}, t)), rw ? h("div", { class: "simrw" }, "Rewards: ", h("b", {}, rw)) : null,
     cfg.sim ? h("div", { class: "muted", style: "font:700 12px Nunito" }, "Continue on the Simulation page.") : null);
+  el.rewards = objs; el.lines = lines;
+  return el;
 }
+// item tiles for a list of reward objects (same kinds added up): the "Challenge Complete" end screen
+export function rewardTiles(list) {
+  const sum = {};
+  for (const g of list) for (const [k, v] of Object.entries(g)) { if (!RW_COL[k]) continue; if (typeof v === "number") sum[k] = (sum[k] || 0) + v; else sum[k] = v; }
+  return h("div", { class: "wu-its" }, ...splitRw(sum).map((x) => itemTile(x)));
+}
+// the same rewards for the "Items Obtained" pop-up (bossrewards.showRewards)
+export function rewardPop(g) {
+  return splitRw(g).map((x) => { const k = Object.keys(x)[0], v = x[k];
+    return { color: RW_COL[k], icon: () => (k === "xp" ? h("span", { class: "wu-txt" }, "XP") : k === "tok" ? h("span", { class: "wu-txt tok" }, "TOK") : rewardArt(x, "", 64)),
+      count: typeof v === "number" ? v : 0, name: k === "xp" ? "Pass XP" : k === "tok" ? "Event tokens" : rewardName(x), sub: "" }; });
+}
+
+const giveAllReal = (p, g) => giveAll(p, g);
 // is there anything to claim on the Simulation page (title-screen badge)
 export function simClaimable() {
   const S = simState(); let n = 0;
@@ -685,10 +703,10 @@ export function openSim(host, play, onChange, start) {
     return { icon: "featured", title: "Tactical Simulacra", sub: "Weekly objectives", body: h("div", { class: "wu-tlist" },
       ...list.map((o) => { const done = S.simu.done[o.id], got = S.simu.got[o.id];
         return row(o.text, done ? "1/1" : "0/1", SIMU_RW, got ? h("span", { class: "wu-claimed" }, gEl("check", 20), "Claimed")
-          : done ? h("button", { class: "wu-ypill", onclick: () => { update((q) => { const s = sim(q).simu; if (s.done[o.id] && !s.got[o.id]) { s.got[o.id] = 1; giveAll(q, SIMU_RW); } }); sfx.summon(2); redraw(); } }, "Claim")
+          : done ? h("button", { class: "wu-ypill", onclick: () => { update((q) => { const s = sim(q).simu; if (s.done[o.id] && !s.got[o.id]) { s.got[o.id] = 1; giveAll(q, SIMU_RW); } }); redraw(); showRewards(rewardPop(SIMU_RW), o.text); } }, "Claim")
           : darkPill("Proceed", () => go({ ...o.cfg, sim: { mode: "simu", id: o.id } }))); }),
       row("Complete all six objectives", `${list.filter((o) => S.simu.done[o.id]).length}/${list.length}`, SIMU_ALL,
-        S.simu.all ? h("span", { class: "wu-claimed" }, gEl("check", 20), "Claimed") : all ? h("button", { class: "wu-ypill", onclick: () => { update((q) => { const s = sim(q).simu; if (!s.all) { s.all = true; giveAll(q, SIMU_ALL); } }); sfx.summon(3); redraw(); } }, "Claim") : h("span", { class: "wu-on" }, "Ongoing"))) };
+        S.simu.all ? h("span", { class: "wu-claimed" }, gEl("check", 20), "Claimed") : all ? h("button", { class: "wu-ypill", onclick: () => { update((q) => { const s = sim(q).simu; if (!s.all) { s.all = true; giveAll(q, SIMU_ALL); } }); redraw(); showRewards(rewardPop(SIMU_ALL), "All six objectives"); } }, "Claim") : h("span", { class: "wu-on" }, "Ongoing"))) };
   };
 
   const infoModal = (id) => {

@@ -57,14 +57,14 @@ export function claimBoss(id, onDone) {
 export function showRewards(list, sub, onDone) {
   sfx.summon(4);
   const tiles = list.map((r, i) => h("div", { class: "rw-tile", style: `--rc:${r.color};--d:${0.35 + i * 0.12}s` },
-    h("div", { class: "rw-box" }, h("div", { class: "rw-ic" }, r.icon()), r.count ? h("div", { class: "rw-n" }, "×" + Number(r.count).toLocaleString()) : null, h("i", { class: "rw-bar" })),
+    h("div", { class: "rw-box" }, h("div", { class: "rw-ic" }, r.icon()), r.count ? h("div", { class: "rw-n" }, "x" + Number(r.count).toLocaleString()) : null, h("i", { class: "rw-bar" })),
     h("div", { class: "rw-name" }, r.name), h("div", { class: "rw-sub2" }, r.sub)));
   const el = h("div", { class: "rwpop" },
     h("div", { class: "rw-rays" }),
-    h("div", { class: "rw-head" }, h("i"), h("span", {}, "REWARDS OBTAINED"), h("i")),
-    h("div", { class: "rw-sub" }, sub),
+    h("div", { class: "rw-band" }, h("span", {}, "Items Obtained")),
+    sub ? h("div", { class: "rw-sub" }, sub) : null,
     h("div", { class: "rw-items" }, ...tiles),
-    h("div", { class: "rw-tap" }, "Click anywhere to close"));
+    h("div", { class: "rw-tap" }, "Click anywhere to continue"));
   let ready = false; setTimeout(() => (ready = true), 600);
   el.addEventListener("click", () => { if (!ready) return; sfx.ui(); el.classList.add("out"); setTimeout(() => { el.remove(); onDone?.(); }, 260); });
   document.body.append(el);
