@@ -4,6 +4,7 @@
 // Missions are picked from POOL with a date-seeded RNG, so everyone gets the same ones on the same day. A finished mission (or event
 // step) is claimed by hand for its XP + Yen; "Claim all" in the header takes every finished mission, event step and pass tier at once.
 // Overclock (skills.js) is Rally Pass exclusive: the Free track's tier-30 reward.
+import { devJwk } from "./devkey.js";
 import { h } from "./ui.js";
 import "./pass.css";
 import { profile, update } from "./save.js";
@@ -210,6 +211,9 @@ function refresh(p) {
     for (const t of [12, 20, 30, 40, 48, 49]) if (p.pass.claimedGold.includes(t)) grant(p, goldReward(t));
   }
   if (p.pass.bonus == null) p.pass.bonus = 0;
+  // one-time repair (owner bought the Gold track, then lost it in the season reset / wipe): the owner's devices (they hold the dev
+  // key) get the current season's Gold track back once
+  if (!p.goldFix1 && devJwk()) { p.goldFix1 = 1; p.pass.gold = true; }
 }
 export function state() { update(refresh); return profile(); }
 export const eventDef = (p) => EVENTS.find((e) => e.id === p.event.id) || EVENTS[0];
