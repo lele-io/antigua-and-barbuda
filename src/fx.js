@@ -22,15 +22,16 @@ export class FX {
     // shuttle trail
     this.trailN = 40;
     const tg = new THREE.BufferGeometry();
-    this.tPos = new Float32Array(this.trailN * 3); this.tCol = new Float32Array(this.trailN * 3);
+    this.tPos = new Float32Array(this.trailN * 3); this.tCol = new Float32Array(this.trailN * 4);
     tg.setAttribute("position", new THREE.BufferAttribute(this.tPos, 3));
-    tg.setAttribute("color", new THREE.BufferAttribute(this.tCol, 3));
+    tg.setAttribute("color", new THREE.BufferAttribute(this.tCol, 4));   // rgba: the fade is alpha, not brightness
+    // normal blending (not additive) + no tone mapping: an additive white trail vanished into bright skies under the bloom (owner)
     this.trail = new THREE.Points(tg, new THREE.PointsMaterial({
-      size: 0.3, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, map: dotTexture(),
+      size: 0.3, vertexColors: true, depthWrite: false, transparent: true, map: trailTexture(), toneMapped: false,
     }));
     this.trail.frustumCulled = false;
     scene.add(this.trail);
-    this.trailColor = new THREE.Color(1, 1, 1); this.trailBoost = 0; this.hist = [];
+    this.trailColor = new THREE.Color("#ff8a2a"); this.trailBoost = 0; this.hist = [];
 
     this.rings = [];
     this.shakeAmt = 0;
@@ -58,7 +59,14 @@ export class FX {
 
   shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a); }
 
-  setTrail(color, boost = 0) { this.trailColor.set(color); this.trailBoost = boost; }
+  // a white / near-white trail is unreadable next to the white shuttle on bright backgrounds: those become warm orange
+  setTrail(color, boost = 0) {
+    this.trailColor.set(color); this.trailBoost = boost;
+    // pastel accents (pale cyan etc.) read as white too: keep the hue, force it vivid and mid-bright
+    const hsl = this.trailColor.getHSL({});
+    if (hsl.s < 0.2) this.trailColor.set("#ff8a2a");
+    else this.trailColor.setHSL(hsl.h, Math.max(hsl.s, 0.9), Math.min(hsl.l, 0.55));
+  }
   clearTrail() { this.hist.length = 0; }
 
   update(dt, shuttlePos, flying) {
@@ -79,11 +87,11 @@ export class FX {
     const len = this.trailBoost > 0 ? this.trailN : 18;
     for (let i = 0; i < this.trailN; i++) {
       const h = this.hist[i];
-      const f = h && i < len ? (1 - i / len) * (0.45 + this.trailBoost) : 0;
+      const f = h && i < len ? Math.min(1, (1 - i / len) * (0.55 + this.trailBoost)) : 0;
       if (h) { this.tPos[i * 3] = h.x; this.tPos[i * 3 + 1] = h.y; this.tPos[i * 3 + 2] = h.z; }
-      this.tCol[i * 3] = this.trailColor.r * f; this.tCol[i * 3 + 1] = this.trailColor.g * f; this.tCol[i * 3 + 2] = this.trailColor.b * f;
+      this.tCol[i * 4] = this.trailColor.r; this.tCol[i * 4 + 1] = this.trailColor.g; this.tCol[i * 4 + 2] = this.trailColor.b; this.tCol[i * 4 + 3] = f;
     }
-    this.trail.material.size = 0.25 + this.trailBoost * 0.35;
+    this.trail.material.size = 0.34 + this.trailBoost * 0.35;
     this.trail.geometry.attributes.position.needsUpdate = true;
     this.trail.geometry.attributes.color.needsUpdate = true;
     if (flying && this.trailBoost > 0 && Math.random() < 0.6) this.emit(shuttlePos, this.trailColor, 1, 1.2, 0.35, 0, 0);
@@ -104,6 +112,17 @@ export class FX {
 }
 
 let dotTex = null;
+// trail dot: solid colored core with a dark rim, so it reads on bright skies / white domains as well as dark ones
+let trailTex = null;
+function trailTexture() {
+  if (trailTex) return trailTex;
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.45, "rgba(255,255,255,1)"); g.addColorStop(0.62, "rgba(40,30,50,0.9)");
+  g.addColorStop(0.8, "rgba(20,14,30,0.45)"); g.addColorStop(1, "rgba(20,14,30,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (trailTex = t);
+}
 function dotTexture() {
   if (dotTex) return dotTex;
   const c = document.createElement("canvas"); c.width = c.height = 64;

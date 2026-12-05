@@ -403,3 +403,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Used on Tactical Holograms (list + detail), Matrix board, gate enemy.
 - Technique UI color = rarity (`techRarityColor`, skills.js; boss techniques `BOSS_TECH_COLOR` red, Transcendent glyphs cycle hue); match VFX keep `color`.
 - Loadout is full screen (`.drawer.panel-loadout`: grid left, detail pinned right).
+- Shuttle readability (owner: bloom hid the white shuttle + white trail): trail = normal-blended rgba points with a dark rim (`trailTexture`, fx.js),
+  `setTrail` forces colors vivid (grey/white → orange); match `bloomK` 0.3 (0.18 in bright domains), halo opacity 0.85.
