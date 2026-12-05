@@ -99,3 +99,5 @@
 #acctGate input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 800 20px 'RR Body'; text-align: center; }
 #acctGate input:focus { outline: none; border-color: var(--sun); }
 .ag-sw { font-size: 13px; color: var(--sun); }
+/* Simulation page: chat sits bottom left (owner: the right column's buttons were covered) */
+body:has(.panel-sim) #chatBtn, body:has(.panel-sim) #chatDrawer { right: auto; left: clamp(12px, 2vw, 28px); }
