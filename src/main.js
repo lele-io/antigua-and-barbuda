@@ -175,7 +175,7 @@ class Game {
     this.setView(lobby);
     this.topbar = h("div", { class: "topbar" });
     // TOY_IC: the toy skin's icon for each button (dev.html → Game switches → UI style; CSS shows one of the two icons)
-    const TOY_IC = { play: "t_play", holo: "t_globe", friends: "t_party", pass: "t_ticket", clover: "t_cal", summon: "t_sparkle", loadout: "t_rackets", social: "t_chat" };
+    const TOY_IC = { play: "t_play", holo: "t_globe", friends: "t_party", pass: "t_ticket", clover: "t_cal", summon: "t_sparkle", w_pass: "t_ticket", w_events: "t_cal", w_summon: "t_sparkle", loadout: "t_rackets", social: "t_chat" };
     const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
     const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
     // layout (owner: 7 bottom buttons + 5 above was too many): three big buttons on the left (Play, Simulation, Party),
@@ -199,9 +199,9 @@ class Game {
             (this.simBtn = big("sim", "holo", "SIMULATION", "sim")),
             big("friends", "friends", "PARTY", "friends")))),
       h("div", { class: "bottombar" },
-        (this.passBtn = small("pass", "pass", "Pass", "pass")),
-        (this.eventsBtn = small("events", "clover", "Events", "events")),
-        small("summon", "summon", "Summon", "summon"),
+        (this.passBtn = small("pass", "w_pass", "Pass", "pass")),
+        (this.eventsBtn = small("events", "w_events", "Events", "events")),
+        small("summon", "w_summon", "Summon", "summon"),
         small("loadout", "loadout", "Loadout", "loadout"),
         h("div", { class: "popwrap" }, socialBtn, socialMenu)));
     this.drawTopbar();
