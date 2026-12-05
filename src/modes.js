@@ -11,6 +11,7 @@
 //   Stamp Campaign    daily tasks pay stamps, stamps spin the prize wheel (a 7-day campaign, restarts every Monday).
 // Hooks into the match: applyCfgMods (main.startMatch) turns a cfg into player multipliers (Player.mul), start score, pace,
 // markers; simResult (main.endScreen) records the result and returns the end-screen box.
+import { FLAGS } from "./flags.js";
 import { h } from "./ui.js";
 import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
@@ -382,6 +383,7 @@ function keyArt(id, dim) {
   el.firstChild.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".35" stroke-linecap="round" stroke-linejoin="round">${ART[id]}</svg>`;
   const url = `${import.meta.env.BASE_URL}ui/sim/${id}.jpg`;
   const apply = (e) => { e.style.setProperty("--img", `url("${url}")`); e.classList.add("img"); };
+  if (!FLAGS.simart) return el;   // dev.html → Game switches → Simulation key art
   if (ART_OK[id]) apply(el);
   else if (ART_OK[id] === undefined) {
     ART_OK[id] = null; const im = new Image();

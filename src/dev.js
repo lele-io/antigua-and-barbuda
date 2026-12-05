@@ -183,7 +183,7 @@ function flagsCard() {
     render();
   };
   // (the Founding Titan switch was removed at the owner's ask; he stays off)
-  const toy = !!S.flags.toyui, forms = S.flags.awforms !== false;
+  const toy = !!S.flags.toyui, forms = S.flags.awforms !== false, art = S.flags.simart !== false;
   return h("div", { class: "card" }, h("h2", {}, "Game switches"),
     h("div", { class: "row" }, h("b", {}, "UI style"), h("span", { class: "sub" }, toy ? "TOY: the sprite-sheet buttons and logo (cream, amaranth, cocoa)" : "CLASSIC: the original slanted buttons"),
       h("button", { class: "", disabled: !toy, onclick: () => set("toyui", false) }, "Classic"),
@@ -191,6 +191,9 @@ function flagsCard() {
     h("div", { class: "row" }, h("b", {}, "Awakening transformations"), h("span", { class: "sub" }, forms ? "ON: awakening turns the player into the technique's character (aw_<technique> models) with their weapon (aww_<technique>)" : "OFF: players keep their own avatar and racket while awakened"),
       h("button", { class: "", disabled: !forms, onclick: () => set("awforms", false) }, "Off"),
       h("button", { class: "hot", disabled: forms, onclick: () => set("awforms", true) }, "On")),
+    h("div", { class: "row" }, h("b", {}, "Simulation key art"), h("span", { class: "sub" }, art ? "ON: Simulation modes show their painted images (public/ui/sim/<mode>.jpg)" : "OFF: Simulation modes show the plain line-art backdrops"),
+      h("button", { class: "", disabled: !art, onclick: () => set("simart", false) }, "Off"),
+      h("button", { class: "hot", disabled: art, onclick: () => set("simart", true) }, "On")),
     h("div", { class: "sub" }, S.flagNote || ""));
 }
 

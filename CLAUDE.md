@@ -413,6 +413,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   it (`cine.lib`, `cine.dur`, `cine.revealAt` = first cut, when the aw_ form appears); the pillar burst fires at `endCine`; the buff
   aura is hidden during the owner's cutscene. CSS `.awcine` timings use `--cd`. Test it by stepping `m.update` by hand (the Playwright
   window's rAF is throttled to ~2 fps).
+- Simulation key art: `public/ui/sim/{rush,simu,end,gate}.jpg` (ForgeGUI, 1600 px; holo / crisis / camp still use line art). Flag `simart`
+  (dev.html → Game switches → Simulation key art) turns the images off. Menus scale to fit (`--fit` zoom on `.fitpage`, main.js);
+  on the Simulation page the chat button sits bottom left (chat.css `body:has(.panel-sim)`).
 - Transformation weapons: `aww_<technique>` models (boss_prep `bm_weapon`: pommel at origin, blade +Y, real metres) replace the racket's
   look while transformed (`attachForm(player, id, weaponId)`; racket hidden, kept for hit maths). Flag `awforms` (dev.html → Game
   switches → Awakening transformations, `FLAGS.awforms` in flags.js, on unless set false) turns transformations off.
