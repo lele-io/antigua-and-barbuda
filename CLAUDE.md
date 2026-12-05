@@ -401,3 +401,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   PNG rendered once per boss by the game renderer into a render target (avatar + armor, real model via `attachBossModel` on a stub, posed
   with `poseAthlete`). Waits for `setPortraitRenderer` (main.js, after `preloadBossModel` finished; it now awaits the shipped models too).
   Used on Tactical Holograms (list + detail), Matrix board, gate enemy.
+- Technique UI color = rarity (`techRarityColor`, skills.js; boss techniques `BOSS_TECH_COLOR` red, Transcendent glyphs cycle hue); match VFX keep `color`.
+- Loadout is full screen (`.drawer.panel-loadout`: grid left, detail pinned right).
