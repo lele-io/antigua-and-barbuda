@@ -1517,7 +1517,8 @@ export class Match {
     // Quickhack (Rally Pass technique): your view glitches while you're short-circuited
     const hkd = !!this.local?.buffs?.hacked; if (hkd !== this.hackedFx) { this.hackedFx = hkd; document.body.classList.toggle("hacked", hkd); }
     const bg = this.scene.background, bright = this.domShown?.size && bg?.isColor ? (bg.r * 0.3 + bg.g * 0.59 + bg.b * 0.11) > 0.45 : false;
-    const hk = bright ? 1 : 0.6, hm = this.shHalo.material;
+    const hk = bright ? 1 : 0.85, hm = this.shHalo.material;
+    this.bloomK = bright ? 0.18 : 0.3;   // owner: the bloom swallowed the white shuttle (main loop reads view.bloomK)
     this.shHalo.position.copy(sp); this.shHalo.visible = !hidden && this.state !== "boss";
     hm.opacity += (hk - hm.opacity) * Math.min(1, dt * 6); this.shHalo.scale.setScalar(bright ? 0.75 : 0.6);
     this.blob.position.set(sp.x, 0.07, sp.z);
