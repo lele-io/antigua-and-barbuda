@@ -27,11 +27,11 @@ export function challengeTab(start) {
     const pool = brawlPool();
     const brawlBox = h("div", { class: "chcard brawl" },
       h("div", { class: "ch-mid" }, h("div", { class: "ch-tag" }, "Several bosses at once"), h("b", {}, "Boss Brawl"),
-        h("div", { class: "muted" }, "Pick 2 or 3 bosses (or roll random ones). They all take the court together; you get Expert bot teammates to even the numbers. Pays the bosses' average ×1.5."),
+        h("div", { class: "muted" }, "Pick 2 or 3 bosses (or roll random ones). They all take the court together, and you face them alone. Pays the bosses' average ×1.5."),
         h("div", { class: "seg wrap" }, ...pool.map((id) => h("button", { class: brawl.includes(id) ? "on" : "", style: `--bc:${BOSSES[id].color}`,
           onclick: () => { brawl = brawl.includes(id) ? brawl.filter((x) => x !== id) : [...brawl, id].slice(-3); sfx.ui(); draw(); } }, BOSSES[id].name)))),
       h("div", { class: "col", style: "gap:6px" },
-        h("button", { class: "btn start", disabled: brawl.length < 2, onclick: () => start({ type: "casual", size: brawl.length, level: 0.85, bosses: [...brawl], boss: brawl[0], names: ["Your team", "The Bosses"], points: 15 }) }, `Fight ${brawl.length || ""}`),
+        h("button", { class: "btn start", disabled: brawl.length < 2, onclick: () => start({ type: "casual", size: brawl.length, level: 0.85, solo: true, bosses: [...brawl], boss: brawl[0], names: ["You", "The Bosses"], points: 15 }) }, `Fight ${brawl.length || ""}`),
         h("button", { class: "btn sm", onclick: () => { brawl = [...pool].sort(() => Math.random() - 0.5).slice(0, 2 + (Math.random() < 0.5 ? 1 : 0)); sfx.ui(); draw(); } }, "Random")));
     box.append(brawlBox);
     // ---- Virtual Crisis

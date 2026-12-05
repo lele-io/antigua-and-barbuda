@@ -322,7 +322,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - `Player` opts `mul` (stat multipliers applied last in `refreshD`), `omni` (technique list: rotates after each use, cd ×0.65), `awk` (start
   awakening), `noAwaken`. Match opts `timeLimit` (`tickClock`, `.simclock`, leader wins at time), `startScore`, `noMarker`, `hawkEye`, `paceK`.
 - The Ascendant (`BOSSES.omni`, `special`: not in BOSS_IDS, Play → Challenge): every boss technique incl. `rumbling` (no titans), random arena
-  (`ARENA_POOL`), rewards = 3 Lucky + Yen/scrolls (no technique). Boss Brawl (`cfg.bosses`, 2-3 bosses, Expert teammates fill your side).
+  (`ARENA_POOL`), rewards = 3 Lucky + Yen/scrolls (no technique). Boss Brawl (`cfg.bosses`, 2-3 bosses, `solo`: you alone vs all of them, owner's rule).
 - Simulation page (`modes.js`, title SIMULATION, `profile.sim`, weekly via `weekStart`): Virtual Crisis (`MODS` AOT:R-style modifiers →
   `applyCfgMods` sets mul / start score / pace / markers + `cfg.rewardK`, which scales Yen and pass XP), Tactical Holograms (`HOLO` six levels
   per boss, first clears pay; VI also gives the boss's weapon via `holoReward`), Thousand Gates (15-floor weekly roguelike, `BLESS` 1-of-3 after each floor, 2 lives),
