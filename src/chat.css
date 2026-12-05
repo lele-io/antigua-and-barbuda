@@ -1,10 +1,10 @@
 /* ---------- public chat (chat.js): button bottom right, drawer above it; username gate ---------- */
 #chatBtn { position: fixed; right: clamp(12px, 2vw, 28px); bottom: 24px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 12px 18px;
-  border-radius: 14px; border: 1px solid var(--hair); background: var(--panel); color: var(--text); font: 18px "Lilita One"; box-shadow: 0 8px 24px rgba(20, 14, 10, .25); }
+  border-radius: 14px; border: 1px solid var(--hair); background: var(--panel); color: var(--text); font: 18px 'RR Display'; box-shadow: 0 8px 24px rgba(20, 14, 10, .25); }
 #chatBtn:hover { background: var(--raised); }
 #chatBtn[hidden] { display: none; }
-#chatBtn .chon { display: inline-flex; align-items: center; gap: 5px; font: 800 13px Nunito; color: var(--text2); }
-#chatBtn em, #chatDrawer em { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--lose); color: #fff; font: 12px/18px "Lilita One"; text-align: center; }
+#chatBtn .chon { display: inline-flex; align-items: center; gap: 5px; font: 800 13px 'RR Body'; color: var(--text2); }
+#chatBtn em, #chatDrawer em { font-style: normal; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--lose); color: #fff; font: 12px/18px 'RR Display'; text-align: center; }
 .sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--win); box-shadow: 0 0 6px var(--win); flex: none; }
 .sdot.off { background: var(--muted); box-shadow: none; }
 
@@ -12,14 +12,14 @@
   display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--hair); border-radius: 16px; color: var(--text); box-shadow: 0 16px 40px rgba(10, 8, 6, .4); }
 #chatDrawer[hidden] { display: none; }
 #chatDrawer .chhead { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
-#chatDrawer .chhead > b { font: 22px "Lilita One"; }
-#chatDrawer .chhead .grow { font: 18px "Lilita One"; }
-#chatDrawer .chhead small { font: 700 12px Nunito; }
+#chatDrawer .chhead > b { font: 22px 'RR Display'; }
+#chatDrawer .chhead .grow { font: 18px 'RR Display'; }
+#chatDrawer .chhead small { font: 700 12px 'RR Body'; }
 #chatDrawer .chtabs { margin-bottom: 0; }
 #chatDrawer .chtabs button { display: inline-flex; align-items: center; gap: 6px; }
 .chhint { font-size: 12px; margin: 2px 0; }
 .chlog { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding-right: 4px; scrollbar-width: thin; }
-.chday { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font: 800 11px Nunito; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.chday { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font: 800 11px 'RR Body'; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
 .chday::before, .chday::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
 .chgap { height: 12px; }
 .chline { position: relative; padding: 4px 6px; border-radius: 8px; margin-top: 6px; }
@@ -27,7 +27,7 @@
 .chline:hover { background: rgba(255, 255, 255, .04); }
 .chhd { display: flex; align-items: baseline; gap: 8px; }
 .chhd small { font-size: 11px; color: var(--muted); }
-.chname { border: 0; background: none; padding: 0; color: var(--sun); font: 800 14px Nunito; cursor: pointer; }
+.chname { border: 0; background: none; padding: 0; color: var(--sun); font: 800 14px 'RR Body'; cursor: pointer; }
 .chname.me { color: var(--teal); cursor: default; }
 .chname:hover { text-decoration: underline; }
 .chtx { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -43,7 +43,7 @@
 .chrebar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .x.sm { width: 26px; height: 26px; font-size: 12px; flex: none; }
 .chsend { display: flex; gap: 8px; }
-.chin { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 700 14px Nunito; }
+.chin { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 700 14px 'RR Body'; }
 .chin:focus { outline: none; border-color: var(--sun); }
 .chsend .btn { padding: 8px 16px; font-size: 16px; }
 .chlist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
@@ -59,7 +59,7 @@
 .smsg small { font-size: 10px; color: var(--muted); }
 #chatNotifs { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 60; display: grid; gap: 6px; width: min(340px, calc(100vw - 24px)); }
 .chnotif { display: grid; gap: 2px; text-align: left; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--panel); color: var(--text); box-shadow: 0 10px 24px rgba(0, 0, 0, .3); animation: chin .3s var(--ease); transition: opacity .4s, transform .4s; }
-.chnotif b { font: 15px "Lilita One"; color: var(--sun); }
+.chnotif b { font: 15px 'RR Display'; color: var(--sun); }
 .chnotif span { font-size: 13px; color: var(--text2); }
 .chnotif.out { opacity: 0; transform: translateY(-8px); }
 @keyframes chin { from { opacity: 0; transform: translateY(-8px); } }
@@ -67,8 +67,8 @@
 #nameGate { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(20, 14, 10, .6); backdrop-filter: blur(3px); }
 .ng-card { width: min(380px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; padding: 28px 26px 22px; animation: chin .35s var(--ease); }
 .ng-card .logo { font-size: 44px; }
-.ng-q { font: 22px "Lilita One"; }
-#nameGate input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 800 20px Nunito; text-align: center; }
+.ng-q { font: 22px 'RR Display'; }
+#nameGate input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 800 20px 'RR Body'; text-align: center; }
 #nameGate input:focus { outline: none; border-color: var(--sun); }
 .ng-err { min-height: 18px; font-size: 13px; font-weight: 700; color: var(--lose); }
 .shake { animation: shake .3s; }
@@ -80,14 +80,14 @@
 #chatHud.awake .chg-log, #chatHud.typing .chg-log { opacity: 1; }
 #chatHud.typing .chg-log { background: rgba(20, 16, 12, .7); }
 .chg-log:empty { display: none; }
-.chg-line { font: 700 14px/1.35 Nunito; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); overflow-wrap: anywhere; }
+.chg-line { font: 700 14px/1.35 'RR Body'; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); overflow-wrap: anywhere; }
 .chg-line b { display: inline; color: var(--sun); }
 .chg-line b.me { color: var(--teal); }
 .chg-line.sys { color: var(--text2); font-style: italic; }
-.chg-in { display: none; pointer-events: auto; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--sun); background: rgba(20, 16, 12, .85); color: #fff; font: 700 14px Nunito; }
+.chg-in { display: none; pointer-events: auto; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--sun); background: rgba(20, 16, 12, .85); color: #fff; font: 700 14px 'RR Body'; }
 .chg-in:focus { outline: none; }
 #chatHud.typing .chg-in { display: block; }
-.chg-hint { font: 800 12px Nunito; color: #fff; opacity: .55; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); padding-left: 4px; }
+.chg-hint { font: 800 12px 'RR Body'; color: #fff; opacity: .55; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); padding-left: 4px; }
 #chatHud.typing .chg-hint { display: none; }
 
 @media (max-width: 720px) { #chatBtn { bottom: auto; top: 140px; } #chatDrawer { bottom: auto; top: 196px; height: calc(100vh - 212px); } }
@@ -96,6 +96,6 @@
 #acctGate { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(20, 14, 10, .72); backdrop-filter: blur(4px); }
 .ag-card { width: min(400px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; padding: 28px 26px 22px; animation: chin .35s var(--ease); }
 .ag-card .logo { font-size: 44px; }
-#acctGate input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 800 20px Nunito; text-align: center; }
+#acctGate input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--hair2); background: var(--bg); color: var(--text); font: 800 20px 'RR Body'; text-align: center; }
 #acctGate input:focus { outline: none; border-color: var(--sun); }
 .ag-sw { font-size: 13px; color: var(--sun); }

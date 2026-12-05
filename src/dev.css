@@ -3,19 +3,19 @@
   --text: #f3ede2; --text2: #c2b8a8; --muted: #91877a; --sun: #ffcf5c; --win: #74d38f; --lose: #ff8070; --clay: #ef7b53;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 600 15px Nunito, system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 600 15px 'RR Body', system-ui, sans-serif; }
 #app { max-width: 1240px; margin: 0 auto; padding: 24px 16px 60px; display: grid; gap: 16px; }
 header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-h1 { font: 400 34px "Lilita One"; margin: 0; } h1 span { color: var(--clay); }
-h2 { font: 400 20px "Lilita One"; margin: 0 0 10px; }
+h1 { font: 400 34px 'RR Display'; margin: 0; } h1 span { color: var(--clay); }
+h2 { font: 400 20px 'RR Display'; margin: 0 0 10px; }
 .sub { color: var(--muted); font-size: 13px; }
 .card { background: var(--panel); border: 1px solid var(--hair); border-radius: 14px; padding: 16px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .grid2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-input, textarea, select { background: var(--bg); color: var(--text); border: 1px solid var(--hair2); border-radius: 9px; padding: 8px 10px; font: 700 14px Nunito; min-width: 0; }
+input, textarea, select { background: var(--bg); color: var(--text); border: 1px solid var(--hair2); border-radius: 9px; padding: 8px 10px; font: 700 14px 'RR Body'; min-width: 0; }
 input:focus, textarea:focus { outline: none; border-color: var(--sun); }
 textarea { width: 100%; min-height: 70px; font: 12px ui-monospace, monospace; }
-button { font: 800 14px Nunito; border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer; background: var(--raised); color: var(--text); }
+button { font: 800 14px 'RR Body'; border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer; background: var(--raised); color: var(--text); }
 button:hover { filter: brightness(1.2); } button:disabled { opacity: .5; cursor: default; }
 button.hot { background: var(--sun); color: #2a1d08; } button.bad { background: #6a2a22; color: #ffd9d2; } button.good { background: #24503a; color: #d4f5df; }
 button.tab { background: transparent; color: var(--text2); } button.tab.on { background: var(--raised); color: var(--text); }
@@ -46,7 +46,7 @@ label.cb { display: flex; gap: 8px; align-items: center; color: var(--text2); fo
 .dlayout { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
 .dnav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 6px; }
 .dcat { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--hair); }
-.dcat b { font: 400 18px "Lilita One"; } .dcat span { font: 700 12px Nunito; color: var(--muted); }
+.dcat b { font: 400 18px 'RR Display'; } .dcat span { font: 700 12px 'RR Body'; color: var(--muted); }
 .dcat.on { border-color: var(--sun); box-shadow: inset 3px 0 0 var(--sun); background: var(--raised); }
 .dmain { display: grid; gap: 16px; min-width: 0; }
 .dtitle { display: flex; align-items: baseline; gap: 10px; } .dtitle h2 { margin: 0; font-size: 26px; }

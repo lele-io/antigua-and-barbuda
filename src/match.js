@@ -44,7 +44,7 @@ const TITAN_SPEED = 0.7;  // and slower than a normal shot
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
-const NET_ZONE = 3;     // m: a hit whose contact point is this close to the net is a net hit (no smash, slow lob)
+const NET_ZONE = 2;     // m: a hit whose contact point is this close to the net is a net hit (no smash, slow lob)
 const NET_LOB_SPEED = 0.55;
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
@@ -1729,7 +1729,7 @@ function makeGhost(name) {
   body.add(sheet, head); g.add(body); g.userData.body = body;
   // name tag
   const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
-  const cx = cv.getContext("2d"); cx.font = "bold 34px 'Lilita One', sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+  const cx = cv.getContext("2d"); cx.font = "bold 34px 'RR Display', sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
   cx.lineWidth = 6; cx.strokeStyle = "rgba(20,24,50,0.8)"; cx.strokeText(name, 128, 32); cx.fillStyle = "#e8f3ff"; cx.fillText(name, 128, 32);
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, toneMapped: false }));
   tag.scale.set(1.6, 0.4, 1); tag.position.y = 1.55; g.add(tag);
