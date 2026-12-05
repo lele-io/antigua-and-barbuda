@@ -84,7 +84,8 @@ export class Poll extends DurableObject {
     };
     if (new URL(req.url).pathname === "/answers") {   // only reached through the dev-signed route above
       const list = [...(await st.list({ prefix: "t:" })).values()].sort((a, b) => b.at - a.at);
-      return json({ counts: await counts(), answers: list });
+      const voters = [...(await st.list({ prefix: "n:" })).values()].sort((a, b) => b.at - a.at);   // who voted what
+      return json({ counts: await counts(), answers: list, voters });
     }
     if (req.method === "POST") {
       let body; try { body = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
@@ -96,6 +97,7 @@ export class Poll extends DurableObject {
         c[v] = (c[v] || 0) + 1;
         await st.put({ c, ["v:" + voter]: v });
       }
+      await st.put("n:" + voter, { v, name: String(body.name || "").slice(0, 20), at: Date.now() });
       const text = typeof body.text === "string" ? body.text.trim().slice(0, 300) : "";
       if (v === "other" && text) await st.put("t:" + voter, { text, name: String(body.name || "").slice(0, 20), at: Date.now() });
       else if (v !== "other") await st.delete("t:" + voter);

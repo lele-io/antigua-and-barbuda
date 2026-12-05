@@ -33,6 +33,7 @@ import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
+import { pollCard } from "./poll.js";
 import { saveClip, loadClip, replayBar, replaysBody, newClips } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
@@ -201,6 +202,7 @@ class Game {
           h("div", { class: "tbrow" },
             (this.simBtn = big("sim", "holo", "SIMULATION", "sim")),
             big("friends", "friends", "PARTY", "friends")))),
+      pollCard(),   // community poll (poll.js POLL)
       h("div", { class: "bottombar" },
         (this.passBtn = small("pass", "w_pass", "Pass", "pass")),
         (this.eventsBtn = small("events", "w_events", "Events", "events")),
