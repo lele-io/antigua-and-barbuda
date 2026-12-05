@@ -30,9 +30,10 @@ const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game
 const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
 const CLASH_READY = 1.8; // s (real time): the second domain is announced first (JJS style) and nobody's presses count yet
 const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
-// bots' presses per second in a clash, by tier (owner: they were too easy to out-mash): Easy ~5, Normal ~6, Hard ~7, Expert ~11, Nightmare ~12.
+// bots' presses per second in a clash, by tier: Easy ~4, Normal ~4.5, Hard ~5, Expert ~7, Nightmare ~8
+// (owner: 12/s was impossible on a Chromebook trackpad; beatable by a fast human at every tier)
 // (A human press used to count on every frame until the next sim tick, i.e. many times over; now 1 click = 1 press.)
-const clashRate = (lv) => 2.5 + 9 * lv + Math.random() * 1.5;
+const clashRate = (lv) => 3 + 5 * lv + Math.random();
 const CLASH_HELP = 0.5;  // team clash: each teammate's press is worth half of the domain owner's
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
