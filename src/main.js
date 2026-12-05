@@ -38,7 +38,7 @@ import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./eve
 import { SKILL, skillGlyph } from "./skills.js";
 import { gfx, pixelRatio } from "./gfx.js";
 import { trailColor, titleOf } from "./cosmetics.js";
-import { applyCfgMods, simResult, openSim, simClaimable } from "./modes.js";
+import { applyCfgMods, simResult, openSim, simClaimable, rewardTiles } from "./modes.js";
 import { challengeTab } from "./challenge.js";
 import { openTrade, tradeWaiting } from "./trade.js";
 
@@ -378,6 +378,22 @@ class Game {
     chatVisible(true); chatInGame(false);
     this.ui.classList.add("ending");   // the match HUD fades out behind the result
     const stat = (label, v) => h("div", {}, h("span", {}, label), h("b", {}, String(v)));
+    // Simulation matches: a "Challenge Complete" result (owner's WuWa reference): emblem, title band, item tiles, two white pills
+    if (cfg.sim && !r.aborted) {
+      const back = () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); };
+      const run = ["gate", "end"].includes(cfg.sim.mode), list = [...(reward?.yen ? [{ yen: reward.yen }] : []), ...(simRes?.rewards || [])];
+      const pill = (t, fn, sub) => h("div", { class: "we-act" }, h("button", { class: "wu-pill", onclick: () => { sfx.ui(); fn(); } }, t), sub ? h("small", {}, sub) : null);
+      this.ui.append(h("div", { class: "screen end wuend" + (won ? "" : " fail") },
+        h("div", { class: "we-emb" }), h("div", { class: "we-band" }, h("b", {}, won ? "Challenge Complete" : "Challenge Failed")), h("i", { class: "we-line" }),
+        h("div", { class: "we-score" }, `${r.score[0]} – ${r.score[1]}`),
+        list.length ? rewardTiles(list) : h("div", { class: "we-none" }, "No rewards this time"),
+        simRes?.lines?.length ? h("div", { class: "we-lines" }, ...simRes.lines.map((t) => h("div", {}, t))) : null,
+        racketWon, clipBox,
+        h("div", { class: "we-btns" }, pill("Exit", () => { cfg.net?.close?.(); this.goTitle(); }, "Back to the title screen"),
+          pill(run ? "Continue" : "Back", back, run ? "Next stage of the run" : "To the Simulation page"),
+          !run ? pill("Restart", () => this.startMatch(cfg.base || cfg), "Same challenge again") : null)));
+      return;
+    }
     this.ui.append(h("div", { class: "screen dim end" },
       h("div", { class: "card" },
         h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : cfg.wall ? "Rally over" : won ? "Victory" : "Defeat"),

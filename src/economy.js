@@ -86,7 +86,9 @@ export function matchRewards(r, cfg) {
     perfects: r.stats.perfects || 0, swerves: r.stats.swerves || 0, skills: r.stats.skills || 0, dashes: r.stats.dashes || 0, boss: !!cfg.boss,
     rarity: RARITY[(RACKET[cfg.racket || profile().equipped] || RACKET.practice).rarity].tier, xpK: cfg.rewardK || 1,
   });
-  return h("div", { class: "endreward" },
+  const el = h("div", { class: "endreward" },
     h("div", {}, h("b", {}, "+", yenAmt(yen, 22)), "earned", mult !== 1 ? h("span", { class: "chip mult" }, `${label} ×${mult}`) : null),
     passSummary(res));
+  el.yen = yen;   // (the Simulation end screen shows it as an item tile)
+  return el;
 }
