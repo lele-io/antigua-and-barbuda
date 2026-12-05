@@ -3,7 +3,8 @@ import { makeAvatar, makeRacket, toonRamp, outlineMaterial } from "./assets.js";
 import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
-import { attachBossModel, attachStand } from "./bossmodel.js";
+import { attachBossModel, attachStand, attachForm, formId, hasBossModel } from "./bossmodel.js";
+import { applyAwakenPose } from "./awpose.js";
 import { AWAKEN } from "./skills.js";
 import { bossDef } from "./bosses.js";
 
@@ -352,12 +353,21 @@ export class Player {
     else if (s.st === "recover") { target = ARM_IDLE; k = 10; }
     this.armA += (target - this.armA) * Math.min(1, k * dt);
     poseAthlete(this.rig, { run, phase: this.animT * 1.2, air: !this.onGround, dash: this.dashT > 0, swing: s.st, charge: s.charge, armA: this.armA - Math.PI * 2 });
+    const cine = this.match?.cine;
+    if (cine && cine.p === this) applyAwakenPose(this.rig, cine.S.id, cine.t);   // the technique's signature pose (awpose.js)
     // weapons that change while their owner is awakened (Higuruma's gavel -> Executioner's Sword)
     const alt = RACKET[this.racketId]?.awakenModel;
     if (alt) {
       const aw = this.kind === "remote" ? (this.remoteBuffs || []).includes("awaken") : this.buffs.awaken > 0;
       if (aw !== !!this.racketModel) this.attachRacket(aw ? alt : null);
     }
+    // awakening transformation: an uploaded "aw_<technique>" model stands in for the avatar while awakened (bosses keep their own)
+    if (!this.custom && this.skill && hasBossModel(formId(this.skill))) {
+      const aw = this.kind === "remote" ? (this.remoteBuffs || []).includes("awaken") : this.buffs.awaken > 0;
+      if (aw && !this.awForm) { this.awForm = attachForm(this, formId(this.skill)); if (this.awForm) this.match?.fx?.emit(this.pos.clone().setY(1), "#ffffff", 50, 6, 0.6); }
+      else if (!aw && this.awForm) { this.awForm.detach(); this.awForm = null; }
+    }
+    this.awForm?.sync();
     this.custom?.sync();   // custom boss model (bossmodel.js) copies the pose
     this.stand?.sync(dt);
     this.racketObj.userData.anim?.(dt, s);   // animated weapons (Lucy's monowire)

@@ -1,5 +1,6 @@
 // Developer page (dev.html): approve devices by their device code, ban / unban devices, see usernames. Every request is signed with the dev key
 // (devkey.js, the same key used for chat moderation); the relay (relay/gate.js) refuses anything else.
+import { AWAKEN } from "./skills.js";
 import { h } from "./ui.js";
 import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
@@ -218,7 +219,8 @@ function imageCard() {
 
 // boss models (relay /bmodel/<id>, index /bmodels): a .glb per boss that replaces its default look in every match. Models
 // ripped from games live only here, never in the repo. Several files at once: each file named <boss id>.glb goes to that boss.
-const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan"];
+// aw_<technique id> = awakening transformation: the player turns into that model while the technique is awakened
+const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan", ...Object.keys(AWAKEN).map((k) => "aw_" + k)];
 function modelCard() {
   const status = h("div", { class: "sub", style: "line-height:1.6" }, S.bmNote || "Checking…");
   if (!S.bmIdx) fetch(RELAY + "/bmodels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((m) => { S.bmIdx = m; render(); }).catch(() => { status.textContent = "Couldn't reach the relay."; });

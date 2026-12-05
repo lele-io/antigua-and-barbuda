@@ -406,3 +406,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Loadout is full screen (`.drawer.panel-loadout`: grid left, detail pinned right).
 - Shuttle readability (owner: bloom hid the white shuttle + white trail): trail = normal-blended rgba points with a dark rim (`trailTexture`, fx.js),
   `setTrail` forces colors vivid (grey/white → orange); match `bloomK` 0.3 (0.18 in bright domains), halo opacity 0.85.
+- Awakening variety (owner: like WuWa liberations): `awpose.js` signature poses (archetypes joy/sky/draw/flex/point/cross/sprint/float/mask,
+  `POSE_OF` technique → archetype), blended in by Player.render while `match.cine.p === this`. Transformations: a model uploaded as
+  `aw_<technique id>` (dev.html → Boss models, relay ids now `[a-z0-9_]{2,32}`; or local-bosses/aw_<id>.glb in dev, `setFormIds`) replaces the
+  avatar while awakened (`attachForm` / `detach` in bossmodel.js, `Player.awForm`). Rig them with blender/boss_prep.py like boss models.

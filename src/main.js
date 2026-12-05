@@ -26,7 +26,8 @@ import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
-import { preloadBossModel, CREDITS } from "./bossmodel.js";
+import { AWAKEN as AWAKEN_FORMS } from "./skills.js";
+import { preloadBossModel, CREDITS, setFormIds } from "./bossmodel.js";
 import { setPortraitRenderer } from "./portrait.js";
 import { bossClaimable, claimBoss, addShards, SHARDS_FOR } from "./bossrewards.js";
 import { techGuide } from "./techguide.js";
@@ -577,6 +578,7 @@ loadFlags();
 gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
   const g = new Game();
   // boss models (shipped + uploaded); boss portraits (portrait.js) are drawn only once they are in
+  setFormIds(Object.keys(AWAKEN_FORMS));   // awakening transformations (aw_<technique>.glb in local-bosses/ while developing)
   preloadBossModel().catch(() => {}).finally(() => setPortraitRenderer(g.renderer));
   // a save from another device replaced this one mid-session: show it (in a match: after it ends)
   onRemoteProfile(() => { g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
