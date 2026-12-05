@@ -30,6 +30,9 @@ const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game
 const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
 const CLASH_READY = 1.8; // s (real time): the second domain is announced first (JJS style) and nobody's presses count yet
 const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
+// bots' presses per second in a clash, by tier (owner: they were too easy to out-mash): Easy ~5, Normal ~6, Hard ~7, Expert ~11, Nightmare ~12.
+// (A human press used to count on every frame until the next sim tick, i.e. many times over; now 1 click = 1 press.)
+const clashRate = (lv) => 2.5 + 9 * lv + Math.random() * 1.5;
 const CLASH_HELP = 0.5;  // team clash: each teammate's press is worth half of the domain owner's
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
@@ -39,6 +42,8 @@ const TITAN_SPEED = 0.7;  // and slower than a normal shot
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
+const NET_ZONE = 3;     // m: a hit whose contact point is this close to the net is a net hit (no smash, slow lob)
+const NET_LOB_SPEED = 0.55;
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
@@ -254,15 +259,16 @@ export class Match {
     this.slowmo = Math.max(0, this.slowmo - dt);
     // Overclock (anyone's, online too): counted in real time; the world slows, the user keeps moving (see tick)
     // awakening cutscene: real-time clock; the world crawls while it plays
-    if (this.cine) { this.cine.t += dt; if (this.cine.t >= CINE) this.endCine(); }
+    if (this.cine) { this.cine.t += dt; this.game.input.endTick(); if (this.cine.t >= CINE) this.endCine(); }   // (paused: clicks during it don't queue up)
     // (an awakening Sandevistan's slow-down waits through the cutscene, serves and points like the awakening itself)
-    const awPause = this.warp?.aw && (this.cine || this.state !== "rally");
+    const awPause = this.warp?.aw && (this.cine || this.clash || this.state !== "rally");
     if (this.warp && !awPause) { this.warp.t -= dt; if (this.warp.t <= 0 || !this.warp.aw && this.state !== "rally" && this.state !== "serve") this.endWarp(); }
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
     if (this.clash) this.tickClash(dt);
     this.quakeStop = Math.max(0, (this.quakeStop || 0) - dt);
-    const scale = this.cine || this.clash ? 0.03 : this.quakeStop > 0 ? QUAKE_SLOW : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
+    // awakening cutscenes and domain clashes pause the game completely (owner); the cutscene / clash runs on real time
+    const scale = this.cine || this.clash ? 0 : this.quakeStop > 0 ? QUAKE_SLOW : stop ? 0 : this.warp && !awPause ? WARP : this.slowmo > 0 ? 0.35 : 1;
     this.acc += Math.min(dt, 0.1) * scale;
     while (this.acc >= TICK) { this.tick(TICK); this.acc -= TICK; }
     this.render(dt, this.acc / TICK);
@@ -338,8 +344,8 @@ export class Match {
     const rs = this.replay.paused ? 0 : this.replay.speed;
     if (this.cine) { this.cine.t += dt * rs; if (this.cine.t >= CINE) this.endCine(); }
     if (this.clash && rs) this.tickClash(dt * rs);
-    // the recording crawls (×0.03) through cutscenes and clashes: hold it while they play in real time
-    this.replay.update(Math.min(dt, 0.1) * (this.cine || this.clash ? 0.03 : 1));
+    // the game is paused during cutscenes and clashes (nothing recorded): hold the recording while they play in real time
+    this.replay.update(this.cine || this.clash ? 0 : Math.min(dt, 0.1));
     this.rumbling?.update(dt, () => {});
     if (inp.actPressed("menu")) this.requestLeave();
     inp.endTick();
@@ -639,6 +645,7 @@ export class Match {
     if (c.t < 0) {   // the announcement: presses don't count yet
       const cd = c.el?.querySelector(".cl-count"), n = Math.ceil(-c.t * 3 / CLASH_READY);
       if (cd && c.cd !== n) { c.cd = n; cd.textContent = (c.mash ? "GET READY TO MASH · " : "GET READY · ") + n; }
+      if (!this.replay) inp.endTick();
       return;
     }
     if (c.el?.classList.contains("ready")) { c.el.classList.remove("ready"); sfx.boom(); this.fx.shake(0.8); }
@@ -650,10 +657,11 @@ export class Match {
       // presses: everyone on either team (the domain owners count fully, teammates HELP each), bots on the host / offline
       const team = (q) => (q.team === c.L.p.team ? c.L : q.team === c.R.p.team ? c.R : null);
       if (me && team(me) && (inp.actPressed("swing") || inp.actPressed("jump"))) { c.n[me.id] = (c.n[me.id] || 0) + 1; c.el?.classList.remove("hit"); void c.el?.offsetWidth; c.el?.classList.add("hit"); sfx.ui(); }
-      if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind) c.n[q.id] = (c.n[q.id] || 0) + dt * (4 + 5 * (this.brains.get(q)?.level ?? 0.5) + Math.random() * 2);
+      if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind) c.n[q.id] = (c.n[q.id] || 0) + dt * clashRate(this.brains.get(q)?.level ?? 0.5);
       const pw = (s) => this.players.reduce((t, q) => t + (team(q) === s ? (c.n[q.id] || 0) * (q === s.p ? 1 : CLASH_HELP) : 0), 0) * this.clashRef(s.p);
       a = pw(c.L); b = pw(c.R);
       if (this.authority) c.P += ((a - b) / (a + b + 6) - c.P) * Math.min(1, dt * 6);
+      inp.endTick();   // the sim is paused (no ticks clear the presses): one click = one press
       c.tlT -= dt; if (c.tlT <= 0) { c.tlT += 0.1; c.tl.push(Math.round(c.P * 100)); }   // (replays)
     }
     // online: send my presses (client) / the push (host)
@@ -1061,7 +1069,8 @@ export class Match {
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
     // near the net (owner: "hits near the net never smash and always go up slower and farther back"): inside CAMP_DIST a hit
     // is never a smash and becomes a slow, high lob to the back of the court (`netLob` below). Bosses keep their own rules.
-    const camping = !serving && !boss && !p.boss && Math.abs(p.pos.x) < CAMP_DIST;
+    // (owner: "I can still smash at the net": players jumped / reached in from just outside CAMP_DIST; the contact point counts too)
+    const camping = !serving && !boss && !p.boss && (Math.abs(p.pos.x) < CAMP_DIST + 0.4 || Math.abs(from[0]) < NET_ZONE);
     if (smash && camping) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (p.wall) smash = false;   // The Wall never smashes
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
@@ -1144,7 +1153,7 @@ export class Match {
     // Gravity Well: aimed just past the net, crawls over the tape, then dives
     // net lob: a slower, high arc that lands deep (the next-shot drop techniques stay armed for a later shot)
     const netLob = camping;
-    if (netLob) { tx = ox * (COURT.halfL - 0.9 - Math.random() * 1.1); speed *= 0.8; preferHigh = true; }
+    if (netLob) { tx = ox * (COURT.halfL - 0.9 - Math.random() * 1.1); speed *= NET_LOB_SPEED; preferHigh = true; }   // (with CAMP_SPEED: ~0.4× pace, a floaty lob)
     const grav = !netLob && !serving && !smash && A.gravity;
     if (grav) { tx = ox * 1.5; sk = "gravity"; delete A.gravity; }
     // Feather Touch: a soft floater that drops just past the net
@@ -1168,7 +1177,7 @@ export class Match {
     // If an opponent stands within CAMP_DIST of the net, a normal shot instead crosses above their standing reach
     // and drops deep behind them (they have to turn and run, or time a jump). Falls back to the normal shot if no
     // such arc exists (MAX_APEX). Smashes and serves are unchanged.
-    if (!smash && !serving && !grav && !feather) {
+    if (!smash && !serving && !grav && !feather && !netLob) {
       let top2 = 0;
       for (const q of this.players) if (q.team !== p.team && Math.abs(q.pos.x) < CAMP_DIST && q.pos.x * ox > 0) top2 = Math.max(top2, 1.25 + q.d.reach);
       if (top2) {

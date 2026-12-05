@@ -378,3 +378,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Buttons rebuilt in CSS (style.css "TOY UI skin": `--b` base / `--l` lip / `--t` text, palette vars --amaranth etc.), icons = icons.js `t_*`
   (`icon2(classic, toy)` puts both in the markup), logo = public/ui/logo.png (cropped from the sheet, `--ui-logo`). Boss Fight = skull mask,
   claim/gold = gift mask.
+- Awakening cutscenes and domain clashes PAUSE the game (sim scale 0; replays hold too); clash presses are cleared every frame (1 click = 1 press),
+  bot mash rate `clashRate(level)` (match.js). Net rule also triggers on contact point within `NET_ZONE` 3 m of the net / player within CAMP_DIST+0.4;
+  net lob speed × `NET_LOB_SPEED` 0.55 (× CAMP_SPEED). Tactical Holograms I = ×1 stats first to 11, up to ×1.75 at VI; Matrix +15%/round, Nightmare from round 2.
+- Simulation pages explain every number: `milestones()` track (reward per threshold, your best, Claimed/Reached), `rules()` table, `optcard`s,
+  sticky `footer()` with a big "Start challenge". Community poll removed from the title (poll.js kept, unused).
+- Title buttons toggle (`Game.toggleMenu`: pressing the open menu's button closes it).
+- Pass repair `p.pass.rest1`: a save that owns Sandevistan but sits below tier 30 is put back at tier 30 (an old open tab reset the pass on deploy).
