@@ -397,3 +397,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   'RR Body' (variable 300-900, replaced Nunito) and 'RR Display' (pinned to 700, replaced Lilita One). The logo keeps Lilita One.
 - Title bottom bar (classic skin) = icon-only square buttons, label as tooltip (`w_*` filled icons incl. `w_loadout` / `w_social`).
 - Shigaraki's arena has no overhead power lines (owner: they crossed the camera). Hisoka's awakening is "Elastic Love" (was Texture Surprise).
+- Boss portraits (`portrait.js`, owner: Simulation boss tiles show the boss itself): `bossPic(id, size, cls)` = glyph until ready, then a
+  PNG rendered once per boss by the game renderer into a render target (avatar + armor, real model via `attachBossModel` on a stub, posed
+  with `poseAthlete`). Waits for `setPortraitRenderer` (main.js, after `preloadBossModel` finished; it now awaits the shipped models too).
+  Used on Tactical Holograms (list + detail), Matrix board, gate enemy.

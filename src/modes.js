@@ -18,6 +18,7 @@ import { state, grant, weekStart, dayKey, untilText, rewardArt, rewardName, XP_P
 import { BOSSES, BOSS_ORDER, bossDef, bossLive } from "./bosses.js";
 import { RACKET, RARITY } from "./rackets.js";
 import { SKILL, skillGlyph } from "./skills.js";
+import { bossPic } from "./portrait.js";
 import { racketIcon } from "./screens.js";
 import { iconEl } from "./icons.js";
 import { showRewards } from "./bossrewards.js";
@@ -585,7 +586,7 @@ export function openSim(host, play, onChange, start) {
       return { icon: "permanent", title: "Tactical Holograms", sub: "Choose a boss", right: [rwBtn(rewardGroups(S).holo)], body: h("div", { class: "wu-list" },
         ...ids.map((id) => { const B = BOSSES[id], lv = S.holo[id] ?? -1, next = Math.min(lv + 1, HOLO.length - 1), all = lv >= HOLO.length - 1;
           return h("div", { class: "wu-lrow", style: `--bc:${B.color}` },
-            h("div", { class: "wu-por" }, skillGlyph(B.skill || "splitter", 56)),
+            h("div", { class: "wu-por" }, bossPic(id, 56)),
             h("div", { class: "wu-lname" }, h("b", {}, `Tactical Hologram: ${B.name}`), h("span", {}, `Current difficulty: ${lv + 1}/${HOLO.length}`)),
             tilesOf(holoReward(id, next), all),
             darkPill(all ? "Replay" : "Challenge", () => { holoBoss = id; holoLv = Math.min(lv + 1, HOLO.length - 1); sfx.ui(); draw(); })); })) };
@@ -594,7 +595,7 @@ export function openSim(host, play, onChange, start) {
     const nums = h("div", { class: "wu-nums" }, ...HOLO.map((X, k) => h("button", { class: "wu-num" + (k === i ? " on" : "") + (k <= lv ? " done" : "") + (k > lv + 1 ? " lock" : ""),
       onclick: () => { holoLv = k; sfx.ui(); draw(); } }, h("b", {}, X.n), k <= lv ? gEl("check", 30, "wu-numok") : null)));
     return { icon: "permanent", title: `Tactical Hologram: ${B.name}`, sub: `Difficulty ${L.n}`, right: [rwBtn(rewardGroups(S).holo)], body: h("div", { class: "wu-holo", style: `--bc:${B.color}` }, nums,
-      h("div", { class: "wu-emb" }, h("div", { class: "wu-emb-ring" }), skillGlyph(B.skill || "splitter", 220)),
+      h("div", { class: "wu-emb" }, h("div", { class: "wu-emb-ring" }), bossPic(holoBoss, 220, "big")),
       h("div", { class: "wu-hside" },
         h("div", { class: "wu-hname" }, B.name), h("div", { class: "wu-hlv" }, `Difficulty ${L.n} · stats ×${L.mul.toFixed(2)} · ${L.level >= 1 ? "Nightmare" : "Expert"} brain · first to ${L.pts}`),
         h("div", { class: "wu-mech" }, h("div", { class: "wu-mech-h" }, gEl("info", 26), "Special Mechanism"),
@@ -616,7 +617,7 @@ export function openSim(host, play, onChange, start) {
       h("div", { class: "wu-nl" }, h("div", {}, h("span", {}, "Next reward"), h("span", {}, `${next} bosses`)), h("div", { class: "wu-bar" }, h("i", { style: `width:${Math.min(100, S.end.best / next * 100)}%` }))),
       h("div", { class: "wu-cp" }, h("small", {}, "Current progress"), h("b", {}, gEl("pin", 24), run ? `Round ${run.round}` : "Not started")),
       h("div", { class: "wu-ports" }, ...list.map((id, i) => h("div", { class: "wu-port" + (run && i < curI ? " done" : "") + (run && i === curI ? " cur" : ""), style: `--bc:${BOSSES[id].color}`, title: BOSSES[id].name },
-        skillGlyph(BOSSES[id].skill || "splitter", 40), h("small", {}, BOSSES[id].name)))));
+        bossPic(id, 40), h("small", {}, BOSSES[id].name)))));
     const rounds = h("div", { class: "wu-rounds" }, ...Array.from({ length: MATRIX_ROUNDS }, (_, r) => {
       const R = r + 1, beaten = run ? (R < run.round ? n : R === run.round ? run.idx : 0) : Math.max(0, Math.min(n, S.end.best - r * n));
       return h("div", { class: "wu-round" + (run && R === run.round ? " cur" : "") },
@@ -680,7 +681,7 @@ export function openSim(host, play, onChange, start) {
       h("div", { class: "wu-gside" },
         sec("Current Sigils", run ? h("small", {}, "Last the whole run") : null), blessings,
         sec("Lives"), h("div", { class: "wu-lives" }, ...(run ? Array.from({ length: run.lives }, () => gEl("heart", 28)) : [h("span", { class: "wu-muted" }, "2 at the start of a run")])),
-        run ? [sec("Next Gate"), h("div", { class: "wu-enemy" }, h("div", { class: "wu-por" }, foe.boss ? skillGlyph(BOSSES[foe.boss].skill || "splitter", 44) : gEl("Combat", 40)),
+        run ? [sec("Next Gate"), h("div", { class: "wu-enemy" }, h("div", { class: "wu-por" }, foe.boss ? bossPic(foe.boss, 44) : gEl("Combat", 40)),
           h("div", {}, h("b", {}, foe.boss ? BOSSES[foe.boss].name : `${LEVELS.find(([, l]) => l === foe.level)?.[0]} bot`), h("span", {}, "First to 5 · opponents grow stronger every gate")))] : [],
         h("div", { class: "wu-btns" }, run ? pill("Quit", () => { modal = "quit"; sfx.ui(); draw(); }, "ghost") : null,
           pill(run ? `Enter Gate ${run.floor}` : S.gate.best ? "Start a New Run" : "Start", () => {

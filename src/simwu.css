@@ -307,3 +307,12 @@
 .rwpop .rw-n::before { content: ""; } .rwpop .rw-n { font: 800 22px 'RR Body'; }
 .rwpop .rw-name { font: 700 15px 'RR Body'; }
 .rwpop .rw-tap { margin-top: 60px; font: 700 20px 'RR Body'; letter-spacing: 0; color: #f1ede4; }
+/* boss portraits (portrait.js bossPic): the glyph until the render is ready, then the boss */
+.bpic { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: inherit; }
+.bpic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+.wu-por { overflow: hidden; }
+.wu-por .bpic img { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .5)); }
+.bpic.big { width: min(420px, 34vw); height: min(520px, 62vh); border-radius: 0; }
+.bpic.big img { object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 0 24px var(--bc)); }
+.wu-emb:has(.bpic.big img) { filter: none; }
+.wu-por .bpic img { object-fit: cover; object-position: 50% 0; transform: scale(1.7); transform-origin: 50% 6%; }

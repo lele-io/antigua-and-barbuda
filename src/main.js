@@ -27,6 +27,7 @@ import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
 import { preloadBossModel, CREDITS } from "./bossmodel.js";
+import { setPortraitRenderer } from "./portrait.js";
 import { bossClaimable, claimBoss, addShards, SHARDS_FOR } from "./bossrewards.js";
 import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
@@ -571,7 +572,8 @@ function howTo() {
 loadFlags();
 gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
   const g = new Game();
-  preloadBossModel();   // the owner's custom Ironclad model (dev.html), if one was uploaded
+  // boss models (shipped + uploaded); boss portraits (portrait.js) are drawn only once they are in
+  preloadBossModel().catch(() => {}).finally(() => setPortraitRenderer(g.renderer));
   // a save from another device replaced this one mid-session: show it (in a match: after it ends)
   onRemoteProfile(() => { g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
   g.start();
