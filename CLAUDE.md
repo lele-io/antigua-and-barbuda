@@ -212,7 +212,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Match with `opts.replay` (`ReplayDriver`: all players kind "remote" posed via setRemote, no physics/rules, `updateReplay`), view
   "ghost" (spectator free cam) or "video" (`renderCam` side broadcast camera), control bar `replayBar` (K pause, speed, scrub).
   Cards have one Watch button (Ghost is the toggle inside the replay bar). Ghost camera binds `ghostUp`/`ghostDown`/`ghostFast` (Space /
-  L-Shift / L-Ctrl, own swap group in setBind since they share keys with jump/dash).
+  L-Shift / F, own swap group in setBind since they share keys with jump/dash). Ctrl / Meta can never be bound (`NO_BIND`, keybinds.js: Ctrl+W closed the tab); the built game asks before unloading mid-match.
   dev.html → Replays lists every clip (Watch = `?replay=<id>`, Delete dev-signed `{t:"clipdel"}`). No privacy notes (owner: 5 friends).
 - dev.html is split into categories (`CATS` in dev.js: Game / Replays / Players / Access / Assets / Dev key, sidebar, remembered in `rallyriot.devcat`).
 - Title-screen poll (`poll.js` `POLL`, card `.poll` right side, glowing border `pollglow`): options + "Other" with a typed answer. Relay Poll DO keeps a counts map,
