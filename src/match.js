@@ -30,6 +30,7 @@ const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game
 const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
 const CLASH_READY = 1.8; // s (real time): the second domain is announced first (JJS style) and nobody's presses count yet
 const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
+const CLASH_HELP = 0.5;  // team clash: each teammate's press is worth half of the domain owner's
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
 const CINE = 2.6;        // s (real time): awakening cutscene; the whole world nearly stops (online too, every client runs it)
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
@@ -334,11 +335,17 @@ export class Match {
   updateReplay(dt) {
     const inp = this.game.input;
     this.time += dt;
-    this.replay.update(Math.min(dt, 0.1));
+    const rs = this.replay.paused ? 0 : this.replay.speed;
+    if (this.cine) { this.cine.t += dt * rs; if (this.cine.t >= CINE) this.endCine(); }
+    if (this.clash && rs) this.tickClash(dt * rs);
+    // the recording crawls (×0.03) through cutscenes and clashes: hold it while they play in real time
+    this.replay.update(Math.min(dt, 0.1) * (this.cine || this.clash ? 0.03 : 1));
     this.rumbling?.update(dt, () => {});
     if (inp.actPressed("menu")) this.requestLeave();
     inp.endTick();
     this.render(dt, 1);
+    if (this.cine) this.renderCine(dt);
+    else if (this.clash) this.renderClash(dt);
   }
   setReplayView(v) {
     this.game.input.setWantLock(v === "ghost");
@@ -548,16 +555,17 @@ export class Match {
   awakenGoes(p) {
     const A = AWAKEN[p.skill], S = SKILL[p.skill]; if (!A || !S) return;
     const mine = p === this.local, base = p.pos.clone().setY(0.05);
+    this.rec?.event("aw", p.id, p.skill);          // replays: domains, clashes and cutscenes play back from this
     this.vfx.activate(p, S, mine); this.vfx.sigil(base, AWAKEN_COLOR, 6, 1.6, 2); this.vfx.pillar(base, AWAKEN_COLOR, 1.2, 14, 1.2);
     this.fx.ring(base, AWAKEN_COLOR, 11, 1); this.fx.emit(p.pos.clone().setY(1.2), AWAKEN_COLOR, 200, 12, 1.2, 3, 2);
     this.fx.shake(mine ? 1 : 0.4); if (mine) this.fovKick = Math.max(this.fovKick, 16);
-    if (S.id === "overclock") this.warp = { p, t: A.dur, aw: true };   // the slow-down lasts the whole awakening
+    if (S.id === "overclock" && !this.replay) this.warp = { p, t: A.dur, aw: true };   // the slow-down lasts the whole awakening
     // an enemy's domain is already up: DOMAIN CLASH instead of replacing it
     const D = this.domain;
     if (this.clash) this.startCine(p, S, A);
     else if (D && !D.done && !D.ending && D.owner !== p && D.owner.team !== p.team && this.players.includes(D.owner)) this.startClash(D.owner, p);
     else { this.startCine(p, S, A); this.openDomain(p); }
-    if (A.debuff && !p.behind) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // (Founding Titan: his heat bursts are the only debuff)   // boss awakenings: the debuff lasts the whole awakening
+    if (A.debuff && !p.behind && !this.replay) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // (Founding Titan: his heat bursts are the only debuff)   // boss awakenings: the debuff lasts the whole awakening
     if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
   }
   // awakening domain (domain.js): the arena turns into the technique's themed world until the awakening ends
@@ -602,22 +610,26 @@ export class Match {
     const [L, R] = a.team === 0 ? [{ p: a, D: Da }, { p: b, D: Db }] : [{ p: b, D: Db }, { p: a, D: Da }];   // L = team 0 (x < 0)
     L.D.split(-1, 0); R.D.split(1, 0);
     this.domain = null;
-    const col = (q) => SKILL[q.skill]?.color || AWAKEN_COLOR, mine = this.local === a || this.local === b;
+    const col = (q) => SKILL[q.skill]?.color || AWAKEN_COLOR, me = this.local, mine = me === a || me === b;
+    // team clash: teammates of either domain owner mash too (help = HELP weight per press)
+    const helper = !mine && me && (me.team === a.team || me.team === b.team) && !this.replay;
     let el = null;
     if (this.ui?.root) {
       const side = (s) => h("div", { class: "cl-side" }, h("small", {}, s.p.name), h("b", {}, AWAKEN[s.p.skill]?.name || "Domain"));
-      el = h("div", { class: "clash" + (mine ? " mine" : ""), style: `--ca:${col(L.p)};--cb:${col(R.p)}` },
+      el = h("div", { class: "clash" + (mine || helper ? " mine" : "") + (helper ? " helper" : ""), style: `--ca:${col(L.p)};--cb:${col(R.p)}` },
         h("div", { class: "cl-flash" }), h("div", { class: "cl-title" }, "DOMAIN CLASH"),
         h("div", { class: "cl-row" }, side(L), h("div", { class: "cl-vs" }, "VS"), side(R)),
         h("div", { class: "cl-bar" }, h("i", { class: "cl-a" }), h("span", { class: "cl-seam" })),
-        h("div", { class: "cl-mash" }, mine ? "MASH! CLICK / SPACE" : "CLASH!"), h("div", { class: "cl-time" }, h("i")),
+        h("div", { class: "cl-mash" }, mine ? "MASH! CLICK / SPACE" : helper ? `HELP ${(me.team === a.team ? a : b).name.toUpperCase()}! MASH!` : "CLASH!"), h("div", { class: "cl-time" }, h("i")),
         // the second domain gets its own announcement (it used to start the tug-of-war without warning): who, what, countdown
         h("div", { class: "cl-intro", style: `--cc:${col(b)}` }, h("small", {}, `${b.name} · Domain Expansion`), h("b", {}, AWAKEN[b.skill]?.name || "Domain"),
-          h("span", { class: "cl-count" }, mine ? "GET READY TO MASH" : "GET READY")));
+          h("span", { class: "cl-count" }, mine || helper ? "GET READY TO MASH" : "GET READY")));
       el.classList.add("ready");
       this.ui.root.append(el);
     }
-    this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, send: 0, el, end: false };
+    this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, send: 0, el, end: false, tl: [], tlT: 0, mash: mine || helper };
+    // replay: the recorded tug-of-war (push timeline + result) comes from the next "ce" event
+    if (this.replay) { const ce = this.replay.clashAfter(); if (ce) { this.clash.tl = ce[3] || []; this.clash.w = ce[2]; } }
     sfx.boom(); this.fx.shake(1.2); this.ui?.flash();
   }
   clashRef(q) { return AWAKEN[q.skill]?.ref || (q.boss ? 1.2 : 1); }
@@ -626,23 +638,29 @@ export class Match {
     const inp = this.game.input, me = this.local;
     if (c.t < 0) {   // the announcement: presses don't count yet
       const cd = c.el?.querySelector(".cl-count"), n = Math.ceil(-c.t * 3 / CLASH_READY);
-      if (cd && c.cd !== n) { c.cd = n; cd.textContent = (this.local === c.L.p || this.local === c.R.p ? "GET READY TO MASH · " : "GET READY · ") + n; }
+      if (cd && c.cd !== n) { c.cd = n; cd.textContent = (c.mash ? "GET READY TO MASH · " : "GET READY · ") + n; }
       return;
     }
     if (c.el?.classList.contains("ready")) { c.el.classList.remove("ready"); sfx.boom(); this.fx.shake(0.8); }
-    // presses: you (if you're in it), bots on the host / offline
-    for (const s of [c.L, c.R]) {
-      const q = s.p;
-      if (q === me && (inp.actPressed("swing") || inp.actPressed("jump"))) { c.n[q.id] = (c.n[q.id] || 0) + 1; c.el?.classList.remove("hit"); void c.el?.offsetWidth; c.el?.classList.add("hit"); sfx.ui(); }
-      if (q.kind === "bot" && this.authority) c.n[q.id] = (c.n[q.id] || 0) + dt * (4 + 5 * (this.brains.get(q)?.level ?? 0.5) + Math.random() * 2);
+    let a = 0, b = 0;
+    if (this.replay) {   // playback: the recorded push (10 samples a second)
+      const tl = c.tl, i = Math.min(tl.length - 1, Math.floor(c.t * 10));
+      if (i >= 0) c.P = tl[i] / 100;
+    } else {
+      // presses: everyone on either team (the domain owners count fully, teammates HELP each), bots on the host / offline
+      const team = (q) => (q.team === c.L.p.team ? c.L : q.team === c.R.p.team ? c.R : null);
+      if (me && team(me) && (inp.actPressed("swing") || inp.actPressed("jump"))) { c.n[me.id] = (c.n[me.id] || 0) + 1; c.el?.classList.remove("hit"); void c.el?.offsetWidth; c.el?.classList.add("hit"); sfx.ui(); }
+      if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind) c.n[q.id] = (c.n[q.id] || 0) + dt * (4 + 5 * (this.brains.get(q)?.level ?? 0.5) + Math.random() * 2);
+      const pw = (s) => this.players.reduce((t, q) => t + (team(q) === s ? (c.n[q.id] || 0) * (q === s.p ? 1 : CLASH_HELP) : 0), 0) * this.clashRef(s.p);
+      a = pw(c.L); b = pw(c.R);
+      if (this.authority) c.P += ((a - b) / (a + b + 6) - c.P) * Math.min(1, dt * 6);
+      c.tlT -= dt; if (c.tlT <= 0) { c.tlT += 0.1; c.tl.push(Math.round(c.P * 100)); }   // (replays)
     }
-    const pw = (s) => (c.n[s.p.id] || 0) * this.clashRef(s.p), a = pw(c.L), b = pw(c.R);
-    if (this.authority) c.P += ((a - b) / (a + b + 6) - c.P) * Math.min(1, dt * 6);
     // online: send my presses (client) / the push (host)
     c.send -= dt;
     if (this.net && c.send <= 0) {
       c.send = 0.1;
-      if (!this.authority && (me === c.L.p || me === c.R.p)) this.net.send({ k: "clm", id: me.id, n: c.n[me.id] || 0 });
+      if (!this.authority && me && c.mash) this.net.send({ k: "clm", id: me.id, n: c.n[me.id] || 0 });
       if (this.authority) this.net.send({ k: "clp", P: c.P });
     }
     const seam = c.P * 9 * this.courtK;
@@ -650,6 +668,7 @@ export class Match {
     if (c.el) { c.el.style.setProperty("--p", ((c.P + 1) / 2 * 100).toFixed(1) + "%"); c.el.style.setProperty("--t", Math.max(0, 1 - c.t / CLASH)); }
     if (Math.random() < dt * 30) this.fx.emit(new THREE.Vector3(seam, 1 + Math.random() * 6, (Math.random() - 0.5) * 10), "#ffffff", 6, 6, 0.4, 2, 1);
     for (const s of [c.L, c.R]) if (!this.players.includes(s.p)) return this.endClash((s === c.L ? c.R : c.L).p.id);   // left the match
+    if (this.replay) { if (c.t >= CLASH) this.endClash(c.w ?? ""); return; }
     if (this.authority && c.t >= CLASH) {
       const w = Math.abs(a - b) / (a + b + 1e-6) < 0.06 ? "" : a > b ? c.L.p.id : c.R.p.id;
       this.net?.send({ k: "clr", w });
@@ -659,6 +678,7 @@ export class Match {
   endClash(w) {
     const c = this.clash; if (!c) return;
     this.clash = null; c.el?.remove();
+    this.rec?.event("ce", w, c.tl);
     let won = null;
     for (const s of [c.L, c.R]) {
       if (s.p.id === w) { won = s; s.D.split(0, 0); this.domain = s.D; s.D.owner = s.p; s.D.age = 3; }
@@ -824,7 +844,7 @@ export class Match {
   // put debuff `db` (skills.js DEBUFF) on p's opponents: each client applies it to its own player / the host's bots
   debuffFoes(p, db, dur = DEBUFF[db].dur) {
     for (const q of this.players) if (q.team !== p.team) {
-      if (q.buffs.armored) { this.vfx.hitOn(q, "#e8dcc0"); continue; }   // Armored Titan: debuffs bounce off
+      if (q.buffs.armored || q.buffs.berserk) { this.vfx.hitOn(q, q.buffs.berserk ? "#ff3b3b" : "#e8dcc0"); continue; }   // Armored Titan / Berserk: debuffs bounce off
       this.vfx.hitOn(q, DEBUFF[db].color);
       if (q === this.local || q.kind === "bot") { q.buffs[db] = Math.max(q.buffs[db] || 0, dur); q.refreshD(); }
       if (q === this.local) this.ui?.debuffHit?.(db);

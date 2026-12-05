@@ -29,6 +29,13 @@ body.gated > *:not(#gateBlock) { visibility: hidden !important; }
 </head>
 <body>
   <script>
+  // UI style switch (dev.html → Game switches, cached by flags.js): pick the skin before anything is drawn
+  (function () {
+    try { if (JSON.parse(localStorage.getItem("rallyriot.flags") || "{}").toyui) document.documentElement.classList.add("skin-toy"); } catch (e) {}
+    document.documentElement.style.setProperty("--ui-logo", "url(%BASE_URL%ui/logo.png)");
+  })();
+  </script>
+  <script>
   // Instant gate: a device that isn't on the cached allow-list (or is banned) sees the blocked page right away, before the
   // game bundle loads (gate.js / ban.js still make the real, signed check and take over this same #gateBlock).
   (function () {

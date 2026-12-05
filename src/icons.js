@@ -24,4 +24,26 @@ export const ICONS = {
   trade: S(`<path d="M4 8.5h14l-3.5-3.5"/><path d="M20 15.5H6l3.5 3.5"/>`),
   holo: S(`<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>`),
 };
+// Toy UI skin (dev.html → Game switches → UI style "Toy", owner's sprite sheet): chunky filled icons, shown instead of the
+// line icons when <html> has .skin-toy (both are in the markup; CSS picks one).
+const F = (d) => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="none">${d}</svg>`;
+const T = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+Object.assign(ICONS, {
+  t_play: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="currentColor" opacity=".28"/><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.6 7.4v9.2l7.3-4.6z" fill="currentColor"/></svg>`,
+  t_party: F(`<circle cx="12" cy="7.2" r="3.6"/><path d="M5.6 20.5c0-4.3 2.9-7 6.4-7s6.4 2.7 6.4 7z"/><circle cx="4.8" cy="9.6" r="2.6"/><path d="M.4 19.4c0-3.2 1.9-5.3 4.4-5.3.9 0 1.7.2 2.4.7-1.3 1.3-2.1 2.9-2.4 4.6z"/><circle cx="19.2" cy="9.6" r="2.6"/><path d="M23.6 19.4c0-3.2-1.9-5.3-4.4-5.3-.9 0-1.7.2-2.4.7 1.3 1.3 2.1 2.9 2.4 4.6z"/>`),
+  t_globe: T(`<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19M4 7h16M4 17h16"/>`),
+  t_cal: T(`<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M12 11.6l1.1 2.2 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3z" fill="currentColor" stroke-width="1"/>`),
+  t_ticket: F(`<path d="M2.5 7.5A1.5 1.5 0 0 1 4 6h16a1.5 1.5 0 0 1 1.5 1.5v2.2a2.4 2.4 0 0 0 0 4.6v2.2A1.5 1.5 0 0 1 20 18H4a1.5 1.5 0 0 1-1.5-1.5v-2.2a2.4 2.4 0 0 0 0-4.6z" transform="rotate(-18 12 12)"/><path d="M10 7.6l1 9" stroke="#0004" stroke-width="1.3" stroke-dasharray="1.6 1.6" transform="rotate(-18 12 12)"/>`),
+  t_sparkle: F(`<path d="M11 2.5c.6 4.6 2.4 6.6 7 7.4-4.6.8-6.4 2.8-7 7.6-.6-4.8-2.4-6.8-7-7.6 4.6-.8 6.4-2.8 7-7.4z"/><path d="M18.5 14.5c.3 2 1 2.8 3 3.1-2 .3-2.7 1.1-3 3.2-.3-2.1-1-2.9-3-3.2 2-.3 2.7-1.1 3-3.1z"/>`),
+  t_rackets: T(`<ellipse cx="7.6" cy="7.4" rx="4.2" ry="5" transform="rotate(-40 7.6 7.4)"/><path d="M10.4 10.6l9.6 10M5.4 5.4l4.4 4.4M8.6 4.6L5 8.2"/><ellipse cx="16.4" cy="7.4" rx="4.2" ry="5" transform="rotate(40 16.4 7.4)"/><path d="M13.6 10.6L4 20.6M18.6 5.4l-4.4 4.4M15.4 4.6L19 8.2"/>`),
+  t_chat: F(`<path d="M4 4h16a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 20 18h-9l-5 4v-4H4a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 4 4z"/><circle cx="7.5" cy="11" r="1.5" fill="#0005"/><circle cx="12" cy="11" r="1.5" fill="#0005"/><circle cx="16.5" cy="11" r="1.5" fill="#0005"/>`),
+  t_brush: F(`<path d="M20.6 2.6c.8.8-6.8 10.2-8.4 11.6l-2.4-2.4C11.2 10.2 19.8 1.8 20.6 2.6z"/><path d="M8.6 13c1.6 0 3 1.3 3 3 0 3.2-3.6 5.4-8.6 5 1.8-1.3 1.6-3.2 2.2-4.6.6-1.5 1.8-3.4 3.4-3.4z"/>`),
+  t_bolt: F(`<path d="M13.6 1.8L4.8 13.4h6l-1.6 8.8 9-12h-6.1z"/>`),
+  t_help: F(`<path d="M12 2.2a7 7 0 0 1 7 6.6c0 3-2 4.3-3.4 5.2-1.1.7-1.4 1.1-1.4 2.2v.6H9.6v-.8c0-2.5 1.3-3.6 2.7-4.5 1.1-.7 1.8-1.2 1.8-2.4a2.1 2.1 0 0 0-4.2-.1H5.2A6.8 6.8 0 0 1 12 2.2z"/><circle cx="11.9" cy="20.2" r="2.1"/>`),
+  t_gear: F(`<path fill-rule="evenodd" d="M10.3 1.8h3.4l.5 2.8 1.8.8 2.4-1.6 2.4 2.4-1.6 2.4.8 1.8 2.8.5v3.4l-2.8.5-.8 1.8 1.6 2.4-2.4 2.4-2.4-1.6-1.8.8-.5 2.8h-3.4l-.5-2.8-1.8-.8-2.4 1.6-2.4-2.4 1.6-2.4-.8-1.8-2.8-.5v-3.4l2.8-.5.8-1.8-1.6-2.4 2.4-2.4 2.4 1.6 1.8-.8zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/>`),
+  t_skull: F(`<path fill-rule="evenodd" d="M12 4.5c4.4 0 7.5 3 7.5 7 0 2.4-1.1 4.2-2.6 5.2v2.6c0 .9-.7 1.6-1.6 1.6H8.7c-.9 0-1.6-.7-1.6-1.6v-2.6c-1.5-1-2.6-2.8-2.6-5.2 0-4 3.1-7 7.5-7zm-3.3 6.3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6.6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 15l-1.2 2.2h2.4z"/><path d="M4.6 7.6C2.4 6.6 1.6 4.2 2 1.8c1 1.8 2.6 2.8 4.6 3.1zM19.4 7.6c2.2-1 3-3.4 2.6-5.8-1 1.8-2.6 2.8-4.6 3.1z"/>`),
+  t_gift: F(`<path d="M3 9h18v3.6H3zM4.4 13.8h15.2V21H4.4z"/><path d="M12 9c-1-3.2-4.6-5.4-5.8-3.6C5.2 7 8 8.6 12 9zm0 0c1-3.2 4.6-5.4 5.8-3.6C18.8 7 16 8.6 12 9z"/><path d="M10.7 9h2.6v12h-2.6z" fill="#0003"/>`),
+});
 export const iconEl = (k, cls = "") => { const s = h("span", { class: "ico " + cls }); s.innerHTML = ICONS[k] || ""; return s; };
+// both icon sets in one button: the line icon (classic skin) and the toy icon (skin-toy)
+export const icon2 = (k, t) => [iconEl(k, "ic-classic"), iconEl(t, "ic-toy")];

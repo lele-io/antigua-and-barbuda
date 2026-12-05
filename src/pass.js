@@ -16,8 +16,10 @@ import { TRAILS, TITLES, giveCos } from "./cosmetics.js";
 import { racketIcon } from "./screens.js";
 
 // Rally Pass seasons last 2 weeks (owner's poll result) and have 50 tiers; past tier 50 every XP_PER_TIER more XP is a repeatable
-// bonus reward (bonusReward). Tiers can also be bought with weekly event tokens (TIER_TOK each).
-export const TIERS = 50, XP_PER_TIER = 400, GOLD_PRICE = 4000, TIER_TOK = 60, SEASON_WEEKS = 2;
+// bonus reward (bonusReward). Tiers can also be bought with weekly event tokens (tierPrice: gets dearer the higher you are).
+export const TIERS = 50, XP_PER_TIER = 400, GOLD_PRICE = 4000, SEASON_WEEKS = 2;
+// tokens for the next tier (owner: 60 flat was too cheap): 108 for tier 1 .. 500 for tier 50, bonus rewards 520
+export const tierPrice = (xp) => 100 + 8 * Math.min(TIERS + 2.5, Math.floor(xp / XP_PER_TIER) + 1);
 export const SEASON_THEME = { name: "Edgerunners", tag: "RALLY PASS // EDGERUNNERS" };
 const DAILY = { n: 4, xp: 150, yen: 100 }, WEEKLY = { n: 5, xp: 600, yen: 300 };
 
@@ -102,6 +104,10 @@ const ready = (c) => c.done && !isGot(c);
 export function tierReward(t) {
   if (t === TIERS) return { racket: "monowire" };          // Lucy's monowire
   if (t === 30) return { skill: "overclock" };             // Sandevistan
+  if (t === 25) return { racket: "gorilla" };              // Gorilla Arms
+  if (t === 15) return { skill: "berserk" };               // Maine's Berserk
+  if (t === 35) return { trail: "trauma" };
+  if (t === 5) return { title: "choom" };
   if (t === 40) return { title: "edgerunner" };
   if (t === 20) return { trail: "nightcity" };
   if (t === 45) return { trail: "sandy" };
@@ -115,6 +121,12 @@ export function tierReward(t) {
 export function goldReward(t) {
   if (t === TIERS) return { title: "legend", lucky: 3, spins: 5, scrolls: 3 };
   if (t === 45) return { racket: "mantis" };               // Mantis Blades
+  if (t === 30) return { racket: "guts" };                 // Rebecca's Guts
+  if (t === 49) return { trail: "moon" };
+  if (t === 48) return { title: "moon" };
+  if (t === 40) return { title: "psycho", lucky: 1 };
+  if (t === 20) return { trail: "psycho" };
+  if (t === 12) return { title: "gonk" };
   if (t === 35) return { skill: "quickhack" };             // Lucy's Quickhack
   if (t === 25) return { trail: "monowire" };
   if (t === 15) return { title: "netrunner" };
@@ -163,6 +175,8 @@ function refresh(p) {
     const ev = EVENTS[((weekNo() % EVENTS.length) + EVENTS.length) % EVENTS.length];
     p.event = { week, id: ev.id, n: ev.steps.map(() => 0), got: ev.steps.map(() => false), fin: false };
   }
+  // the old monthly season key ("2026-12") becomes the current two-week season: progress carries over (owner: don't reset)
+  if (p.pass && /^\d{4}-\d{2}$/.test(p.pass.season || "")) p.pass.season = season;
   if (!p.pass || p.pass.season !== season) {
     // a new month: anything you reached but forgot to claim is paid out, then the pass starts over
     if (p.pass) {
@@ -177,6 +191,12 @@ function refresh(p) {
     p.pass = { season, xp: 0, claimed: [], gold: false, claimedGold: [], bonus: 0 };
   }
   if (!p.pass.claimedGold) p.pass.claimedGold = [];
+  // more Edgerunners content mid-season: tiers already claimed whose reward changed pay the new reward once
+  if (!p.pass.v2) {
+    p.pass.v2 = 1;
+    for (const t of [5, 15, 25, 35]) if (p.pass.claimed.includes(t)) grant(p, tierReward(t));
+    for (const t of [12, 20, 30, 40, 48, 49]) if (p.pass.claimedGold.includes(t)) grant(p, goldReward(t));
+  }
   if (p.pass.bonus == null) p.pass.bonus = 0;
 }
 export function state() { update(refresh); return profile(); }
@@ -259,13 +279,13 @@ export function claimSet(o) {
     if (o.bonus) { const top = bonusOfXp(q.pass.xp); for (let k = q.pass.bonus + 1; k <= top; k++) grant(q, bonusReward(k)); q.pass.bonus = top; }
   });
 }
-// buy pass tiers with the weekly event's tokens (TIER_TOK each): fills up to the next tier boundary
+// buy pass tiers with the weekly event's tokens (tierPrice): fills up to the next tier boundary
 export function buyTier() {
   let ok = false;
   update((q) => {
     refresh(q);
-    const tok = (q.event && q.event.tok) || 0; if (tok < TIER_TOK) return;
-    q.event.tok = tok - TIER_TOK;
+    const tok = (q.event && q.event.tok) || 0, cost = tierPrice(q.pass.xp); if (tok < cost) return;
+    q.event.tok = tok - cost;
     q.pass.xp = (Math.floor(q.pass.xp / XP_PER_TIER) + 1) * XP_PER_TIER; ok = true;
   });
   return ok;
@@ -347,8 +367,8 @@ export function openPass(host, onChange) {
       })),
       h("div", { class: "pp-lvl" },
         h("button", { class: "btn hot pp-claimall", disabled: !open.count, onclick: () => { claimSet({ ...open, ev: [], fin: false }); sfx.summon(3); redraw(); } }, open.count ? `Claim all (${open.count})` : "Nothing to claim"),
-        h("button", { class: "btn pp-buytier", disabled: tok < TIER_TOK, title: "Buy one tier with the weekly event's tokens (Events page)",
-          onclick: () => { if (buyTier()) { sfx.summon(2); redraw(); } } }, h("div", {}, maxed ? "Buy bonus" : "Buy tier", " · ", h("span", { class: "tok sm" }), ` ${TIER_TOK}`), h("small", {}, `${tok} tokens`)),
+        h("button", { class: "btn pp-buytier", disabled: tok < tierPrice(xp), title: "Buy one tier with the weekly event's tokens (Events page)",
+          onclick: () => { if (buyTier()) { sfx.summon(2); redraw(); } } }, h("div", {}, maxed ? "Buy bonus" : "Buy tier", " · ", h("span", { class: "tok sm" }), ` ${tierPrice(xp)}`), h("small", {}, `${tok} tokens`)),
         h("div", { class: "pp-badge" }, h("b", {}, String(tier))),
         h("div", { class: "pp-xp" },
           h("div", { class: "pp-xpt" }, h("span", {}, maxed ? `Bonus ${bonus + 1}` : "Tier"), h("span", {}, `${xp % XP_PER_TIER} / ${XP_PER_TIER} XP`)),

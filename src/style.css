@@ -777,3 +777,107 @@ body.hacked #ui::after { content: ""; position: fixed; inset: 0; pointer-events:
 .simclock { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); font: 30px "Lilita One"; color: #fff; padding: 2px 16px; border-radius: 10px;
   background: rgba(20, 16, 28, .7); border: 1px solid rgba(255, 255, 255, .25); font-variant-numeric: tabular-nums; pointer-events: none; z-index: 3; }
 .simclock.low { color: #ff6a6a; animation: newdot 0.8s ease-in-out infinite; }
+
+/* ================= START buttons (owner: recolor every start button to the color most games use so it pops): bright yellow,
+   dark text, thick lip. Used by .btn.start (Start / Fight / Play again / Enter ...), both UI skins. */
+.btn.start { background: linear-gradient(180deg, rgba(255, 255, 255, .35) 0 46%, transparent 47%), #ffcc1a; color: #3a2500; border-color: transparent;
+  box-shadow: inset 0 0 0 3px #ffcc1a, inset 0 0 0 4.5px rgba(255, 255, 255, .75), 0 5px 0 #b37d00, 0 8px 16px rgba(0, 0, 0, .25); text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+.btn.start:hover:not(:disabled) { background: linear-gradient(180deg, rgba(255, 255, 255, .4) 0 46%, transparent 47%), #ffd84a; box-shadow: inset 0 0 0 3px #ffd84a, inset 0 0 0 4.5px #fff, 0 5px 0 #b37d00, 0 0 18px rgba(255, 210, 60, .55); }
+.btn.start:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 3px #ffcc1a, inset 0 0 0 4.5px rgba(255, 255, 255, .75), 0 2px 0 #b37d00; }
+.btn.start:disabled { background: #8f8a80; color: #4a463f; box-shadow: inset 0 0 0 3px #8f8a80, inset 0 0 0 4.5px rgba(255, 255, 255, .35), 0 5px 0 #5e5a52; text-shadow: none; }
+
+/* ================= TOY UI skin (owner's sprite sheet; dev.html → Game switches → UI style). <html class="skin-toy">.
+   Buttons are rebuilt in CSS (base color, glossy top half, inset double line, thick bottom lip) so they stay crisp; icons are
+   SVG (icons.js t_*), the logo is cropped from the sheet (public/ui/logo.png). */
+:root {
+  --amaranth: #933B5B; --amaranth-d: #5E2238; --batter: #E8D1A7; --batter-d: #b79b6c; --slate: #525871; --slate-d: #353A4D; --deep-slate: #2E3142; --icy: #D6E9ED;
+  --caramel: #84592B; --caramel-d: #5C3D1D; --dpink: #B5728A; --dpink-d: #84485F; --rosewood: #CD9FA0; --rosewood-d: #9E6E70; --peach: #F2C1A3; --peach-d: #C98F6E;
+  --wine: #743014; --cocoa: #442D1C; --cocoa-d: #2B1C11; --oat: #F9E7C7; --dawn: #F8CCAA;
+}
+.ic-toy { display: none !important; }
+.skin-toy .ic-toy { display: inline-flex !important; }
+.skin-toy .ic-classic { display: none !important; }
+/* the toy button recipe: --b base, --l lip, --t text */
+.skin-toy .tbtn, .skin-toy .sbtn:not(.popmenu .sbtn), .skin-toy .ibtn, .skin-toy .btn {
+  --gl: linear-gradient(180deg, rgba(255, 255, 255, .3) 0 44%, rgba(255, 255, 255, .06) 45%, transparent 70%);
+  background: var(--gl), var(--b); color: var(--t); border: 0;
+  box-shadow: inset 0 0 0 3px var(--b), inset 0 0 0 4.5px rgba(255, 255, 255, .55), 0 6px 0 var(--l), 0 10px 18px rgba(43, 28, 17, .3);
+  transition: transform .1s var(--ease), box-shadow .1s, filter .15s; }
+.skin-toy .tbtn:hover, .skin-toy .sbtn:not(.popmenu .sbtn):hover, .skin-toy .ibtn:hover, .skin-toy .btn:hover:not(:disabled) {
+  transform: translateY(-2px); filter: brightness(1.08) saturate(1.05);
+  box-shadow: inset 0 0 0 3px var(--b), inset 0 0 0 4.5px #fff, 0 8px 0 var(--l), 0 0 0 3px color-mix(in srgb, var(--b) 35%, transparent), 0 12px 22px rgba(43, 28, 17, .3); }
+.skin-toy .tbtn:active, .skin-toy .sbtn:not(.popmenu .sbtn):active, .skin-toy .ibtn:active, .skin-toy .btn:active:not(:disabled) {
+  transform: translateY(5px); filter: brightness(.95); box-shadow: inset 0 0 0 3px var(--b), inset 0 0 0 4.5px rgba(255, 255, 255, .45), 0 1px 0 var(--l), 0 3px 8px rgba(43, 28, 17, .3); }
+.skin-toy .btn:disabled, .skin-toy .tbtn:disabled { --b: #b9b5b0; --l: #807b76; --t: #f4f1ec; filter: none; opacity: 1; cursor: default; }
+.skin-toy .btn { --b: var(--oat); --l: #c9b18c; --t: var(--cocoa); border-radius: 14px; font-family: "Lilita One"; }
+.skin-toy .btn.hot { --b: var(--amaranth); --l: var(--amaranth-d); --t: var(--oat); text-shadow: 0 2px 0 var(--amaranth-d); }
+.skin-toy .btn.cool { --b: var(--slate); --l: var(--slate-d); --t: var(--icy); }
+.skin-toy .btn.bad { --b: var(--wine); --l: #4a1d0b; --t: var(--oat); }
+.skin-toy .btn.start { --b: #ffcc1a; --l: #b37d00; --t: #3a2500; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+/* claim / reward buttons: golden peach with a gift */
+.skin-toy .btn.gold, .skin-toy .btn.claimbtn, .skin-toy .pp-claimall, .skin-toy .pp-mclaim { --b: var(--dawn); --l: var(--peach-d); --t: var(--cocoa); text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+.skin-toy .btn.gold::before, .skin-toy .btn.claimbtn::before, .skin-toy .bosscard .btn.bossbtn.claimbtn::before { content: ""; display: inline-block; width: 1.05em; height: 1.05em; margin: 0 .35em -.15em 0; background: #a8323e;
+  -webkit-mask: var(--m-gift) center/contain no-repeat; mask: var(--m-gift) center/contain no-repeat; }
+/* boss Fight: dark cocoa → spiced wine, pink glow, skull */
+.skin-toy .btn.bossbtn:not(.claimbtn), .skin-toy .bosscard .btn.bossbtn:not(.claimbtn) { --b: #5a2a14; --l: var(--cocoa-d); --t: var(--oat); border: 0;
+  background: var(--gl), linear-gradient(135deg, var(--wine), var(--cocoa) 70%);
+  box-shadow: inset 0 0 0 3px #5a2a14, inset 0 0 0 4.5px rgba(255, 190, 190, .35), 0 6px 0 var(--cocoa-d), 0 0 16px rgba(255, 120, 170, .35); }
+.skin-toy .btn.bossbtn:not(.claimbtn)::before { content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin: 0 .35em -.18em 0; background: var(--oat);
+  -webkit-mask: var(--m-skull) center/contain no-repeat; mask: var(--m-skull) center/contain no-repeat; }
+.skin-toy { --m-gift: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h18v3.6H3zM4.4 13.8h15.2V21H4.4zM12 9c-1-3.2-4.6-5.4-5.8-3.6C5.2 7 8 8.6 12 9zm0 0c1-3.2 4.6-5.4 5.8-3.6C18.8 7 16 8.6 12 9z'/%3E%3C/svg%3E");
+  --m-skull: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 4.5c4.4 0 7.5 3 7.5 7 0 2.4-1.1 4.2-2.6 5.2v2.6c0 .9-.7 1.6-1.6 1.6H8.7c-.9 0-1.6-.7-1.6-1.6v-2.6c-1.5-1-2.6-2.8-2.6-5.2 0-4 3.1-7 7.5-7zm-3.3 6.3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6.6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 15l-1.2 2.2h2.4z'/%3E%3Cpath d='M4.6 7.6C2.4 6.6 1.6 4.2 2 1.8c1 1.8 2.6 2.8 4.6 3.1zM19.4 7.6c2.2-1 3-3.4 2.6-5.8-1 1.8-2.6 2.8-4.6 3.1z'/%3E%3C/svg%3E"); }
+/* logo: the sheet's RALLY RIOT */
+.skin-toy .logo.big { width: clamp(250px, 27vw, 400px); aspect-ratio: 504 / 350; background: var(--ui-logo) center / contain no-repeat; transform: none; filter: drop-shadow(0 8px 14px rgba(43, 28, 17, .35)); }
+.skin-toy .logo.big span { display: none; }
+/* title buttons */
+.skin-toy .tbtn { border-radius: 18px; font-family: "Lilita One"; text-shadow: 0 2px 0 var(--l); }
+.skin-toy .tbtn .ico { font-size: 1.15em; }
+.skin-toy .tbtn.go { --b: var(--amaranth); --l: var(--amaranth-d); --t: var(--oat); min-width: 8.2em; padding: 14px 36px 14px 18px; }
+.skin-toy .tbtn.go .ico { font-size: 1.35em; color: var(--dawn); }
+.skin-toy .tbtn.friends { --b: var(--batter); --l: var(--batter-d); --t: var(--cocoa); text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
+.skin-toy .tbtn.friends .ico { color: var(--cocoa); }
+.skin-toy .tbtn.sim { --b: var(--slate); --l: var(--slate-d); --t: var(--icy); text-shadow: 0 2px 0 var(--slate-d);
+  box-shadow: inset 0 0 0 3px var(--slate), inset 0 0 0 4.5px var(--icy), inset 0 0 14px rgba(214, 233, 237, .35), 0 6px 0 var(--slate-d), 0 0 14px rgba(214, 233, 237, .25), 0 10px 18px rgba(43, 28, 17, .3); }
+.skin-toy .tbtn.sim .ico { color: var(--icy); filter: drop-shadow(0 0 4px var(--icy)); }
+.skin-toy .tbtn .badge, .skin-toy .sbtn .badge { background: var(--amaranth); border: 2px solid var(--oat); box-shadow: 0 2px 0 var(--amaranth-d); }
+/* bottom bar: square icon buttons (Pass / Summon / Loadout / Social) + the sleek dark-glass Events button */
+.skin-toy .bottombar { background: none; border: 0; padding: 0; gap: 12px; align-items: flex-end; }
+.skin-toy .bottombar > .sbtn, .skin-toy .bottombar > .popwrap > .sbtn { width: 84px; height: 84px; border-radius: 18px; padding: 0; }
+.skin-toy .bottombar .sbtn .tin { flex-direction: column; justify-content: center; gap: 4px; height: 100%; }
+.skin-toy .bottombar .sbtn .ico { font-size: 34px; color: var(--t); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .18)); }
+.skin-toy .bottombar .sbtn .tl { font: 13px "Lilita One"; letter-spacing: .02em; text-shadow: 0 1px 0 var(--l); }
+.skin-toy .sbtn.pass { --b: var(--caramel); --l: var(--caramel-d); --t: var(--oat); }
+.skin-toy .sbtn.summon { --b: var(--dpink); --l: var(--dpink-d); --t: #fff5f8; }
+.skin-toy .sbtn.loadout { --b: var(--rosewood); --l: var(--rosewood-d); --t: #3d1f20; }
+.skin-toy .sbtn.social { --b: var(--peach); --l: var(--peach-d); --t: var(--cocoa); }
+.skin-toy .sbtn.loadout .tl, .skin-toy .sbtn.social .tl { text-shadow: 0 1px 0 rgba(255, 255, 255, .45); }
+.skin-toy .bottombar > .sbtn.events { order: -1; width: auto; min-width: 150px; height: 64px; padding: 0 26px 0 20px; border-radius: 0; --b: var(--deep-slate); --l: #1b1d27; --t: var(--icy);
+  background: linear-gradient(115deg, rgba(214, 233, 237, .14), transparent 40%), linear-gradient(180deg, #3a3e52, var(--deep-slate));
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); box-shadow: inset 0 0 0 1.5px var(--icy), inset 0 0 18px rgba(214, 233, 237, .2); }
+.skin-toy .bottombar > .sbtn.events:hover { filter: brightness(1.15); box-shadow: inset 0 0 0 1.5px #fff, inset 0 0 24px rgba(214, 233, 237, .35); }
+.skin-toy .bottombar > .sbtn.events:active { transform: translateY(2px); }
+.skin-toy .bottombar > .sbtn.events .tin { flex-direction: row; gap: 10px; }
+.skin-toy .bottombar > .sbtn.events .tl { font-size: 20px; text-shadow: 0 0 8px rgba(214, 233, 237, .5); }
+.skin-toy .bottombar > .sbtn.events .ico { font-size: 28px; filter: drop-shadow(0 0 4px rgba(214, 233, 237, .6)); }
+.skin-toy .bottombar > .sbtn.events .badge { top: 4px; right: 4px; min-width: 14px; height: 14px; padding: 0; font-size: 0; border-radius: 50%; background: var(--amaranth); border: 2px solid var(--oat); }
+.skin-toy .popmenu { background: var(--oat); border: 3px solid var(--cocoa); box-shadow: 0 6px 0 var(--cocoa-d), 0 14px 28px rgba(43, 28, 17, .35); }
+.skin-toy .popmenu .sbtn { color: var(--cocoa); }
+.skin-toy .popmenu .sbtn:hover { background: var(--batter); }
+.skin-toy .popmenu .sbtn .ico { color: var(--amaranth); }
+/* top-right round cocoa icon buttons */
+.skin-toy .ibtn { --b: var(--cocoa); --l: var(--cocoa-d); --t: var(--oat); width: 50px; height: 50px; padding: 0; justify-content: center; border-radius: 15px; }
+.skin-toy .ibtn > span:not(.ico) { display: none; }
+.skin-toy .ibtn .ico { font-size: 26px; color: var(--oat); }
+.skin-toy .quick { gap: 10px; margin-bottom: 4px; }
+/* loading screen */
+.skin-toy #loading .logo { width: min(70vw, 380px); aspect-ratio: 504 / 350; background: var(--ui-logo) center / contain no-repeat; font-size: 0; color: transparent; transform: none; }
+.skin-toy #loading .logo span { display: none; }
+.skin-toy #loading .bar i { background: var(--amaranth); }
+@media (max-width: 720px) {
+  .skin-toy .bottombar > .sbtn, .skin-toy .bottombar > .popwrap > .sbtn { width: 64px; height: 64px; }
+  .skin-toy .bottombar .sbtn .ico { font-size: 26px; } .skin-toy .bottombar .sbtn .tl { font-size: 11px; }
+  .skin-toy .bottombar > .sbtn.events { height: 52px; min-width: 0; padding: 0 14px; }
+  .skin-toy .ibtn { width: 42px; height: 42px; }
+}
+/* team domain clash: teammates of a domain owner get their own prompt (match.startClash) */
+.clash.helper .cl-mash { color: #fff2b0; }

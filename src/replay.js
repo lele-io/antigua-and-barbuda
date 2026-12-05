@@ -123,7 +123,16 @@ export class ReplayDriver {
     const x = Math.max(0, Math.min(this.clip.n - 1, t * this.clip.hz)), i = Math.floor(x);
     return { i, k: x - i, a: this.clip.frames[i], b: this.clip.frames[Math.min(this.clip.n - 1, i + 1)] };
   }
-  seek(t) { this.t = Math.max(0, Math.min(this.dur, t)); this.lastF = Math.floor(this.t * this.clip.hz); this.apply(0, true); }
+  seek(t) {
+    this.t = Math.max(0, Math.min(this.dur, t)); this.lastF = Math.floor(this.t * this.clip.hz);
+    // scrubbing skips events: drop any cutscene / clash / domain in progress (they come back at the next awakening)
+    const m = this.m;
+    m.endCine?.(); if (m.clash) { m.clash.el?.remove(); m.clash.L.D.close(); m.clash.R.D.close(); m.clash = null; }
+    if (m.domain) { m.domain.close(); m.domain = null; }
+    this.apply(0, true);
+  }
+  // the clash result recorded after the awakening that started it: ["ce", winner id, push timeline]
+  clashAfter() { return this.clip.ev.find((e) => e[1] === "ce" && e[0] >= this.evF); }
   update(dt) {
     if (!this.paused) this.t += dt * this.speed;
     if (this.t >= this.dur) { this.t = this.dur; this.paused = true; }
@@ -162,7 +171,12 @@ export class ReplayDriver {
   }
   event(e) {
     const m = this.m, at = new THREE.Vector3(...m.shuttle.p);
-    if (e[1] === "h") {
+    this.evF = e[0];
+    if (e[1] === "aw") {   // awakening: cutscene + domain (or a domain clash if an enemy domain is already up)
+      const p = m.players.find((q) => q.id === e[2]); if (!p) return;
+      if (e[3]) p.skill = e[3];
+      m.awakenGoes(p);
+    } else if (e[1] === "h") {
       const smash = e[3] === "smash";
       if (smash) sfx.smash(); else sfx.hit(e[4] || 0.4, 0);
       if (e[5]) sfx.perfect();
