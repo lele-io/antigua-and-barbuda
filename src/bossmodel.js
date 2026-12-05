@@ -20,11 +20,12 @@ const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
 const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan"];
 // awakening forms tried in dev from local-bosses/aw_<technique id>.glb (filled by setFormIds, main.js passes the AWAKEN keys)
 let AW_LOCAL = [];
-export const setFormIds = (ids) => { AW_LOCAL = ids.map(formId); };
+export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k)]; };
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
-  "Founding Titan: \"Eren Founding Titan\" by self-study (Sketchfab), CC BY 4.0, reduced for the game"];
+  "Founding Titan: \"Eren Founding Titan\" by self-study (Sketchfab), CC BY 4.0, reduced for the game",
+  "Awakening weapons: \"Zenitsu's Katana - demon slayer\" by htetwaiphyo5328, \"Attack on titan Odm Blade\" by AyazMousavi, \"Gryphon\" by DuduOliveira (Sketchfab), CC BY 4.0"];
 const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
 export async function preloadBossModel() {
   const shipped = [];   // awaited at the end (portrait.js waits for every model before drawing boss portraits)
@@ -98,17 +99,39 @@ export function attachBossModel(player, id = "ironclad", opts = {}) {
 // awakening transformation (owner's ask): a model uploaded as "aw_<technique id>" (dev.html → Boss models, or local-bosses/ in dev)
 // replaces the player's avatar while that technique is awakened. attachForm puts it on and remembers what it hid; detach() undoes it.
 export const formId = (skill) => "aw_" + skill;
-export function attachForm(player, id) {
+// The character's signature weapon ("aww_<technique id>", exported by boss_prep.bm_weapon in real metres: pommel at the origin,
+// blade up +Y) replaces the racket's look while transformed; the racket stays (hidden) for the hit maths.
+export function attachForm(player, id, weaponId) {
   if (!models[id]) return null;
   const shown = [], racketPos = player.racketObj?.position.clone();
   player.avatar.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && o.visible) shown.push(o); });
   const R = attachBossModel(player, id);
   if (!R) return null;
+  let wpn = null; const hid = [];
+  const r = player.racketObj;
+  if (weaponId && models[weaponId] && r && player.hand) {
+    const inner = cloneSkinned(models[weaponId]);
+    inner.children[0].position.set(0, 0, 0); inner.children[0].scale.setScalar(1);   // undo prepare(): keep the file's metres + pivot
+    wpn = new THREE.Group(); wpn.add(inner);
+    // held like a sword: the grip crosses the fist, blade up (same as the katana / bisento mounts), gripped 9 cm up the handle
+    wpn.rotation.set(-Math.PI / 2, 0, 0); wpn.position.set(0, 0.02, 0); wpn.translateY(-0.09);
+    wpn.userData.base = wpn.position.clone();
+    r.traverse((o) => { if (o.isMesh && o.visible) { hid.push(o); o.visible = false; } });
+    player.hand.add(wpn);
+  }
+  const rb = r?.userData.base || new THREE.Vector3();
   return {
-    obj: R.obj, sync: () => R.sync(),
+    obj: R.obj,
+    sync() {
+      R.sync();
+      // follow the racket's offset to the model's hand (retarget moves the racket there)
+      if (wpn && player.racketObj) wpn.position.copy(wpn.userData.base).add(player.racketObj.position).sub(rb);
+    },
     detach() {
       R.obj.parent?.remove(R.obj);
       for (const o of shown) o.visible = true;
+      if (wpn) wpn.parent?.remove(wpn);
+      for (const o of hid) o.visible = true;
       if (racketPos && player.racketObj) player.racketObj.position.copy(racketPos);
     },
   };

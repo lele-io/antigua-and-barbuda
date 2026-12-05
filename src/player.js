@@ -4,9 +4,9 @@ import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
 import { attachBossModel, attachStand, attachForm, formId, hasBossModel } from "./bossmodel.js";
-import { applyAwakenPose } from "./awpose.js";
 import { AWAKEN } from "./skills.js";
 import { bossDef } from "./bosses.js";
+import { FLAGS } from "./flags.js";
 
 const GRAV = 24;            // player gravity (snappier than the shuttle)
 const CAP_HALF = 0.5, CAP_R = 0.32, CAP_Y = CAP_HALF + CAP_R; // capsule centre height above feet
@@ -354,7 +354,7 @@ export class Player {
     this.armA += (target - this.armA) * Math.min(1, k * dt);
     poseAthlete(this.rig, { run, phase: this.animT * 1.2, air: !this.onGround, dash: this.dashT > 0, swing: s.st, charge: s.charge, armA: this.armA - Math.PI * 2 });
     const cine = this.match?.cine;
-    if (cine && cine.p === this) applyAwakenPose(this.rig, cine.S.id, cine.t);   // the technique's signature pose (awpose.js)
+    if (cine && cine.p === this) cine.lib?.pose(this.rig, this, cine.t);   // the technique's liberation: full-body action + root motion (liberation.js)
     // weapons that change while their owner is awakened (Higuruma's gavel -> Executioner's Sword)
     const alt = RACKET[this.racketId]?.awakenModel;
     if (alt) {
@@ -362,9 +362,10 @@ export class Player {
       if (aw !== !!this.racketModel) this.attachRacket(aw ? alt : null);
     }
     // awakening transformation: an uploaded "aw_<technique>" model stands in for the avatar while awakened (bosses keep their own)
-    if (!this.custom && this.skill && hasBossModel(formId(this.skill))) {
+    if (!this.custom && this.skill && FLAGS.awforms && hasBossModel(formId(this.skill))) {
       const aw = this.kind === "remote" ? (this.remoteBuffs || []).includes("awaken") : this.buffs.awaken > 0;
-      if (aw && !this.awForm) { this.awForm = attachForm(this, formId(this.skill)); if (this.awForm) this.match?.fx?.emit(this.pos.clone().setY(1), "#ffffff", 50, 6, 0.6); }
+      const hold = cine && cine.p === this && cine.t < cine.revealAt;   // the transformation is revealed on the cutscene's first cut
+      if (aw && !hold && !this.awForm) { this.awForm = attachForm(this, formId(this.skill), "aww_" + this.skill); if (this.awForm) this.match?.fx?.emit(this.pos.clone().setY(1), "#ffffff", 50, 6, 0.6); }
       else if (!aw && this.awForm) { this.awForm.detach(); this.awForm = null; }
     }
     this.awForm?.sync();

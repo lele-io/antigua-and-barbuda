@@ -7,7 +7,11 @@
 import bpy, os
 from mathutils import Vector, Matrix
 def bm_scene(name):
+    prev = bpy.context.window.scene
     sc = bpy.data.scenes.get("bm_" + name) or bpy.data.scenes.new("bm_" + name)
+    # the MCP add-on's library switches (Sketchfab / Poly Haven) are per-scene: carry them over, or they read as off
+    for k in ("blendermcp_use_sketchfab", "blendermcp_use_polyhaven", "blendermcp_sketchfab_api_key"):
+        if hasattr(prev, k): setattr(sc, k, getattr(prev, k))
     bpy.context.window.scene = sc
     for o in list(sc.objects): bpy.data.objects.remove(o, do_unlink=True)
     return sc
@@ -42,7 +46,7 @@ GAME_PARENT = {"Hips": None, "Spine": "Hips", "Chest": "Spine", "Neck": "Chest",
   "ArmL": "Chest", "ForearmL": "ArmL", "HandL": "ForearmL", "ArmR": "Chest", "ForearmR": "ArmR", "HandR": "ForearmR",
   "LegL": "Hips", "ShinL": "LegL", "FootL": "ShinL", "LegR": "Hips", "ShinR": "LegR", "FootR": "ShinR"}
 
-def bm_rig(sc, meshes, arm=None, mp=None, joints=None, height=1.62, rig_name="Rig", reset=False):
+def bm_rig(sc, meshes, arm=None, mp=None, joints=None, height=1.62, rig_name="Rig", reset=False, ref=None):
     """Rebuild `meshes` onto a fresh game-named armature. arm+mp: merge the source skin weights by bone ancestry
     (mp = game bone -> source bone); joints come from weight boundaries unless given in `joints` (normalized coords).
     No arm: joints must be given and weights are automatic. Result: feet at z=0, `height` tall, facing -Y."""
@@ -62,8 +66,9 @@ def bm_rig(sc, meshes, arm=None, mp=None, joints=None, height=1.62, rig_name="Ri
                 with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier=md.name)
         M = o.matrix_world.copy()
         o.parent = None; o.data.transform(M); o.matrix_world = Matrix.Identity(4)
+    # ref: the meshes that define the body's height (wings / floating props must not shrink the character)
     mn = Vector((1e9,)*3); mx = Vector((-1e9,)*3)
-    for o in meshes:
+    for o in (ref or meshes):
         for v in o.data.vertices: mn = Vector(map(min, mn, v.co)); mx = Vector(map(max, mx, v.co))
     k = height / (mx.z - mn.z); off = Vector(((mn.x+mx.x)/2, (mn.y+mx.y)/2, mn.z))
     N = Matrix.Scale(k, 4) @ Matrix.Translation(-off)
@@ -107,6 +112,11 @@ def bm_rig(sc, meshes, arm=None, mp=None, joints=None, height=1.62, rig_name="Ri
         if "Hips" not in joints: joints["Hips"] = (Vector(joints["LegL"]) + Vector(joints["LegR"])) / 2 + Vector((0, 0, 0.03 * height))
         bpy.data.objects.remove(arm, do_unlink=True)
     J = {g: Vector(v) for g, v in joints.items()}
+    # a side with no weights (Shanks' missing arm): mirror the other side's joint across x
+    for g in GAME_PARENT:
+        if g not in J and g[-1] in "LR":
+            m = g[:-1] + ("R" if g[-1] == "L" else "L")
+            if m in J: cx = J["Hips"].x if "Hips" in J else 0; J[g] = Vector((2 * cx - J[m].x, J[m].y, J[m].z)); print("mirrored", g)
     # armature
     ad = bpy.data.armatures.new(rig_name); ao = bpy.data.objects.new(rig_name, ad); sc.collection.objects.link(ao)
     bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
@@ -183,3 +193,78 @@ def bm_prox_weights(ao, meshes, head_z=None, power=6):
             if w1: gs[n1].add([v.index], w1 / s, 'REPLACE')
         o.parent = ao; o.matrix_parent_inverse = ao.matrix_world.inverted()
         md = o.modifiers.new("Armature", 'ARMATURE'); md.object = ao
+
+def bm_fill_unweighted(ao, meshes):
+    """Vertices the source left unskinned (hair props parented to a bone, etc.): Head above the neck, else Chest / Hips."""
+    nz = (ao.matrix_world @ ao.data.bones["Neck"].head_local).z; hz = (ao.matrix_world @ ao.data.bones["Spine"].head_local).z
+    n = 0
+    for o in meshes:
+        gs = {g.name: g for g in o.vertex_groups}
+        for g in ("Head", "Chest", "Hips"):
+            if g not in gs: gs[g] = o.vertex_groups.new(name=g)
+        M = o.matrix_world
+        for v in o.data.vertices:
+            if any(ge.weight > 0 for ge in v.groups): continue
+            z = (M @ v.co).z
+            gs["Head" if z > nz else "Chest" if z > hz else "Hips"].add([v.index], 1.0, 'REPLACE'); n += 1
+    print("filled", n)
+
+def bm_prenorm(meshes, ref=None, rot_z=0.0, height=1.62):
+    """Bake meshes to world space (no armature), optionally turn about Z, scale/offset so ref spans z 0..height centred on x/y."""
+    import math
+    for o in meshes:
+        o.data = o.data.copy()
+        if o.data.shape_keys: o.shape_key_clear()
+        M = o.matrix_world.copy(); o.parent = None; o.data.transform(M); o.matrix_world = Matrix.Identity(4)
+        for md in list(o.modifiers): o.modifiers.remove(md)
+    if rot_z:
+        R = Matrix.Rotation(math.radians(rot_z), 4, 'Z')
+        for o in meshes: o.data.transform(R)
+    mn = Vector((1e9,)*3); mx = Vector((-1e9,)*3)
+    for o in (ref or meshes):
+        for v in o.data.vertices: mn = Vector(map(min, mn, v.co)); mx = Vector(map(max, mx, v.co))
+    k = height / (mx.z - mn.z); off = Vector(((mn.x+mx.x)/2, (mn.y+mx.y)/2, mn.z))
+    N = Matrix.Scale(k, 4) @ Matrix.Translation(-off)
+    for o in meshes: o.data.transform(N)
+
+def bm_est_joints(ref, H=1.62, sh=0.81, head=0.865, hip=0.53, knee=0.28, legx=0.055, shx=0.11):
+    """Rough humanoid joints (A / T pose) from proportions; hands = the furthest-out vertices at arm height in `ref`."""
+    J = {}
+    ys = [v.co.y for o in ref for v in o.data.vertices]; cy = (min(ys) + max(ys)) / 2
+    def far(sign):
+        best = None
+        for o in ref:
+            for v in o.data.vertices:
+                c = v.co
+                if c.z < H * 0.45 or c.z > H * 0.9: continue
+                if best is None or c.x * sign > best.x * sign: best = c.copy()
+        return best
+    for s, sign in (("L", 1), ("R", -1)):
+        tip = far(sign); shp = Vector((sign * shx * H, cy, sh * H))
+        hand = shp.lerp(tip, 0.88); elb = shp.lerp(tip, 0.47); elb.z -= 0.02 * H
+        J["Arm" + s] = shp; J["Forearm" + s] = elb; J["Hand" + s] = hand
+        J["Leg" + s] = Vector((sign * legx * H, cy, (hip - 0.03) * H)); J["Shin" + s] = Vector((sign * legx * 1.05 * H, cy, knee * H))
+        J["Foot" + s] = Vector((sign * legx * 1.1 * H, cy, 0.045 * H))
+    J["Hips"] = Vector((0, cy, hip * H)); J["Spine"] = Vector((0, cy, (hip + 0.08) * H)); J["Chest"] = Vector((0, cy, (sh - 0.1) * H))
+    J["Neck"] = Vector((0, cy, (sh + 0.02) * H)); J["Head"] = Vector((0, cy, head * H))
+    return J
+
+def bm_weapon(sc, meshes, pommel, tip, length, name, axis_pts=None):
+    """Signature weapon for an awakening form: pommel at the origin, blade up +Z (glTF +Y), `length` metres pommel->tip.
+    pommel / tip: world points on the weapon's axis (source units). Exported to local-bosses/<name>.glb (aww_<technique>)."""
+    import math
+    for o in list(sc.objects):
+        if o.type == 'MESH' and o not in meshes: bpy.data.objects.remove(o, do_unlink=True)
+    for o in list(sc.objects):
+        if o.type != 'MESH': bpy.data.objects.remove(o, do_unlink=True)
+    for o in meshes:
+        o.data = o.data.copy()
+        M = o.matrix_world.copy(); o.parent = None; o.data.transform(M); o.matrix_world = Matrix.Identity(4)
+        for md in list(o.modifiers): o.modifiers.remove(md)
+        for g in list(o.vertex_groups): o.vertex_groups.remove(g)
+    p0, p1 = Vector(pommel), Vector(tip)
+    d = (p1 - p0); k = length / d.length
+    R = d.normalized().rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4()
+    T = Matrix.Scale(k, 4) @ R @ Matrix.Translation(-p0)
+    for o in meshes: o.data.transform(T)
+    bm_finish(sc, name)

@@ -261,7 +261,8 @@ export class SkillVFX {
     for (const p of players) {
       const buffs = buffsOf(p).filter((b) => colorOf(b)), arm = armOf(p).filter((b) => colorOf(b));
       let a = this.auras.get(p);
-      if (!buffs.length && !arm.length) { if (a) a.g.visible = false; continue; }
+      // (none during its owner's awakening cutscene: the shell hid the liberation's body action)
+      if (!buffs.length && !arm.length || p.match?.cine?.p === p) { if (a) a.g.visible = false; continue; }
       if (!a) this.auras.set(p, (a = this.makeAura()));
       a.g.visible = true; a.t = (a.t || 0) + dt;
       const col = colorOf(buffs[0] || arm[0]);

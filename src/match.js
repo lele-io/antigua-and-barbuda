@@ -22,6 +22,7 @@ import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
+import { Liberation } from "./liberation.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -259,7 +260,7 @@ export class Match {
     this.slowmo = Math.max(0, this.slowmo - dt);
     // Overclock (anyone's, online too): counted in real time; the world slows, the user keeps moving (see tick)
     // awakening cutscene: real-time clock; the world crawls while it plays
-    if (this.cine) { this.cine.t += dt; this.game.input.endTick(); if (this.cine.t >= CINE) this.endCine(); }   // (paused: clicks during it don't queue up)
+    if (this.cine) { this.cine.t += dt; this.game.input.endTick(); if (this.cine.t >= this.cine.dur) this.endCine(); }   // (paused: clicks during it don't queue up)
     // (an awakening Sandevistan's slow-down waits through the cutscene, serves and points like the awakening itself)
     const awPause = this.warp?.aw && (this.cine || this.clash || this.state !== "rally");
     if (this.warp && !awPause) { this.warp.t -= dt; if (this.warp.t <= 0 || !this.warp.aw && this.state !== "rally" && this.state !== "serve") this.endWarp(); }
@@ -342,7 +343,7 @@ export class Match {
     const inp = this.game.input;
     this.time += dt;
     const rs = this.replay.paused ? 0 : this.replay.speed;
-    if (this.cine) { this.cine.t += dt * rs; if (this.cine.t >= CINE) this.endCine(); }
+    if (this.cine) { this.cine.t += dt * rs; if (this.cine.t >= this.cine.dur) this.endCine(); }
     if (this.clash && rs) this.tickClash(dt * rs);
     // the game is paused during cutscenes and clashes (nothing recorded): hold the recording while they play in real time
     this.replay.update(this.cine || this.clash ? 0 : Math.min(dt, 0.1));
@@ -791,53 +792,45 @@ export class Match {
     const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
     dome.position.copy(p.pos); shell.position.copy(p.pos); this.scene.add(dome, shell);
     let el = null;
+    const lib = new Liberation(this, p, S);   // the technique's own choreography (liberation.js)
     if (root) {
       const mine = p === this.local;
-      el = h("div", { class: "awcine" + (mine ? " mine" : ""), style: `--sk:${S.color}`, "data-shot": "0" },
+      el = h("div", { class: "awcine" + (mine ? " mine" : ""), style: `--sk:${S.color};--cd:${lib.dur}s`, "data-shot": "0" },
         h("div", { class: "ac-dark" }), h("div", { class: "ac-bar top" }), h("div", { class: "ac-bar bot" }), h("div", { class: "ac-lines" }),
         h("div", { class: "ac-streaks" }), h("div", { class: "ac-cut" }),
         h("div", { class: "ac-title" }, h("small", {}, (mine ? "" : p.name + " · ") + "AWAKENING"), h("i", { class: "ac-rule" }), h("b", {}, A.name), h("em", {}, S.name)),
         skillGlyph(S.id, 160));
       root.append(el);
     }
-    this.cine = { p, S, A, t: 0, dome, shell, el, yaw: Math.atan2(p.facing.z, p.facing.x) };
+    this.cine = { p, S, A, t: 0, dome, shell, el, lib, dur: lib.dur, revealAt: lib.reveal };
     sfx.skill(S.id); this.fx.shake(0.4);
   }
-  // three hard-cut shots, like a gacha-game ultimate (WuWa liberations): a low whip-around, a face close-up while the domain's
-  // color floods the background, then a wide low hero shot pulling back as the dome swells; a white cut flash between shots
+  // three hard-cut shots, like a gacha-game ultimate (WuWa liberations): each technique's choreography (liberation.js) drives the
+  // camera, the body and its set pieces; a white cut flash between shots, the pillar burst on the third shot
   renderCine(dt) {
-    const C = this.cine, p = C.p, t = C.t;
+    const C = this.cine, p = C.p, t = C.t, D = C.dur;
     const grow = THREE.MathUtils.smoothstep(t, 0.35, 1.9);
     C.dome.scale.setScalar(0.5 + grow * 34); C.shell.scale.setScalar(0.5 + grow * 34);
-    C.dome.material.opacity = t < 2.2 ? 0.6 * grow : 0.6 * (1 - (t - 2.2) / 0.4);
+    C.dome.material.opacity = t < D - 0.4 ? 0.35 * grow : 0.35 * Math.max(0, 1 - (t - D + 0.4) / 0.4);
     C.shell.material.opacity = 0;   // (the close shots sit right at its surface: a white disc filled the screen)
-    const s = p.avatar.scale.y, head = p.root.position.clone().setY(p.root.position.y + 1.25 * s);
-    const shot = t < 0.75 ? 0 : t < 1.7 ? 1 : 2, ease = (x) => 1 - Math.pow(1 - THREE.MathUtils.clamp(x, 0, 1), 3);
-    let a, r, y, look = head.clone(), fov;
-    if (shot === 0) {        // low, from behind-side, whipping round to the side; looking up at them
-      const e = ease(t / 0.75); a = C.yaw + Math.PI + 0.9 - e * 2.1; r = THREE.MathUtils.lerp(5.5, 4.2, e) * s; y = head.y - 0.8 * s; fov = THREE.MathUtils.lerp(50, 40, e);
-    } else if (shot === 1) { // the face, slow push in and a small drift
-      const e = (t - 0.75) / 0.95; a = C.yaw + 0.22 - e * 0.18; r = THREE.MathUtils.lerp(2.3, 1.85, ease(e)) * s; y = head.y + 0.05 * s; fov = 34; look.y += 0.06 * s;
-    } else {                 // wide hero shot from low in front, pulling back
-      const e = ease((t - 1.7) / 0.9); a = C.yaw - 0.35 + e * 0.15; r = THREE.MathUtils.lerp(5.2, 7.4, e) * s; y = p.root.position.y + 0.4 * s; fov = 52; look.y -= 0.35 * s;
-    }
-    this.camera.position.set(head.x + Math.cos(a) * r, y, head.z + Math.sin(a) * r);
-    this.camera.lookAt(look);
+    const shot = C.lib.camera(t, this.camera);   // the technique's own camera (liberation.js)
+    C.lib.tick(t, dt);
+    const sk = this.fx.shakeAmt * 0.6; if (sk > 0.01) this.camera.position.add(new THREE.Vector3((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
     C.dome.visible = this.camera.position.distanceTo(C.dome.position) < C.dome.scale.x - 0.3;   // seen from outside it is a glowing disc
-    if (shot === 0) this.camera.rotateZ(0.12 * (1 - t / 0.75));   // a little dutch angle on the whip
-    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     if (C.shot !== shot) {   // hard cut: white frame + a small shake
       if (C.shot != null) { this.fx.shake(shot === 2 ? 0.7 : 0.35); if (shot === 2) sfx.boom(); }
       C.shot = shot;
       if (C.el) { C.el.dataset.shot = String(shot); const cut = C.el.querySelector(".ac-cut"); cut?.classList.remove("go"); void cut?.offsetWidth; cut?.classList.add("go"); }
     }
     this.shuttleObj.visible = false; this.blob.visible = false; this.reticle.visible = false; this.shHalo.visible = false;   // a clean shot of the awakener
-    if (t > 1.7 && !C.boom) { C.boom = true; (C.burst || (() => this.vfx.activate(p, C.S, p === this.local)))(); }   // the pillar burst lands on the wide shot
-    if (t > 2.25 && !C.flash) { C.flash = true; this.ui?.flash(); this.fx.shake(0.8); }
+    if (t > D - 0.35 && !C.flash) { C.flash = true; this.ui?.flash(); this.fx.shake(0.8); }
   }
   endCine() {
     const C = this.cine; if (!C) return;
     this.cine = null;
+    C.lib?.dispose();
+    // the pillar burst goes off as the cutscene ends (on its wide shot the white pillar + bloom washed out the liberation)
+    (C.burst || (() => this.vfx.activate(C.p, C.S, C.p === this.local)))();
     this.scene.remove(C.dome, C.shell); C.dome.geometry.dispose(); C.dome.material.dispose(); C.shell.geometry.dispose(); C.shell.material.dispose();
     C.el?.remove();
   }
