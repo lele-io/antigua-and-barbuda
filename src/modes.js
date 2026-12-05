@@ -377,20 +377,47 @@ const ART = {
   simu: `<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 13l1.5 1.5L12 12M8 18h.5M14 8h3M14 13h3M14 18h3"/>`,
   camp: `<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/><circle cx="12" cy="12" r="2.5"/>`,
 };
-const ART_OK = {};   // mode → true (image loaded) / false (none) / null (loading)
+// Animated like WuWa Convene banners (owner's ask): the image breathes (slow zoom + drift), follows the mouse a little (parallax),
+// a light sheen sweeps across now and then, glowing motes rise and a soft light pulses at the focal point (`FOCUS`).
+// Optional extra files in public/ui/sim/: <mode>_fg.png = transparent cut-out of the character (moves more than the backdrop
+// = real depth), <mode>.mp4 = a short seamless loop (image-to-video) that plays over the still.
+const ART_OK = {};   // file url → true (exists) / false (missing) / null (checking)
+const FOCUS = { crisis: "56% 40%", holo: "62% 45%", end: "58% 42%", gate: "55% 38%", rush: "52% 45%", simu: "56% 42%", camp: "55% 45%" };
+function probe(url, kind, done) {
+  if (ART_OK[url]) return done();
+  if (ART_OK[url] === false) return;
+  const waiting = (probe.q[url] ||= []); waiting.push(done);
+  if (ART_OK[url] === null) return;
+  ART_OK[url] = null;
+  const ok = () => { ART_OK[url] = true; probe.q[url].splice(0).forEach((f) => f()); }, bad = () => { ART_OK[url] = false; probe.q[url] = []; };
+  if (kind === "video") { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = ok; v.onerror = bad; v.src = url; }
+  else { const im = new Image(); im.onload = ok; im.onerror = bad; im.src = url; }
+}
+probe.q = {};
+let parallaxOn = false;
+function parallax() {
+  if (parallaxOn) return; parallaxOn = true;
+  addEventListener("mousemove", (e) => {
+    const bg = document.querySelectorAll(".wu-bg.img"); if (!bg.length) return;
+    const x = (e.clientX / innerWidth - 0.5) * 2, y = (e.clientY / innerHeight - 0.5) * 2;
+    bg.forEach((b) => { b.style.setProperty("--mx", x.toFixed(3)); b.style.setProperty("--my", y.toFixed(3)); });
+  }, { passive: true });
+}
 function keyArt(id, dim) {
-  const el = h("div", { class: "wu-bg" + (dim ? " dim" : ""), style: `--ec:${NAV[id].color}`, "data-a": id }, h("div", { class: "wu-bgart" }), h("div", { class: "wu-dust" }));
+  const motes = h("div", { class: "wu-motes" }, ...Array.from({ length: 16 }, () => h("i", { style: `left:${(Math.random() * 100).toFixed(1)}%;--s:${(2 + Math.random() * 4).toFixed(1)}px;--d:${(9 + Math.random() * 10).toFixed(1)}s;--w:${(-Math.random() * 18).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px` })));
+  const el = h("div", { class: "wu-bg" + (dim ? " dim" : ""), style: `--ec:${NAV[id].color};--focus:${FOCUS[id] || "56% 42%"}`, "data-a": id },
+    h("div", { class: "wu-bgart" }), h("div", { class: "wu-img" }), h("div", { class: "wu-glow" }), h("div", { class: "wu-sheen" }), motes, h("div", { class: "wu-dust" }));
   el.firstChild.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".35" stroke-linecap="round" stroke-linejoin="round">${ART[id]}</svg>`;
-  const url = `${import.meta.env.BASE_URL}ui/sim/${id}.jpg`;
-  const apply = (e) => { e.style.setProperty("--img", `url("${url}")`); e.classList.add("img"); };
   if (!FLAGS.simart) return el;   // dev.html → Game switches → Simulation key art
-  if (ART_OK[id]) apply(el);
-  else if (ART_OK[id] === undefined) {
-    ART_OK[id] = null; const im = new Image();
-    im.onload = () => { ART_OK[id] = true; document.querySelectorAll(`.wu-bg[data-a="${id}"]`).forEach(apply); };
-    im.onerror = () => { ART_OK[id] = false; };
-    im.src = url;
-  }
+  const base = `${import.meta.env.BASE_URL}ui/sim/${id}`;
+  const img = el.querySelector(".wu-img");
+  probe(base + ".jpg", "img", () => { img.style.backgroundImage = `url("${base}.jpg")`; el.classList.add("img"); parallax(); });
+  probe(base + "_fg.png", "img", () => { img.after(h("img", { class: "wu-fg", src: base + "_fg.png", alt: "" })); });
+  probe(base + ".mp4", "video", () => {
+    const v = h("video", { class: "wu-vid", src: base + ".mp4", muted: true, loop: true, autoplay: true, playsinline: true });
+    v.muted = true; v.addEventListener("playing", () => v.classList.add("on"), { once: true });
+    img.append(v); v.play().catch(() => {});
+  });
   return el;
 }
 // item tiles (WuWa: square art, count bottom-right, rarity-colored underline; a check over claimed ones)
