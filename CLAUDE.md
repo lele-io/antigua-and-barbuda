@@ -258,7 +258,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   `blockedImage` (gate.js) tries `RELAY/bimg` first, then `public/blocked.png`. No Reload button. index.html has an inline script + CSS copy
   of #gateBlock that shows the blocked page BEFORE the bundle loads when the device isn't on the cached allow-list (`rallyriot.gate`, or no
   dev key) or is remembered as banned (`rallyriot.banned`, set by ban.js); gate.js reuses that element. Uses %MODE%/%BASE_URL%/%VITE_RELAY_URL%.
-- Pass: Claim all in the header, missions/event steps claimed by hand, weekly Event tab (`EVENTS` in pass.js), `questEvent(type)` for summon/fuse/scroll.
+- Pass: Claim all in the header (every claim shows the "Items Obtained" pop-up: `claimSet` returns what it gave → `showClaimed`), missions/event steps claimed by hand, weekly Event tab (`EVENTS` in pass.js), `questEvent(type)` for summon/fuse/scroll.
 - Meta shifts: edit `PATCH` in rackets.js (version, notes, per-racket stat `adjust`).
 - Load speed: models are exported meshopt-compressed (`export_meshopt_compression_enable` in build_models.py / avatar_rig.py; 11 MB → 4.4 MB),
   so every GLTFLoader needs `.setMeshoptDecoder(MeshoptDecoder)` (assets.js, bossmodel.js). Rapier + models load in parallel (main.js);

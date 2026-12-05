@@ -24,7 +24,8 @@
 .sm-pull { min-width: 92px; padding: 12px 16px; border-radius: 14px; border: 0; cursor: pointer; display: grid; justify-items: center; gap: 2px;
   background: linear-gradient(180deg, #ffe27a, #ffc23d); color: #2a1d06; box-shadow: 0 4px 0 #b8861c; transition: transform .1s var(--ease), filter .1s; }
 .sm-pull b { font: 22px 'RR Display'; } .sm-pull small { font: 700 12px 'RR Body'; opacity: .75; }
-.sm-pull.all { background: var(--raised); color: var(--text); box-shadow: 0 4px 0 rgba(0, 0, 0, .35); }
+/* owner: dark "All" looked greyed out even when usable: its own blue */
+.sm-pull.all { background: linear-gradient(180deg, #7cc8ff, #3d8bff); color: #08203f; box-shadow: 0 4px 0 #1f5bb0; }
 .sm-pull:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.05); }
 .sm-pull:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .sm-pull:disabled { opacity: .38; cursor: default; }

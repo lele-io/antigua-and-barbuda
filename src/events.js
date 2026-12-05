@@ -10,7 +10,7 @@ import "./events.css";
 import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
 import { BOSSES } from "./bosses.js";
-import { state, eventDef, claimSet, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, seasonKey, grant, rewardArt, rewardName } from "./pass.js";
+import { state, eventDef, claimSet, showClaimed, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, seasonKey, grant, rewardArt, rewardName } from "./pass.js";
 
 // ---------------------------------------------------------------- check-in
 export const CHECKIN = [{ yen: 300 }, { spins: 1 }, { yen: 500 }, { scrolls: 1 }, { dspins: 2 }, { yen: 800 }, { lucky: 1 }];
@@ -172,7 +172,7 @@ export function openEvents(host, play, onChange, start) {
             h("div", { class: "muted", style: "font-size:12px" }, `Each new star: +${STAR_TOK} event tokens`))));
     } else if (sel === "op") {
       const all = E.steps.every(([, n], i) => p.event.n[i] >= n);
-      const claim = (o) => { claimSet(o); sfx.summon(2); redraw(); };
+      const claim = (o) => { showClaimed(claimSet(o), "Events"); redraw(); };
       main = h("div", { class: "ev-body pp-event", style: `--ev:${E.color};--ec:${E.color}` },
         h("div", { class: "pp-evhead" },
           h("div", {}, h("div", { class: "pp-evtag" }, "Weekly operation"), h("div", { class: "pp-evname" }, E.name), h("div", { class: "muted" }, E.blurb),

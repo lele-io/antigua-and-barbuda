@@ -280,20 +280,35 @@ export function recordMatch(m) {
 }
 
 // claim a set (missing parts = nothing): { free, gold, daily, weekly, ev, fin }
+// returns what was given (list of reward objects; missions / steps add { xp, yen, tok }) for the "Items Obtained" pop-up
 export function claimSet(o) {
+  const got = [];
+  const give = (q, r) => { got.push(r); grant(q, r); };
   update((q) => {
     refresh(q);
-    for (const t of o.free || []) if (!q.pass.claimed.includes(t)) { q.pass.claimed.push(t); grant(q, tierReward(t)); }
-    for (const t of o.gold || []) if (q.pass.gold && !q.pass.claimedGold.includes(t)) { q.pass.claimedGold.push(t); grant(q, goldReward(t)); }
+    for (const t of o.free || []) if (!q.pass.claimed.includes(t)) { q.pass.claimed.push(t); give(q, tierReward(t)); }
+    for (const t of o.gold || []) if (q.pass.gold && !q.pass.claimedGold.includes(t)) { q.pass.claimedGold.push(t); give(q, goldReward(t)); }
     let xp = 0;
     for (const [list, idx, rw] of [[q.quests.daily, o.daily, DAILY], [q.quests.weekly, o.weekly, WEEKLY]])
-      for (const i of idx || []) { const c = list[i]; if (c && ready(c)) { c.got = true; xp += rw.xp; q.yen += rw.yen; } }
+      for (const i of idx || []) { const c = list[i]; if (c && ready(c)) { c.got = true; xp += rw.xp; q.yen += rw.yen; got.push({ yen: rw.yen }); } }
     const E = eventDef(q);
-    for (const i of o.ev || []) if (q.event.n[i] >= E.steps[i][1] && !q.event.got[i]) { q.event.got[i] = true; xp += STEP_RW.xp; q.yen += STEP_RW.yen; q.event.tok = (q.event.tok || 0) + STEP_TOK; }
-    if (o.fin && !q.event.fin && E.steps.every(([, n], i) => q.event.n[i] >= n)) { q.event.fin = true; grant(q, E.fin); q.event.tok = (q.event.tok || 0) + FIN_TOK; }
-    q.pass.xp += xp;
-    if (o.bonus) { const top = bonusOfXp(q.pass.xp); for (let k = q.pass.bonus + 1; k <= top; k++) grant(q, bonusReward(k)); q.pass.bonus = top; }
+    for (const i of o.ev || []) if (q.event.n[i] >= E.steps[i][1] && !q.event.got[i]) { q.event.got[i] = true; xp += STEP_RW.xp; q.yen += STEP_RW.yen; q.event.tok = (q.event.tok || 0) + STEP_TOK; got.push({ yen: STEP_RW.yen, tok: STEP_TOK }); }
+    if (o.fin && !q.event.fin && E.steps.every(([, n], i) => q.event.n[i] >= n)) { q.event.fin = true; give(q, E.fin); q.event.tok = (q.event.tok || 0) + FIN_TOK; got.push({ tok: FIN_TOK }); }
+    q.pass.xp += xp; if (xp) got.push({ xp });
+    if (o.bonus) { const top = bonusOfXp(q.pass.xp); for (let k = q.pass.bonus + 1; k <= top; k++) give(q, bonusReward(k)); q.pass.bonus = top; }
   });
+  return got;
+}
+// WuWa-style "Items Obtained" pop-up for claimed rewards: numbers added up, each racket / technique / cosmetic its own tile
+export function showClaimed(got, sub = "Rally Pass") {
+  if (!got || !got.length) return;
+  import("./modes.js").then(({ rewardPop }) => import("./bossrewards.js").then(({ showRewards }) => {
+    const sum = {}, items = [];
+    for (const g of got) for (const [k, v] of Object.entries(g)) { if (typeof v === "number") sum[k] = (sum[k] || 0) + v; else if (v) items.push({ [k]: v }); }
+    const list = [...items.flatMap((x) => rewardPop(x)), ...rewardPop(sum)];
+    if (list.length) showRewards(list, sub);
+    window.__game?.drawTopbar?.();
+  }));
 }
 // buy pass tiers with the weekly event's tokens (tierPrice): fills up to the next tier boundary
 export function buyTier() {
@@ -306,7 +321,7 @@ export function buyTier() {
   });
   return ok;
 }
-export function claimAll() { const o = openList(state()); o.ev = []; o.fin = false; if (o.count) claimSet(o); return o.count; }
+export function claimAll() { const o = openList(state()); o.ev = []; o.fin = false; if (o.count) showClaimed(claimSet(o)); return o.count; }
 export function eventClaimable() { return openList(state()).evCount; }
 
 // ---------------------------------------------------------------- Rally Pass page
@@ -366,7 +381,7 @@ export function openPass(host, onChange) {
     page.innerHTML = "";
 
     const redraw = () => { onChange && onChange(); draw(); };
-    const claim = (o) => { claimSet(o); sfx.summon(2); redraw(); };
+    const claim = (o) => { showClaimed(claimSet(o)); redraw(); };
     const buyGold = () => { if (profile().yen < GOLD_PRICE) return; update((q) => { q.yen -= GOLD_PRICE; q.pass.gold = true; }); sfx.summon(3); redraw(); };
     const status = (t, isGold) => {
       const got = (isGold ? p.pass.claimedGold : p.pass.claimed).includes(t);
@@ -382,7 +397,7 @@ export function openPass(host, onChange) {
         return h("button", { class: k === tab ? "on" : "", onclick: () => { tab = k; sfx.ui(); draw(); } }, n, dot ? h("span", { class: "pp-dot" }, String(dot)) : null);
       })),
       h("div", { class: "pp-lvl" },
-        h("button", { class: "btn hot pp-claimall", disabled: !open.count, onclick: () => { claimSet({ ...open, ev: [], fin: false }); sfx.summon(3); redraw(); } }, open.count ? `Claim all (${open.count})` : "Nothing to claim"),
+        h("button", { class: "btn hot pp-claimall", disabled: !open.count, onclick: () => { showClaimed(claimSet({ ...open, ev: [], fin: false })); redraw(); } }, open.count ? `Claim all (${open.count})` : "Nothing to claim"),
         h("button", { class: "btn pp-buytier", disabled: tok < tierPrice(xp), title: "Buy one tier with the weekly event's tokens (Events page)",
           onclick: () => { if (buyTier()) { sfx.summon(2); redraw(); } } }, h("div", {}, maxed ? "Buy bonus" : "Buy tier", " · ", h("span", { class: "tok sm" }), ` ${tierPrice(xp)}`), h("small", {}, `${tok} tokens`)),
         h("div", { class: "pp-badge" }, h("b", {}, String(tier))),
