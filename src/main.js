@@ -175,9 +175,9 @@ class Game {
     this.setView(lobby);
     this.topbar = h("div", { class: "topbar" });
     // TOY_IC: the toy skin's icon for each button (dev.html → Game switches → UI style; CSS shows one of the two icons)
-    const TOY_IC = { play: "t_play", holo: "t_globe", friends: "t_party", pass: "t_ticket", clover: "t_cal", summon: "t_sparkle", w_pass: "t_ticket", w_events: "t_cal", w_summon: "t_sparkle", loadout: "t_rackets", social: "t_chat" };
+    const TOY_IC = { play: "t_play", holo: "t_globe", friends: "t_party", pass: "t_ticket", clover: "t_cal", summon: "t_sparkle", w_pass: "t_ticket", w_events: "t_cal", w_summon: "t_sparkle", w_loadout: "t_rackets", loadout: "t_rackets", social: "t_chat" };
     const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
-    const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
+    const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, title: label, "aria-label": label, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
     // layout (owner: 7 bottom buttons + 5 above was too many): three big buttons on the left (Play, Simulation, Party),
     // five in the bottom bar (Pass, Events, Summon, Loadout, Social ▸ Leaderboards / Clips / Trade), and the help /
     // techniques / settings / customize shortcuts as small icon buttons on the player card (drawTopbar)
@@ -185,7 +185,7 @@ class Game {
       small("players", "players", "Leaderboards", "players"),
       (this.clipsBtn = small("replays", "replay", "Clips", "replays")),
       (this.tradeBtn = small("trade", "trade", "Trade", "trade")));
-    const socialBtn = (this.socialBtn = h("button", { class: "sbtn social", onclick: (e) => { e.stopPropagation(); sfx.ui(); socialMenu.hidden = !socialMenu.hidden; } }, h("span", { class: "tin" }, ...icon2("social", "t_chat"), h("span", { class: "tl" }, "Social"))));
+    const socialBtn = (this.socialBtn = h("button", { class: "sbtn social", title: "Social", "aria-label": "Social", onclick: (e) => { e.stopPropagation(); sfx.ui(); socialMenu.hidden = !socialMenu.hidden; } }, h("span", { class: "tin" }, ...icon2("w_social", "t_chat"), h("span", { class: "tl" }, "Social"))));
     const closePop = () => (socialMenu.hidden = true);
     socialMenu.addEventListener("click", closePop);
     this.ui.addEventListener("click", (e) => { if (!socialBtn.contains(e.target)) closePop(); });
@@ -202,7 +202,7 @@ class Game {
         (this.passBtn = small("pass", "w_pass", "Pass", "pass")),
         (this.eventsBtn = small("events", "w_events", "Events", "events")),
         small("summon", "w_summon", "Summon", "summon"),
-        small("loadout", "loadout", "Loadout", "loadout"),
+        small("loadout", "w_loadout", "Loadout", "loadout"),
         h("div", { class: "popwrap" }, socialBtn, socialMenu)));
     this.drawTopbar();
     // glowing red dot on Clips when someone posted a new clip (cleared when the Clips page opens)

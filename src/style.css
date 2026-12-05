@@ -70,6 +70,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--chalk); out
 .sbtn:hover { background: var(--raised); }
 .sbtn:hover .ico { color: var(--text); }
 .sbtn:active { transform: translateY(2px); }
+/* classic bottom bar (owner's ask): icon-only, one separate square button each (the label is the tooltip) */
+html:not(.skin-toy) .bottombar { background: none; border: 0; padding: 0; gap: 14px; }
+html:not(.skin-toy) .bottombar > .sbtn, html:not(.skin-toy) .bottombar > .popwrap > .sbtn { width: 76px; height: 76px; padding: 0; border-radius: 16px;
+  background: var(--panel); border: 1px solid var(--hair); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); display: grid; place-items: center; }
+html:not(.skin-toy) .bottombar > .sbtn .tl, html:not(.skin-toy) .bottombar > .popwrap > .sbtn .tl { display: none; }
+html:not(.skin-toy) .bottombar > .sbtn .ico, html:not(.skin-toy) .bottombar > .popwrap > .sbtn .ico { font-size: 40px; color: #f1e8d6; }
+html:not(.skin-toy) .bottombar > .sbtn:hover, html:not(.skin-toy) .bottombar > .popwrap > .sbtn:hover { background: var(--raised); transform: translateY(-3px); }
+html:not(.skin-toy) .bottombar .sbtn .badge { top: -6px; right: -6px; }
 .title, .bottombar, .topbar { transition: opacity .25s var(--ease), transform .25s var(--ease); }
 #ui.panel-open .title, #ui.panel-open .bottombar, #ui.cine .title, #ui.cine .bottombar { opacity: 0; pointer-events: none; transform: translateX(-24px); }
 #ui.cine .topbar { opacity: 0; pointer-events: none; }
