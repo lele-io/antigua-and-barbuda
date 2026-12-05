@@ -365,11 +365,11 @@ class Game {
       const box = h("div", { class: "techwon firstclear", style: `--sk:${bossDef(cfg.boss).color}` }, h("div", {}, h("small", {}, "First clear!"), h("b", {}, bossDef(cfg.boss).name + " defeated"), h("span", { class: "muted" }, "Technique, weapon, Yen and scrolls")), btn);
       techWon = box;
     }
-    if (cfg.wall && !r.aborted) wallRes = h("div", { class: "trialres" }, `Rally vs The Wall: ${r.stats.longest || 0} shots`, h("div", { class: "muted", style: "font:700 13px Nunito" }, `Best: ${profile().stats.wallBest || 0}`));
+    if (cfg.wall && !r.aborted) wallRes = h("div", { class: "trialres" }, `Rally vs The Wall: ${r.stats.longest || 0} shots`, h("div", { class: "muted", style: "font:700 13px 'RR Body'" }, `Best: ${profile().stats.wallBest || 0}`));
     if (cfg.trial && TRIAL[cfg.trial]) {
       const t = recordTrial(cfg.trial, r);
       trialRes = h("div", { class: "trialres" }, `Court Trial · ${TRIAL[cfg.trial].name}`, h("span", { class: "tr-stars" }, starText(t.stars)),
-        t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
+        t.fresh ? h("div", { class: "muted", style: "font:700 13px 'RR Body'" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
     }
     const racketWon = shardRes.length ? h("div", { class: "simres shardres" }, ...shardRes.map((s) => h("div", {},
       `${s.name} dropped! (${s.have}/${SHARDS_FOR} for a duplicate ${s.weapon})`, s.made ? h("b", { class: "simrw" }, ` · Duplicate ${s.weapon} forged! Fuse it in the Loadout.`) : null))) : null;

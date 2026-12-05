@@ -292,7 +292,7 @@ export function simResult(r, cfg) {
   });
   if (!lines.length && !rw) return null;
   const el = h("div", { class: "simres" }, ...lines.map((t) => h("div", {}, t)), rw ? h("div", { class: "simrw" }, "Rewards: ", h("b", {}, rw)) : null,
-    cfg.sim ? h("div", { class: "muted", style: "font:700 12px Nunito" }, "Continue on the Simulation page.") : null);
+    cfg.sim ? h("div", { class: "muted", style: "font:700 12px 'RR Body'" }, "Continue on the Simulation page.") : null);
   el.rewards = objs; el.lines = lines;
   return el;
 }
