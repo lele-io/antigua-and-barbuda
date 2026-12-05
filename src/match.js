@@ -21,6 +21,7 @@ import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skil
 import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { Recorder, ReplayDriver } from "./replay.js";
+import { ClashPanels } from "./clashpanels.js";
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -28,7 +29,7 @@ const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
 const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game in extreme slow motion while it spreads (0.5 s while he's awakened)
 const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
-const CLASH_READY = 1.8; // s (real time): the second domain is announced first (JJS style) and nobody's presses count yet
+const CLASH_READY = 2.6; // s (real time): the clash cutscene (two slanted panels, clashpanels.js) plays first and nobody's presses count yet
 const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: mash to push your domain over theirs)
 // bots' presses per second in a clash, by tier: Easy ~4, Normal ~4.5, Hard ~5, Expert ~7, Nightmare ~8
 // (owner: 12/s was impossible on a Chromebook trackpad; beatable by a fast human at every tier)
@@ -544,7 +545,7 @@ export class Match {
     if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }
     if (p.buffs.burnout) return;
     p.awk = 0; p.buffs.awaken = A.dur; p.skillCd = 0;
-    this.useSkill(p);              // the technique goes off at once (and is sent online as usual)
+    this.quietVfx = true; this.useSkill(p); this.quietVfx = false;   // the technique goes off at once (sent online as usual); its pillar waits for the cutscene's wide shot
     p.buffs.awaken = A.dur; p.refreshD();
     this.awakenGoes(p);
     if (this.net && (p === this.local || p.kind === "bot")) this.net.send({ k: "aw", id: p.id, s: p.skill });
@@ -563,15 +564,16 @@ export class Match {
     const A = AWAKEN[p.skill], S = SKILL[p.skill]; if (!A || !S) return;
     const mine = p === this.local, base = p.pos.clone().setY(0.05);
     this.rec?.event("aw", p.id, p.skill);          // replays: domains, clashes and cutscenes play back from this
-    this.vfx.activate(p, S, mine); this.vfx.sigil(base, AWAKEN_COLOR, 6, 1.6, 2); this.vfx.pillar(base, AWAKEN_COLOR, 1.2, 14, 1.2);
-    this.fx.ring(base, AWAKEN_COLOR, 11, 1); this.fx.emit(p.pos.clone().setY(1.2), AWAKEN_COLOR, 200, 12, 1.2, 3, 2);
+    // the light pillar / sigil burst: on the cutscene's wide shot (up close it whited out the frame), at once in a clash
+    const burst = () => { this.vfx.activate(p, S, mine); this.vfx.sigil(base, AWAKEN_COLOR, 6, 1.6, 2); this.vfx.pillar(base, AWAKEN_COLOR, 1.2, 14, 1.2);
+      this.fx.ring(base, AWAKEN_COLOR, 11, 1); this.fx.emit(p.pos.clone().setY(1.2), AWAKEN_COLOR, 200, 12, 1.2, 3, 2); };
     this.fx.shake(mine ? 1 : 0.4); if (mine) this.fovKick = Math.max(this.fovKick, 16);
     if (S.id === "overclock" && !this.replay) this.warp = { p, t: A.dur, aw: true };   // the slow-down lasts the whole awakening
     // an enemy's domain is already up: DOMAIN CLASH instead of replacing it
     const D = this.domain;
-    if (this.clash) this.startCine(p, S, A);
-    else if (D && !D.done && !D.ending && D.owner !== p && D.owner.team !== p.team && this.players.includes(D.owner)) this.startClash(D.owner, p);
-    else { this.startCine(p, S, A); this.openDomain(p); }
+    if (this.clash) { this.startCine(p, S, A); this.cine.burst = burst; }
+    else if (D && !D.done && !D.ending && D.owner !== p && D.owner.team !== p.team && this.players.includes(D.owner)) { this.startClash(D.owner, p); this.clash.burst = burst; }
+    else { this.startCine(p, S, A); this.cine.burst = burst; this.openDomain(p); }
     if (A.debuff && !p.behind && !this.replay) this.debuffFoes(p, A.debuff, A.dur + CINE * 0.03);   // (Founding Titan: his heat bursts are the only debuff)   // boss awakenings: the debuff lasts the whole awakening
     if (p !== this.local) p.buffs.awaken = A.dur;          // (aura on other clients until their next state update)
   }
@@ -629,8 +631,10 @@ export class Match {
         h("div", { class: "cl-bar" }, h("i", { class: "cl-a" }), h("span", { class: "cl-seam" })),
         h("div", { class: "cl-mash" }, mine ? "MASH! CLICK / SPACE" : helper ? `HELP ${(me.team === a.team ? a : b).name.toUpperCase()}! MASH!` : "CLASH!"), h("div", { class: "cl-time" }, h("i")),
         // the second domain gets its own announcement (it used to start the tug-of-war without warning): who, what, countdown
-        h("div", { class: "cl-intro", style: `--cc:${col(b)}` }, h("small", {}, `${b.name} · Domain Expansion`), h("b", {}, AWAKEN[b.skill]?.name || "Domain"),
-          h("span", { class: "cl-count" }, mine || helper ? "GET READY TO MASH" : "GET READY")));
+        // the cutscene's captions: each owner's name + domain at the foot of their panel, the countdown in the middle
+        h("div", { class: "cl-intro" },
+          ...[L, R].map((s, i) => h("div", { class: "cl-cap " + (i ? "r" : "l"), style: `--cc:${col(s.p)}` }, h("small", {}, `${s.p.name} · Domain Expansion`), h("b", {}, AWAKEN[s.p.skill]?.name || "Domain"))),
+          h("div", { class: "cl-mid" }, h("b", {}, "DOMAIN CLASH"), h("span", { class: "cl-count" }, mine || helper ? "GET READY TO MASH" : "GET READY"))));
       el.classList.add("ready");
       this.ui.root.append(el);
     }
@@ -649,6 +653,7 @@ export class Match {
       if (!this.replay) inp.endTick();
       return;
     }
+    if (c.burst) { c.burst(); c.burst = null; }   // the second awakening's pillar, after the panels cutscene
     if (c.el?.classList.contains("ready")) { c.el.classList.remove("ready"); sfx.boom(); this.fx.shake(0.8); }
     let a = 0, b = 0;
     if (this.replay) {   // playback: the recorded push (10 samples a second)
@@ -762,6 +767,14 @@ export class Match {
     }
     this.vfx.hitOn(q, DEBUFF.burnout.color);
   }
+  // drawn by main.js after the normal frame: the clash cutscene's two panels (while the announcement runs)
+  postRender(renderer) {
+    const c = this.clash; if (!c || c.t >= 0 || !this.scene) return;
+    this.panels ||= new ClashPanels();
+    const col = (q) => SKILL[q.skill]?.color || AWAKEN_COLOR, t = c.t + CLASH_READY;
+    this.shuttleObj.visible = false; this.blob.visible = false; this.reticle.visible = false; this.shHalo.visible = false;
+    this.panels.draw(renderer, this.scene, c.L.p, c.R.p, col(c.L.p), col(c.R.p), t, t / CLASH_READY);
+  }
   renderClash(dt) {
     const c = this.clash; if (!c) return;
     const seam = c.P * 9 * this.courtK, k = THREE.MathUtils.smoothstep(c.t, 0, 0.7);
@@ -782,31 +795,47 @@ export class Match {
     let el = null;
     if (root) {
       const mine = p === this.local;
-      el = h("div", { class: "awcine" + (mine ? " mine" : ""), style: `--sk:${S.color}` },
+      el = h("div", { class: "awcine" + (mine ? " mine" : ""), style: `--sk:${S.color}`, "data-shot": "0" },
         h("div", { class: "ac-dark" }), h("div", { class: "ac-bar top" }), h("div", { class: "ac-bar bot" }), h("div", { class: "ac-lines" }),
-        h("div", { class: "ac-title" }, h("small", {}, (mine ? "" : p.name + " · ") + "AWAKENING"), h("b", {}, A.name), h("em", {}, S.name)),
+        h("div", { class: "ac-streaks" }), h("div", { class: "ac-cut" }),
+        h("div", { class: "ac-title" }, h("small", {}, (mine ? "" : p.name + " · ") + "AWAKENING"), h("i", { class: "ac-rule" }), h("b", {}, A.name), h("em", {}, S.name)),
         skillGlyph(S.id, 160));
       root.append(el);
     }
     this.cine = { p, S, A, t: 0, dome, shell, el, yaw: Math.atan2(p.facing.z, p.facing.x) };
     sfx.skill(S.id); this.fx.shake(0.4);
   }
+  // three hard-cut shots, like a gacha-game ultimate (WuWa liberations): a low whip-around, a face close-up while the domain's
+  // color floods the background, then a wide low hero shot pulling back as the dome swells; a white cut flash between shots
   renderCine(dt) {
-    const C = this.cine, p = C.p, t = C.t, k = t / CINE;
-    // dome: swells out to ~34 m, dark-tinted inside, then gone at the flash
-    const grow = THREE.MathUtils.smoothstep(t, 0.35, 1.7);
+    const C = this.cine, p = C.p, t = C.t;
+    const grow = THREE.MathUtils.smoothstep(t, 0.35, 1.9);
     C.dome.scale.setScalar(0.5 + grow * 34); C.shell.scale.setScalar(0.5 + grow * 34);
-    C.dome.material.opacity = t < 2.2 ? 0.55 * grow : 0.55 * (1 - (t - 2.2) / 0.4);
-    C.shell.material.opacity = (1 - grow) * 0.8;
-    // camera: in front of them, low, slow push and a little orbit toward the face
-    const head = p.root.position.clone().setY(p.root.position.y + 1.25 * p.avatar.scale.y);
-    const a = C.yaw + 0.5 - k * 0.6, r = THREE.MathUtils.lerp(4.2, 2.1, THREE.MathUtils.smoothstep(t, 0, 2.2)) * p.avatar.scale.y;
-    this.camera.position.set(head.x + Math.cos(a) * r, head.y + 0.35 - k * 0.3, head.z + Math.sin(a) * r);
-    this.camera.lookAt(head);
-    if (this.camera.fov !== 42) { this.camera.fov = 42; this.camera.updateProjectionMatrix(); }
+    C.dome.material.opacity = t < 2.2 ? 0.6 * grow : 0.6 * (1 - (t - 2.2) / 0.4);
+    C.shell.material.opacity = 0;   // (the close shots sit right at its surface: a white disc filled the screen)
+    const s = p.avatar.scale.y, head = p.root.position.clone().setY(p.root.position.y + 1.25 * s);
+    const shot = t < 0.75 ? 0 : t < 1.7 ? 1 : 2, ease = (x) => 1 - Math.pow(1 - THREE.MathUtils.clamp(x, 0, 1), 3);
+    let a, r, y, look = head.clone(), fov;
+    if (shot === 0) {        // low, from behind-side, whipping round to the side; looking up at them
+      const e = ease(t / 0.75); a = C.yaw + Math.PI + 0.9 - e * 2.1; r = THREE.MathUtils.lerp(5.5, 4.2, e) * s; y = head.y - 0.8 * s; fov = THREE.MathUtils.lerp(50, 40, e);
+    } else if (shot === 1) { // the face, slow push in and a small drift
+      const e = (t - 0.75) / 0.95; a = C.yaw + 0.22 - e * 0.18; r = THREE.MathUtils.lerp(2.3, 1.85, ease(e)) * s; y = head.y + 0.05 * s; fov = 34; look.y += 0.06 * s;
+    } else {                 // wide hero shot from low in front, pulling back
+      const e = ease((t - 1.7) / 0.9); a = C.yaw - 0.35 + e * 0.15; r = THREE.MathUtils.lerp(5.2, 7.4, e) * s; y = p.root.position.y + 0.4 * s; fov = 52; look.y -= 0.35 * s;
+    }
+    this.camera.position.set(head.x + Math.cos(a) * r, y, head.z + Math.sin(a) * r);
+    this.camera.lookAt(look);
+    C.dome.visible = this.camera.position.distanceTo(C.dome.position) < C.dome.scale.x - 0.3;   // seen from outside it is a glowing disc
+    if (shot === 0) this.camera.rotateZ(0.12 * (1 - t / 0.75));   // a little dutch angle on the whip
+    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    if (C.shot !== shot) {   // hard cut: white frame + a small shake
+      if (C.shot != null) { this.fx.shake(shot === 2 ? 0.7 : 0.35); if (shot === 2) sfx.boom(); }
+      C.shot = shot;
+      if (C.el) { C.el.dataset.shot = String(shot); const cut = C.el.querySelector(".ac-cut"); cut?.classList.remove("go"); void cut?.offsetWidth; cut?.classList.add("go"); }
+    }
     this.shuttleObj.visible = false; this.blob.visible = false; this.reticle.visible = false; this.shHalo.visible = false;   // a clean shot of the awakener
-    if (t > 0.3 && !C.boom) { C.boom = true; this.vfx.activate(p, C.S, p === this.local); }
-    if (t > 2.2 && !C.flash) { C.flash = true; this.ui?.flash(); this.fx.shake(0.8); }
+    if (t > 1.7 && !C.boom) { C.boom = true; (C.burst || (() => this.vfx.activate(p, C.S, p === this.local)))(); }   // the pillar burst lands on the wide shot
+    if (t > 2.25 && !C.flash) { C.flash = true; this.ui?.flash(); this.fx.shake(0.8); }
   }
   endCine() {
     const C = this.cine; if (!C) return;
@@ -817,7 +846,8 @@ export class Match {
   // what everyone sees / feels when a technique goes off (also run for other clients' players on the "sk" message)
   skillGoes(p, S) {
     const mine = p === this.local;
-    this.vfx.activate(p, S, mine); sfx.skill(S.id); this.cutIn(p, S);
+    if (!this.quietVfx) this.vfx.activate(p, S, mine);
+    sfx.skill(S.id); this.cutIn(p, S);
     if (mine) this.fovKick = Math.max(this.fovKick, S.id === "overclock" ? 14 : 7);
     // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
     if (S.id === "overclock") this.warp = { p, t: S.dur };
@@ -1662,6 +1692,7 @@ export class Match {
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
 
   dispose() {
+    this.panels?.dispose(); this.panels = null;
     this.endCine(); this.domain?.close();
     if (this.clash) { this.clash.el?.remove(); this.clash.L.D.close(); this.clash.R.D.close(); this.clash = null; }
     for (const d of this.fading || []) d.close();
