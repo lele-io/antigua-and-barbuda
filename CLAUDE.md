@@ -417,7 +417,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   again), after the title is up and no login / username screen. `DOC_URL` (empty) adds an "Open the doc" button when set.
 - Bots: `tier.net` (bot.js) = skill at drops near the net (`netDrop`: faster read + run, lower / closer pickup, less error).
   Clash: bots mash in bursts (`c.rate`, 0.45-1.55× `clashRate` every 0.25-0.9 s).
-- Simulation key art: `public/ui/sim/{rush,simu,gate}.jpg` (ForgeGUI, 1600 px; end (owner removed it) / holo / crisis / camp use line art). Flag `simart`
+- Simulation key art: `public/ui/sim/{rush,simu,gate}.jpg` (ForgeGUI) + `{crisis,holo,end}.jpg` (renders from the game itself: `.playwright-mcp/keyart.js` places players / camera, hides UI + auras); camp uses line art. Flag `simart`
   (dev.html → Game switches → Simulation key art) turns the images off. Menus scale to fit (`--fit` zoom on `.fitpage`, main.js);
   on the Simulation page the chat button sits bottom left (chat.css `body:has(.panel-sim)`).
 - Transformation weapons: `aww_<technique>` models (boss_prep `bm_weapon`: pommel at origin, blade +Y, real metres) replace the racket's
