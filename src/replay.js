@@ -117,6 +117,12 @@ export class ReplayDriver {
     // buff timeline per player: [[frame, "a,b,+c"], ...]
     this.buffs = new Map(this.ids.map((id) => [id, []]));
     for (const e of clip.ev) if (e[1] === "b") this.buffs.get(e[2])?.push([e[0], e[3]]);
+    // clips saved before awakenings were recorded as events: rebuild them from the buff timeline (a player gaining "awaken")
+    if (!clip.ev.some((e) => e[1] === "aw")) {
+      const add = [];
+      for (const [id, tl] of this.buffs) { let was = false; for (const [fr, b] of tl) { const on = b.split(",").includes("awaken"); if (on && !was) add.push([fr, "aw", id]); was = on; } }
+      if (add.length) clip.ev = [...clip.ev, ...add].sort((a, b) => a[0] - b[0]);
+    }
     this.cam = { pos: new THREE.Vector3(0, 10, 16), look: new THREE.Vector3() };
   }
   frameAt(t) {
@@ -130,6 +136,11 @@ export class ReplayDriver {
     m.endCine?.(); if (m.clash) { m.clash.el?.remove(); m.clash.L.D.close(); m.clash.R.D.close(); m.clash = null; }
     if (m.domain) { m.domain.close(); m.domain = null; }
     this.apply(0, true);
+    // landed inside an awakening: bring its domain back (no cutscene) so the scene matches the moment
+    const f = this.lastF, awake = (id) => { let b = ""; for (const [fr, s] of this.buffs.get(id) || []) { if (fr > f) break; b = s; } return b.split(",").includes("awaken"); };
+    const last = this.clip.ev.filter((e) => e[1] === "aw" && e[0] <= f && awake(e[2])).pop();
+    const p = last && m.players.find((q) => q.id === last[2]);
+    if (p) { if (last[3]) p.skill = last[3]; m.openDomain(p); }
   }
   // the clash result recorded after the awakening that started it: ["ce", winner id, push timeline]
   clashAfter() { return this.clip.ev.find((e) => e[1] === "ce" && e[0] >= this.evF); }

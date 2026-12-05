@@ -442,7 +442,7 @@ class Game {
 
   // play a saved replay (replay.js): a Match whose players are puppets fed from the recording
   async watchReplay(id, view = "video") {
-    const clip = await loadClip(id);
+    const clip = typeof id === "object" ? id : await loadClip(id);   // (an unpacked clip object plays without the relay: tests)
     this.menu?.close();
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; this.pendingClip = null; chatVisible(false);
     const hud = new MatchHUD(this.ui, clip.names, false);
