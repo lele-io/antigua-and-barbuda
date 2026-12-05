@@ -406,7 +406,22 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Loadout is full screen (`.drawer.panel-loadout`: grid left, detail pinned right).
 - Shuttle readability (owner: bloom hid the white shuttle + white trail): trail = normal-blended rgba points with a dark rim (`trailTexture`, fx.js),
   `setTrail` forces colors vivid (grey/white → orange); match `bloomK` 0.3 (0.18 in bright domains), halo opacity 0.85.
-- Awakening variety (owner: like WuWa liberations): `awpose.js` signature poses (archetypes joy/sky/draw/flex/point/cross/sprint/float/mask,
+- Liberations (`liberation.js`, replaced awpose.js; owner: "they all pan from the body to the head"): every technique plays one of 10
+  choreographies (`LIB_OF`: slam / iaido / gaze / beam / ascend / giant / roar / dash / joy / frost) = `ACT` full-body keyframes + root
+  motion (leap, flash step, levitate, dash), `CAM` three hard-cut shots in the awakener's frame, set pieces in `tick` (spirit giant =
+  translucent avatar clone, beam, ice spikes, slash planes, rocks + floor crack, emblem from the technique glyph). `Match.startCine` makes
+  it (`cine.lib`, `cine.dur`, `cine.revealAt` = first cut, when the aw_ form appears); the pillar burst fires at `endCine`; the buff
+  aura is hidden during the owner's cutscene. CSS `.awcine` timings use `--cd`. Test it by stepping `m.update` by hand (the Playwright
+  window's rAF is throttled to ~2 fps).
+- Transformation weapons: `aww_<technique>` models (boss_prep `bm_weapon`: pommel at origin, blade +Y, real metres) replace the racket's
+  look while transformed (`attachForm(player, id, weaponId)`; racket hidden, kept for hit maths). Flag `awforms` (dev.html → Game
+  switches → Awakening transformations, `FLAGS.awforms` in flags.js, on unless set false) turns transformations off.
+  Files in local-bosses/: aw_{rubber,thunder,domain,spark,odm,titan,colossal,haki,frost,blink,splitter,demon,anti,overclock}.glb +
+  aww_{blink,splitter,demon,anti,thunder,odm,haki,frost}.glb (owner uploads them on dev.html → Boss models; never commit).
+  boss_prep: `bm_prenorm` / `bm_est_joints` (unrigged models), `bm_fill_unweighted`, `ref=` meshes for height, a missing arm mirrors.
+  The MCP add-on's Sketchfab switch is per scene: `bm_scene` copies it to the scratch scenes.
+  odm got an awakening (Humanity's Strongest) so Levi can appear; the other uncommon techniques still have none.
+- Awakening variety (owner: like WuWa liberations; superseded by liberation.js): `awpose.js` signature poses (archetypes joy/sky/draw/flex/point/cross/sprint/float/mask,
   `POSE_OF` technique → archetype), blended in by Player.render while `match.cine.p === this`. Transformations: a model uploaded as
   `aw_<technique id>` (dev.html → Boss models, relay ids now `[a-z0-9_]{2,32}`; or local-bosses/aw_<id>.glb in dev, `setFormIds`) replaces the
   avatar while awakened (`attachForm` / `detach` in bossmodel.js, `Player.awForm`). Rig them with blender/boss_prep.py like boss models.

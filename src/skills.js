@@ -101,7 +101,7 @@ export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", v
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
-// ones; uncommon techniques have none. Keys = technique ids (never rename); `name` / `text` are display only.
+// ones; uncommon techniques have none (except odm). Keys = technique ids (never rename); `name` / `text` are display only.
 export const AWAKEN_INSTANT_CD = 3;
 export const AWAKEN = {
   // rare: 7 s, small extras
@@ -109,6 +109,8 @@ export const AWAKEN = {
   wall: { name: "Read Block", dur: 7, m: { reach: 1.15 }, text: "Iron Wall never drops, and 15% more reach on top." },
   thunder: { name: "Sixfold", dur: 7, m: { move: 1.15, dashCd: 0.6 }, text: "Every shot is Thunderclap and Flash, run 15% faster, dash sooner." },
   bolt: { name: "Whirlwind", dur: 7, m: { jump: 1.1, move: 1.05 }, text: "Nonstop Godspeed and higher jumps." },
+  // the one uncommon technique with an awakening (owner: Levi's transformation needs one)
+  odm: { name: "Humanity's Strongest", dur: 7, m: { move: 1.15, reach: 1.1 }, text: "ODM Gear every 3 s, run 15% faster, 10% more reach." },
   // epic: 10 s
   mirage: { name: "Drive Tiger Twin Shot", dur: 10, m: { shot: 1.08 }, text: "Every shot is a Drive Shot and 8% faster." },
   meteor: { name: "Explosion Storm", dur: 10, m: { shot: 1.08, jump: 1.08 }, text: "Fire Tornado on every smash, even higher jumps, harder shots." },

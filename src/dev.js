@@ -183,11 +183,14 @@ function flagsCard() {
     render();
   };
   // (the Founding Titan switch was removed at the owner's ask; he stays off)
-  const toy = !!S.flags.toyui;
+  const toy = !!S.flags.toyui, forms = S.flags.awforms !== false;
   return h("div", { class: "card" }, h("h2", {}, "Game switches"),
     h("div", { class: "row" }, h("b", {}, "UI style"), h("span", { class: "sub" }, toy ? "TOY: the sprite-sheet buttons and logo (cream, amaranth, cocoa)" : "CLASSIC: the original slanted buttons"),
       h("button", { class: "", disabled: !toy, onclick: () => set("toyui", false) }, "Classic"),
       h("button", { class: "hot", disabled: toy, onclick: () => set("toyui", true) }, "Toy")),
+    h("div", { class: "row" }, h("b", {}, "Awakening transformations"), h("span", { class: "sub" }, forms ? "ON: awakening turns the player into the technique's character (aw_<technique> models) with their weapon (aww_<technique>)" : "OFF: players keep their own avatar and racket while awakened"),
+      h("button", { class: "", disabled: !forms, onclick: () => set("awforms", false) }, "Off"),
+      h("button", { class: "hot", disabled: forms, onclick: () => set("awforms", true) }, "On")),
     h("div", { class: "sub" }, S.flagNote || ""));
 }
 
@@ -220,7 +223,7 @@ function imageCard() {
 // boss models (relay /bmodel/<id>, index /bmodels): a .glb per boss that replaces its default look in every match. Models
 // ripped from games live only here, never in the repo. Several files at once: each file named <boss id>.glb goes to that boss.
 // aw_<technique id> = awakening transformation: the player turns into that model while the technique is awakened
-const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan", ...Object.keys(AWAKEN).map((k) => "aw_" + k)];
+const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan", ...Object.keys(AWAKEN).map((k) => "aw_" + k), ...Object.keys(AWAKEN).map((k) => "aww_" + k)];
 function modelCard() {
   const status = h("div", { class: "sub", style: "line-height:1.6" }, S.bmNote || "Checking…");
   if (!S.bmIdx) fetch(RELAY + "/bmodels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((m) => { S.bmIdx = m; render(); }).catch(() => { status.textContent = "Couldn't reach the relay."; });

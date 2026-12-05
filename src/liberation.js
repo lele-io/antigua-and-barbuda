@@ -1,0 +1,395 @@
+// Awakening cutscenes as WuWa-style liberations (owner: "they all pan from the body to the head and the pose is barely
+// noticeable ... like Cantarella looking at the screen with a jellyfish, Cartethyia smashing a sword down"). Every technique
+// plays one of ten choreographies (LIB_OF): its own three-shot camera, a full-body keyframed action with root motion (leaps,
+// flash steps, levitation, dashes) and set pieces (a giant spirit rising behind, a beam, ice spikes, slash lines, shockwave
+// cracks, the technique's emblem). The awakening transformation (aw_<technique> model) is revealed on the first cut.
+// Match.startCine makes one; Player.render calls pose(); Match.renderCine calls camera() + tick(); endCine calls dispose().
+import * as THREE from "three";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { skillGlyph } from "./skills.js";
+import { sfx } from "./sfx.js";
+
+export const LIB_OF = {
+  splitter: "slam", demon: "slam", meteor: "slam", quake: "slam", verdict: "slam", anti: "slam", gravity: "slam",
+  blink: "iaido", thunder: "iaido", cyclone: "iaido", shrine: "iaido", mirage: "iaido", phantom: "iaido",
+  domain: "gaze", infinity: "gaze", hypnosis: "gaze", zawarudo: "gaze", darkness: "gaze", vision: "gaze",
+  spark: "beam", deathbeam: "beam", quickhack: "beam", flame: "beam", decay: "beam",
+  valkyrie: "ascend", zephyr: "ascend", flow: "ascend", portal: "ascend", thorns: "ascend", feather: "ascend", wind: "ascend",
+  titan: "giant", colossal: "giant", susanoo: "giant", rumbling: "giant",
+  haki: "roar", berserk: "roar", armored: "roar", compass: "roar", wall: "roar",
+  overclock: "dash", bolt: "dash", odm: "dash",
+  rubber: "joy", bungee: "joy",
+  frost: "frost",
+};
+
+// ---- body actions. Rig.set(bone, x, y, z): model-axis rotations (arms: x negative = forward / up, ArmR z negative / ArmL z
+// positive = out to the side; Forearm x negative = elbow bent; legs: x negative = thigh forward, Shin x positive = knee bent;
+// Spine x positive = lean forward; Head x negative = look up). A key's missing bones are at rest. y/f = root lift / forward
+// travel (m), yaw = turn (rad), bob = hips drop.
+const K = (t, b, root = {}) => ({ t, b, ...root });
+const CROUCH = { Spine: [0.3], LegL: [-0.7, 0, 0.1], ShinL: [1.1], LegR: [-0.7, 0, -0.1], ShinR: [1.1], ArmR: [-0.5, 0, -0.35], ArmL: [-0.5, 0, 0.35] };
+const ACT = {
+  // leap high, weapon overhead, crash down onto one knee
+  slam: [K(0, CROUCH, { bob: -0.22 }), K(0.32, { ...CROUCH, Spine: [0.45] }, { bob: -0.32 }),
+    K(0.75, { ArmR: [-3.0, 0, -0.1], ArmL: [-3.0, 0, 0.1], ForearmR: [-0.3], ForearmL: [-0.3], Spine: [-0.3], Head: [-0.3], LegL: [-1.2], ShinL: [1.8], LegR: [-0.4], ShinR: [1.2] }, { y: 2.3 }),
+    K(1.45, { ArmR: [-3.1, 0, -0.1], ArmL: [-3.1, 0, 0.1], ForearmR: [-0.5], ForearmL: [-0.5], Spine: [-0.5], Head: [-0.35], LegL: [-1.0], ShinL: [1.9], LegR: [-0.2], ShinR: [1.5] }, { y: 2.6 }),
+    K(1.6, { ArmR: [-0.9, 0, -0.1], ArmL: [-0.9, 0, 0.1], Spine: [0.85], Head: [-0.6], LegL: [-1.45, 0, 0.1], ShinL: [1.9], LegR: [0.5, 0, -0.1], ShinR: [1.7] }, { y: 0, bob: -0.45 }),
+    K(3.0, { ArmR: [-0.8, 0, -0.15], ArmL: [-0.8, 0, 0.15], Spine: [0.7], Head: [-0.75], LegL: [-1.45, 0, 0.1], ShinL: [1.9], LegR: [0.5, 0, -0.1], ShinR: [1.7] }, { y: 0, bob: -0.45 })],
+  // hand on the hilt, a long breath, then gone: reappears 3.5 m on with the blade already through
+  iaido: [K(0, { ArmR: [-1.0, 0, 0.75], ForearmR: [-0.45], HandR: [-0.4], ArmL: [-0.8, 0, -0.55], ForearmL: [-0.9], Spine: [0.38, -0.55], Head: [-0.25, 0.5], LegL: [-0.95, 0, 0.15], ShinL: [1.35], LegR: [0.55, 0, -0.1], ShinR: [0.95] }, { bob: -0.28 }),
+    K(1.0, { ArmR: [-1.0, 0, 0.8], ForearmR: [-0.5], HandR: [-0.45], ArmL: [-0.8, 0, -0.6], ForearmL: [-1.0], Spine: [0.5, -0.6], Head: [-0.35, 0.55], LegL: [-1.05, 0, 0.15], ShinL: [1.5], LegR: [0.65, 0, -0.1], ShinR: [1.05] }, { bob: -0.36 }),
+    K(1.08, { ArmR: [-1.6, 0, -1.45], ForearmR: [0], HandR: [0.2], ArmL: [0.3, 0, 0.5], ForearmL: [-0.6], Spine: [0.25, 0.65], Head: [-0.1, -0.45], LegL: [-1.2, 0, 0.2], ShinL: [1.5], LegR: [0.85, 0, -0.1], ShinR: [0.45] }, { f: 2.6, bob: -0.42 }),
+    K(2.8, { ArmR: [-1.5, 0, -1.4], ForearmR: [-0.1], HandR: [0.2], ArmL: [0.3, 0, 0.5], ForearmL: [-0.6], Spine: [0.2, 0.6], Head: [-0.1, -0.5], LegL: [-1.2, 0, 0.2], ShinL: [1.5], LegR: [0.85, 0, -0.1], ShinR: [0.45] }, { f: 2.6, bob: -0.42 })],
+  // a hand over the eyes, pulled away to stare straight down the lens; then arms open, lifting off the floor
+  gaze: [K(0, { ArmR: [-0.2, 0, -0.2], ArmL: [-0.2, 0, 0.2], Head: [0.25], Spine: [0.1] }),
+    K(1.0, { ArmR: [-1.5, 0, 0.55], ForearmR: [-2.1], HandR: [-0.5], ArmL: [-0.2, 0, 0.3], Head: [0.2, 0.1], Spine: [0.1] }),
+    K(1.55, { ArmR: [-1.25, 0, -1.0], ForearmR: [-0.4], HandR: [0.3], ArmL: [-0.2, 0, 0.3], Head: [-0.08, 0.2, 0.18], Spine: [-0.05] }),
+    K(2.05, { ArmR: [-1.2, 0, -1.05], ForearmR: [-0.4], ArmL: [-0.2, 0, 0.3], Head: [-0.08, 0.15, 0.18], Spine: [-0.05] }),
+    K(2.7, { ArmR: [-0.6, 0, -1.25], ForearmR: [-0.2], ArmL: [-0.6, 0, 1.25], ForearmL: [-0.2], Head: [-0.25], Spine: [-0.15], LegL: [-0.2], ShinL: [0.5], ShinR: [0.3] }, { y: 0.55 }),
+    K(3.0, { ArmR: [-0.65, 0, -1.3], ForearmR: [-0.2], ArmL: [-0.65, 0, 1.3], ForearmL: [-0.2], Head: [-0.3], Spine: [-0.18], LegL: [-0.2], ShinL: [0.5], ShinR: [0.3] }, { y: 0.65 })],
+  // pull the arm back gathering an orb, thrust it at the far court: the beam fires
+  beam: [K(0, { ArmR: [0.3, 0, -0.6], ForearmR: [-1.2], ArmL: [-1.2, 0, 0.4], ForearmL: [-0.4], Spine: [0.1, -0.6], Head: [0, 0.4], LegL: [-0.5, 0, 0.3], ShinL: [0.6], LegR: [0.3, 0, -0.3], ShinR: [0.3] }, { bob: -0.12 }),
+    K(1.1, { ArmR: [0.45, 0, -0.7], ForearmR: [-1.4], ArmL: [-1.3, 0, 0.45], ForearmL: [-0.3], Spine: [0.15, -0.85], Head: [0, 0.6], LegL: [-0.6, 0, 0.3], ShinL: [0.8], LegR: [0.35, 0, -0.3], ShinR: [0.4] }, { bob: -0.16 }),
+    K(1.22, { ArmR: [-1.58, 0, -0.05], ForearmR: [0], HandR: [0.35], ArmL: [0.4, 0, 0.6], ForearmL: [-0.8], Spine: [0, 0.5], Head: [0, -0.3], LegL: [-0.85, 0, 0.2], ShinL: [0.95], LegR: [0.65, 0, -0.1], ShinR: [0.2] }, { bob: -0.2 }),
+    K(1.6, { ArmR: [-1.5, 0, -0.05], ForearmR: [-0.1], HandR: [0.35], ArmL: [0.4, 0, 0.6], ForearmL: [-0.8], Spine: [-0.12, 0.45], Head: [0, -0.3], LegL: [-0.85, 0, 0.2], ShinL: [0.95], LegR: [0.65, 0, -0.1], ShinR: [0.2] }, { bob: -0.2, f: -0.25 }),
+    K(3.0, { ArmR: [-1.5, 0, -0.05], ForearmR: [-0.1], HandR: [0.35], ArmL: [0.4, 0, 0.6], ForearmL: [-0.8], Spine: [-0.1, 0.45], Head: [0, -0.3], LegL: [-0.85, 0, 0.2], ShinL: [0.95], LegR: [0.65, 0, -0.1], ShinR: [0.2] }, { bob: -0.2, f: -0.25 })],
+  // rise into the air, arms opening into a V, rings of light turning around
+  ascend: [K(0, { ArmR: [-0.1, 0, -0.3], ArmL: [-0.1, 0, 0.3], Head: [0.15] }),
+    K(0.8, { ArmR: [-0.6, 0, -1.3], ForearmR: [-0.3], ArmL: [-0.6, 0, 1.3], ForearmL: [-0.3], Head: [-0.35], Spine: [-0.15], LegL: [-0.3], ShinL: [0.6], LegR: [0.15], ShinR: [0.9] }, { y: 0.6 }),
+    K(2.1, { ArmR: [-2.6, 0, -0.6], ForearmR: [-0.15], ArmL: [-2.6, 0, 0.6], ForearmL: [-0.15], Head: [-0.6], Spine: [-0.3], LegL: [-0.35], ShinL: [0.7], LegR: [0.1], ShinR: [1.0] }, { y: 1.9 }),
+    K(3.2, { ArmR: [-2.7, 0, -0.65], ForearmR: [-0.1], ArmL: [-2.7, 0, 0.65], ForearmL: [-0.1], Head: [-0.65], Spine: [-0.32], LegL: [-0.35], ShinL: [0.7], LegR: [0.1], ShinR: [1.0] }, { y: 2.1 })],
+  // kneel, fist to the ground; rise and roar while a giant of you climbs out of the earth behind
+  giant: [K(0, { LegL: [-1.4, 0, 0.1], ShinL: [2.0], LegR: [0.2], ShinR: [1.9], Spine: [0.6], ArmR: [-0.7, 0, -0.3], ForearmR: [-0.2], ArmL: [-0.4, 0, 0.4], ForearmL: [-1.4], Head: [0.25] }, { bob: -0.55 }),
+    K(1.0, { LegL: [-1.4, 0, 0.1], ShinL: [2.0], LegR: [0.2], ShinR: [1.9], Spine: [0.7], ArmR: [-0.75, 0, -0.3], ForearmR: [-0.1], ArmL: [-0.4, 0, 0.4], ForearmL: [-1.4], Head: [0.35] }, { bob: -0.55 }),
+    K(1.6, { ArmR: [-0.3, 0, -1.2], ForearmR: [-1.6], ArmL: [-0.3, 0, 1.2], ForearmL: [-1.6], Spine: [-0.2], Head: [-0.55], LegL: [-0.2, 0, 0.35], ShinL: [0.3], LegR: [-0.2, 0, -0.35], ShinR: [0.3] }, { bob: -0.1 }),
+    K(3.4, { ArmR: [-0.35, 0, -1.25], ForearmR: [-1.65], ArmL: [-0.35, 0, 1.25], ForearmL: [-1.65], Spine: [-0.25], Head: [-0.6], LegL: [-0.2, 0, 0.35], ShinL: [0.3], LegR: [-0.2, 0, -0.35], ShinR: [0.3] }, { bob: -0.1 })],
+  // fists to the chest gathering, then the aura explodes: arms flung out, head back
+  roar: [K(0, { Spine: [0.65], ArmR: [-0.3, 0, 0.6], ForearmR: [-1.9], ArmL: [-0.3, 0, -0.6], ForearmL: [-1.9], Head: [0.35], LegL: [-0.7, 0, 0.35], ShinL: [1.2], LegR: [-0.7, 0, -0.35], ShinR: [1.2] }, { bob: -0.35 }),
+    K(0.75, { Spine: [0.75], ArmR: [-0.3, 0, 0.65], ForearmR: [-2.0], ArmL: [-0.3, 0, -0.65], ForearmL: [-2.0], Head: [0.45], LegL: [-0.8, 0, 0.35], ShinL: [1.35], LegR: [-0.8, 0, -0.35], ShinR: [1.35] }, { bob: -0.4 }),
+    K(0.88, { ArmR: [-0.7, 0, -1.55], ForearmR: [-0.25], ArmL: [-0.7, 0, 1.55], ForearmL: [-0.25], Spine: [-0.4], Head: [-0.75], LegL: [-0.3, 0, 0.42], ShinL: [0.5], LegR: [-0.3, 0, -0.42], ShinR: [0.5] }, { bob: -0.15 }),
+    K(1.75, { ArmR: [-0.75, 0, -1.6], ForearmR: [-0.2], ArmL: [-0.75, 0, 1.6], ForearmL: [-0.2], Spine: [-0.45], Head: [-0.8], LegL: [-0.3, 0, 0.42], ShinL: [0.5], LegR: [-0.3, 0, -0.42], ShinR: [0.5] }, { bob: -0.15 }),
+    K(2.05, { ArmR: [-0.25, 0, -0.95], ForearmR: [-1.7], ArmL: [-0.25, 0, 0.95], ForearmL: [-1.7], Spine: [0.3], Head: [-0.1], LegL: [-0.35, 0, 0.4], ShinL: [0.7], LegR: [-0.35, 0, -0.4], ShinR: [0.7] }, { bob: -0.1 }),
+    K(2.8, { ArmR: [-0.25, 0, -0.95], ForearmR: [-1.75], ArmL: [-0.25, 0, 0.95], ForearmL: [-1.75], Spine: [0.32], Head: [-0.12], LegL: [-0.35, 0, 0.4], ShinL: [0.7], LegR: [-0.35, 0, -0.4], ShinR: [0.7] }, { bob: -0.1 })],
+  // coil like a sprinter, explode down the court leaving afterimages, skid round to face the lens
+  dash: [K(0, { ArmR: [0.7, 0, -0.3], ForearmR: [-0.6], ArmL: [-0.9, 0, 0.3], ForearmL: [-1.2], Spine: [0.75], Head: [-0.55], LegL: [-1.25, 0, 0.1], ShinL: [1.7], LegR: [0.35, 0, -0.05], ShinR: [1.45] }, { bob: -0.2 }),
+    K(0.82, { ArmR: [0.8, 0, -0.3], ForearmR: [-0.6], ArmL: [-1.0, 0, 0.3], ForearmL: [-1.3], Spine: [0.85], Head: [-0.65], LegL: [-1.35, 0, 0.1], ShinL: [1.8], LegR: [0.4, 0, -0.05], ShinR: [1.55] }, { bob: -0.26 }),
+    K(0.95, { ArmR: [0.9, 0, -0.2], ArmL: [-1.2, 0, 0.2], ForearmL: [-1.2], Spine: [0.5], Head: [-0.4], LegL: [-1.3], ShinL: [0.6], LegR: [0.7], ShinR: [1.6] }, { f: 1.5, bob: -0.1 }),
+    K(1.25, { ArmR: [-0.9, 0, 0.2], ArmL: [0.9, 0, -0.2], ForearmR: [-1.2], Spine: [0.5], Head: [-0.4], LegL: [0.7], ShinL: [1.6], LegR: [-1.3], ShinR: [0.6] }, { f: 6, bob: -0.1 }),
+    K(1.5, { ArmR: [-1.5, 0, -0.6], ArmL: [-0.4, 0, 0.9], ForearmL: [-0.5], Spine: [-0.2, 0.3], Head: [0, -0.2], LegL: [-0.6, 0, 0.3], ShinL: [0.3], LegR: [0.4, 0, -0.2], ShinR: [1.2] }, { f: 6.8, yaw: Math.PI, bob: -0.3 }),
+    K(2.6, { ArmR: [-1.55, 0, -0.6], ArmL: [-0.4, 0, 0.9], ForearmL: [-0.5], Spine: [-0.2, 0.3], Head: [0, -0.2], LegL: [-0.6, 0, 0.3], ShinL: [0.3], LegR: [0.4, 0, -0.2], ShinR: [1.2] }, { f: 6.8, yaw: Math.PI, bob: -0.3 })],
+  // bouncing sky-high, laughing, arms flung wide
+  joy: [K(0, { ArmR: [-2.5, 0, -1.0], ArmL: [-2.5, 0, 1.0], ForearmR: [-0.3], ForearmL: [-0.3], Spine: [-0.28], Head: [-0.45], LegL: [-1.05, 0, 0.1], ShinL: [1.3], LegR: [0.05], ShinR: [0.1] }),
+    K(1.5, { ArmR: [-2.0, 0, -1.4], ArmL: [-2.0, 0, 1.4], ForearmR: [-0.2], ForearmL: [-0.2], Spine: [-0.35], Head: [-0.55], LegL: [-1.3, 0, 0.15], ShinL: [1.6], LegR: [-0.2], ShinR: [0.4] }),
+    K(2.1, { ArmR: [-0.2, 0, -0.95], ForearmR: [-1.7], ArmL: [-0.2, 0, 0.95], ForearmL: [-1.7], Spine: [0.15], Head: [-0.25], LegL: [-0.4, 0, 0.4], ShinL: [0.6], LegR: [-0.4, 0, -0.4], ShinR: [0.6] }, { bob: -0.15 }),
+    K(3.0, { ArmR: [-0.2, 0, -1.0], ForearmR: [-1.75], ArmL: [-0.2, 0, 1.0], ForearmL: [-1.75], Spine: [0.15], Head: [-0.3], LegL: [-0.4, 0, 0.4], ShinL: [0.6], LegR: [-0.4, 0, -0.4], ShinR: [0.6] }, { bob: -0.15 })],
+  // still and cold: arms crossed, chin lifting while ice climbs out of the floor around
+  frost: [K(0, { ArmR: [-0.3, 0, -0.5], ArmL: [-0.3, 0, 0.5], Head: [0.35], Spine: [0.15] }),
+    K(0.9, { ArmR: [-1.25, 0, 0.75], ForearmR: [-1.75], ArmL: [-1.25, 0, -0.75], ForearmL: [-1.75], Spine: [-0.05], Head: [0.1], LegL: [0, 0, 0.1], LegR: [0, 0, -0.1] }),
+    K(2.0, { ArmR: [-1.25, 0, 0.75], ForearmR: [-1.75], ArmL: [-1.25, 0, -0.75], ForearmL: [-1.75], Spine: [-0.12], Head: [-0.22, -0.15], LegL: [0, 0, 0.1], LegR: [0, 0, -0.1] }),
+    K(2.4, { ArmR: [-0.4, 0, -1.3], ForearmR: [-0.2], HandR: [0.4], ArmL: [-1.25, 0, -0.75], ForearmL: [-1.75], Spine: [-0.1, 0.3], Head: [-0.15, -0.3], LegL: [0, 0, 0.1], LegR: [0, 0, -0.1] }),
+    K(3.0, { ArmR: [-0.4, 0, -1.35], ForearmR: [-0.2], HandR: [0.4], ArmL: [-1.25, 0, -0.75], ForearmL: [-1.75], Spine: [-0.1, 0.3], Head: [-0.15, -0.3], LegL: [0, 0, 0.1], LegR: [0, 0, -0.1] })],
+};
+
+// ---- cameras: three shots with hard cuts between them. Key = [t, side, up, fwd, lookSide, lookUp, lookFwd, fov, roll], in the
+// awakener's frame (fwd = where they faced when it started, × their size). at "C" = from where they stood, "R" = follows the
+// root motion (the look always follows it).
+const CAM = {
+  slam: [{ at: "C", k: [[0, 3.2, 0.4, 2.2, 0, 1.0, 0, 45, 0.1], [0.9, 3.6, 0.3, 1.6, 0, 1.2, 0, 56, 0.04]] },
+    { at: "R", k: [[0.9, -1.0, 2.0, -3.0, 0, 0.6, 1.2, 48, 0], [1.5, -0.8, 2.5, -2.6, 0, 0.4, 1.4, 52, -0.06]] },
+    { at: "C", k: [[1.5, 1.8, 0.22, 5.0, 0, 0.8, 0, 62, -0.1], [3.0, 2.4, 0.5, 7.6, 0, 0.9, 0, 54, 0]] }],
+  iaido: [{ at: "R", k: [[0, 1.9, 0.75, 1.3, 0, 0.8, 0, 40, 0.05], [1.0, 1.6, 0.7, 1.1, 0, 0.8, 0, 34, 0.02]] },
+    { at: "C", k: [[1.0, 4.2, 1.1, 2.0, 0, 1.0, 1.8, 56, 0], [1.35, 4.3, 1.1, 2.2, 0, 1.0, 2.2, 56, 0]] },
+    { at: "R", k: [[1.35, -0.9, 1.35, -2.3, 0, 1.15, 1.8, 44, 0], [2.8, -1.5, 1.6, -3.5, 0, 1.2, 1.5, 50, 0]] }],
+  gaze: [{ at: "R", k: [[0, 3.0, 1.0, 0.6, 0, 1.4, -0.6, 42, 0], [1.1, 2.6, 1.15, 0.5, 0, 1.45, -0.6, 38, 0]] },
+    { at: "R", k: [[1.1, 0.04, 1.43, 0.8, 0, 1.42, 0, 30, 0], [2.05, 0, 1.43, 0.58, 0, 1.43, 0, 25, 0]] },
+    { at: "C", k: [[2.05, 0, 1.15, 3.0, 0, 1.9, 0, 52, 0], [3.0, 0, 1.0, 5.6, 0, 2.3, 0, 56, 0]] }],
+  beam: [{ at: "C", k: [[0, 2.6, 0.6, 1.6, 0, 1.1, 0, 42, 0.06], [1.0, 2.2, 0.7, 1.2, 0, 1.15, 0, 37, 0.03]] },
+    { at: "C", k: [[1.0, -0.7, 1.6, -1.6, 0.3, 1.3, 6, 44, 0], [1.8, -0.85, 1.75, -2.1, 0.3, 1.3, 6, 56, 0]] },
+    { at: "C", k: [[1.8, 2.3, 1.0, 6.2, 0, 1.3, 0, 50, -0.05], [3.0, 2.7, 1.1, 7.8, 0, 1.3, 0, 50, 0]] }],
+  ascend: [{ at: "C", k: [[0, 1.5, 0.15, 1.5, 0, 1.4, 0, 55, 0], [1.2, 1.3, 0.15, 1.3, 0, 1.5, 0, 62, 0.04]] },
+    { at: "R", k: [[1.2, 2.6, 0.9, 0.5, 0, 1.2, 0, 40, 0], [1.7, 1.6, 1.0, 2.4, 0, 1.2, 0, 40, 0], [2.2, -0.6, 1.1, 2.7, 0, 1.2, 0, 40, 0]] },
+    { at: "C", k: [[2.2, 3.0, 7.0, 6.0, 0, 2.0, 0, 50, 0], [3.2, 4.0, 9.0, 8.0, 0, 2.0, 0, 56, 0]] }],
+  giant: [{ at: "C", k: [[0, 1.4, 0.35, 3.6, 0, 0.6, 0, 44, 0], [1.0, 1.2, 0.3, 3.2, 0, 0.6, 0, 42, 0]] },
+    { at: "C", k: [[1.0, 0.6, 0.4, 3.2, 0, 1.6, -2, 55, 0], [2.2, 0.6, 0.3, 3.6, 0, 9, -6, 66, 0]] },
+    { at: "C", k: [[2.2, 6, 3, 16, 0, 8, -6, 55, 0], [3.4, 7, 3.5, 20, 0, 8.5, -6, 55, 0]] }],
+  roar: [{ at: "C", k: [[0, 1.3, 1.1, 3.4, 0, 0.8, 0, 42, 0], [0.8, 1.1, 1.0, 3.0, 0, 0.8, 0, 40, 0]] },
+    { at: "C", k: [[0.8, 0.6, 1.0, 2.0, 0, 1.2, 0, 45, 0], [1.1, 1.5, 1.4, 5.5, 0, 1.3, 0, 56, 0.05], [1.8, 1.8, 1.5, 6.5, 0, 1.3, 0, 56, 0]] },
+    { at: "C", k: [[1.8, 2.4, 0.3, 2.6, 0, 1.4, 0, 46, -0.06], [2.8, 2.8, 0.3, 3.2, 0, 1.4, 0, 46, 0]] }],
+  dash: [{ at: "R", k: [[0, -0.6, 0.4, -1.8, 0, 0.8, 2, 45, 0], [0.82, -0.5, 0.35, -1.5, 0, 0.8, 2, 40, 0.05]] },
+    { at: "C", k: [[0.82, 2.4, 1.0, 3.4, 0, 1.0, 0, 52, 0], [1.4, 2.4, 1.0, 3.4, 0, 1.0, 0, 52, 0]], look: "R" },
+    { at: "R", k: [[1.4, 0.4, 1.2, -2.2, 0, 1.1, 0, 40, 0], [2.6, 0.6, 1.3, -3.3, 0, 1.15, 0, 46, 0]] }],
+  joy: [{ at: "C", k: [[0, 1.2, 0.2, 1.4, 0, 1.6, 0, 60, 0.08], [1.0, 1.4, 0.2, 1.6, 0, 1.8, 0, 62, -0.05]], look: "R" },
+    { at: "R", k: [[1.0, 0.5, 1.35, 2.2, 0, 1.3, 0, 38, 0], [1.9, 0.35, 1.35, 1.9, 0, 1.3, 0, 36, 0]] },
+    { at: "C", k: [[1.9, 2.5, 1.6, 6.0, 0, 1.4, 0, 50, 0], [3.0, 3.0, 1.8, 7.5, 0, 1.4, 0, 50, 0]] }],
+  frost: [{ at: "C", k: [[0, 1.2, 0.25, 1.6, 0, 0.2, 0, 45, 0], [1.0, 1.0, 0.3, 1.3, 0, 0.6, 0, 45, 0]] },
+    { at: "R", k: [[1.0, 2.8, 0.7, 1.6, 0, 0.9, 0, 38, 0], [2.0, 1.0, 1.6, 3.0, 0, 1.3, 0, 38, 0]] },
+    { at: "C", k: [[2.0, -2.5, 1.4, 5.5, 0, 1.3, 0, 50, 0], [3.0, -3.0, 1.8, 7.0, 0, 1.3, 0, 52, 0]] }],
+};
+const DUR = { slam: 3.0, iaido: 2.8, gaze: 3.0, beam: 3.0, ascend: 3.2, giant: 3.4, roar: 2.8, dash: 2.6, joy: 3.0, frost: 3.0 };
+
+const BONES = ["Spine", "Chest", "Neck", "Head", "ArmL", "ForearmL", "HandL", "ArmR", "ForearmR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR"];
+const Z = [0, 0, 0];
+const sm = (x) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+function keyAt(keys, t) {
+  let i = 0; while (i < keys.length - 2 && t >= keys[i + 1].t) i++;
+  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)];
+  return [a, b, b.t > a.t ? sm((t - a.t) / (b.t - a.t)) : 1];
+}
+const lerp = THREE.MathUtils.lerp;
+
+export class Liberation {
+  constructor(match, p, S) {
+    this.m = match; this.p = p; this.S = S;
+    this.kind = LIB_OF[S.id] || "roar";
+    this.dur = DUR[this.kind]; this.keys = ACT[this.kind]; this.cams = CAM[this.kind];
+    this.reveal = this.cams[1].k[0][0];   // the transformation appears on the first cut
+    this.col = new THREE.Color(S.color); if (this.col.getHSL({}).l < 0.25) this.col.offsetHSL(0, 0, 0.3);   // (Anti Magic's near-black)
+    this.sc = p.avatar.scale.y || 1;
+    this.C0 = p.pos.clone().setY(0);
+    this.fwd = new THREE.Vector3(p.facing.x, 0, p.facing.z).normalize();
+    if (this.fwd.lengthSq() < 0.5) this.fwd.set(-p.side, 0, 0);
+    this.right = new THREE.Vector3(-this.fwd.z, 0, this.fwd.x);
+    this.objs = []; this.disp = []; this.fired = {};
+    this.root = { y: 0, f: 0, yaw: 0, bob: 0 };
+  }
+
+  // root motion at time t (also used for the camera, so both agree)
+  rootAt(t) {
+    const [a, b, u] = keyAt(this.keys, t), r = this.root;
+    r.y = lerp(a.y || 0, b.y || 0, u); r.f = lerp(a.f || 0, b.f || 0, u); r.yaw = lerp(a.yaw || 0, b.yaw || 0, u); r.bob = lerp(a.bob || 0, b.bob || 0, u);
+    if (this.kind === "joy" && t < 1.6) r.y += Math.abs(Math.sin(t * 5.2)) * 1.6 * (1 - t / 1.6);   // rubbery bounces
+    if (this.kind === "ascend" || this.kind === "gaze") r.y += Math.sin(t * 3) * 0.05 * sm(t);
+    return r;
+  }
+  rootPos(t, out = new THREE.Vector3()) {
+    const r = this.rootAt(t);
+    return out.copy(this.C0).addScaledVector(this.fwd, r.f * this.sc).setY(r.y * this.sc);
+  }
+
+  // Player.render: full-weight keyframed pose (eased in over 0.2 s, out over the last 0.25 s) + root motion
+  pose(rig, p, t) {
+    if (!rig?.b) return;
+    const [a, b, u] = keyAt(this.keys, t), w = sm(t / 0.2) * (1 - sm((t - this.dur + 0.25) / 0.25));
+    const q0 = new THREE.Quaternion();
+    for (const bone of BONES) {
+      const r = rig.b[bone]; if (!r) continue;
+      const va = a.b[bone] || Z, vb = b.b[bone] || Z;
+      q0.copy(r.bone.quaternion);
+      rig.set(bone, lerp(va[0] || 0, vb[0] || 0, u), lerp(va[1] || 0, vb[1] || 0, u), lerp(va[2] || 0, vb[2] || 0, u));
+      r.bone.quaternion.copy(q0.slerp(r.bone.quaternion, w));
+    }
+    const R = this.rootAt(t);
+    if (rig.b.Hips) { const cur = rig.b.Hips.bone.position.y - rig.hipsY; rig.bob(cur + (R.bob - cur) * w); }
+    p.root.position.addScaledVector(this.fwd, R.f * this.sc * w); p.root.position.y += R.y * this.sc * w;
+    p.root.rotation.y += R.yaw * w;
+  }
+
+  // Match.renderCine: where the camera is; shot index for the cuts
+  camera(t, cam) {
+    let i = 0; while (i < this.cams.length - 1 && t >= this.cams[i + 1].k[0][0]) i++;
+    const shot = this.cams[i], [ka, kb, u] = keyAt(shot.k.map((k) => ({ t: k[0], k })), t);
+    const v = ka.k.map((x, j) => lerp(x, kb.k[j], u)), s = this.sc;
+    const R = this.rootPos(t), base = shot.at === "R" ? R : this.C0;
+    const at = (o, sd, up, fw) => o.clone().addScaledVector(this.right, sd * s).addScaledVector(this.fwd, fw * s).setY(o.y + up * s);
+    cam.position.copy(at(base, v[1], v[2], v[3]));
+    const lookBase = shot.look === "C" ? this.C0 : R;
+    cam.lookAt(at(lookBase, v[4], v[5], v[6]));
+    cam.rotateZ(v[8]);
+    if (this.kind === "roar" && t > 0.85 && t < 1.8) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08, 0));
+    if (Math.abs(cam.fov - v[7]) > 0.01) { cam.fov = v[7]; cam.updateProjectionMatrix(); }
+    return i;
+  }
+
+  // ---- set pieces
+  add(o, ...disp) { this.m.scene.add(o); this.objs.push(o); this.disp.push(...disp); return o; }
+  glow(color = this.col, opacity = 1) {
+    const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+    this.disp.push(m); return m;
+  }
+  once(k, t, at) { if (t >= at && !this.fired[k]) { this.fired[k] = true; return true; } return false; }
+  handPos(out = new THREE.Vector3()) { (this.p.hand || this.p.avatar).getWorldPosition(out); return out; }
+  // a translucent spirit copy of the awakener (giant, afterimages); geometry is shared with the avatar (only the material is ours)
+  ghost(opacity, scale = 1, color = this.col) {
+    const av = this.p.avatar; av.updateWorldMatrix(true, true);
+    const g = cloneSkinned(av), mat = this.glow(color, opacity);
+    g.traverse((o) => { if (o.isMesh) { if (o.userData.outline) o.visible = false; o.material = mat; o.castShadow = false; o.frustumCulled = false; } });
+    av.matrixWorld.decompose(g.position, g.quaternion, g.scale); g.scale.multiplyScalar(scale);
+    return this.add(g);
+  }
+  emblem(size) {
+    const c = document.createElement("canvas"); c.width = c.height = 512;
+    const x = c.getContext("2d"), tex = new THREE.CanvasTexture(c); this.disp.push(tex);
+    const hex = "#" + this.col.getHexString();
+    x.strokeStyle = hex; x.lineWidth = 6; x.shadowColor = hex; x.shadowBlur = 24;
+    for (const r of [236, 200]) { x.beginPath(); x.arc(256, 256, r, 0, Math.PI * 2); x.stroke(); }
+    for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; x.beginPath(); x.moveTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200); x.lineTo(256 + Math.cos(a) * (k % 2 ? 214 : 226), 256 + Math.sin(a) * (k % 2 ? 214 : 226)); x.stroke(); }
+    const svg = skillGlyph(this.S.id, 300).innerHTML.replace('stroke="currentColor"', `stroke="${hex}"`).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" ');
+    const img = new Image(); img.onload = () => { x.drawImage(img, 106, 106, 300, 300); tex.needsUpdate = true; };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    const m = this.glow("#ffffff", 0); m.map = tex;
+    const g = new THREE.PlaneGeometry(size, size);
+    return this.add(new THREE.Mesh(g, m), g);
+  }
+  crack(at, R) {
+    const c = document.createElement("canvas"); c.width = c.height = 512;
+    const x = c.getContext("2d"), hex = "#" + this.col.getHexString();
+    x.lineCap = "round";
+    for (let k = 0; k < 16; k++) {
+      let a = k / 16 * Math.PI * 2 + Math.random() * 0.3, r = 20, px = 256, py = 256;
+      x.beginPath(); x.moveTo(px, py);
+      while (r < 250) { r += 18 + Math.random() * 26; a += (Math.random() - 0.5) * 0.5; px = 256 + Math.cos(a) * r; py = 256 + Math.sin(a) * r; x.lineTo(px, py); }
+      x.strokeStyle = "rgba(10,8,14,.9)"; x.lineWidth = 9; x.stroke(); x.strokeStyle = hex; x.lineWidth = 3; x.shadowColor = hex; x.shadowBlur = 14; x.stroke(); x.shadowBlur = 0;
+    }
+    const tex = new THREE.CanvasTexture(c), g = new THREE.PlaneGeometry(R * 2, R * 2);
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    const o = this.add(new THREE.Mesh(g, m), g, m, tex); o.rotation.x = -Math.PI / 2; o.position.copy(at).setY(0.04); return o;
+  }
+  ringAt(at, color = this.col, size = 6, life = 0.6) { this.m.fx.ring(at.clone().setY(Math.max(0.1, at.y)), color, size, life); }
+
+  // Match.renderCine, every frame
+  tick(t, dt) {
+    const m = this.m, fx = m.fx, s = this.sc, col = this.col, C = this.C0, R = this.rootPos(t);
+    const up = (y) => C.clone().setY(y * s);
+    switch (this.kind) {
+      case "slam": {
+        if (t > 0.35 && t < 0.8 && Math.random() < 0.6) fx.emit(R.clone().setY(0.2), "#cdb89a", 3, 3, 0.6, 2, 6);
+        if (t > 0.75 && t < 1.5) fx.emit(this.handPos(), col, 2, 0.8, 0.5, 0, 0);
+        if (this.once("hit", t, 1.6)) {
+          this.crack(C, 5 * s); sfx.boom(); fx.shake(1.2);
+          for (let k = 0; k < 3; k++) setTimeout(() => this.ringAt(C, k ? col : "#ffffff", 8 + k * 5, 0.7), k * 90);
+          fx.emit(C.clone().setY(0.3), col, 160, 14, 1.0, 4, 8); fx.emit(C.clone().setY(0.2), "#bfa98a", 80, 9, 1.2, 6, 10);
+          this.rocks = [];
+          for (let k = 0; k < 18; k++) {
+            const g = new THREE.DodecahedronGeometry(0.12 + Math.random() * 0.18), mat = new THREE.MeshLambertMaterial({ color: "#6f6456" });
+            const o = this.add(new THREE.Mesh(g, mat), g, mat), a = Math.random() * Math.PI * 2, r = 0.6 + Math.random() * 2;
+            o.position.copy(C).add(new THREE.Vector3(Math.cos(a) * r, 0.1, Math.sin(a) * r));
+            this.rocks.push({ o, v: new THREE.Vector3(Math.cos(a) * 2, 6 + Math.random() * 6, Math.sin(a) * 2), w: Math.random() * 8 });
+          }
+        }
+        for (const r of this.rocks || []) { r.v.y -= 9 * dt; r.o.position.addScaledVector(r.v, dt); r.o.rotation.x += r.w * dt; if (r.o.position.y < 0.1) { r.o.position.y = 0.1; r.v.set(0, 0, 0); } }
+        break;
+      }
+      case "iaido": {
+        if (t < 1.0 && Math.random() < 0.25) fx.emit(this.handPos(), col, 1, 0.5, 0.4, 0, 0);
+        if (this.once("go", t, 1.02)) {
+          fx.shake(0.6); sfx.boom();
+          const a = C.clone().setY(1.0 * s), b = R.clone().setY(1.0 * s);
+          for (let k = 0; k <= 14; k++) fx.emit(a.clone().lerp(b, k / 14), col, 6, 1.5, 0.6, 0, 0);
+          const g = new THREE.BoxGeometry(0.05, 0.05, 1), o = this.add(new THREE.Mesh(g, this.glow("#ffffff", 1)), g);
+          o.position.copy(a).lerp(b, 0.5); o.lookAt(b); o.scale.z = a.distanceTo(b) + 1.5; this.streak = o;
+        }
+        if (this.streak) { this.streak.material.opacity = Math.max(0, 1 - (t - 1.02) / 0.6); this.streak.scale.x = this.streak.scale.y = 1 + (t - 1.02) * 8; }
+        if (this.once("cuts", t, 1.6)) {   // the delayed cuts open in the air behind them
+          fx.shake(0.9); sfx.boom(); this.cuts = [];
+          const mid = C.clone().lerp(R, 0.5).setY(1.2 * s);
+          for (let k = 0; k < 7; k++) {
+            const g = new THREE.PlaneGeometry(1, 0.07 * s), o = this.add(new THREE.Mesh(g, this.glow(k % 2 ? "#ffffff" : col, 1)), g);
+            o.position.copy(mid).add(new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.6 * s, (Math.random() - 0.5) * 2));
+            o.lookAt(m.camera.position); o.rotateZ(Math.random() * Math.PI); this.cuts.push({ o, L: (4 + Math.random() * 4) * s });
+          }
+          fx.emit(mid, col, 120, 10, 0.8, 0, 2);
+        }
+        for (const c of this.cuts || []) { const e = (t - 1.6) / 0.12; c.o.scale.x = c.L * sm(e); c.o.material.opacity = 1 - sm((t - 2.1) / 0.6); }
+        break;
+      }
+      case "gaze": {
+        if (!this.emb) { this.emb = this.emblem(7 * s); this.emb.position.copy(C).addScaledVector(this.fwd, -3.5 * s).setY(2.6 * s); this.emb.lookAt(C.clone().addScaledVector(this.fwd, 8).setY(2.6 * s)); }
+        const e = this.emb; e.material.opacity = 0.9 * sm(t / 0.9) * (1 - sm((t - this.dur + 0.3) / 0.3));
+        e.rotateZ(dt * (t > 2.05 ? 0.8 : 0.25)); const k = 1 + sm((t - 2.05) / 0.6) * 0.6; e.scale.setScalar(k);
+        if (this.once("eyes", t, 1.55)) { fx.shake(0.5); sfx.boom(); fx.emit(R.clone().setY(1.45 * s), col, 60, 6, 0.9, 0, 0); }
+        if (t > 2.05 && Math.random() < 0.7) fx.emit(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 8, Math.random() * 4, (Math.random() - 0.5) * 8)), col, 1, 0.3, 1.2, 0.4, 0);
+        break;
+      }
+      case "beam": {
+        if (!this.orb) { const g = new THREE.SphereGeometry(1, 20, 14); this.orb = this.add(new THREE.Mesh(g, this.glow(col, 0.9)), g); const g2 = new THREE.SphereGeometry(0.55, 16, 10); this.core = new THREE.Mesh(g2, this.glow("#ffffff", 1)); this.orb.add(this.core); this.disp.push(g2); }
+        const hp = this.handPos();
+        this.orb.position.copy(hp); this.orb.scale.setScalar(t < 1.2 ? 0.05 + sm(t / 1.15) * 0.35 * s : Math.max(0.001, 0.4 * s * (1 - (t - 1.2) / 0.4)));
+        if (t < 1.2 && Math.random() < 0.8) { const d = new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).setLength(1.6 * s); fx.emit(hp.clone().add(d), col, 1, 0.1, 0.35, 0, 0); }
+        if (this.once("fire", t, 1.22)) {
+          sfx.boom(); fx.shake(1.0);
+          const L = 40, g = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5);
+          this.beam = this.add(new THREE.Mesh(g, this.glow(col, 0.85)), g); this.beamCore = new THREE.Mesh(g, this.glow("#ffffff", 1)); this.beam.add(this.beamCore); this.beamCore.scale.set(0.45, 0.45, 1);
+          this.beam.position.copy(hp); this.beam.lookAt(hp.clone().addScaledVector(this.fwd, 10)); this.beamL = L;
+          for (let k = 1; k < 6; k++) setTimeout(() => this.ringAt(hp.clone().addScaledVector(this.fwd, k * 4), col, 2.5, 0.5), k * 40);
+        }
+        if (this.beam) {
+          const e = t - 1.22, r = (0.42 + Math.sin(t * 60) * 0.05) * s * (1 - sm((e - 1.2) / 0.5));
+          this.beam.scale.set(r, r, this.beamL * sm(e / 0.15)); this.beam.position.copy(hp);
+          if (Math.random() < 0.9) fx.emit(hp.clone().addScaledVector(this.fwd, Math.random() * 20), col, 2, 2, 0.4, 0, 0);
+        }
+        break;
+      }
+      case "ascend": {
+        if (!this.rings) {
+          this.rings = [];
+          for (let k = 0; k < 3; k++) { const g = new THREE.TorusGeometry((1.1 + k * 0.45) * s, 0.025 * s, 8, 64); const o = this.add(new THREE.Mesh(g, this.glow(k === 1 ? "#ffffff" : col, 0)), g); o.userData.tilt = [0.4 + k * 0.5, k * 1.3]; this.rings.push(o); }
+        }
+        this.rings.forEach((o, k) => { o.position.copy(R).setY(R.y + 1.0 * s); o.rotation.set(o.userData.tilt[0] + Math.sin(t + k) * 0.3, t * (1.5 + k * 0.7) + o.userData.tilt[1], 0); o.material.opacity = 0.9 * sm((t - 0.2 - k * 0.15) / 0.4) * (1 - sm((t - this.dur + 0.3) / 0.3)); });
+        if (Math.random() < 0.9) fx.emit(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0.05, (Math.random() - 0.5) * 3)), col, 1, 0.5, 1.4, 3, -1);
+        if (this.once("light", t, 2.2)) { m.vfx.sigil(C.clone().setY(0.06), col, 4.5 * s, 1.2); this.ringAt(C, col, 10, 0.9); fx.emit(R.clone().setY(R.y + 1 * s), "#ffffff", 80, 7, 0.9, 0, 0); }
+        break;
+      }
+      case "giant": {
+        if (t < 1.0 && Math.random() < 0.5) fx.emit(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0.05, (Math.random() - 0.5) * 2)), "#bfa98a", 2, 2, 0.6, 2, 6);
+        if (t < 2.4) fx.shake(0.12);
+        if (this.once("crack", t, 1.0)) { this.crack(C.clone().addScaledVector(this.fwd, -5 * s), 6 * s); sfx.boom(); }
+        if (this.once("giant", t, 1.62)) { this.big = this.ghost(0.5, 5.5); this.bigBase = C.clone().addScaledVector(this.fwd, -6 * s); }
+        if (this.big) {
+          const e = sm((t - 1.62) / 1.0); this.big.position.copy(this.bigBase).setY(lerp(-9 * s, 0, e));
+          this.big.traverse((o) => { if (o.isMesh) o.material.opacity = 0.45 * sm((t - 1.62) / 0.4) * (1 - sm((t - this.dur + 0.3) / 0.3)); });
+          if (Math.random() < 0.9) fx.emit(this.bigBase.clone().add(new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 1, (Math.random() - 0.5) * 5)), "#ffffff", 2, 3, 1.4, 5, -1);
+          if (this.once("roar", t, 2.3)) { fx.shake(1.3); sfx.boom(); this.ringAt(this.bigBase, col, 18, 1.0); }
+        }
+        break;
+      }
+      case "roar": {
+        if (t < 0.85 && Math.random() < 0.7) { const a = Math.random() * Math.PI * 2; fx.emit(R.clone().add(new THREE.Vector3(Math.cos(a) * 2.5, Math.random() * 2, Math.sin(a) * 2.5)), col, 1, 0.2, 0.5, 0, 0); }
+        if (this.once("burst", t, 0.88)) {
+          sfx.boom(); fx.shake(1.4); this.crack(C, 4 * s);
+          for (let k = 0; k < 4; k++) setTimeout(() => this.ringAt(up(0.3 + k * 0.6), k % 2 ? "#ffffff" : col, 6 + k * 4, 0.7), k * 120);
+          fx.emit(up(1.0), col, 220, 13, 1.1, 3, 1);
+        }
+        if (t > 0.88 && t < 2.6 && Math.random() < 0.95) fx.emit(R.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.9, 0.2 + Math.random() * 1.6 * s, (Math.random() - 0.5) * 0.9)), col, 2, 0.8, 0.8, 4, -2);
+        break;
+      }
+      case "dash": {
+        if (t > 0.86 && t < 1.3 && !this.fired["g" + Math.floor(t * 18)]) { this.fired["g" + Math.floor(t * 18)] = true; (this.ghosts ||= []).push({ o: this.ghost(0.4, 1, col), t }); }
+        for (const g of this.ghosts || []) g.o.traverse((o) => { if (o.isMesh) o.material.opacity = 0.4 * (1 - sm((t - g.t) / 1.2)); });
+        if (this.once("go", t, 0.86)) { sfx.boom(); fx.shake(0.6); this.ringAt(C, col, 4, 0.4); }
+        if (t > 0.86 && t < 1.5) fx.emit(R.clone().setY(0.9 * s), col, 4, 1.5, 0.5, 0, 0);
+        if (this.once("stop", t, 1.42)) { fx.shake(0.5); fx.emit(R.clone().setY(0.1), "#d8c8a8", 50, 5, 0.8, 2, 6); }
+        break;
+      }
+      case "joy": {
+        const r = this.rootAt(t); if (t < 1.6 && r.y < 0.06 && !this.fired["b" + Math.floor(t * 1.65)]) { this.fired["b" + Math.floor(t * 1.65)] = true; this.ringAt(R, "#ffffff", 3, 0.4); fx.emit(R.clone().setY(0.2), "#ffffff", 30, 4, 0.8, 1, 1); }
+        if (Math.random() < 0.6) fx.emit(R.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2.5, (Math.random() - 0.5) * 3)), Math.random() < 0.5 ? "#ffffff" : col, 2, 1.0, 1.0, 1, 0);
+        if (this.once("laugh", t, 2.0)) { fx.shake(0.7); sfx.boom(); fx.emit(up(1.2), "#ffffff", 160, 9, 1.4, 1, 0.5); this.ringAt(C, col, 9, 0.8); }
+        break;
+      }
+      case "frost": {
+        if (!this.spikes) {
+          this.spikes = []; const mat = new THREE.MeshLambertMaterial({ color: "#cfefff", emissive: col, emissiveIntensity: 0.35, transparent: true, opacity: 0.88 }); this.disp.push(mat);
+          for (let k = 0; k < 22; k++) {
+            const hgt = (0.8 + Math.random() * 2.2) * s, g = new THREE.ConeGeometry(0.18 * s + Math.random() * 0.22 * s, hgt, 5); g.translate(0, hgt / 2, 0);
+            const o = this.add(new THREE.Mesh(g, mat), g), a = k / 22 * Math.PI * 2 + Math.random() * 0.2, r = (1.6 + Math.random() * 2.6) * s;
+            o.position.copy(C).add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); o.rotation.set((Math.random() - 0.5) * 0.6, Math.random() * 3, (Math.random() - 0.5) * 0.6); o.scale.setScalar(0.001);
+            this.spikes.push({ o, at: 0.15 + (r / s - 1.6) * 0.25 + Math.random() * 0.25 });
+          }
+          const fl = this.crack(C, 5 * s); fl.material.opacity = 0;
+          this.floor = fl;
+        }
+        for (const sp of this.spikes) { const e = sm((t - sp.at) / 0.25); sp.o.scale.setScalar(Math.max(0.001, e)); if (e > 0 && e < 0.3 && Math.random() < 0.3) fx.emit(sp.o.position.clone().setY(0.2), "#ffffff", 4, 2, 0.5, 1, 4); }
+        this.floor.material.opacity = sm(t / 0.8);
+        if (Math.random() < 0.6) fx.emit(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 7, 0.1 + Math.random(), (Math.random() - 0.5) * 7)), "#e8fbff", 1, 0.3, 1.5, 0.3, 0);
+        if (this.once("snap", t, 2.4)) { fx.shake(0.8); sfx.boom(); fx.emit(this.handPos(), col, 120, 9, 1.0, 0, 1); this.ringAt(up(1.2), col, 9, 0.8); }
+        break;
+      }
+    }
+  }
+
+  dispose() {
+    for (const o of this.objs) o.parent?.remove(o);
+    for (const d of this.disp) d?.dispose?.();
+    this.objs.length = 0; this.disp.length = 0;
+  }
+}

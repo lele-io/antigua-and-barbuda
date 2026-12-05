@@ -513,11 +513,11 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 @keyframes awpulse { from { transform: scale(1); } to { transform: scale(1.06); } }
 
 /* ---------- Awakening cutscene (match.startCine) ---------- */
-.awcine { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; animation: acout 2.6s linear forwards; }
-.awcine .ac-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, transparent 0 18%, color-mix(in srgb, var(--sk) 35%, #000) 70%); mix-blend-mode: multiply; opacity: 0; animation: acdark 2.6s ease forwards; }
-.awcine .ac-bar { z-index: 2; position: absolute; left: 0; right: 0; height: 13vh; background: #000; transform: scaleY(0); animation: acbar 2.6s cubic-bezier(.2,.8,.2,1) forwards; }
+.awcine { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; animation: acout var(--cd, 2.6s) linear forwards; }
+.awcine .ac-dark { position: absolute; inset: 0; background: radial-gradient(circle at 50% 55%, transparent 0 18%, color-mix(in srgb, var(--sk) 35%, #000) 70%); mix-blend-mode: multiply; opacity: 0; animation: acdark var(--cd, 2.6s) ease forwards; }
+.awcine .ac-bar { z-index: 2; position: absolute; left: 0; right: 0; height: 13vh; background: #000; transform: scaleY(0); animation: acbar var(--cd, 2.6s) cubic-bezier(.2,.8,.2,1) forwards; }
 .awcine .ac-bar.top { top: 0; transform-origin: top; } .awcine .ac-bar.bot { bottom: 0; transform-origin: bottom; }
-.awcine .ac-lines { position: absolute; inset: -20%; background: repeating-conic-gradient(from 0deg at 50% 55%, transparent 0 4deg, color-mix(in srgb, var(--sk) 50%, #fff) 4deg 4.6deg, transparent 4.6deg 11deg); opacity: 0; animation: aclines 2.6s ease forwards; mix-blend-mode: screen;
+.awcine .ac-lines { position: absolute; inset: -20%; background: repeating-conic-gradient(from 0deg at 50% 55%, transparent 0 4deg, color-mix(in srgb, var(--sk) 50%, #fff) 4deg 4.6deg, transparent 4.6deg 11deg); opacity: 0; animation: aclines var(--cd, 2.6s) ease forwards; mix-blend-mode: screen;
   -webkit-mask: radial-gradient(circle at 50% 55%, transparent 0 16%, #000 42%); mask: radial-gradient(circle at 50% 55%, transparent 0 16%, #000 42%); }
 .awcine .ac-title { position: absolute; left: 6vw; bottom: 17vh; display: grid; justify-items: start; gap: 4px; opacity: 0; transition: opacity .25s, transform .35s cubic-bezier(.2,.8,.2,1); transform: translateX(-50px); }
 .awcine[data-shot="1"] .ac-title, .awcine[data-shot="2"] .ac-title { opacity: 1; transform: none; }
@@ -539,7 +539,7 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .awcine .ac-cut.go { animation: accut .22s ease-out; }
 @keyframes accut { 0% { opacity: .95; } 100% { opacity: 0; } }
 .awcine[data-shot="1"] .ac-lines { animation-play-state: running; }
-.awcine .skglyph { position: absolute; right: 7vw; top: 20vh; left: auto; color: var(--sk); filter: drop-shadow(0 0 18px var(--sk)); opacity: 0; animation: acglyph 2.6s ease forwards; }
+.awcine .skglyph { position: absolute; right: 7vw; top: 20vh; left: auto; color: var(--sk); filter: drop-shadow(0 0 18px var(--sk)); opacity: 0; animation: acglyph var(--cd, 2.6s) ease forwards; }
 @keyframes acbar { 0% { transform: scaleY(0) } 12%, 86% { transform: scaleY(1) } 100% { transform: scaleY(0) } }
 @keyframes acdark { 0% { opacity: 0 } 15%, 82% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes aclines { 0%, 10% { opacity: 0; transform: rotate(0) } 25% { opacity: .55 } 80% { opacity: .3 } 100% { opacity: 0; transform: rotate(20deg) } }
