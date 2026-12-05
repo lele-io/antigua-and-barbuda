@@ -170,6 +170,10 @@ export function matrixWeek() {
 }
 export const matK = (round) => 1 + (round - 1) * MATRIX_STEP;
 const END_RW = { 5: { scrolls: 1, yen: 800 }, 10: { lucky: 1, yen: 1000 }, 15: { lucky: 1, scrolls: 2 }, 20: { lucky: 2 }, 30: { lucky: 3, scrolls: 3 } };
+// what the Endstate Matrix accepts (owner): Legendary, Mythical, Transcendent, or a boss item (boss weapons / boss techniques)
+const MATRIX_MIN = 4;   // RARITY tier of Legendary
+export const matrixRacket = (k) => { const r = RACKET[k]; return !!r && (RARITY[r.rarity].tier >= MATRIX_MIN || (r.exclusive && r.exclusive !== "pass")); };
+export const matrixSkill = (k) => { const S = SKILL[k]; return !!S && (RARITY[S.rarity].tier >= MATRIX_MIN || !!S.boss); };
 function endCfg(run, racket, skill) {
   const list = matrixWeek(), id = list[run.idx], k = matK(run.round);
   return { type: "casual", size: 1, level: run.round >= 2 ? 1 : BOSSES[id].level, boss: id, points: 7, racket, skill, foeMul: { move: k, reach: k, shot: k, cd: 1 / k },
@@ -495,7 +499,7 @@ export function openSim(host, play, onChange, start) {
       rows: [["Weekly best score", `${S.rush.best.toLocaleString()} pts`], ["Score rewards claimed", `${S.rush.got.length}/${RUSH_RW.length}`]], btn: proceed() };
     if (id === "simu") { const list = simuWeek(); return { desc: "Six training simulations, each a match with a goal. Every one pays Yen, pass XP and tokens; finish all six for a bonus.",
       rows: [["Objectives complete", `${list.filter((o) => S.simu.done[o.id]).length}/${list.length}`], ["All-six bonus", S.simu.all ? "Claimed" : "Not yet"]], btn: proceed() }; }
-    if (id === "end") { const n = matrixWeek().length, run = S.end.run; return { desc: `This week's rotation of ${n} bosses. Beat them all to clear a round; then they return ${Math.round(MATRIX_STEP * 100)}% stronger with Nightmare brains. A racket or technique you use is locked until the round ends. One loss ends the run.`,
+    if (id === "end") { const n = matrixWeek().length, run = S.end.run; return { desc: `This week's rotation of ${n} bosses. Beat them all to clear a round; then they return ${Math.round(MATRIX_STEP * 100)}% stronger with Nightmare brains. Only Legendary or rarer (or boss) rackets and techniques, a technique is required, and each one you use is locked until the round ends. One loss ends the run.`,
       rows: [["Best run", `${S.end.best}/${n * MATRIX_ROUNDS} bosses`], ["Current run", run ? `Round ${run.round} · boss ${run.idx + 1}/${n}` : "Not started"]], btn: proceed(run ? "Continue" : "Proceed") }; }
     if (id === "gate") { const run = S.gate.run; return { desc: `Fifteen gates, one run. Each gate is a short match (first to 5); a boss guards every fifth. Before each gate, pick 1 of 3 sigils that last the whole run. Losing a gate costs a life.`,
       rows: [["Best gate", `${S.gate.best}/${GATE_FLOORS}`], ["Current run", run ? `Gate ${run.floor} · ${run.lives} ${run.lives === 1 ? "life" : "lives"}` : "Not started"]], btn: proceed(run ? "Continue" : "Proceed") }; }
@@ -628,16 +632,19 @@ export function openSim(host, play, onChange, start) {
     let pick = null, btns;
     if (run) {
       const inv = p.inv || {}, own = p.skills || {};
-      const rks = Object.keys(inv).filter((k) => inv[k] && RACKET[k] && !run.used.rk.includes(k)).sort((a, b) => RARITY[RACKET[b].rarity].tier - RARITY[RACKET[a].rarity].tier);
-      const sks = Object.keys(own).filter((k) => own[k] && SKILL[k] && !run.used.sk.includes(k));
-      if (!rks.includes(endPick.rk)) endPick.rk = rks[0] || "practice";
-      if (endPick.sk && !sks.includes(endPick.sk)) endPick.sk = "";
+      // (owner) only Legendary / Mythical / Transcendent or boss items, and a technique is required: the pool runs out
+      const rks = Object.keys(inv).filter((k) => inv[k] && matrixRacket(k) && !run.used.rk.includes(k)).sort((a, b) => RARITY[RACKET[b].rarity].tier - RARITY[RACKET[a].rarity].tier);
+      const sks = Object.keys(own).filter((k) => own[k] && matrixSkill(k) && !run.used.sk.includes(k)).sort((a, b) => RARITY[SKILL[b].rarity].tier - RARITY[SKILL[a].rarity].tier);
+      if (!rks.includes(endPick.rk)) endPick.rk = rks[0] || null;
+      if (!sks.includes(endPick.sk)) endPick.sk = sks[0] || null;
+      const out = !rks.length || !sks.length;
       const B = BOSSES[list[run.idx]];
       pick = h("div", { class: "wu-mxpick" }, sec(`Next: ${B.name} · Round ${run.round}`, h("small", {}, "Used rackets / techniques unlock next round")),
         h("div", { class: "wu-picks" }, ...rks.slice(0, 40).map((k) => h("button", { class: "wu-pk" + (endPick.rk === k ? " on" : ""), title: RACKET[k].name, onclick: () => { endPick.rk = k; sfx.ui(); draw(); } }, racketIcon(RACKET[k])))),
-        h("div", { class: "wu-picks" }, h("button", { class: "wu-pk txt" + (!endPick.sk ? " on" : ""), onclick: () => { endPick.sk = ""; draw(); } }, "None"),
+        out ? h("div", { class: "wu-muted" }, `No ${!rks.length ? "rackets" : "techniques"} left that the Matrix accepts (Legendary or rarer, or boss items). End the run to bank your best.`) : "",
+        h("div", { class: "wu-picks" },
           ...sks.map((k) => h("button", { class: "wu-pk" + (endPick.sk === k ? " on" : ""), title: SKILL[k].name, onclick: () => { endPick.sk = k; sfx.ui(); draw(); } }, skillGlyph(k, 30)))));
-      btns = [pill("End Run", () => { if (confirm("End this Matrix run?")) { update((q) => { sim(q).end.run = null; }); draw(); } }, "ghost"), pill("Start Challenge", () => go(endCfg(run, endPick.rk, endPick.sk)))];
+      btns = [pill("End Run", () => { if (confirm("End this Matrix run?")) { update((q) => { sim(q).end.run = null; }); draw(); } }, "ghost"), out ? "" : pill("Start Challenge", () => go(endCfg(run, endPick.rk, endPick.sk)))];
     } else btns = [pill("Start Challenge", () => { update((q) => { sim(q).end.run = { round: 1, idx: 0, used: { rk: [], sk: [] } }; }); endPick = { rk: null, sk: "" }; sfx.summon(1); draw(); })];
     return { icon: "recurring", title: "Endstate Matrix", sub: `${n}-boss rotation · ${MATRIX_ROUNDS} rounds`, right: [rwBtn(rewardGroups(S).end)],
       body: h("div", { class: "wu-mx" }, left, h("div", { class: "wu-mxr" }, sec("Rounds", h("small", {}, `Remaining: ${untilText(weekEnd() - new Date())}`)), rounds, pick, h("div", { class: "wu-btns" }, ...btns))) };
@@ -715,7 +722,7 @@ export function openSim(host, play, onChange, start) {
       camp: ["Log in and finish the daily tasks to earn stamps.", "Each stamp spins the wheel once; the colored band shows how rare each prize is.", "Stamps and spins reset every Monday."],
       rush: [`A ${RUSH_T / 60}-minute match; your score comes from what you do (see Scoring).`, "A harder opponent multiplies the whole score (×1 / ×1.5 / ×2).", "Score rewards are claimed automatically when your weekly best reaches them."],
       simu: ["Six objectives a week, each a match with a goal.", "Proceed starts the match; meet the goal, then Claim the reward here.", "Finish all six for a bonus."],
-      end: [`Beat all ${matrixWeek().length} bosses of this week's rotation to clear a round.`, `Every round they come back ${Math.round(MATRIX_STEP * 100)}% stronger (Nightmare brains from round 2).`, "Every racket / technique you use is locked until the round ends. One loss ends the run."],
+      end: [`Beat all ${matrixWeek().length} bosses of this week's rotation to clear a round.`, `Every round they come back ${Math.round(MATRIX_STEP * 100)}% stronger (Nightmare brains from round 2).`, "Only Legendary, Mythical, Transcendent or boss rackets and techniques are allowed, and every fight needs a technique.", "Every racket / technique you use is locked until the round ends. One loss ends the run."],
       gate: [`${GATE_FLOORS} gates in one run: each is a first-to-5 match, a boss on every fifth.`, "Before each gate, pick 1 of 3 sigils (they last the whole run).", "Lose a gate and you lose a life; 0 lives ends the run."],
       holo: ["Six difficulties per boss; clear one to unlock the next.", "Each difficulty multiplies the boss's speed, reach and shot power.", "First clears pay once; Difficulty VI adds a copy of the boss's weapon."],
       crisis: ["Pick a bot or boss and stack modifiers.", "Harder modifiers add their % to your Yen / pass XP and to the Crisis score (if you win).", "Easier modifiers take their % off."],
