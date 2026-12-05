@@ -217,10 +217,13 @@ const G = {
   berserk: `<path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8l5.5-.8z"/><path d="M12 8v4M12 14v.5"/>`,
   overclock: `<circle cx="12" cy="12" r="8.5"/><path d="M12 6v6l4 2.5"/><path d="M2 12h2M20 12h2M12 2v1.5" /><path d="M5 5l1.3 1.3M17.7 17.7L19 19"/>`,
 };
+// UI color of a technique = its rarity (owner's ask); boss techniques have their own "Boss" red. (In matches the VFX keep `color`.)
+export const BOSS_TECH_COLOR = "#ff3b2f";
+export const techRarityColor = (id) => { const S = SKILL[id]; return !S ? "#fff" : S.boss ? BOSS_TECH_COLOR : (RARITY[S.rarity]?.color || S.color); };
 export function skillGlyph(id, size = 24) {
   const s = document.createElement("span");
-  s.className = "ico skglyph";
-  s.style.cssText = `width:${size}px;height:${size}px;color:${skillColor(id)}`;
+  s.className = "ico skglyph" + (SKILL[id] && RARITY[SKILL[id].rarity]?.prism && !SKILL[id].boss ? " prism" : "");
+  s.style.cssText = `width:${size}px;height:${size}px;color:${techRarityColor(id)}`;
   s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${G[id] || ""}</svg>`;
   return s;
 }

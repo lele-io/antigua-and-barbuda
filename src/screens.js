@@ -7,7 +7,7 @@ import { iconEl } from "./icons.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
 import { profile, update } from "./save.js";
 import { buySpins } from "./economy.js";
-import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph } from "./skills.js";
+import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph, techRarityColor } from "./skills.js";
 import { item, yenAmt } from "./tickets.js";
 import { questEvent } from "./pass.js";
 import { TRAILS, TITLES, cos } from "./cosmetics.js";
@@ -127,7 +127,7 @@ export function openLoadout(host, lobby, onChange) {
         const n = own[sk.id] || 0;
         if (sk.boss && (!BOSSES[sk.boss] || !bossLive(sk.boss)) && !n) continue;   // legacy boss technique (its boss is gone or switched off)
         grid.append(h("button", {
-          class: "rcard skcard" + (n ? "" : " locked") + (sk.id === skSel ? " sel" : "") + (sk.id === profile().skill ? " eq" : ""), style: `--rc:${RARITY[sk.rarity].color}`,
+          class: "rcard skcard" + (n ? "" : " locked") + (sk.id === skSel ? " sel" : "") + (sk.id === profile().skill ? " eq" : ""), style: `--rc:${techRarityColor(sk.id)}`,
           onclick: () => { if (!n) return; skSel = sk.id; sfx.ui(); draw(); },
         }, skillGlyph(sk.id, 40), h("div", { class: "rn" }, n ? sk.name : "???"), sk.pass ? h("div", { class: "cnt" }, "PASS") : sk.boss ? h("div", { class: "cnt" }, "BOSS") : null));
       }
@@ -148,7 +148,7 @@ export function openLoadout(host, lobby, onChange) {
     const eq = profile().skill === sk.id;
     detail.append(
       h("div", { class: "dhead" }, h("div", { class: "row", style: "gap:12px;justify-content:flex-start" }, skillGlyph(sk.id, 44),
-        h("div", {}, h("div", { class: "dname", style: `color:${RARITY[sk.rarity].color}` }, sk.name), rarityBadge(sk.rarity), sk.pass ? h("span", { class: "chip", style: "margin-left:6px" }, "Pass exclusive") : null)),
+        h("div", {}, h("div", { class: "dname", style: `color:${techRarityColor(sk.id)}` }, sk.name), rarityBadge(sk.rarity), sk.pass ? h("span", { class: "chip", style: "margin-left:6px" }, "Pass exclusive") : null)),
         eq ? h("button", { class: "btn", onclick: () => { update((q) => (q.skill = "")); sfx.ui(); draw(); } }, "Unequip")
           : h("button", { class: "btn hot", onclick: () => { update((q) => (q.skill = sk.id)); sfx.ui(); onChange && onChange(); draw(); } }, "Equip")),
       h("div", { class: "muted", style: "margin:8px 0" }, sk.text),
@@ -189,7 +189,7 @@ export function openLoadout(host, lobby, onChange) {
           h("button", { class: "btn cool", onclick: () => { fusing = true; sfx.ui(); draw(); } }, "Fuse"),
           sel === p.equipped ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", onclick: () => { update((q) => (q.equipped = sel)); sfx.ui(); onChange && onChange(); draw(); } }, "Equip"))),
       h("div", { class: "muted", style: "margin:4px 0 10px;" }, r.blurb),
-      r.perk ? h("div", { class: "perk" }, h("b", {}, r.perk.name), " · ", r.perk.text) : null,
+      r.perk ? h("div", { class: "perk" }, h("b", {}, r.perk.name), " · ", r.perk.text) : "",   // ("" not null: append(null) prints "null")
       statBars(sel, sel === p.equipped ? null : p.equipped, rk, rank(p.equipped)));
     if (sel !== p.equipped) detail.append(h("div", { class: "muted", style: "font-size:12px;margin-top:6px" }, "Green/red numbers compare with your equipped racket."));
   };
