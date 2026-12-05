@@ -24,8 +24,9 @@ export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchf
   "Founding Titan: \"Eren Founding Titan\" by self-study (Sketchfab), CC BY 4.0, reduced for the game"];
 const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
 export async function preloadBossModel() {
+  const shipped = [];   // awaited at the end (portrait.js waits for every model before drawing boss portraits)
   for (const [id, f] of Object.entries(FILES)) {
-    fetch(import.meta.env.BASE_URL + "models/" + f).then((r) => r.arrayBuffer()).then(loadGlb).then((m) => (models[id] = m)).catch((e) => console.warn("boss model not loaded", id, e));
+    shipped.push(fetch(import.meta.env.BASE_URL + "models/" + f).then((r) => r.arrayBuffer()).then(loadGlb).then((m) => (models[id] = m)).catch((e) => console.warn("boss model not loaded", id, e)));
   }
   const local = new Set();
   if (import.meta.env.DEV) {
@@ -46,6 +47,7 @@ export async function preloadBossModel() {
       models[id] = await loadGlb(await (await fetch(url)).arrayBuffer());
     } catch (e) { console.warn("boss model not loaded", id, e); }
   }));
+  await Promise.all(shipped);
 }
 export const hasBossModel = (id = "ironclad") => !!models[id];
 // a standalone copy of an uploaded model (the Founding Titan's "wall_titan" walkers, titans.js); null if there is none
