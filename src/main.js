@@ -154,7 +154,7 @@ class Game {
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
     if (this.grade) this.grade.uniforms.uTime.value = t / 1000;
-    if (this.view) { this.view.update(dt); if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera); }
+    if (this.view) { this.view.update(dt); if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera); this.view.postRender?.(this.renderer); }
   }
 
   setWarp(k) { if (this.grade) this.grade.uniforms.uWarp.value = k; }
