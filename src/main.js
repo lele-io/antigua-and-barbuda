@@ -36,7 +36,7 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { pollCard } from "./poll.js";
-import { saveClip, loadClip, replayBar, replaysBody, newClips } from "./replay.js";
+import { saveClip, loadClip, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
@@ -427,7 +427,7 @@ class Game {
       sfx.ui(); yes.disabled = no.disabled = true; msg.textContent = "Saving…";
       try {
         const rec = await pending; if (!rec) throw new Error("Nothing was recorded");
-        await saveClip(rec); this.pendingClip = null;
+        await saveClip(rec); this.pendingClip = null; markMineNew();   // red dot on Social / Clips until you look
         msg.textContent = "Saved! Find it in Clips → My clips."; yes.remove(); no.remove();
       } catch (e) { msg.textContent = e.message; yes.disabled = no.disabled = false; }
     } }, "Save clip");

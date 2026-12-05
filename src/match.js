@@ -177,7 +177,7 @@ export class Match {
         h("span", {}, "WASD move · ", keyNameOf("ghostUp"), " up · ", keyNameOf("ghostDown"), " down · ", keyNameOf("ghostFast"), " fast · hold ", keyNameOf("cursor"), " for the mouse · ", keyNameOf("menu"), " ×2 leave")));
       if (this.opts.replay) this.ui?.root.querySelector(".spectag")?.remove();
     }
-    if (this.local || this.spectate) inp.setWantLock(true);
+    if (this.local || this.spectate && !this.opts.replay) inp.setWantLock(true);   // clips start with a free mouse (setReplayView locks for Ghost)
     this.ui?.lockState(inp.locked);
     this.resetPositions();
     this.boss = this.players.find((p) => p.boss) || null;

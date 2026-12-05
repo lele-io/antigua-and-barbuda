@@ -237,11 +237,14 @@ export function replayBar(m, onExit) {
 // ---------------------------------------------------------------- Replays page (title screen)
 // red dot on the title screen's Clips button: someone else posted a clip since you last opened the page
 const SEEN = "rallyriot.clipsSeen";
+const MINE_NEW = "rallyriot.clipsMineNew";   // set when you save a clip: the dot shows until you open Clips
+export function markMineNew() { try { localStorage.setItem(MINE_NEW, "1"); } catch {} }
 const postedAt = (c) => c.pAt || c.at || 0;
 export async function newClips() {
+  if (localStorage.getItem(MINE_NEW)) return true;
   try { const seen = +localStorage.getItem(SEEN) || 0; return (await listClips()).some((c) => c.posted && !c.mine && postedAt(c) > seen); } catch { return false; }
 }
-function markSeen(clips) { const t = Math.max(Date.now(), ...clips.map(postedAt)); try { localStorage.setItem(SEEN, String(t)); } catch {} }
+function markSeen(clips) { const t = Math.max(Date.now(), ...clips.map(postedAt)); try { localStorage.setItem(SEEN, String(t)); localStorage.removeItem(MINE_NEW); } catch {} }
 
 export function replaysBody(game) {
   let tab = "posted", clips = null, err = "";
