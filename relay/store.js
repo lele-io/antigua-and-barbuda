@@ -105,7 +105,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
   }
   if (parts[0] === "bimg" || parts[0] === "bmodel") {
     const kind = parts[0], model = kind === "bmodel";
-    const bid = model && parts[1] && /^[a-z_]{2,24}$/.test(parts[1]) && parts[1] !== "ironclad" ? parts[1] : "";
+    const bid = model && parts[1] && /^[a-z0-9_]{2,32}$/.test(parts[1]) && parts[1] !== "ironclad" ? parts[1] : "";
     const b = env.STORE.get(env.STORE.idFromName("__" + kind + "__" + bid));
     const index = model ? env.STORE.get(env.STORE.idFromName("__bmodel__")) : null;
     if (req.method === "GET") {

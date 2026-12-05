@@ -18,6 +18,9 @@ import { toonRamp } from "./assets.js";
 const models = {};
 const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
 const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan"];
+// awakening forms tried in dev from local-bosses/aw_<technique id>.glb (filled by setFormIds, main.js passes the AWAKEN keys)
+let AW_LOCAL = [];
+export const setFormIds = (ids) => { AW_LOCAL = ids.map(formId); };
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
@@ -30,7 +33,7 @@ export async function preloadBossModel() {
   }
   const local = new Set();
   if (import.meta.env.DEV) {
-    await Promise.all(LOCAL.map((id) => fetch("/local-bosses/" + id + ".glb").then((r) => {
+    await Promise.all([...LOCAL, ...AW_LOCAL].map((id) => fetch("/local-bosses/" + id + ".glb").then((r) => {
       if (!r.ok || !(r.headers.get("content-type") || "").includes("gltf") && !(r.headers.get("content-type") || "").includes("octet")) return;
       return r.arrayBuffer().then(loadGlb).then((m) => { models[id] = m; local.add(id); });
     }).catch(() => {})));
@@ -90,6 +93,25 @@ export function attachBossModel(player, id = "ironclad", opts = {}) {
   const m = cloneSkinned(model);
   av.add(m);
   return retarget(player, m, opts, true);
+}
+
+// awakening transformation (owner's ask): a model uploaded as "aw_<technique id>" (dev.html → Boss models, or local-bosses/ in dev)
+// replaces the player's avatar while that technique is awakened. attachForm puts it on and remembers what it hid; detach() undoes it.
+export const formId = (skill) => "aw_" + skill;
+export function attachForm(player, id) {
+  if (!models[id]) return null;
+  const shown = [], racketPos = player.racketObj?.position.clone();
+  player.avatar.traverse((o) => { if ((o.isMesh || o.isSkinnedMesh) && o.visible) shown.push(o); });
+  const R = attachBossModel(player, id);
+  if (!R) return null;
+  return {
+    obj: R.obj, sync: () => R.sync(),
+    detach() {
+      R.obj.parent?.remove(R.obj);
+      for (const o of shown) o.visible = true;
+      if (racketPos && player.racketObj) player.racketObj.position.copy(racketPos);
+    },
+  };
 }
 
 // DIO's stand: The World floats behind his shoulder and copies the swing pose; while he swings it lunges out in front of him
