@@ -21,6 +21,7 @@ import { SKILL, skillGlyph } from "./skills.js";
 import { racketIcon } from "./screens.js";
 import { iconEl } from "./icons.js";
 import "./modes.css";
+import "./simwu.css";
 
 const weekKey = () => dayKey(weekStart());
 const LEVELS = [["Normal", 0.3], ["Hard", 0.4], ["Expert", 0.85], ["Nightmare", 1]];
@@ -300,18 +301,49 @@ export function simClaimable() {
 }
 
 // ================================================================ page (title screen → SIMULATION)
-// Layout after Wuthering Waves' endgame menus (owner's ask): a hub of tall mode cards; a mode opens a detail view with the
-// title, description, reset timer and rewards on the left and the mode itself on the right. Start buttons are .btn.start.
-const NAV = [
-  ["crisis", "Virtual Crisis", "#ff4d6d", "Modifiers", "Stack modifiers for rewards"],
-  ["holo", "Tactical Holograms", "#5ce1ff", "Bosses", "Bosses at six difficulties"],
-  ["gate", "Thousand Gates", "#b98cff", "Weekly", "Roguelike run of 15 gates"],
-  ["end", "Endstate Matrix", "#ffcf5c", "Weekly", "Boss rotation, harder every round"],
-  ["rush", "Wasteland Rush", "#ff9a3d", "Weekly", "Score attack · 2 minutes"],
-  ["simu", "Tactical Simulacra", "#7dffb0", "Weekly", "Six objectives"],
-  ["camp", "Stamp Campaign", "#ff8fc7", "Daily", "Tasks · prize wheel"],
-];
-// big line art for the hub cards (24×24 viewBox, stroked)
+// Built after the owner's Wuthering Waves screenshots: a top bar (icon + title on the left, info + close on the right), a
+// category rail on the far left, pill tabs for the modes, full-bleed key art, and a right column with the big title, tag chips,
+// a gold "Remaining" pill, the description, progress rows, "Rewards Preview" item tiles and one white pill button.
+// Proceed opens the mode's own screen: hologram difficulty column (I-VI), the Matrix board, a tower-style stage list (Rush),
+// sigil cards (Gates), task rows (Simulacra), and reward lists ("Reach 1,500 points in ..." rows with Ongoing / Claimed).
+// Key art: public/ui/sim/<mode>.jpg if it exists (owner can drop generated art there), else a procedural backdrop.
+const NAV = {
+  camp: { name: "Stamp Campaign", color: "#ffb347", cat: "featured", tags: ["Featured", "Leisure"] },
+  rush: { name: "Wasteland Rush", color: "#ff7a45", cat: "featured", tags: ["Weekly", "Combat"] },
+  simu: { name: "Tactical Simulacra", color: "#7dffb0", cat: "featured", tags: ["Weekly", "Training"] },
+  end: { name: "Endstate Matrix", color: "#b18cff", cat: "recurring", tags: ["Recurring", "Combat"] },
+  gate: { name: "Thousand Gates", color: "#6fb6ff", cat: "recurring", tags: ["Recurring", "Strategy"] },
+  holo: { name: "Tactical Holograms", color: "#5ce1ff", cat: "permanent", tags: ["Permanent", "Combat"] },
+  crisis: { name: "Virtual Crisis", color: "#ff4d6d", cat: "permanent", tags: ["Permanent", "Modifiers"] },
+};
+const ORDER = ["camp", "rush", "simu", "end", "gate", "holo", "crisis"];
+// filled cream glyphs (24×24), drawn for this game in the spirit of the owner's reference icons
+const G = {
+  featured: `<path d="M10.5 2.5l1.6 5 5.2.2-4.1 3.2 1.4 5-4.1-2.9-4.3 2.9 1.5-5-4.2-3.2 5.3-.2z"/><path d="M18.5 13.5l.8 2.3 2.4.1-1.9 1.5.7 2.3-2-1.4-2 1.4.7-2.3-1.9-1.5 2.4-.1z"/>`,
+  recurring: `<path d="M4 3l9 9-1.6 1.6L2.4 4.6V3zM20 3v1.6l-5 5L13.4 8 18.4 3zM5.8 14.8l3.4 3.4-2.1 2.1-1.2-1.2-2 2-1.2-1.2 2-2-1.2-1.2z"/><circle cx="17" cy="17" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 14.6V17l1.6 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`,
+  permanent: `<path d="M12 2.5l9.5 17H2.5zm0 5.2L7 17h10z"/><path d="M12 11l2.6 4.6H9.4z"/>`,
+  info: `<circle cx="12" cy="12" r="10"/><path d="M12 10.2v7" stroke="#0b0d12" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="6.8" r="1.5" fill="#0b0d12"/>`,
+  close: `<path d="M3 3l7.6 9L3 21l9-7.6 9 7.6-7.6-9L21 3l-9 7.6z"/><circle cx="12" cy="12" r="1.3" fill="#0b0d12"/>`,
+  back: `<path d="M15.5 4.5L4 12l11.5 7.5-2-7.5z"/><path d="M19 9.2l.7 2 2.1.8-2.1.8-.7 2-.7-2-2.1-.8 2.1-.8z"/>`,
+  clock: `<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3.2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
+  Featured: `<circle cx="12" cy="13" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.5v4.8l3 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 2.5h6"/>`,
+  Weekly: `<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/>`,
+  Recurring: `<path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.5 3v4.5H13M6.5 21v-4.5H11" fill="none" stroke="currentColor" stroke-width="2"/>`,
+  Permanent: `<path d="M12 2.5l8 3v6.2c0 4.7-3.4 8.2-8 9.8-4.6-1.6-8-5.1-8-9.8V5.5z"/>`,
+  Combat: `<path d="M4 3l9.5 9.5-1.4 1.4L2.6 4.4V3zM20 3v1.4l-9.5 9.5-1.4-1.4L18.6 3z"/><path d="M4.5 15.5l4 4-1.5 1.5-1.2-1.2L4 21.6 2.4 20l1.8-1.8L3 17zM19.5 15.5l-4 4 1.5 1.5 1.2-1.2 1.8 1.8 1.6-1.6-1.8-1.8L21 17z"/>`,
+  Leisure: `<path d="M12 2.5l2.5 6.7 7 .3-5.5 4.5 1.9 6.9L12 17l-5.9 3.9 1.9-6.9-5.5-4.5 7-.3z"/>`,
+  Training: `<path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 12l2 2 4-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
+  Strategy: `<path d="M12 2.5l3 5.5 6 1-4.3 4.3 1 6.2L12 16.6l-5.7 2.9 1-6.2L3 9l6-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`,
+  Modifiers: `<path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/>`,
+  crest: `<path d="M12 2.5l10 17.5H2zm0 6L7.4 17h9.2z"/><path d="M12 12.2l1.9 3.3h-3.8z"/>`,
+  heart: `<path d="M12 20.5S3 15 3 8.8A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 9 2.4C21 15 12 20.5 12 20.5z"/>`,
+  check: `<path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  pin: `<path d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5c0 4.8-6.5 12.5-6.5 12.5S5.5 13.8 5.5 9A6.5 6.5 0 0 1 12 2.5zm0 3.8a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z"/>`,
+  rewards: `<path d="M12 2.5l2.3 5.6 6 .5-4.6 3.9 1.4 5.9L12 15.2l-5.1 3.2 1.4-5.9-4.6-3.9 6-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="11.4" r="2.2"/>`,
+  stamp: `<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M7 15h10" stroke="#0b0d12" stroke-width="1.6"/>`,
+};
+const gEl = (k, size = 24, cls = "") => { const e = h("span", { class: "wu-g " + cls }); e.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor">${G[k] || ""}</svg>`; return e; };
+// big line art (24×24, stroked) for each mode: the backdrop when there is no key-art image
 const ART = {
   crisis: `<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 7v6M12 16v.5"/><path d="M3 7l9 5 9-5" opacity=".4"/>`,
   holo: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/><circle cx="12" cy="12" r="2"/>`,
@@ -321,238 +353,364 @@ const ART = {
   simu: `<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 13l1.5 1.5L12 12M8 18h.5M14 8h3M14 13h3M14 18h3"/>`,
   camp: `<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/><circle cx="12" cy="12" r="2.5"/>`,
 };
-const artEl = (id, size) => { const e = h("span", { class: "sim-art" }); e.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">${ART[id]}</svg>`; return e; };
-// headline rewards shown on each mode's detail
-const PREVIEW = {
-  crisis: [{ yen: 500 }, { xp: 150 }], holo: [{ lucky: 2 }, { scrolls: 2 }, { yen: 2000 }, { weapon: 1 }], gate: [{ lucky: 2 }, { scrolls: 2 }, { yen: 2000 }],
-  end: [{ lucky: 3 }, { scrolls: 3 }, { yen: 1000 }, { tok: 10 }], rush: [{ lucky: 1 }, { scrolls: 2 }, { spins: 2 }], simu: [{ lucky: 1 }, { scrolls: 1 }, { tok: 15 }, { xp: 150 }],
-  camp: [{ lucky: 3 }, { spins: 3 }, { yen: 2000 }, { scrolls: 1 }],
-};
-const rwTile = (r) => h("div", { class: "sd-rw" }, r.xp ? h("span", { class: "sd-rwt" }, "XP") : r.tok ? h("span", { class: "sd-rwt tok" }, "TOK") : r.weapon ? h("span", { class: "sd-rwt wpn" }, "◆") : rewardArt(r, "sd-rwart", 34),
-  h("small", {}, r.xp ? `${r.xp} XP` : r.tok ? `${r.tok} tokens` : r.weapon ? "Boss weapon" : rewardName(r)));
-let wheelRot = 0;   // the prize wheel's angle (deg) survives redraws
-// ---- readable building blocks (owner: "what do the numbers even mean"): every number gets a label and a unit.
-// Milestone track (WuWa event / score-attack style): a bar filled to your best, one node per reward threshold with the reward,
-// the requirement written out ("1,500 pts") and its state (Claimed / Reached / Locked).
-function milestones(title, best, list, unit, gotFn) {
-  const max = list[list.length - 1][0];
-  return h("div", { class: "ms" },
-    h("div", { class: "ms-head" }, h("span", {}, title), h("b", {}, `Your best: ${best.toLocaleString()} ${unit}`)),
-    h("div", { class: "ms-track" }, h("div", { class: "ms-bar" }, h("i", { style: `width:${Math.min(100, best / max * 100)}%` })),
-      ...list.map(([need, g], i) => { const got = gotFn(i, need), hit = best >= need;
-        return h("div", { class: "ms-node" + (got ? " got" : hit ? " hit" : ""), style: `left:${need / max * 100}%` },
-          h("div", { class: "ms-rw" }, PREVIEW_TILE(g)), h("i", { class: "ms-dot" }),
-          h("div", { class: "ms-need" }, `${need.toLocaleString()} ${unit}`), h("div", { class: "ms-st" }, got ? "✓ Claimed" : hit ? "Reached" : rwText(g))); })));
+const ART_OK = {};   // mode → true (image loaded) / false (none) / null (loading)
+function keyArt(id, dim) {
+  const el = h("div", { class: "wu-bg" + (dim ? " dim" : ""), style: `--ec:${NAV[id].color}`, "data-a": id }, h("div", { class: "wu-bgart" }), h("div", { class: "wu-dust" }));
+  el.firstChild.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".35" stroke-linecap="round" stroke-linejoin="round">${ART[id]}</svg>`;
+  const url = `${import.meta.env.BASE_URL}ui/sim/${id}.jpg`;
+  const apply = (e) => { e.style.setProperty("--img", `url("${url}")`); e.classList.add("img"); };
+  if (ART_OK[id]) apply(el);
+  else if (ART_OK[id] === undefined) {
+    ART_OK[id] = null; const im = new Image();
+    im.onload = () => { ART_OK[id] = true; document.querySelectorAll(`.wu-bg[data-a="${id}"]`).forEach(apply); };
+    im.onerror = () => { ART_OK[id] = false; };
+    im.src = url;
+  }
+  return el;
 }
-const PREVIEW_TILE = (g) => (g.xp ? h("span", { class: "sd-rwt" }, "XP") : g.tok ? h("span", { class: "sd-rwt tok" }, "TOK") : rewardArt(g, "sd-rwart", 30));
-// "how it works" rows: label · value
-const rules = (title, rows) => h("div", { class: "rules" }, h("div", { class: "rules-h" }, title), ...rows.map(([a, b, c]) => h("div", { class: "rules-r" + (c ? " " + c : "") }, h("span", {}, a), h("b", {}, b))));
-// the action bar at the bottom of the right panel (WuWa puts the Challenge button bottom-right with what you're about to start)
-const footer = (info, btn) => h("div", { class: "sd-foot" }, h("div", { class: "sd-fi" }, ...[].concat(info)), btn);
+// item tiles (WuWa: square art, count bottom-right, rarity-colored underline; a check over claimed ones)
+const RW_COL = { racket: "#ffd166", weapon: "#ff6b6b", skill: "#c18bff", trail: "#5ce1ff", title: "#ff8fc7", lucky: "#f5c542", scrolls: "#b27cff", dspins: "#5cc8ff", spins: "#5c9dff", yen: "#e8b35a", xp: "#7dffb0", tok: "#ff9a3d" };
+const splitRw = (r) => Object.keys(RW_COL).filter((k) => r[k]).map((k) => ({ [k]: r[k] }));
+function itemTile(r, got) {
+  const k = Object.keys(r)[0], v = r[k];
+  const art = k === "xp" ? h("span", { class: "wu-txt" }, "XP") : k === "tok" ? h("span", { class: "wu-txt tok" }, "TOK") : k === "weapon" ? h("span", { class: "wu-txt wpn" }, "◆") : rewardArt(r, "wu-art", 40);
+  const n = typeof v === "number" && k !== "weapon" ? v.toLocaleString() : "";
+  const name = k === "xp" ? `${v} pass XP` : k === "tok" ? `${v} event tokens` : k === "weapon" ? "The boss's signature weapon" : rewardName(r);
+  return h("div", { class: "wu-it" + (got ? " got" : ""), style: `--rc:${RW_COL[k]}`, title: name }, art, n ? h("b", {}, n) : null, got ? gEl("check", 34, "wu-chk") : null);
+}
+const tilesOf = (r, got) => h("div", { class: "wu-its" }, ...splitRw(r).map((x) => itemTile(x, got)));
+const PREVIEW = {
+  crisis: { yen: 500, xp: 150 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
+  end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 150 },
+  camp: { lucky: 3, spins: 3, yen: 2000, scrolls: 1 },
+};
+let wheelRot = 0;   // the prize wheel's angle (deg) survives redraws
+const pill = (text, onclick, cls = "", dis = false) => h("button", { class: "wu-pill " + cls, disabled: dis, onclick }, text);
+const darkPill = (text, onclick, dis = false) => h("button", { class: "wu-dpill", disabled: dis, onclick }, text);
+const sec = (t, right) => h("div", { class: "wu-sec" }, h("span", {}, t), right || null);
+const grade = (k) => (k <= 0 ? "D" : k < 0.2 ? "C" : k < 0.4 ? "B" : k < 0.6 ? "A" : k < 0.85 ? "S" : "SS");
+const SIGIL_TAG = { soles: ["Movement", "#4f7dff"], reach: ["Reach", "#3fbf8f"], power: ["Power", "#e8553f"], spring: ["Movement", "#4f7dff"], charge: ["Power", "#e8553f"],
+  coil: ["Movement", "#4f7dff"], flow: ["Technique", "#9b5cff"], awake: ["Awakening", "#d9a400"], lead: ["Score", "#e8553f"], life: ["Survival", "#3fbf8f"], gold: ["Reward", "#d9a400"] };
+const SIGIL_ART = { soles: "Featured", reach: "Strategy", power: "Combat", spring: "Leisure", charge: "rewards", coil: "Recurring", flow: "Modifiers", awake: "featured", lead: "crest", life: "heart", gold: "Permanent" };
 
 export function openSim(host, play, onChange, start) {
-  let sel = start || null, holoBoss = liveBosses()[0], endPick = { rk: null, sk: "" };
+  let sel = start && NAV[start] ? start : "camp", stage = !!start && start !== "camp", holoBoss = null, holoLv = null, rwGroup = null;
+  let endPick = { rk: null, sk: "" }, sigil = null, modal = null;
   let crisis = { foe: "bot", level: 0.85, boss: liveBosses()[0], mods: [] }, rushLv = 0.4, spinMsg = "", spinning = false;
-  const page = h("div", { class: "ppage evpage simpage ws" });
-  const esc = (e) => { if (e.code !== "Escape") return; if (sel) { sel = null; sfx.ui(); draw(); } else api.close(); };
+  const page = h("div", { class: "wu" });
+  const back = () => {
+    sfx.ui();
+    if (modal) modal = null;
+    else if (rwGroup != null) rwGroup = null;
+    else if (sel === "holo" && holoBoss) holoBoss = null;
+    else if (stage) stage = false;
+    else return api.close();
+    draw();
+  };
+  const esc = (e) => { if (e.code === "Escape") back(); };
   const close = () => { page.remove(); removeEventListener("keydown", esc); };
   addEventListener("keydown", esc);
   const api = { close, wrap: page, body: page };
   const go = (cfg) => { sfx.ui(); play({ type: "casual", ...cfg }); };
+  const pickMode = (id) => { if (spinning) return; sel = id; stage = false; holoBoss = null; rwGroup = null; sfx.ui(); draw(); };
 
   const draw = () => {
-    // keep every scrolled box where it was (picking a modifier used to jump the page back to the top)
     const keep = [...page.querySelectorAll("*")].filter((e) => e.scrollTop || e.scrollLeft).map((e) => [e.className, e.scrollTop, e.scrollLeft]);
     const S = simState(), p = profile(), now = new Date(), nextWeek = weekStart(now); nextWeek.setDate(nextWeek.getDate() + 7);
     const redraw = () => { onChange && onChange(); draw(); };
-    const ends = `Resets in ${untilText(nextWeek - now)}`;
-    const dots = { camp: S.camp.tasks.filter((t) => t.done && !t.got).length + (S.camp.login ? 0 : 1), simu: simuWeek().filter((o) => S.simu.done[o.id] && !S.simu.got[o.id]).length };
-    const holoDone = liveBosses().reduce((a, id) => a + (S.holo[id] ?? -1) + 1, 0);
-    const prog = {
-      crisis: `Weekly best ${S.crisis.best}`, holo: `${holoDone} / ${liveBosses().length * HOLO.length} cleared`, gate: `Best gate ${S.gate.best} / ${GATE_FLOORS}`,
-      end: `Best ${S.end.best} / ${matrixWeek().length * MATRIX_ROUNDS} bosses`, rush: `Best ${S.rush.best.toLocaleString()}`,
-      simu: `${simuWeek().filter((o) => S.simu.done[o.id]).length} / ${simuWeek().length} done`, camp: `${S.camp.stamps} stamp${S.camp.stamps === 1 ? "" : "s"}`,
-    };
+    const remain = untilText(nextWeek - now);
+    const N = NAV[sel];
     page.innerHTML = "";
-    const head = h("div", { class: "ws-head" },
-      h("button", { class: "ws-back", title: sel ? "Back" : "Close", onclick: () => { sfx.ui(); if (sel) { sel = null; draw(); } else api.close(); } }, h("i"), sel ? "Back" : "Close"),
-      h("div", { class: "ws-title" }, h("b", {}, "SIMULATION"), h("span", {}, sel ? NAV.find((n) => n[0] === sel)[1] : "Endgame modes · rewards reset weekly")),
-      h("div", { class: "ws-reset" }, h("small", {}, "Weekly reset"), h("b", {}, untilText(nextWeek - now))));
-    if (!sel) {   // ---- hub: tall cards
-      const cards = h("div", { class: "ws-cards" }, ...NAV.map(([id, name, col, tag, sub], k) =>
-        h("button", { class: "ws-card", style: `--ec:${col};--i:${k}`, onclick: () => { sel = id; sfx.ui(); draw(); } },
-          h("div", { class: "wc-glow" }), artEl(id, 150), h("div", { class: "wc-tag" }, tag),
-          h("div", { class: "wc-foot" }, h("div", { class: "wc-name" }, name), h("div", { class: "wc-sub" }, sub), h("div", { class: "wc-prog" }, prog[id])),
-          dots[id] ? h("span", { class: "pp-dot" }, String(dots[id])) : null)));
-      page.append(head, cards);
-      restore(); return;
-    }
-    const [, name, C, tag] = NAV.find((n) => n[0] === sel);
-    // left column (WuWa detail): tag, big title, ornament line, description, timer, rewards
-    const hero = (col, tg, nm, text, extra) => h("div", { class: "ev-hero sd-left", style: `--ec:${col}` }, h("div", { class: "ev-tag" }, tg), h("div", { class: "ev-name" }, nm),
-      h("div", { class: "sd-line" }, h("i"), h("b"), h("i")), h("div", { class: "sd-text" }, text), extra ? h("div", { class: "sd-extra" }, extra) : null,
-      h("div", { class: "sd-rwl" }, "Rewards"), h("div", { class: "sd-rws" }, ...(PREVIEW[sel] || []).map(rwTile)));
-    let main;
+    page.style.setProperty("--ec", N.color);
+    const top = (icon, title, sub, right) => h("div", { class: "wu-top" },
+      h("div", { class: "wu-tl" }, gEl(icon, 34), h("div", {}, h("b", {}, title), sub ? h("small", {}, sub) : null)),
+      h("div", { class: "wu-tr" }, ...right));
+    const iBtn = h("button", { class: "wu-ib", title: "How it works", onclick: () => { sfx.ui(); modal = "info"; draw(); } }, gEl("info", 34));
+    const xBtn = h("button", { class: "wu-ib", title: "Close", onclick: () => { sfx.ui(); api.close(); } }, gEl("close", 34));
+    const bBtn = h("button", { class: "wu-ib", title: "Back", onclick: back }, gEl("back", 34));
+    const groups = rewardGroups(S);
 
-    if (sel === "crisis") main = crisisBody(crisis, S, go, draw, hero);
-    else if (sel === "holo") {
-      const ids = liveBosses();
-      const grid = h("div", { class: "holo-grid" }, ...ids.map((id) => {
-        const B = BOSSES[id], lv = S.holo[id] ?? -1;
-        return h("button", { class: "holo-boss" + (holoBoss === id ? " on" : ""), style: `--bc:${B.color}`, onclick: () => { holoBoss = id; sfx.ui(); draw(); } },
-          skillGlyph(B.skill || "splitter", 26), h("b", {}, B.name), h("span", { class: "holo-pips" }, ...HOLO.map((_, i) => h("i", { class: i <= lv ? "on" : "" }))));
-      }));
-      const lv = S.holo[holoBoss] ?? -1, B = BOSSES[holoBoss];
-      const levels = h("div", { class: "holo-levels" }, ...HOLO.map((L, i) => {
-        const done = i <= lv, open = i <= lv + 1;
-        return h("div", { class: "holo-lv" + (done ? " done" : "") + (open ? "" : " locked"), style: `--bc:${B.color}` },
-          h("div", { class: "holo-n" }, L.n), h("div", { class: "holo-d" }, `${L.level >= 1 ? "Nightmare" : L.level >= 0.85 ? "Expert" : "Hard"} brain · ×${L.mul} stats · first to ${L.pts}`),
-          h("div", { class: "holo-r" }, done ? "✓ Cleared" : rwText(holoReward(holoBoss, i))),
-          h("button", { class: "btn sm" + (done ? "" : " start"), disabled: !open, onclick: () => go(holoCfg(holoBoss, i)) }, done ? "Replay" : "Fight"));
-      }));
-      main = h("div", { class: "ev-body" }, hero(C, "Boss challenges", "Tactical Holograms", "Every boss as a hologram at six difficulties. Clear one to open the next; each first clear pays once. Level VI also gives a copy of the boss's signature weapon (a Fuse duplicate)."),
-        h("div", { class: "lbl" }, "1 · Pick a boss · bars = levels cleared (of 6)"), grid,
-        h("div", { class: "lbl" }, `2 · Pick a level · ${B.name}: stats = the boss's speed, reach and shot power`), levels);
-    } else if (sel === "gate") {
-      const run = S.gate.run;
-      const track = h("div", { class: "gate-track" }, ...Array.from({ length: GATE_FLOORS }, (_, i) => {
-        const f = i + 1, cur = run && run.floor === f, done = run ? f < run.floor : f <= S.gate.best;
-        return h("div", { class: "gate-f" + (f % 5 === 0 ? " boss" : "") + (cur ? " cur" : "") + (done ? " done" : "") }, String(f));
-      }));
-      let body;
-      if (!run) body = h("div", { class: "col", style: "gap:10px;align-items:flex-start" },
-        h("div", {}, `Best this week: gate ${S.gate.best} / ${GATE_FLOORS}`),
-        h("button", { class: "btn start", onclick: () => { update((q) => { sim(q).gate.run = { floor: 1, lives: 2, bless: [], offer: pick3(), picked: false }; }); sfx.summon(1); draw(); } }, S.gate.best ? "Start a new run" : "Enter the Gates"));
-      else if (!run.picked) body = h("div", { class: "col", style: "gap:10px" },
-        h("div", { class: "lbl" }, `Gate ${run.floor} · choose a blessing`),
-        h("div", { class: "bless-row" }, ...run.offer.map((id) => h("button", { class: "bless", onclick: () => { update((q) => { const R = sim(q).gate.run; R.bless.push(id); if (id === "life") R.lives++; R.picked = true; }); sfx.summon(2); draw(); } },
-          h("b", {}, BL[id].name), h("span", {}, BL[id].text)))));
-      else {
-        const foe = gateCfg(run);
-        body = h("div", { class: "col", style: "gap:10px;align-items:flex-start" },
-          h("div", { class: "lbl" }, `Gate ${run.floor}: ${foe.boss ? BOSSES[foe.boss].name : LEVELS.find(([, l]) => l === foe.level)?.[0] + " bot"} · first to 5`),
-          h("div", {}, "Lives: ", "♥".repeat(run.lives)),
-          h("button", { class: "btn start", onclick: () => { update((q) => { const R = sim(q).gate.run; if (R) R.picked = true; }); go(gateCfg(run)); } }, "Enter gate " + run.floor),
-          h("button", { class: "btn sm", onclick: () => { if (confirm("Abandon this run?")) { update((q) => { sim(q).gate.run = null; }); draw(); } } }, "Abandon run"));
-      }
-      main = h("div", { class: "ev-body" }, hero(C, "Weekly · roguelike", "Thousand Gates", "Fifteen gates of dreams, one continuous run. Every gate is a short match (first to 5); a boss guards every fifth. Before each gate, choose 1 of 3 blessings: they last the whole run. Lose a gate and you lose a life.", h("div", { class: "muted" }, ends)),
-        track, run ? h("div", { class: "bless-have" }, "Blessings: ", ...(run.bless.length ? run.bless.map((b) => h("span", { class: "chip" }, BL[b].name)) : [h("span", { class: "muted" }, "none yet")])) : null, body,
-        milestones("Gate rewards (once a week) · plus Yen for every new best gate", S.gate.best, Object.entries(GATE_RW).map(([f, g]) => [+f, g]), "gates", (i, need) => S.gate.got.includes(need)));
-    } else if (sel === "end") {
-      const run = S.end.run, list = matrixWeek(), n = list.length;
-      const inv = p.inv || {}, own = p.skills || {};
-      // the rotation: this week's bosses, one row per round (stronger every round)
-      const curRound = run ? run.round : 0, bestR = Math.floor(S.end.best / n), bestI = S.end.best % n;
-      const grid = h("div", { class: "mx-grid", style: `--n:${n}` },
-        h("div", { class: "mx-h" }), ...list.map((id) => h("div", { class: "mx-boss", style: `--bc:${BOSSES[id].color}` }, skillGlyph(BOSSES[id].skill || "splitter", 22), h("b", {}, BOSSES[id].name))),
-        ...Array.from({ length: MATRIX_ROUNDS }, (_, r) => [
-          h("div", { class: "mx-r" + (curRound === r + 1 ? " cur" : "") }, h("b", {}, `Round ${r + 1}`), h("small", {}, `×${matK(r + 1).toFixed(2)}${r + 1 >= 2 ? " · Nightmare" : ""}`)),
-          ...list.map((id, i) => {
-            const done = run ? r + 1 < run.round || r + 1 === run.round && i < run.idx : r < bestR || r === bestR && i < bestI;
-            const cur = run && run.round === r + 1 && run.idx === i;
-            return h("div", { class: "mx-c" + (done ? " done" : "") + (cur ? " cur" : ""), style: `--bc:${BOSSES[id].color}` }, done ? "✓" : cur ? "▶" : "");
-          })]).flat());
-      let body;
-      if (!run) body = h("div", { class: "col", style: "gap:10px;align-items:flex-start" }, h("div", {}, `Best this week: ${S.end.best} / ${n * MATRIX_ROUNDS} bosses`),
-        h("button", { class: "btn start", onclick: () => { update((q) => { sim(q).end.run = { round: 1, idx: 0, used: { rk: [], sk: [] } }; }); endPick = { rk: null, sk: "" }; sfx.summon(1); draw(); } }, "Enter the Matrix"));
-      else {
-        const id = list[run.idx], B = BOSSES[id];
-        const rks = Object.keys(inv).filter((k) => inv[k] && RACKET[k] && !run.used.rk.includes(k)).sort((a, b) => RARITY[RACKET[b].rarity].tier - RARITY[RACKET[a].rarity].tier);
-        const sks = Object.keys(own).filter((k) => own[k] && SKILL[k] && !run.used.sk.includes(k));
-        if (!rks.includes(endPick.rk)) endPick.rk = rks[0] || "practice";
-        if (endPick.sk && !sks.includes(endPick.sk)) endPick.sk = "";
-        body = h("div", { class: "col", style: "gap:10px" },
-          h("div", { class: "lbl" }, `Matrix ${run.round}-${run.idx + 1}: ${B.name} · stats ×${matK(run.round).toFixed(2)}${run.round >= 2 ? " · Nightmare brain" : ""}`),
-          h("div", { class: "muted", style: "font-size:13px" }, "Pick a racket and a technique you haven't used this round (they unlock again next round)."),
-          h("div", { class: "pickrow" }, ...rks.slice(0, 40).map((k) => h("button", { class: "pick" + (endPick.rk === k ? " on" : ""), title: RACKET[k].name, onclick: () => { endPick.rk = k; sfx.ui(); draw(); } }, racketIcon(RACKET[k]), h("small", {}, RACKET[k].name)))),
-          h("div", { class: "pickrow" }, h("button", { class: "pick" + (!endPick.sk ? " on" : ""), onclick: () => { endPick.sk = ""; draw(); } }, h("small", {}, "No technique")),
-            ...sks.map((k) => h("button", { class: "pick" + (endPick.sk === k ? " on" : ""), title: SKILL[k].name, onclick: () => { endPick.sk = k; sfx.ui(); draw(); } }, skillGlyph(k, 26), h("small", {}, SKILL[k].name)))),
-          h("div", { class: "row", style: "justify-content:flex-start" },
-            h("button", { class: "btn start", onclick: () => go(endCfg(run, endPick.rk, endPick.sk)) }, `Fight ${B.name}`),
-            h("button", { class: "btn sm", onclick: () => { if (confirm("End this Matrix run?")) { update((q) => { sim(q).end.run = null; }); draw(); } } }, "End run")),
-          run.used.rk.length ? h("div", { class: "muted", style: "font-size:12px" }, "Used this round: ", [...run.used.rk.map((k) => RACKET[k]?.name), ...run.used.sk.map((k) => SKILL[k]?.name)].join(", ")) : null);
-      }
-      main = h("div", { class: "ev-body" }, hero(C, "Weekly · boss rotation", "Endstate Matrix", `This week's rotation of ${n} bosses. Beat all of them to clear a round; then they come back stronger (+${Math.round(MATRIX_STEP * 100)}% stats per round, Nightmare brains from round 2). A racket or technique you use is locked until the round ends. One loss ends the run.`, h("div", { class: "muted" }, ends)),
-        milestones("Run rewards (once a week) · plus Yen + 10 tokens for every new best", S.end.best, Object.entries(END_RW).map(([f, g]) => [+f, g]), "bosses", (i, need) => S.end.got.includes(need)),
-        h("div", { class: "lbl" }, "This week's rotation · rows = rounds (stat boost), ✓ = beaten, ▶ = next fight"), grid, body);
-    } else if (sel === "rush") {
-      const LV = [["Hard", 0.4, 1], ["Expert", 0.85, 1.5], ["Nightmare", 1, 2]];
-      main = h("div", { class: "ev-body" }, hero(C, "Weekly · score attack", "Wasteland Rush", `A ${RUSH_T / 60}-minute match against a bot. Everything you do earns points (see Scoring); every point you lose costs points. Your best score of the week unlocks the rewards on the track. A harder opponent multiplies your whole score.`, h("div", { class: "muted" }, ends)),
-        milestones("Score rewards (once a week)", S.rush.best, RUSH_RW, "pts", (i) => S.rush.got.includes(i)),
-        h("div", { class: "lbl" }, "1 · Choose your opponent"),
-        h("div", { class: "optrow" }, ...LV.map(([n, v, k]) => h("button", { class: "optcard" + (rushLv === v ? " on" : ""), onclick: () => { rushLv = v; sfx.ui(); draw(); } }, h("b", {}, n + " bot"), h("span", {}, `Score ×${k}`)))),
-        h("div", { class: "lbl" }, "2 · Scoring"),
-        rules("Points per action", [["Point you win", "+120"], ["Hit", "+6"], ["Smash", "+35"], ["PERFECT hit", "+25"], ["Swerve", "+10"], ["Longest rally", "+15 per shot"], ["Point you lose", "−40", "neg"], ["Opponent multiplier", `×${LV.find((l) => l[1] === rushLv)[2]}`, "mul"]]),
-        footer([h("small", {}, "Opponent"), h("b", {}, `${LV.find((l) => l[1] === rushLv)[0]} bot · ${RUSH_T / 60} min · score ×${LV.find((l) => l[1] === rushLv)[2]}`)],
-          h("button", { class: "btn start big", onclick: () => go({ size: 1, level: rushLv, points: 99, timeLimit: RUSH_T, sim: { mode: "rush" } }) }, "Start challenge")));
-    } else if (sel === "simu") {
-      const list = simuWeek(), all = list.every((o) => S.simu.done[o.id]);
-      main = h("div", { class: "ev-body" }, hero(C, "Weekly objectives", "Tactical Simulacra", "Six training simulations with a goal each. Complete them for Yen, pass XP and tokens; finish all six for a bonus.", h("div", { class: "muted" }, ends)),
-        ...list.map((o) => {
-          const done = S.simu.done[o.id], got = S.simu.got[o.id];
-          return h("div", { class: "simu" + (done ? " done" : "") },
-            h("div", {}, h("b", {}, o.text), h("div", { class: "muted", style: "font-size:12px" }, rwText(SIMU_RW))),
-            done && !got ? h("button", { class: "btn gold sm", onclick: () => { update((q) => { const s = sim(q).simu; if (s.done[o.id] && !s.got[o.id]) { s.got[o.id] = 1; giveAll(q, SIMU_RW); } }); sfx.summon(2); redraw(); } }, "Claim")
-              : got ? h("span", { class: "chip" }, "✓ Done") : h("button", { class: "btn sm start", onclick: () => go({ ...o.cfg, sim: { mode: "simu", id: o.id } }) }, "Start"));
-        }),
-        h("div", { class: "simu all" + (all ? " done" : "") }, h("div", {}, h("b", {}, "All six complete"), h("div", { class: "muted", style: "font-size:12px" }, rwText(SIMU_ALL))),
-          all && !S.simu.all ? h("button", { class: "btn gold sm", onclick: () => { update((q) => { const s = sim(q).simu; if (!s.all) { s.all = true; giveAll(q, SIMU_ALL); } }); sfx.summon(3); redraw(); } }, "Claim") : S.simu.all ? h("span", { class: "chip" }, "✓ Claimed") : null));
-    } else if (sel === "camp") {
-      main = campBody(S, redraw, C);
+    if (!stage) {
+      // ---------------- event shell: rail · tabs · key art · info column
+      const dots = { camp: S.camp.tasks.filter((t) => t.done && !t.got).length + (S.camp.login ? 0 : 1), simu: simuWeek().filter((o) => S.simu.done[o.id] && !S.simu.got[o.id]).length };
+      const doneAll = { simu: S.simu.all, holo: liveBosses().every((id) => (S.holo[id] ?? -1) >= HOLO.length - 1), gate: S.gate.best >= GATE_FLOORS, rush: S.rush.got.length >= RUSH_RW.length };
+      const cat = N.cat;
+      const rail = h("div", { class: "wu-rail" }, ...["featured", "recurring", "permanent"].map((c, i) => [
+        i === 2 ? h("i", { class: "wu-rdiv" }) : null,
+        h("button", { class: "wu-rb" + (c === cat ? " on" : ""), title: c[0].toUpperCase() + c.slice(1), onclick: () => pickMode(ORDER.find((m) => NAV[m].cat === c)) }, gEl(c, 40),
+          ORDER.some((m) => NAV[m].cat === c && dots[m]) ? h("i", { class: "wu-dot" }) : null)]).flat());
+      const tabs = h("div", { class: "wu-tabs" }, ...ORDER.filter((m) => NAV[m].cat === cat).map((m) =>
+        h("button", { class: "wu-tab" + (m === sel ? " on" : ""), style: `--tc:${NAV[m].color}`, onclick: () => pickMode(m) },
+          h("span", { class: "wu-tab-art" }, (() => { const e = h("span"); e.innerHTML = `<svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${ART[m]}</svg>`; return e; })()),
+          gEl(NAV[m].tags[1], 22, "wu-tab-ic"), h("b", {}, NAV[m].name),
+          doneAll[m] ? gEl("check", 22, "wu-tab-ok") : null, dots[m] ? h("i", { class: "wu-dot" }) : null)));
+      const info = infoOf(sel, S, p);
+      const right = h("div", { class: "wu-info" },
+        h("div", { class: "wu-title" }, N.name),
+        h("div", { class: "wu-tags" }, ...N.tags.map((t, i) => [i ? h("i") : null, h("span", {}, gEl(t, 20), t)]).flat()),
+        N.cat !== "permanent" ? h("div", { class: "wu-remain" }, h("i"), `Remaining: ${remain}`) : null,
+        h("div", { class: "wu-desc" }, info.desc),
+        ...(info.extra || []),
+        info.rows?.length ? h("div", { class: "wu-rows" }, ...info.rows.map(([a, b]) => h("div", { class: "wu-row" }, h("span", {}, a), h("b", {}, b)))) : null,
+        h("div", { class: "wu-rp" }, info.rpTitle || "Rewards Preview"), info.rp || tilesOf(PREVIEW[sel]),
+        info.btn);
+      const catName = { featured: "Featured Event", recurring: "Recurring Event", permanent: "Permanent Challenge" }[cat];
+      page.append(keyArt(sel), top(cat, catName, null, [sel === "camp" ? h("div", { class: "wu-cap" }, gEl("stamp", 26), h("b", {}, String(S.camp.stamps)), h("small", {}, "stamps")) : null, iBtn, xBtn]),
+        rail, tabs, sel === "camp" ? campWheel(S, redraw) : null, right);
+    } else {
+      // ---------------- the mode's own screen
+      page.append(keyArt(sel, true));
+      const st = stageOf(sel, S, p, redraw, groups);
+      page.append(top(st.icon || "permanent", st.title, st.sub, [...(st.right || []), iBtn, bBtn]), h("div", { class: "wu-stage " + sel }, st.body));
     }
-    // detail: the hero becomes the left column, everything else sits in the right panel
-    const left = main.querySelector(".sd-left"); left?.remove();
-    main.classList.add("sd-right");
-    page.append(head, h("div", { class: "sd-wrap" + (sel === "camp" ? " camp" : ""), style: `--ec:${C}` }, left || h("div"), main));
+    if (modal === "info") page.append(infoModal(sel));
+    else if (modal === "quit") page.append(quitModal(S, redraw));
     restore();
     function restore() { for (const [cls, t, l] of keep) { const e = [...page.querySelectorAll("*")].find((x) => x.className === cls); if (e) { e.scrollTop = t; e.scrollLeft = l; } } }
   };
 
-  // Stamp Campaign (like WuWa's Lollo Campaign): a real prize wheel in the middle / left, the stamp tasks on the side
-  const campBody = (S, redraw, C) => {
-    const Cm = S.camp, n = WHEEL.length, seg = 360 / n, tot = WHEEL.reduce((a, [w]) => a + w, 0);
-    const cols = ["#ff8fc7", "#fff0f7", "#ffc2e0"];
-    const grad = `conic-gradient(${WHEEL.map((_, i) => `${cols[i % 3]} ${i * seg}deg ${(i + 1) * seg}deg`).join(", ")})`;
-    const disc = h("div", { class: "wl-disc", style: `background:${grad};transform:rotate(${wheelRot}deg)` },
-      ...WHEEL.map(([w, g], i) => h("div", { class: "wl-lab" + (Cm.lastSpin === i ? " hit" : ""), style: `transform:rotate(${(i + 0.5) * seg}deg)`, title: `${Math.round(w / tot * 100)}% · ${rwText(g)}` },
-        h("div", { class: "wl-in" }, g.xp ? h("span", { class: "sd-rwt" }, "XP") : g.tok ? h("span", { class: "sd-rwt tok" }, "TOK") : rewardArt(g, "wl-art", 30),
-          h("small", {}, g.xp ? `${g.xp} XP` : g.tok ? `${g.tok} tok` : g.yen ? `¥${g.yen}` : rewardName(g).replace(/ ×/, " ×"))))));
-    const msg = h("div", { class: "wl-msg" + (spinMsg ? " on" : "") }, spinMsg || "Spend 1 stamp per spin");
-    const spinBtn = h("button", { class: "btn start wl-go", disabled: Cm.stamps < 1 || spinning, onclick: () => {
-      if (spinning) return;
-      let i = -1; update((q) => { const c = sim(q).camp; if (c.stamps < 1) return; c.stamps--; i = spinWheel(q); c.lastSpin = i; c.wheel++; });
-      if (i < 0) return;
-      spinning = true; spinMsg = ""; sfx.ui();
-      const want = 360 - (i + 0.5) * seg + (Math.random() - 0.5) * seg * 0.6;   // land the prize under the pointer at the top
-      const from = wheelRot; wheelRot = from + 360 * 6 + (((want - from) % 360) + 360) % 360;
-      disc.querySelectorAll(".wl-lab.hit").forEach((e) => e.classList.remove("hit"));
-      spinBtn.disabled = true; msg.textContent = "Spinning…"; msg.classList.remove("on");
-      requestAnimationFrame(() => { disc.style.transition = "transform 4.2s cubic-bezier(.12,.72,.08,1)"; disc.style.transform = `rotate(${wheelRot}deg)`; });
-      // a tick for every segment that passes the pointer (slows down with the wheel)
-      let last = 0; const t0 = performance.now(), tick = () => { const k = Math.min(1, (performance.now() - t0) / 4200), e = 1 - Math.pow(1 - k, 3.2), a = (from + (wheelRot - from) * e) / seg | 0; if (a !== last) { last = a; sfx.hit?.(0.15, 0); } if (k < 1 && page.isConnected) requestAnimationFrame(tick); }; tick();
-      setTimeout(() => { spinning = false; spinMsg = "You won " + rwText(WHEEL[i][1]) + "!"; sfx.summon(3); if (page.isConnected) redraw(); }, 4400);
-    } }, "Spin");
-    const wheel = h("div", { class: "wl-box" },
-      h("div", { class: "wl-wheel" }, h("div", { class: "wl-rim" }), disc, h("div", { class: "wl-hub" }, h("b", {}, String(Cm.stamps)), h("small", {}, "stamps")), h("div", { class: "wl-ptr" })),
-      msg, spinBtn);
-    const task = (title, sub, act) => h("div", { class: "simu cp-task" }, h("div", {}, h("b", {}, title), h("div", { class: "muted", style: "font-size:12px" }, sub)), act);
-    const side = h("div", { class: "cp-side" },
-      h("div", { class: "ev-tag", style: `--ec:${C}` }, "Daily · Lollo-style campaign"), h("div", { class: "ev-name", style: `--ec:${C}` }, "Stamp Campaign"),
-      h("div", { class: "sd-line", style: `--ec:${C}` }, h("i"), h("b"), h("i")),
-      h("div", { class: "sd-text" }, "Finish today's tasks for stamps; every stamp is one spin of the wheel. New tasks every day, and the campaign (unspent stamps too) restarts every Monday."),
-      h("div", { class: "sd-rwl" }, "Today's tasks"),
-      task("Daily stamp", "1 stamp, once a day", Cm.login ? h("span", { class: "chip" }, "✓ Claimed") : h("button", { class: "btn gold sm", onclick: () => { update((q) => { const c = sim(q).camp; if (!c.login) { c.login = true; c.stamps++; } }); sfx.summon(1); redraw(); } }, "Claim")),
-      ...Cm.tasks.map((t) => { const T = TK[t.id]; return task(T.text, `${t.n}/${T.n} · ${T.st} stamp${T.st > 1 ? "s" : ""}`,
-        t.done && !t.got ? h("button", { class: "btn gold sm", onclick: () => { update((q) => { const x = sim(q).camp.tasks.find((y) => y.id === t.id); if (x && x.done && !x.got) { x.got = true; sim(q).camp.stamps += T.st; } }); sfx.summon(1); redraw(); } }, "Claim")
-          : t.got ? h("span", { class: "chip" }, "✓") : h("span", { class: "cp-bar" }, h("i", { style: `width:${Math.min(100, t.n / T.n * 100)}%` }))); }),
-      h("div", { class: "muted", style: "font-size:12px" }, `Spins this week: ${Cm.wheel}`));
-    return h("div", { class: "ev-body cp-body" }, wheel, side);
+  // ---- the info column of each mode (main view)
+  const infoOf = (id, S, p) => {
+    const proceed = (label = "Proceed") => pill(label, () => { sfx.ui(); stage = true; draw(); });
+    if (id === "rush") return { desc: `A ${RUSH_T / 60}-minute match against a bot. Every point, hit, smash, PERFECT and swerve scores; points you lose cost score. Reach score goals for rewards (once a week).`,
+      rows: [["Weekly best score", `${S.rush.best.toLocaleString()} pts`], ["Score rewards claimed", `${S.rush.got.length}/${RUSH_RW.length}`]], btn: proceed() };
+    if (id === "simu") { const list = simuWeek(); return { desc: "Six training simulations, each a match with a goal. Every one pays Yen, pass XP and tokens; finish all six for a bonus.",
+      rows: [["Objectives complete", `${list.filter((o) => S.simu.done[o.id]).length}/${list.length}`], ["All-six bonus", S.simu.all ? "Claimed" : "Not yet"]], btn: proceed() }; }
+    if (id === "end") { const n = matrixWeek().length, run = S.end.run; return { desc: `This week's rotation of ${n} bosses. Beat them all to clear a round; then they return ${Math.round(MATRIX_STEP * 100)}% stronger with Nightmare brains. A racket or technique you use is locked until the round ends. One loss ends the run.`,
+      rows: [["Best run", `${S.end.best}/${n * MATRIX_ROUNDS} bosses`], ["Current run", run ? `Round ${run.round} · boss ${run.idx + 1}/${n}` : "Not started"]], btn: proceed(run ? "Continue" : "Proceed") }; }
+    if (id === "gate") { const run = S.gate.run; return { desc: `Fifteen gates, one run. Each gate is a short match (first to 5); a boss guards every fifth. Before each gate, pick 1 of 3 sigils that last the whole run. Losing a gate costs a life.`,
+      rows: [["Best gate", `${S.gate.best}/${GATE_FLOORS}`], ["Current run", run ? `Gate ${run.floor} · ${run.lives} ${run.lives === 1 ? "life" : "lives"}` : "Not started"]], btn: proceed(run ? "Continue" : "Proceed") }; }
+    if (id === "holo") { const done = liveBosses().reduce((a, b) => a + (S.holo[b] ?? -1) + 1, 0); return { desc: "Every boss as a hologram at six difficulties. Level I is the boss at full strength; each level makes it faster, longer-reaching and harder-hitting. Every first clear pays once; Level VI also gives a copy of the boss's weapon.",
+      rows: [["Levels cleared", `${done}/${liveBosses().length * HOLO.length}`]], btn: proceed() }; }
+    if (id === "crisis") return { desc: "Pick an opponent and stack modifiers. Harder modifiers raise the Yen and pass XP you earn and your Crisis score; easier ones lower them.",
+      rows: [["Weekly best Crisis score", String(S.crisis.best)]], btn: proceed() };
+    // camp: the tasks live in the info column (Lollo campaign)
+    const Cm = S.camp;
+    const task = (done, got, text, act) => h("div", { class: "wu-task" + (got ? " got" : "") }, h("i", { class: "wu-tk" + (got ? " on" : "") }, got ? gEl("check", 16) : null), h("span", {}, text), act || null);
+    const claim = (fn) => h("button", { class: "wu-claim", onclick: (e) => { e.stopPropagation(); fn(); } }, "Claim");
+    const extra = [sec("Obtain Stamps", h("small", {}, "New tasks every day")), h("div", { class: "wu-tasks" },
+      task(Cm.login, Cm.login, "Log in today: 1 stamp", Cm.login ? null : claim(() => { update((q) => { const c = sim(q).camp; if (!c.login) { c.login = true; c.stamps++; } }); sfx.summon(1); onChange?.(); draw(); })),
+      ...Cm.tasks.map((t) => { const T = TK[t.id]; return task(t.done, t.got, `${T.text} (${t.n}/${T.n}): ${T.st} stamp${T.st > 1 ? "s" : ""}`,
+        t.done && !t.got ? claim(() => { update((q) => { const x = sim(q).camp.tasks.find((y) => y.id === t.id); if (x && x.done && !x.got) { x.got = true; sim(q).camp.stamps += T.st; } }); sfx.summon(1); onChange?.(); draw(); }) : null); }))];
+    return { desc: "Every stamp is one spin of the prize wheel. The campaign (and unspent stamps) restarts every Monday.", extra, rpTitle: "Best prizes",
+      btn: pill(spinning ? "Spinning…" : Cm.stamps ? `Spin the wheel (1 stamp)` : "No stamps: finish a task", () => spin(), "", spinning || Cm.stamps < 1) };
+  };
+
+  // ---- Stamp Campaign wheel (Lollo style: prize ring around a dark lens, pointer on the right)
+  let disc = null, msgEl = null;
+  const campWheel = (S) => {
+    const Cm = S.camp, n = WHEEL.length, seg = 360 / n;
+    const ring = WHEEL.map((_, i) => `#ece6db ${i * seg}deg ${(i + 1) * seg - 0.8}deg, #b8b0a2 ${(i + 1) * seg - 0.8}deg ${(i + 1) * seg}deg`).join(", ");
+    const band = WHEEL.map(([, g], i) => { const k = Object.keys(g)[0]; return `${RW_COL[k] || "#999"} ${i * seg + 1}deg ${(i + 1) * seg - 1}deg, transparent ${(i + 1) * seg - 1}deg ${(i + 1) * seg + 1}deg`; }).join(", ");
+    disc = h("div", { class: "wl-disc", style: `background:conic-gradient(${ring});transform:rotate(${wheelRot}deg)` },
+      h("div", { class: "wl-band", style: `background:conic-gradient(${band})` }),
+      ...WHEEL.map(([w, g], i) => { const k = Object.keys(g)[0], v = g[k];
+        return h("div", { class: "wl-lab" + (Cm.lastSpin === i ? " hit" : ""), style: `transform:rotate(${(i + 0.5) * seg}deg)`, title: rwText(g) },
+          h("div", { class: "wl-in" }, k === "xp" ? h("span", { class: "wu-txt" }, "XP") : k === "tok" ? h("span", { class: "wu-txt tok" }, "TOK") : rewardArt(g, "wl-art", 38), h("b", {}, typeof v === "number" ? v.toLocaleString() : ""))); }));
+    msgEl = h("div", { class: "wl-msg" + (spinMsg ? " on" : "") }, spinMsg || `${Cm.wheel} spin${Cm.wheel === 1 ? "" : "s"} this week`);
+    return h("div", { class: "wu-center" }, h("div", { class: "wl-wheel" }, h("div", { class: "wl-frame" }), disc,
+      h("div", { class: "wl-lens" }, gEl("stamp", 64), h("b", {}, String(Cm.stamps)), h("small", {}, "stamps")),
+      h("div", { class: "wl-ptr" }, h("i"), h("i"))), msgEl);
+  };
+  const spin = () => {
+    if (spinning) return;
+    let i = -1; update((q) => { const c = sim(q).camp; if (c.stamps < 1) return; c.stamps--; i = spinWheel(q); c.lastSpin = i; c.wheel++; });
+    if (i < 0) return;
+    const seg = 360 / WHEEL.length;
+    spinning = true; spinMsg = ""; sfx.ui();
+    const want = 90 - (i + 0.5) * seg + (Math.random() - 0.5) * seg * 0.6;   // the prize stops under the pointer on the right
+    const from = wheelRot; wheelRot = from + 360 * 6 + ((((want - from) % 360) + 360) % 360);
+    const d = disc; d.querySelectorAll(".wl-lab.hit").forEach((e) => e.classList.remove("hit"));
+    page.querySelector(".wu-info .wu-pill")?.setAttribute("disabled", "");
+    if (msgEl) msgEl.textContent = "Spinning…";
+    requestAnimationFrame(() => { d.style.transition = "transform 4.2s cubic-bezier(.12,.72,.08,1)"; d.style.transform = `rotate(${wheelRot}deg)`; });
+    let last = 0; const t0 = performance.now(), tick = () => { const k = Math.min(1, (performance.now() - t0) / 4200), e = 1 - Math.pow(1 - k, 3.2), a = (from + (wheelRot - from) * e) / seg | 0; if (a !== last) { last = a; sfx.hit?.(0.15, 0); } if (k < 1 && page.isConnected) requestAnimationFrame(tick); }; tick();
+    setTimeout(() => { spinning = false; spinMsg = "You won " + rwText(WHEEL[i][1]) + "!"; sfx.summon(3); if (page.isConnected) { onChange?.(); draw(); } }, 4400);
+  };
+
+  // ---- reward lists (WuWa "Stage Rewards": category cards left, "Reach N ..." rows right)
+  const rewardGroups = (S) => {
+    const row = (text, cur, need, r, got) => ({ text, prog: `${Math.min(cur, need).toLocaleString()}/${need.toLocaleString()}`, r, got });
+    return {
+      rush: [{ name: "Wasteland Rush", rows: RUSH_RW.map(([need, g], i) => row(`Reach ${need.toLocaleString()} points in Wasteland Rush`, S.rush.best, need, g, S.rush.got.includes(i))) }],
+      end: [{ name: "Endstate Matrix", rows: Object.entries(END_RW).map(([f, g]) => row(`Beat ${f} bosses in one Matrix run`, S.end.best, +f, g, S.end.got.includes(+f))) }],
+      gate: [{ name: "Thousand Gates", rows: Object.entries(GATE_RW).map(([f, g]) => row(`Clear gate ${f} in one run`, S.gate.best, +f, g, S.gate.got.includes(+f))) }],
+      holo: liveBosses().map((id) => ({ name: BOSSES[id].name, rows: HOLO.map((L, i) => row(`Clear ${BOSSES[id].name} Hologram ${L.n}`, (S.holo[id] ?? -1) + 1, i + 1, holoReward(id, i), (S.holo[id] ?? -1) >= i)) })),
+    };
+  };
+  const rewardsView = (list) => {
+    const gi = Math.min(rwGroup || 0, list.length - 1), G0 = list[gi];
+    return h("div", { class: "wu-rwv" },
+      h("div", { class: "wu-rwcats" }, ...list.map((g, i) => h("button", { class: "wu-rwcat" + (i === gi ? " on" : ""), onclick: () => { rwGroup = i; sfx.ui(); draw(); } },
+        h("b", {}, g.name), h("span", {}, `${g.rows.filter((r) => r.got).length}/${g.rows.length}`), g.rows.every((r) => r.got) ? gEl("check", 26, "wu-ok") : null))),
+      h("div", { class: "wu-rwrows" }, ...G0.rows.map((r) => h("div", { class: "wu-rwrow" + (r.got ? " got" : "") },
+        h("div", { class: "wu-rwt" }, gEl("crest", 22), h("div", {}, h("b", {}, r.text), h("span", {}, r.prog))),
+        tilesOf(r.r), h("div", { class: "wu-rwst" }, r.got ? [gEl("check", 22), " Claimed"] : "Ongoing")))));
+  };
+  const rwBtn = (list) => h("button", { class: "wu-roundbtn", onclick: () => { rwGroup = 0; sfx.ui(); draw(); } }, gEl("rewards", 30), h("span", {}, "Rewards"),
+    h("small", {}, `${list.reduce((a, g) => a + g.rows.filter((r) => r.got).length, 0)}/${list.reduce((a, g) => a + g.rows.length, 0)}`));
+
+  // ---- each mode's own screen
+  const stageOf = (id, S, p, redraw, groups) => {
+    if (rwGroup != null && groups[id]) return { icon: "rewards", title: `${NAV[id].name}: Rewards`, sub: "Claimed automatically when you reach them", body: rewardsView(groups[id]) };
+    if (id === "holo") return holoStage(S);
+    if (id === "end") return endStage(S, p);
+    if (id === "rush") return rushStage(S);
+    if (id === "gate") return gateStage(S);
+    if (id === "simu") return simuStage(S, redraw);
+    return { icon: "permanent", title: "Virtual Crisis", sub: "Modifiers", body: crisisBody(crisis, S, go, draw) };
+  };
+
+  const holoStage = (S) => {
+    const ids = liveBosses();
+    if (!holoBoss) {   // boss list (Path of Growth style rows)
+      return { icon: "permanent", title: "Tactical Holograms", sub: "Choose a boss", right: [rwBtn(rewardGroups(S).holo)], body: h("div", { class: "wu-list" },
+        ...ids.map((id) => { const B = BOSSES[id], lv = S.holo[id] ?? -1, next = Math.min(lv + 1, HOLO.length - 1), all = lv >= HOLO.length - 1;
+          return h("div", { class: "wu-lrow", style: `--bc:${B.color}` },
+            h("div", { class: "wu-por" }, skillGlyph(B.skill || "splitter", 56)),
+            h("div", { class: "wu-lname" }, h("b", {}, `Tactical Hologram: ${B.name}`), h("span", {}, `Current difficulty: ${lv + 1}/${HOLO.length}`)),
+            tilesOf(holoReward(id, next), all),
+            darkPill(all ? "Replay" : "Challenge", () => { holoBoss = id; holoLv = Math.min(lv + 1, HOLO.length - 1); sfx.ui(); draw(); })); })) };
+    }
+    const B = BOSSES[holoBoss], lv = S.holo[holoBoss] ?? -1, i = holoLv ?? 0, L = HOLO[i], done = i <= lv, open = i <= lv + 1, SK = SKILL[B.skill];
+    const nums = h("div", { class: "wu-nums" }, ...HOLO.map((X, k) => h("button", { class: "wu-num" + (k === i ? " on" : "") + (k <= lv ? " done" : "") + (k > lv + 1 ? " lock" : ""),
+      onclick: () => { holoLv = k; sfx.ui(); draw(); } }, h("b", {}, X.n), k <= lv ? gEl("check", 30, "wu-numok") : null)));
+    return { icon: "permanent", title: `Tactical Hologram: ${B.name}`, sub: `Difficulty ${L.n}`, right: [rwBtn(rewardGroups(S).holo)], body: h("div", { class: "wu-holo", style: `--bc:${B.color}` }, nums,
+      h("div", { class: "wu-emb" }, h("div", { class: "wu-emb-ring" }), skillGlyph(B.skill || "splitter", 220)),
+      h("div", { class: "wu-hside" },
+        h("div", { class: "wu-hname" }, B.name), h("div", { class: "wu-hlv" }, `Difficulty ${L.n} · stats ×${L.mul.toFixed(2)} · ${L.level >= 1 ? "Nightmare" : "Expert"} brain · first to ${L.pts}`),
+        h("div", { class: "wu-mech" }, h("div", { class: "wu-mech-h" }, gEl("info", 26), "Special Mechanism"),
+          h("p", {}, h("b", {}, `[${SK?.name || "Technique"}]: `), SK?.text || ""),
+          h("p", {}, h("b", {}, "[Hologram]: "), L.mul > 1 ? `Moves, reaches and hits ×${L.mul.toFixed(2)}; its technique recharges ${Math.round((1 - 1 / L.mul) * 100)}% faster.` : "The boss at its normal strength.")),
+        h("div", { class: "wu-rec" }, done ? "Cleared" : "No challenge record", h("span", {}, "›")),
+        sec("First-Clear Rewards"), tilesOf(holoReward(holoBoss, i), done),
+        !open ? h("div", { class: "wu-warn" }, `Clear Difficulty ${HOLO[i - 1].n} first`) : null,
+        h("button", { class: "wu-orn", disabled: !open, onclick: () => go(holoCfg(holoBoss, i)) }, done ? "Challenge Again" : "Challenge"))) };
+  };
+
+  const endStage = (S, p) => {
+    const run = S.end.run, list = matrixWeek(), n = list.length, total = n * MATRIX_ROUNDS;
+    const thr = Object.keys(END_RW).map(Number), next = thr.find((t) => t > S.end.best) || thr[thr.length - 1];
+    const curR = run ? run.round : 1, curI = run ? run.idx : 0;
+    const left = h("div", { class: "wu-mxl" },
+      h("div", { class: "wu-grade" }, h("b", {}, grade(S.end.best / total))),
+      h("div", { class: "wu-tp" }, h("small", {}, "Best run (bosses beaten)"), h("b", {}, String(S.end.best))),
+      h("div", { class: "wu-nl" }, h("div", {}, h("span", {}, "Next reward"), h("span", {}, `${next} bosses`)), h("div", { class: "wu-bar" }, h("i", { style: `width:${Math.min(100, S.end.best / next * 100)}%` }))),
+      h("div", { class: "wu-cp" }, h("small", {}, "Current progress"), h("b", {}, gEl("pin", 24), run ? `Round ${run.round}` : "Not started")),
+      h("div", { class: "wu-ports" }, ...list.map((id, i) => h("div", { class: "wu-port" + (run && i < curI ? " done" : "") + (run && i === curI ? " cur" : ""), style: `--bc:${BOSSES[id].color}`, title: BOSSES[id].name },
+        skillGlyph(BOSSES[id].skill || "splitter", 40), h("small", {}, BOSSES[id].name)))));
+    const rounds = h("div", { class: "wu-rounds" }, ...Array.from({ length: MATRIX_ROUNDS }, (_, r) => {
+      const R = r + 1, beaten = run ? (R < run.round ? n : R === run.round ? run.idx : 0) : Math.max(0, Math.min(n, S.end.best - r * n));
+      return h("div", { class: "wu-round" + (run && R === run.round ? " cur" : "") },
+        h("b", { class: "wu-rn" }, String(R).padStart(2, "0")),
+        h("div", { class: "wu-rinfo" }, h("b", {}, `Round ${R}`), h("span", {}, `Stats ×${matK(R).toFixed(2)} · ${R >= 2 ? "Nightmare" : "normal"} brains`)),
+        h("div", { class: "wu-rprog" }, gEl("Combat", 18), `${beaten}/${n}`));
+    }));
+    let pick = null, btns;
+    if (run) {
+      const inv = p.inv || {}, own = p.skills || {};
+      const rks = Object.keys(inv).filter((k) => inv[k] && RACKET[k] && !run.used.rk.includes(k)).sort((a, b) => RARITY[RACKET[b].rarity].tier - RARITY[RACKET[a].rarity].tier);
+      const sks = Object.keys(own).filter((k) => own[k] && SKILL[k] && !run.used.sk.includes(k));
+      if (!rks.includes(endPick.rk)) endPick.rk = rks[0] || "practice";
+      if (endPick.sk && !sks.includes(endPick.sk)) endPick.sk = "";
+      const B = BOSSES[list[run.idx]];
+      pick = h("div", { class: "wu-mxpick" }, sec(`Next: ${B.name} · Round ${run.round}`, h("small", {}, "Used rackets / techniques unlock next round")),
+        h("div", { class: "wu-picks" }, ...rks.slice(0, 40).map((k) => h("button", { class: "wu-pk" + (endPick.rk === k ? " on" : ""), title: RACKET[k].name, onclick: () => { endPick.rk = k; sfx.ui(); draw(); } }, racketIcon(RACKET[k])))),
+        h("div", { class: "wu-picks" }, h("button", { class: "wu-pk txt" + (!endPick.sk ? " on" : ""), onclick: () => { endPick.sk = ""; draw(); } }, "None"),
+          ...sks.map((k) => h("button", { class: "wu-pk" + (endPick.sk === k ? " on" : ""), title: SKILL[k].name, onclick: () => { endPick.sk = k; sfx.ui(); draw(); } }, skillGlyph(k, 30)))));
+      btns = [pill("End Run", () => { if (confirm("End this Matrix run?")) { update((q) => { sim(q).end.run = null; }); draw(); } }, "ghost"), pill("Start Challenge", () => go(endCfg(run, endPick.rk, endPick.sk)))];
+    } else btns = [pill("Start Challenge", () => { update((q) => { sim(q).end.run = { round: 1, idx: 0, used: { rk: [], sk: [] } }; }); endPick = { rk: null, sk: "" }; sfx.summon(1); draw(); })];
+    return { icon: "recurring", title: "Endstate Matrix", sub: `${n}-boss rotation · ${MATRIX_ROUNDS} rounds`, right: [rwBtn(rewardGroups(S).end)],
+      body: h("div", { class: "wu-mx" }, left, h("div", { class: "wu-mxr" }, sec("Rounds", h("small", {}, `Remaining: ${untilText(weekEnd() - new Date())}`)), rounds, pick, h("div", { class: "wu-btns" }, ...btns))) };
+  };
+
+  const rushStage = (S) => {
+    const LV = [["Hard bot", 0.4, 1], ["Expert bot", 0.85, 1.5], ["Nightmare bot", 1, 2]], goals = [1500, 5000, 10000];
+    const cur = LV.find((l) => l[1] === rushLv);
+    const stages = h("div", { class: "wu-tower" }, ...LV.map(([nm, v, k], i) => h("button", { class: "wu-tst" + (v === rushLv ? " on" : ""), onclick: () => { rushLv = v; sfx.ui(); draw(); } },
+      h("b", { class: "wu-tn" }, String(i + 1)), h("div", { class: "wu-crests" }, ...goals.map((g) => gEl("crest", 30, S.rush.best >= g * k / 2 ? "lit" : ""))),
+      h("div", { class: "wu-tinfo" }, h("b", {}, nm), h("span", {}, `Score ×${k}`)))));
+    const line = (a, b, neg) => h("div", { class: "wu-eff" }, gEl("Combat", 22), h("span", {}, a), h("b", { class: neg ? "neg" : "" }, b));
+    return { icon: "featured", title: "Wasteland Rush", sub: "Score attack", right: [rwBtn(rewardGroups(S).rush)], body: h("div", { class: "wu-tw" }, stages,
+      h("div", { class: "wu-twr" },
+        sec("Scoring", h("small", {}, `Everything × ${cur[2]} (opponent)`)),
+        h("div", { class: "wu-effs" }, line("Point you win", "+120"), line("Smash", "+35"), line("PERFECT hit", "+25"), line("Swerve", "+10"), line("Hit", "+6"), line("Longest rally", "+15 per shot"), line("Point you lose", "−40", true)),
+        sec("Challenge Goals", h("small", {}, "Reach in one match (weekly best counts)")),
+        h("div", { class: "wu-goals" }, ...RUSH_RW.map(([need], i) => h("div", { class: "wu-goal" + (S.rush.got.includes(i) ? " ok" : "") }, gEl("crest", 22), `Reach ${need.toLocaleString()} points`, S.rush.got.includes(i) ? gEl("check", 18) : null))),
+        sec("Opponent"), h("div", { class: "wu-enemy" }, h("div", { class: "wu-por" }, gEl("Combat", 40)), h("div", {}, h("b", {}, cur[0]), h("span", {}, `${RUSH_T / 60}-minute match · your best ${S.rush.best.toLocaleString()} pts`))),
+        h("div", { class: "wu-btns" }, pill("Start Challenge", () => go({ size: 1, level: rushLv, points: 99, timeLimit: RUSH_T, sim: { mode: "rush" } }))))) };
+  };
+
+  const gateStage = (S) => {
+    const run = S.gate.run;
+    const track = h("div", { class: "wu-gtrack" }, ...Array.from({ length: GATE_FLOORS }, (_, k) => {
+      const f = k + 1, cur = run && run.floor === f, done = run ? f < run.floor : f <= S.gate.best;
+      return h("div", { class: "wu-gf" + (f % 5 === 0 ? " boss" : "") + (cur ? " cur" : "") + (done ? " done" : "") }, h("b", {}, String(f).padStart(2, "0")), f % 5 === 0 ? h("small", {}, "Boss") : null);
+    }));
+    const blessings = h("div", { class: "wu-aids" }, ...(run && run.bless.length ? run.bless.map((b) => h("span", { class: "wu-aid", style: `--tg:${SIGIL_TAG[b][1]}` }, gEl(SIGIL_ART[b], 18), BL[b].name)) : [h("span", { class: "wu-muted" }, "No sigils yet")]));
+    if (run && !run.picked) {   // choose a sigil (3 cards)
+      return { icon: "recurring", title: "Select Sigil", sub: `Gate ${run.floor} of ${GATE_FLOORS}`, body: h("div", { class: "wu-sigils-wrap" },
+        h("div", { class: "wu-sigils" }, ...run.offer.map((id) => h("button", { class: "wu-sigil" + (sigil === id ? " on" : ""), onclick: () => { sigil = id; sfx.ui(); draw(); } },
+          h("div", { class: "wu-sg-top" }, h("div", { class: "wu-sg-emb" }, gEl(SIGIL_ART[id], 84))),
+          h("div", { class: "wu-sg-ban" }, BL[id].name), h("div", { class: "wu-sg-text" }, BL[id].text + "."),
+          h("div", { class: "wu-sg-tag", style: `--tg:${SIGIL_TAG[id][1]}` }, SIGIL_TAG[id][0])))),
+        h("div", { class: "wu-btns" }, pill("Enter Challenge", () => { const id = sigil; if (!id) return; update((q) => { const R = sim(q).gate.run; if (!R || R.picked) return; R.bless.push(id); if (id === "life") R.lives++; R.picked = true; }); sigil = null; sfx.summon(2); draw(); }, "", !sigil))) };
+    }
+    const foe = run ? gateCfg(run) : null;
+    return { icon: "recurring", title: "Thousand Gates", sub: run ? `Gate ${run.floor} of ${GATE_FLOORS}` : "Weekly run", right: [rwBtn(rewardGroups(S).gate)], body: h("div", { class: "wu-gate" },
+      track,
+      h("div", { class: "wu-gside" },
+        sec("Current Sigils", run ? h("small", {}, "Last the whole run") : null), blessings,
+        sec("Lives"), h("div", { class: "wu-lives" }, ...(run ? Array.from({ length: run.lives }, () => gEl("heart", 28)) : [h("span", { class: "wu-muted" }, "2 at the start of a run")])),
+        run ? [sec("Next Gate"), h("div", { class: "wu-enemy" }, h("div", { class: "wu-por" }, foe.boss ? skillGlyph(BOSSES[foe.boss].skill || "splitter", 44) : gEl("Combat", 40)),
+          h("div", {}, h("b", {}, foe.boss ? BOSSES[foe.boss].name : `${LEVELS.find(([, l]) => l === foe.level)?.[0]} bot`), h("span", {}, "First to 5 · opponents grow stronger every gate")))] : [],
+        h("div", { class: "wu-btns" }, run ? pill("Quit", () => { modal = "quit"; sfx.ui(); draw(); }, "ghost") : null,
+          pill(run ? `Enter Gate ${run.floor}` : S.gate.best ? "Start a New Run" : "Start", () => {
+            if (!run) { update((q) => { sim(q).gate.run = { floor: 1, lives: 2, bless: [], offer: pick3(), picked: false }; }); sigil = null; sfx.summon(1); draw(); return; }
+            update((q) => { const R = sim(q).gate.run; if (R) R.picked = true; }); go(gateCfg(run));
+          })))) };
+  };
+  const quitModal = (S) => {
+    const run = S.gate.run;
+    return h("div", { class: "wu-modal-bg" }, h("div", { class: "wu-modal" },
+      h("div", { class: "wu-mh" }, h("b", {}, "Quit Current Challenge"), h("button", { class: "wu-mx-x", onclick: back }, gEl("close", 28))),
+      h("div", { class: "wu-big" }, h("span", {}, String(run ? run.floor - 1 : 0)), `/${GATE_FLOORS}`),
+      h("p", {}, "Run not complete. End it now? (Gates already cleared keep their rewards.)"),
+      h("div", { class: "wu-mbtns" }, darkPill("End and Finalize", () => { update((q) => { sim(q).gate.run = null; }); modal = null; sfx.ui(); draw(); }), darkPill("Leave for Now", back))));
+  };
+
+  const simuStage = (S, redraw) => {
+    const list = simuWeek(), all = list.every((o) => S.simu.done[o.id]);
+    const row = (text, prog, r, act) => h("div", { class: "wu-trow" }, h("div", { class: "wu-tt" }, h("b", {}, text), h("span", {}, prog)), tilesOf(r), h("div", { class: "wu-tact" }, act));
+    return { icon: "featured", title: "Tactical Simulacra", sub: "Weekly objectives", body: h("div", { class: "wu-tlist" },
+      ...list.map((o) => { const done = S.simu.done[o.id], got = S.simu.got[o.id];
+        return row(o.text, done ? "1/1" : "0/1", SIMU_RW, got ? h("span", { class: "wu-claimed" }, gEl("check", 20), "Claimed")
+          : done ? h("button", { class: "wu-ypill", onclick: () => { update((q) => { const s = sim(q).simu; if (s.done[o.id] && !s.got[o.id]) { s.got[o.id] = 1; giveAll(q, SIMU_RW); } }); sfx.summon(2); redraw(); } }, "Claim")
+          : darkPill("Proceed", () => go({ ...o.cfg, sim: { mode: "simu", id: o.id } }))); }),
+      row("Complete all six objectives", `${list.filter((o) => S.simu.done[o.id]).length}/${list.length}`, SIMU_ALL,
+        S.simu.all ? h("span", { class: "wu-claimed" }, gEl("check", 20), "Claimed") : all ? h("button", { class: "wu-ypill", onclick: () => { update((q) => { const s = sim(q).simu; if (!s.all) { s.all = true; giveAll(q, SIMU_ALL); } }); sfx.summon(3); redraw(); } }, "Claim") : h("span", { class: "wu-on" }, "Ongoing"))) };
+  };
+
+  const infoModal = (id) => {
+    const T = {
+      camp: ["Log in and finish the daily tasks to earn stamps.", "Each stamp spins the wheel once; the colored band shows how rare each prize is.", "Stamps and spins reset every Monday."],
+      rush: [`A ${RUSH_T / 60}-minute match; your score comes from what you do (see Scoring).`, "A harder opponent multiplies the whole score (×1 / ×1.5 / ×2).", "Score rewards are claimed automatically when your weekly best reaches them."],
+      simu: ["Six objectives a week, each a match with a goal.", "Proceed starts the match; meet the goal, then Claim the reward here.", "Finish all six for a bonus."],
+      end: [`Beat all ${matrixWeek().length} bosses of this week's rotation to clear a round.`, `Every round they come back ${Math.round(MATRIX_STEP * 100)}% stronger (Nightmare brains from round 2).`, "Every racket / technique you use is locked until the round ends. One loss ends the run."],
+      gate: [`${GATE_FLOORS} gates in one run: each is a first-to-5 match, a boss on every fifth.`, "Before each gate, pick 1 of 3 sigils (they last the whole run).", "Lose a gate and you lose a life; 0 lives ends the run."],
+      holo: ["Six difficulties per boss; clear one to unlock the next.", "Each difficulty multiplies the boss's speed, reach and shot power.", "First clears pay once; Difficulty VI adds a copy of the boss's weapon."],
+      crisis: ["Pick a bot or boss and stack modifiers.", "Harder modifiers add their % to your Yen / pass XP and to the Crisis score (if you win).", "Easier modifiers take their % off."],
+    }[id];
+    return h("div", { class: "wu-modal-bg", onclick: (e) => { if (e.target === e.currentTarget) back(); } }, h("div", { class: "wu-modal" },
+      h("div", { class: "wu-mh" }, h("b", {}, NAV[id].name), h("button", { class: "wu-mx-x", onclick: back }, gEl("close", 28))),
+      h("ul", { class: "wu-rules" }, ...T.map((t) => h("li", {}, t)))));
   };
 
   draw();
   host.append(page);
   return api;
 }
+const weekEnd = () => { const d = weekStart(new Date()); d.setDate(d.getDate() + 7); return d; };
 
 // Virtual Crisis builder (used on the Simulation page and Play → Challenge)
 export function crisisBody(st, S, go, redraw, hero) {
