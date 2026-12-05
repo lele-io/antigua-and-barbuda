@@ -44,8 +44,6 @@ const TITAN_SPEED = 0.7;  // and slower than a normal shot
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
-const NET_ZONE = 2;     // m: a hit whose contact point is this close to the net is a net hit (no smash, slow lob)
-const NET_LOB_SPEED = 0.55;
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
@@ -1100,8 +1098,8 @@ export class Match {
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
     // near the net (owner: "hits near the net never smash and always go up slower and farther back"): inside CAMP_DIST a hit
     // is never a smash and becomes a slow, high lob to the back of the court (`netLob` below). Bosses keep their own rules.
-    // (owner: "I can still smash at the net": players jumped / reached in from just outside CAMP_DIST; the contact point counts too)
-    const camping = !serving && !boss && !p.boss && (Math.abs(p.pos.x) < CAMP_DIST + 0.4 || Math.abs(from[0]) < NET_ZONE);
+    // (owner: back to this first version of the rule: only where the player stands counts, not the contact point)
+    const camping = !serving && !boss && !p.boss && Math.abs(p.pos.x) < CAMP_DIST;
     if (smash && camping) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (p.wall) smash = false;   // The Wall never smashes
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
@@ -1184,7 +1182,7 @@ export class Match {
     // Gravity Well: aimed just past the net, crawls over the tape, then dives
     // net lob: a slower, high arc that lands deep (the next-shot drop techniques stay armed for a later shot)
     const netLob = camping;
-    if (netLob) { tx = ox * (COURT.halfL - 0.9 - Math.random() * 1.1); speed *= NET_LOB_SPEED; preferHigh = true; }   // (with CAMP_SPEED: ~0.4× pace, a floaty lob)
+    if (netLob) { tx = ox * (COURT.halfL - 0.9 - Math.random() * 1.1); speed *= 0.8; preferHigh = true; }
     const grav = !netLob && !serving && !smash && A.gravity;
     if (grav) { tx = ox * 1.5; sk = "gravity"; delete A.gravity; }
     // Feather Touch: a soft floater that drops just past the net

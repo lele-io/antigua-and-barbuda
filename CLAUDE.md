@@ -379,8 +379,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   (`icon2(classic, toy)` puts both in the markup), logo = public/ui/logo.png (cropped from the sheet, `--ui-logo`). Boss Fight = skull mask,
   claim/gold = gift mask.
 - Awakening cutscenes and domain clashes PAUSE the game (sim scale 0; replays hold too); clash presses are cleared every frame (1 click = 1 press),
-  bot mash rate `clashRate(level)` (match.js). Net rule also triggers on contact point within `NET_ZONE` 2 m (owner: 3 was too much) of the net / player within CAMP_DIST+0.4;
-  net lob speed × `NET_LOB_SPEED` 0.55 (× CAMP_SPEED). Tactical Holograms I = ×1 stats first to 11, up to ×1.75 at VI; Matrix +15%/round, Nightmare from round 2.
+  bot mash rate `clashRate(level)` (match.js). Net rule = its first version (owner reverted the later tightening): standing inside CAMP_DIST only, net lob ×0.8 (× CAMP_SPEED).
+  Tactical Holograms I = ×1 stats first to 11, up to ×1.75 at VI; Matrix +15%/round, Nightmare from round 2.
 - Simulation pages explain every number: `milestones()` track (reward per threshold, your best, Claimed/Reached), `rules()` table, `optcard`s,
   sticky `footer()` with a big "Start challenge". Community poll removed from the title (poll.js kept, unused).
 - Title buttons toggle (`Game.toggleMenu`: pressing the open menu's button closes it).
@@ -390,9 +390,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   duotone live close-ups drawn in `Match.postRender`), awakening cutscene = three hard-cut shots (burst deferred to the wide shot, `quietVfx`).
 - Menu icons `w_events` / `w_shop` / `w_pass` / `w_summon` (icons.js, filled cream, after the owner's refs 63/64): title bottom bar + summon page.
 - Summon page (`openSummon`, `summon.css`; owner scrapped the banner-style page): full-screen `.sm`, Rackets / Techniques tabs, left = one
-  card per ticket kind (×1 / ×10 / All), right = pity bar, drop rates, `buySpins` shop. Pulls play `playConvene` (convene.js: canvas
-  shooting-star cutscene, trail = best rarity color, one small star per extra pull, click skips), then `.sr` results (one = big card,
-  several = lineup grouped rarest first). `lobby.playSummon` (3D portal) is no longer used by the summon page.
+  card per ticket kind (×1 / ×10 / All), right = pity bar, drop rates, `buySpins` shop. Rackets play the shrine portal
+  cutscene (`lobby.playSummon`, toned down: `bloomK` 0.12 while it runs, dim portal behind the revealed racket), techniques `revealSkills`.
+  Right column order: pity, Get tickets, Drop rates. Views may set `bloomK` (bloom strength, main loop).
 - Font (owner: easier on the eye): Outfit (OFL, `src/fonts/outfit.woff2`, bundled) as two @font-face families at the top of style.css:
   'RR Body' (variable 300-900, replaced Nunito) and 'RR Display' (pinned to 700, replaced Lilita One). The logo keeps Lilita One.
 - Title bottom bar (classic skin) = icon-only square buttons, label as tooltip (`w_*` filled icons incl. `w_loadout` / `w_social`).

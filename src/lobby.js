@@ -90,6 +90,7 @@ export class Lobby {
 
     this.crystal.rotation.y += dt * (this.summonSeq ? 8 : 0.8);
     this.crystal.position.y = this.crystalY + Math.sin(t * 1.6) * 0.12;
+    this.bloomK = this.summonSeq ? 0.12 : 0.4;   // owner: the summon glow hid the racket
     if (this.summonSeq) this.updateSummon(dt);
     else {
       this.portalMat.emissive.lerp(IDLE_PORTAL, dt * 2); this.glow.color.copy(this.portalMat.emissive);
@@ -120,22 +121,24 @@ export class Lobby {
       const f = Math.min(1, s.t / 1.7);
       const tease = s.tier >= 4 && f > 0.4 && f < 0.75 ? new THREE.Color("#ffd23d") : s.col;
       this.portalMat.emissive.copy(IDLE_PORTAL.clone().lerp(tease, Math.max(0, f * 2 - 0.6)));
-      this.portalMat.emissiveIntensity = 4 + f * 4;
-      this.glow.color.copy(this.portalMat.emissive); this.glow.intensity = 8 + f * 10;
-      this.pane.material.color.copy(this.portalMat.emissive); this.pane.material.opacity = 0.25 + f * 0.45;
+      this.portalMat.emissiveIntensity = 2 + f * 1.5;
+      this.glow.color.copy(this.portalMat.emissive); this.glow.intensity = 5 + f * 4;
+      this.pane.material.color.copy(this.portalMat.emissive); this.pane.material.opacity = 0.2 + f * 0.25;
       if (Math.random() < 0.5 + f) this.fx.emit(center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3.4, (Math.random() - 0.5) * 3.4, 0)), this.portalMat.emissive, 1, 0.8, 0.5, 0, 0);
       this.fx.shake(f * 0.06);
       if (s.t >= 1.7) {
         s.revealed = true; s.t = 0;
-        this.fx.emit(center, s.col, 120 + s.tier * 60, 7 + s.tier * 2, 1.2, 0, 2); this.fx.emit(center, "#ffffff", 40, 4, 0.5);
+        this.fx.emit(center, s.col, 60 + s.tier * 30, 7 + s.tier * 2, 1.2, 0, 2); this.fx.emit(center, "#ffffff", 16, 4, 0.5);
         this.fx.ring(center, s.col, 5 + s.tier, 0.7, false); this.fx.shake(0.15 + s.tier * 0.08);
         this.shown = makeRacket(s.racket.id); this.shown.scale.setScalar(4.2);
         this.shown.position.set(0, 0.3, -7); this.scene.add(this.shown);
         s.onReveal && s.onReveal();
       }
     } else {
-      this.portalMat.emissiveIntensity += (4 - this.portalMat.emissiveIntensity) * dt * 3;
-      this.pane.material.opacity += (0.3 - this.pane.material.opacity) * dt * 3;
+      // dim the portal behind the revealed racket so it reads (it used to stay white-hot under the bloom)
+      this.portalMat.emissiveIntensity += (1.2 - this.portalMat.emissiveIntensity) * dt * 3;
+      this.pane.material.opacity += (0.06 - this.pane.material.opacity) * dt * 3;
+      this.glow.intensity += (3 - this.glow.intensity) * dt * 3;
       if (this.shown) {
         this.shown.position.y += (0.85 - this.shown.position.y) * dt * 4;
         this.shown.rotation.y += dt * 1.6;
@@ -147,7 +150,7 @@ export class Lobby {
   skipSummon() { const s = this.summonSeq; if (s && !s.revealed) s.t = 1.7; }
   endSummon() {
     this.summonSeq = null; if (this.shown) { this.scene.remove(this.shown); this.shown = null; }
-    this.portalMat.emissiveIntensity = 4;
+    this.portalMat.emissiveIntensity = 4; this.glow.intensity = 10; this.pane.material.opacity = 0.25;
   }
 
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }

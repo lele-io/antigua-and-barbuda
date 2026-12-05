@@ -770,7 +770,10 @@ body:has(.rpwrap.video) .hud .lockbadge { display: none; }
 .cl-cap.l b { transform-origin: left; } .cl-cap.r b { transform-origin: right; }
 .cl-mid { position: absolute; left: 50%; top: 12vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; opacity: 0; animation: clmid 2.6s ease forwards; }
 .cl-mid b { font: clamp(22px, 2.6vw, 38px) 'RR Display'; letter-spacing: .25em; color: #fff; text-shadow: 0 3px 0 #000, 0 0 24px rgba(255, 255, 255, .5); }
-.cl-mid .cl-count { font: 800 clamp(13px, 1.3vw, 17px) 'RR Body'; letter-spacing: .2em; color: #fff; text-shadow: 0 2px 0 #000; }
+.cl-mid .cl-count { margin-top: 14px; padding: 12px 34px; border-radius: 999px; font: clamp(24px, 2.8vw, 40px) 'RR Display'; letter-spacing: .12em; color: #1a1205;
+  background: linear-gradient(180deg, #fff27a, #ffc21a); border: 3px solid #000; box-shadow: 0 6px 0 #000, 0 0 40px rgba(255, 210, 40, .8); text-shadow: none;
+  animation: clready .45s ease-in-out infinite alternate; }   /* owner: it blended in and was small */
+@keyframes clready { to { transform: scale(1.08); box-shadow: 0 6px 0 #000, 0 0 70px rgba(255, 210, 40, 1); } }
 @keyframes clcap { 0%, 10% { opacity: 0; transform: translateY(30px); } 22%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes clmid { 0%, 30% { opacity: 0; transform: translateX(-50%) scale(1.6); } 40%, 92% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; } }
 .cl-count { margin-top: 10px; font: clamp(22px, 2.6vw, 34px) 'RR Display'; color: #fff; text-shadow: 0 3px 0 #000; animation: clmash .25s ease-in-out infinite alternate; }
