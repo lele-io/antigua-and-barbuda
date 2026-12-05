@@ -393,3 +393,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   rotates weekly (`featured`, `weekNo`), ticket counters with + (opens the `buySpins` modal), round icon buttons (shop / rates / info), slanted ×1 / ×10.
 - Font (owner: easier on the eye): Outfit (OFL, `src/fonts/outfit.woff2`, bundled) as two @font-face families at the top of style.css:
   'RR Body' (variable 300-900, replaced Nunito) and 'RR Display' (pinned to 700, replaced Lilita One). The logo keeps Lilita One.
+- Title bottom bar (classic skin) = icon-only square buttons, label as tooltip (`w_*` filled icons incl. `w_loadout` / `w_social`).
+- Shigaraki's arena has no overhead power lines (owner: they crossed the camera). Hisoka's awakening is "Elastic Love" (was Texture Surprise).

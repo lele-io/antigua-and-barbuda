@@ -138,7 +138,7 @@ export const AWAKEN = {
   thorns: { name: "Spirit of Gaia", dur: 12, m: { reach: 1.15, move: 1.1 }, debuff: "rooted", text: "The other team stays rooted while it lasts; +15% reach, 10% faster." },
   // boss techniques: `debuff` = put on the other team when the awakening starts
   verdict: { name: "Death Penalty", ref: 1.2, dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
-  bungee: { name: "Texture Surprise", dur: 12, m: { move: 1.15, reach: 1.15 }, text: "Every shot is stuck with Bungee Gum, and the gum keeps coming: Bungee Gum recharges every 3 s." },
+  bungee: { name: "Elastic Love", dur: 12, m: { move: 1.15, reach: 1.15 }, text: "Every shot is stuck with Bungee Gum, and the gum keeps coming: Bungee Gum recharges every 3 s." },
   shrine: { name: "Malevolent Shrine", ref: 1.35, dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "cleaved", text: "A domain of endless slashes: the other team stays cleaved the whole time; harder shots, more reach." },
   hypnosis: { name: "Complete Hypnosis", dur: 10, m: { move: 1.1 }, text: "Every shot is Kyoka Suigetsu; 10% faster." },
   deathbeam: { name: "Golden Frieza", dur: 10, m: { shot: 1.12, move: 1.12 }, text: "Every shot is a Death Beam; harder shots, faster feet." },

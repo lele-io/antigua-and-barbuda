@@ -218,14 +218,13 @@ const ARENAS = {
       around(10, 90, 160, (x, z) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(6, 12, 60, 12, 1, true), GLOW("#f2e0d0", 0.08)); s.position.set(x, 30, z); g.add(s); });
     },
   },
-  kamino: {   // Shigaraki: a ward's back streets at night: apartment blocks, wires, vending machines, a dim bar sign
+  kamino: {   // Shigaraki: a ward's back streets at night: apartment blocks, vending machines, a dim bar sign
     sky: ["#05040a", "#1e1a24", "#05040a"], fog: ["#1a1820", 40, 220], hemi: ["#d8d0e8", "#3a3430", 2.1], light: ["#d8d0e8", 1.8],
     floor: "#3a3a3e", courtA: "#6e6a72", courtB: "#68646c",
     build(g) {
       towers(g, 44, 26, 56, 10, 34, "#2e2a30", "#e8c88a", 41);
       around(14, 16, 22, (x, z, i) => { if (i % 2) streetLamp(g, x, z, "#f0d8a0"); else { const v = box(1.2, 2, 0.9, basic({ color: ["#e8f0ff", "#ffe0e0"][i % 2 ? 1 : 0] })); v.position.set(x, 1, z); face(v); g.add(v); } });
-      around(12, 20, 24, (x, z) => g.add(at(cyl(0.15, 0.2, 10, M("#3a3430"), 6), x, 5, z)));
-      for (let i = 0; i < 10; i++) { const w = cyl(0.03, 0.03, 60, M("#0a0a0a"), 4); w.rotation.z = Math.PI / 2; w.position.set(0, 9 + rr(-0.5, 0.8), rr(-24, 24)); g.add(w); }
+      // (no overhead power lines: they crossed the camera over the court; owner asked to remove them)
       const sign = canvasTex(256, 96, (x) => { x.fillStyle = "#1a1014"; x.fillRect(0, 0, 256, 96); x.fillStyle = "#ff8a5a"; x.font = "bold 56px serif"; x.textAlign = "center"; x.fillText("BAR", 128, 66); });
       const sb = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.9), basic({ map: sign })); sb.position.set(-26, 5, -22); face(sb); g.add(sb);
       around(30, 13, 26, (x, z) => { const t = box(rr(0.3, 1), rr(0.2, 0.6), rr(0.3, 1), M("#3a3634")); t.position.set(x, 0.15, z); t.rotation.y = rr(0, 3); g.add(t); });
