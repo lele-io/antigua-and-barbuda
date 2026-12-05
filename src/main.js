@@ -24,6 +24,7 @@ import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
 import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
+import { docNote } from "./docnote.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
 import { AWAKEN as AWAKEN_FORMS } from "./skills.js";
@@ -586,4 +587,5 @@ gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => set
   // a save from another device replaced this one mid-session: show it (in a match: after it ends)
   onRemoteProfile(() => { g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
   g.start();
+  docNote(g);   // one-time "put requests on the doc" notice (docnote.js)
 });
