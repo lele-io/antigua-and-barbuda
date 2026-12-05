@@ -413,6 +413,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   it (`cine.lib`, `cine.dur`, `cine.revealAt` = first cut, when the aw_ form appears); the pillar burst fires at `endCine`; the buff
   aura is hidden during the owner's cutscene. CSS `.awcine` timings use `--cd`. Test it by stepping `m.update` by hand (the Playwright
   window's rAF is throttled to ~2 fps).
+- One-time notice (`docnote.js`, owner's ask): "put requests on the doc", once per device (`rallyriot.docnote` = `V`; bump V to show it
+  again), after the title is up and no login / username screen. `DOC_URL` (empty) adds an "Open the doc" button when set.
+- Bots: `tier.net` (bot.js) = skill at drops near the net (`netDrop`: faster read + run, lower / closer pickup, less error).
+  Clash: bots mash in bursts (`c.rate`, 0.45-1.55× `clashRate` every 0.25-0.9 s).
 - Simulation key art: `public/ui/sim/{rush,simu,end,gate}.jpg` (ForgeGUI, 1600 px; holo / crisis / camp still use line art). Flag `simart`
   (dev.html → Game switches → Simulation key art) turns the images off. Menus scale to fit (`--fit` zoom on `.fitpage`, main.js);
   on the Simulation page the chat button sits bottom left (chat.css `body:has(.panel-sim)`).
