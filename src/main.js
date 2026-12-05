@@ -127,7 +127,8 @@ class Game {
     if (!g.perf) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(view.scene, view.camera));
-      if (!g.low) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.45, 1.15));
+      this.bloom = null;
+      if (!g.low) this.composer.addPass((this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.4, 0.45, 1.15)));
       this.composer.addPass((this.grade = new ShaderPass(GradeShader)));
       this.composer.addPass(new OutputPass());
     }
@@ -155,7 +156,8 @@ class Game {
   frame(t) {
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
     if (this.grade) this.grade.uniforms.uTime.value = t / 1000;
-    if (this.view) { this.view.update(dt); if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera); this.view.postRender?.(this.renderer); }
+    // a view can turn the glow down (bloomK: the summon reveal, bright domains) so the racket / the shuttle stay readable
+    if (this.view) { this.view.update(dt); if (this.bloom) this.bloom.strength = this.view.bloomK ?? 0.4; if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera); this.view.postRender?.(this.renderer); }
   }
 
   setWarp(k) { if (this.grade) this.grade.uniforms.uWarp.value = k; }

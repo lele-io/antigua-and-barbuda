@@ -14,7 +14,6 @@ import { TRAILS, TITLES, cos } from "./cosmetics.js";
 import { binds, keyName } from "./keybinds.js";
 import { sfx } from "./sfx.js";
 import "./summon.css";
-import { playConvene } from "./convene.js";
 import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
 
 export function panel(host, title, onClose, ...body) {
@@ -202,8 +201,8 @@ export function openLoadout(host, lobby, onChange) {
 
 // ---------------------------------------------------------------- summon
 // Full-screen summon page (owner: the old panel, organized, whole screen). Header: title, Rackets / Techniques tabs, what you
-// own. Left: one card per ticket kind (what it is, how many you have, ×1 / ×10 / all). Right: the pity bar, the drop rates and
-// the ticket shop. Pulls play the shooting-star cutscene (convene.js), then a result card (one pull) or a lineup (several).
+// own. Left: one card per ticket kind (what it is, how many you have, ×1 / ×10 / all). Right: the pity bar, the ticket shop and
+// the drop rates. Rackets play the shrine cutscene (lobby.playSummon), techniques the scroll reveal.
 const KINDS = {
   spin: { key: "spins", label: "Spin", item: "spin", lucky: false, text: "The standard racket summon. Any rarity." },
   lucky: { key: "lucky", label: "Lucky Spin", item: "lucky", lucky: true, text: "Always Rare or better." },
@@ -262,8 +261,8 @@ export function openSummon(host, lobby, hud) {
           section === "skills" ? h("div", { class: "sm-note" }, SKILL.overclock.name + " is not in the pool: it is the Rally Pass's tier-30 reward. Equip techniques in the Loadout and use them with ", h("b", {}, keyName(binds().skill)), ".") : null),
         h("div", { class: "sm-col side" },
           pity,
-          h("div", { class: "sm-box" }, h("div", { class: "sm-sec" }, "Drop rates"), rates),
-          h("div", { class: "sm-box" }, h("div", { class: "sm-sec" }, "Get tickets"), shop))));
+          h("div", { class: "sm-box" }, h("div", { class: "sm-sec" }, "Get tickets"), shop),
+          h("div", { class: "sm-box" }, h("div", { class: "sm-sec" }, "Drop rates"), rates))));
   };
   draw();
   host.append(wrap);
@@ -286,7 +285,7 @@ export function openSummon(host, lobby, hud) {
     questEvent("summon", n);
     hud && hud();
     wrap.style.display = "none";
-    reveal(host, results.map((x) => ({ ...x, rar: x.r.rarity })), () => { wrap.style.display = ""; draw(); hud && hud(); });
+    reveal(host, lobby, results, () => { wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
   }
   function goSkill(n) {
     const results = [];
@@ -304,51 +303,75 @@ export function openSummon(host, lobby, hud) {
     questEvent("scroll", n);
     hud && hud();
     wrap.style.display = "none";
-    reveal(host, results.map((x) => ({ ...x, rar: x.sk.rarity })), () => { wrap.style.display = ""; draw(); hud && hud(); });
+    revealSkills(host, results, () => { wrap.style.display = ""; draw(); hud && hud(); });
   }
   return api;
 }
 
-// one pulled item as a result tile (racket or technique)
-const resTile = (x, k, n) => h("div", { class: "sr-tile" + (RARITY[x.rar].prism ? " prism" : ""), style: `--rc:${rcol(x.rar)};animation-delay:${0.08 * k}s` },
-  h("div", { class: "sr-art" }, x.sk ? skillGlyph(x.sk.id, 64) : racketIcon(x.r)),
-  h("div", { class: "sr-name" }, x.sk ? x.sk.name : x.r.name),
-  h("div", { class: "sr-rar" }, RARITY[x.rar].name),
-  n > 1 ? h("div", { class: "sr-n" }, "×" + n) : null,
-  x.isNew ? h("div", { class: "sr-new" }, "New") : null);
+// the summary grid: identical rackets grouped (a Spin all can be hundreds), rarest first
+function summaryGrid(results) {
+  const by = new Map();
+  for (const x of results) { const g = by.get(x.r.id) || { r: x.r, n: 0, isNew: false, refund: 0 }; g.n++; g.isNew ||= x.isNew; g.refund += x.refund; by.set(x.r.id, g); }
+  const list = [...by.values()].sort((a, b) => RARITY[b.r.rarity].tier - RARITY[a.r.rarity].tier || b.n - a.n);
+  const yen = results.reduce((a, x) => a + x.refund, 0);
+  return [h("div", { class: "rgrid sumgrid" }, ...list.map(({ r, n, isNew }) => h("div", { class: "rcard" + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}` },
+    racketIcon(r), h("div", { class: "rn" }, r.name), n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, isNew ? h("div", { class: "new" }, "New") : null))),
+    yen ? h("div", { class: "muted", style: "margin-top:8px" }, "Duplicates: +", yenAmt(yen, 16)) : null];
+}
 
-// the shooting star, then: one pull = a big result card, several = a lineup (a big batch is grouped, rarest first)
-function reveal(host, results, done) {
-  const best = results.reduce((a, x) => (RARITY[x.rar].tier > RARITY[a.rar].tier ? x : a), results[0]);
-  const others = results.filter((x) => x !== best).slice(0, 9).map((x) => rcol(x.rar));
-  host.classList.add("cine");
-  const box = h("div", { class: "sr" });
+function reveal(host, lobby, results, done) {
+  let i = 0;
+  const box = h("div", { class: "reveal" }); host.append(box); host.classList.add("cine");
   const finish = () => { box.remove(); host.classList.remove("cine"); done(); };
-  playConvene(host, { color: rcol(best.rar), prism: RARITY[best.rar].prism, cols: others, onHit: () => sfx.summon(RARITY[best.rar].tier) }, () => {
-    host.append(box);
-    const yen = results.reduce((a, x) => a + x.refund, 0);
-    if (results.length === 1) {
-      const x = results[0];
-      box.append(h("div", { class: "sr-one" + (RARITY[x.rar].prism ? " prism" : ""), style: `--rc:${rcol(x.rar)}` },
-        h("div", { class: "sr-big" }, x.sk ? skillGlyph(x.sk.id, 260) : racketIcon(x.r)),
-        h("div", { class: "sr-info" },
-          rarityBadge(x.rar),
-          h("div", { class: "sr-title" }, x.sk ? x.sk.name : x.r.name),
-          h("div", { class: "sr-sub" }, x.isNew ? (x.sk ? "New technique" : "New racket") : `Duplicate · +¥${x.refund}` + (x.sk ? "" : " · can be fused")),
-          x.sk ? h("div", { class: "sr-desc" }, x.sk.text) : statBars(x.r.id),
-          h("button", { class: "btn start", onclick: () => { sfx.ui(); finish(); } }, "Continue"))));
-      return;
-    }
-    // group duplicates so a huge "All" stays readable
-    const by = new Map();
-    for (const x of results) { const id = x.sk ? x.sk.id : x.r.id, g = by.get(id) || { ...x, n: 0, isNew: false }; g.n++; g.isNew ||= x.isNew; by.set(id, g); }
-    const list = [...by.values()].sort((a, b) => RARITY[b.rar].tier - RARITY[a.rar].tier || b.n - a.n);
-    box.append(h("div", { class: "sr-list" },
-      h("div", { class: "sr-head" }, `Summon results · ${results.length}`),
-      h("div", { class: "sr-grid" + (list.length > 10 ? " many" : "") }, ...list.map((g, k) => resTile(g, k, g.n))),
-      yen ? h("div", { class: "sr-yen" }, "Duplicates: +", yenAmt(yen, 18)) : null,
-      h("button", { class: "btn start", onclick: () => { sfx.ui(); finish(); } }, "Continue")));
-  });
+  const summary = () => {
+    box.innerHTML = "";
+    box.append(h("div", { class: "card", style: "max-width:680px;max-height:calc(100vh - 48px);overflow:auto" }, h("h2", {}, `Summon results · ${results.length}`),
+      ...summaryGrid(results),
+      h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn hot", onclick: finish }, "Done"))));
+  };
+  // a big batch (Spin all): one cutscene for the best pull, then the summary
+  if (results.length > 10) {
+    const best = results.reduce((a, x) => (RARITY[x.r.rarity].tier > RARITY[a.r.rarity].tier ? x : a), results[0]);
+    box.append(h("div", { class: "row", style: "position:absolute;bottom:24px;left:0;right:0" }, h("button", { class: "btn hot", onclick: () => { sfx.ui(); lobby.skipSummon(); } }, "Skip animation")));
+    lobby.playSummon(best.r, () => { sfx.summon(RARITY[best.r.rarity].tier); lobby.endSummon(); summary(); });
+    return;
+  }
+  const next = () => {
+    if (i >= results.length) return results.length > 1 ? summary() : finish();
+    const { r, isNew, refund } = results[i++];
+    box.innerHTML = "";
+    const skip = results.length > 1 ? h("button", { class: "btn", onclick: () => { lobby.endSummon(); summary(); } }, "Skip all") : null;
+    const skipAnim = h("button", { class: "btn hot", onclick: () => { sfx.ui(); lobby.skipSummon(); } }, "Skip animation");
+    box.append(h("div", { class: "row", style: "position:absolute;bottom:24px;left:0;right:0" }, skipAnim, skip));
+    lobby.playSummon(r, () => {
+      sfx.summon(RARITY[r.rarity].tier);
+      box.innerHTML = "";
+      box.append(h("div", { class: "revealcard" + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}` },
+        rarityBadge(r.rarity),
+        h("div", { class: "dname" }, r.name), isNew ? h("div", { class: "new big" }, "New racket") : h("div", { class: "muted" }, `Duplicate · +${refund} Yen · can be fused`),
+        statBars(r.id),
+        h("div", { class: "row", style: "margin-top:12px" },
+          h("button", { class: "btn hot", onclick: next }, i < results.length ? `Next ${i}/${results.length}` : "Continue"),
+          skip && i < results.length ? h("button", { class: "btn", onclick: () => { lobby.endSummon(); summary(); } }, "Skip all") : null)));
+    });
+  };
+  next();
+}
+
+// skill reveal: scroll cards flip open one by one (no 3D cutscene)
+function revealSkills(host, results, done) {
+  const box = h("div", { class: "reveal skreveal" }); host.append(box); host.classList.add("cine");
+  const finish = () => { box.remove(); host.classList.remove("cine"); done(); };
+  const by = new Map();
+  for (const x of results) { const g = by.get(x.sk.id) || { ...x, n: 0, refund: 0 }; g.n++; g.refund += x.refund; g.isNew ||= x.isNew; by.set(x.sk.id, g); }
+  const list = [...by.values()].sort((a, b) => RARITY[b.sk.rarity].tier - RARITY[a.sk.rarity].tier);
+  const best = RARITY[list[0].sk.rarity].tier;
+  sfx.summon(best);
+  box.append(h("div", { class: "card", style: "max-width:720px" }, h("h2", {}, results.length > 1 ? `Techniques learned · ${results.length}` : "Technique learned"),
+    h("div", { class: "skgrid" }, ...list.map((g, k) => h("div", { class: "skcardr", style: `--rc:${RARITY[g.sk.rarity].color};animation-delay:${k * 0.12}s` },
+      skillGlyph(g.sk.id, 56), h("div", { class: "skn" }, g.sk.name), rarityBadge(g.sk.rarity),
+      h("div", { class: "skd" }, g.sk.text), g.isNew ? h("div", { class: "new" }, "New") : h("div", { class: "muted", style: "font-size:12px" }, `Duplicate · +¥${g.refund}`), g.n > 1 ? h("div", { class: "cnt" }, "×" + g.n) : null))),
+    h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "btn hot", onclick: finish }, "Done"))));
 }
 
 // ---------------------------------------------------------------- play
