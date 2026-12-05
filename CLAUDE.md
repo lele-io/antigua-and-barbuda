@@ -217,7 +217,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - dev.html is split into categories (`CATS` in dev.js: Game / Replays / Players / Access / Assets / Dev key, sidebar, remembered in `rallyriot.devcat`).
 - Title-screen poll (`poll.js` `POLL`, card `.poll` right side, glowing border `pollglow`): options + "Other" with a typed answer. Relay Poll DO keeps a counts map,
   one vote per voter, typed answers `t:<voter>`; dev.html "Poll answers" reads them via dev-signed `POST /poll/<id>/answers`
-  (`{t:"pollread",at,id}`). Current poll: `pass-length` (1 month / 2 weeks / 1 week / other).
+  (`{t:"pollread",at,id}`). Current poll: `awaken-char` (awakenings turn you into the character? Yes / No), back on the title screen. The relay also stores
+  `n:<voter>` = {v, name, at} per vote; `/answers` returns `voters` → dev.html Poll answers lists who picked each option.
 - Real boss models (`bossmodel.js`): `models[id]`; Ironclad from the relay upload, others shipped in `public/models` (`FILES`, ONLY freely
   licensed ones, credited in `CREDITS` = How to play → Credits). Hisoka = Sketchfab "Hisoka HxH" by CriticalMammal (CC BY 4.0), rigged in
   Blender (scene "hisoka_import": Rig bones placed by hand, auto weights, outline weights via Data Transfer; Hair/Character outline hulls
@@ -382,7 +383,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   bot mash rate `clashRate(level)` (match.js). Net rule = its first version (owner reverted the later tightening): standing inside CAMP_DIST only, net lob ×0.8 (× CAMP_SPEED).
   Tactical Holograms I = ×1 stats first to 11, up to ×1.75 at VI; Matrix +15%/round, Nightmare from round 2.
 - Simulation pages explain every number: `milestones()` track (reward per threshold, your best, Claimed/Reached), `rules()` table, `optcard`s,
-  sticky `footer()` with a big "Start challenge". Community poll removed from the title (poll.js kept, unused).
+  sticky `footer()` with a big "Start challenge".
 - Title buttons toggle (`Game.toggleMenu`: pressing the open menu's button closes it).
 - Pass repair `p.pass.rest1`: a save that owns Sandevistan but sits below tier 30 is put back at tier 30 (an old open tab reset the pass on deploy).
 - WuWa-style screens (owner's screenshots): Simulation page (`simwu.css`), sim end screen `.screen.end.wuend` "Challenge Complete" (main.endScreen,

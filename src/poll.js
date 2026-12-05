@@ -6,9 +6,11 @@ import { h } from "./ui.js";
 import { sfx } from "./sfx.js";
 import { profile } from "./save.js";
 
+// (owner) dev.html → Poll answers lists who picked what (the relay keeps each voter's name with the vote)
 export const POLL = {
-  id: "pass-length", q: "How long should each Rally Pass season last?",
-  opts: [["1m", "1 month"], ["2w", "2 weeks"], ["1w", "1 week"], ["other", "Other"]],
+  id: "awaken-char",
+  q: "Make awakenings turn you into the character? e.g. Gear 5 would turn you into Luffy, Cyberskeleton would turn you into David, Thunderclap would turn you into Zenitsu, etc.",
+  opts: [["yes", "Yes"], ["no", "No"]],
 };
 
 const store = {

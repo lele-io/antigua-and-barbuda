@@ -117,10 +117,17 @@ function pollCard() {
     h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q),
     h("div", { class: "row" }, ...POLL.opts.map(([v, l]) => h("span", { class: "chip" }, `${l}: ${c[v] || 0}${total ? ` (${Math.round(((c[v] || 0) / total) * 100)}%)` : ""}`)),
       h("button", { onclick: load }, "Refresh")),
-    h("div", { class: "sub", style: "margin:10px 0 4px" }, `"Other" answers (${(P && P.answers ? P.answers.length : 0)})`),
+    // who voted for which option (votes cast before the relay kept names have no entry here)
+    ...POLL.opts.filter(([v]) => v !== "other").map(([v, l]) => {
+      const who = ((P && P.voters) || []).filter((x) => x.v === v);
+      return h("div", { style: "margin-top:10px" }, h("div", { class: "sub", style: "margin-bottom:4px" }, `${l} (${who.length})`),
+        who.length ? h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, ...who.map((x) => h("span", { class: "chip", title: new Date(x.at).toLocaleString() }, x.name || "anonymous")))
+          : h("div", { class: "sub" }, "Nobody yet."));
+    }),
+    POLL.opts.some(([v]) => v === "other") ? h("div", {}, h("div", { class: "sub", style: "margin:10px 0 4px" }, `"Other" answers (${(P && P.answers ? P.answers.length : 0)})`),
     P && P.answers && P.answers.length
       ? h("div", { class: "pans" }, ...P.answers.map((a) => h("div", { class: "pan" }, h("b", {}, a.name || "anonymous"), h("span", { class: "sub" }, " · " + new Date(a.at).toLocaleString()), h("div", {}, a.text))))
-      : h("div", { class: "sub" }, "None yet."),
+      : h("div", { class: "sub" }, "None yet.")) : "",
     h("div", { class: "sub" }, S.pollNote || ""));
 }
 
