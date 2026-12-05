@@ -191,6 +191,18 @@ function refresh(p) {
     p.pass = { season, xp: 0, claimed: [], gold: false, claimedGold: [], bonus: 0 };
   }
   if (!p.pass.claimedGold) p.pass.claimedGold = [];
+  // one-time repair: the update that moved the pass from monthly to two-week seasons started saves over (owner lost tier 30).
+  // Anyone who owns Sandevistan (the old pass's tier 30, pass-only) but sits below tier 30 gets tier 30 back; tiers 1-30 count as
+  // claimed (that reset already paid them), and the new Edgerunners rewards on those tiers are paid once (below + v2).
+  if (!p.pass.rest1) {
+    p.pass.rest1 = 1;
+    if ((p.skills || {}).overclock && p.pass.xp < 30 * XP_PER_TIER) {
+      p.pass.xp = 30 * XP_PER_TIER;
+      for (let t = 1; t <= 30; t++) if (!p.pass.claimed.includes(t)) p.pass.claimed.push(t);
+      grant(p, { trail: "nightcity" });
+      if (p.pass.v2) for (const t of [5, 15, 25]) grant(p, tierReward(t));
+    }
+  }
   // more Edgerunners content mid-season: tiers already claimed whose reward changed pay the new reward once
   if (!p.pass.v2) {
     p.pass.v2 = 1;

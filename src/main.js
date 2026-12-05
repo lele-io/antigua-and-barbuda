@@ -32,7 +32,6 @@ import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
-import { pollCard } from "./poll.js";
 import { saveClip, loadClip, replayBar, replaysBody, newClips } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
@@ -177,8 +176,8 @@ class Game {
     this.topbar = h("div", { class: "topbar" });
     // TOY_IC: the toy skin's icon for each button (dev.html → Game switches → UI style; CSS shows one of the two icons)
     const TOY_IC = { play: "t_play", holo: "t_globe", friends: "t_party", pass: "t_ticket", clover: "t_cal", summon: "t_sparkle", loadout: "t_rackets", social: "t_chat" };
-    const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
-    const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, onclick: () => { sfx.ui(); this.openMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
+    const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
+    const small = (cls, ic, label, id) => h("button", { class: "sbtn " + cls, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
     // layout (owner: 7 bottom buttons + 5 above was too many): three big buttons on the left (Play, Simulation, Party),
     // five in the bottom bar (Pass, Events, Summon, Loadout, Social ▸ Leaderboards / Clips / Trade), and the help /
     // techniques / settings / customize shortcuts as small icon buttons on the player card (drawTopbar)
@@ -199,7 +198,6 @@ class Game {
           h("div", { class: "tbrow" },
             (this.simBtn = big("sim", "holo", "SIMULATION", "sim")),
             big("friends", "friends", "PARTY", "friends")))),
-      pollCard(),
       h("div", { class: "bottombar" },
         (this.passBtn = small("pass", "pass", "Pass", "pass")),
         (this.eventsBtn = small("events", "clover", "Events", "events")),
@@ -243,7 +241,7 @@ class Game {
       } });
     this.topbar.innerHTML = "";
     // one player card: you, your racket, then your currencies
-    const ib = (ic, t, title, id) => h("button", { class: "ibtn", title, onclick: () => { sfx.ui(); this.openMenu(id); } }, ...icon2(ic, t), h("span", {}, title));
+    const ib = (ic, t, title, id) => h("button", { class: "ibtn", title, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, ...icon2(ic, t), h("span", {}, title));
     this.topbar.append(h("div", { class: "quick" }, ib("custom", "t_brush", "Customize", "customize"), ib("book", "t_bolt", "Techniques", "techs"), ib("help", "t_help", "How to play", "howto"), ib("gear", "t_gear", "Settings", "controls")));
     this.topbar.append(h("div", { class: "pcard" },
       h("div", { class: "me" }, racketIcon(r), h("div", {}, name, titleOf() ? h("div", { class: "ptitle", style: `--tc:${titleOf().color}` }, titleOf().name) : null, h("div", { class: "eqr" }, r.name, rarityBadge(r.rarity)))),
@@ -255,6 +253,8 @@ class Game {
         h("span", { class: "cur scroll", title: "Technique Scrolls" }, item("scroll", 20), h("b", {}, p.scrolls || 0)))));
   }
 
+  // title buttons toggle: pressing the button of the menu that's already open closes it (owner: like other games)
+  toggleMenu(id) { if (this.menu && this.menuId === id) this.menu.close(); else this.openMenu(id); }
   openMenu(id, sub) {
     if (this.menu) this.menu.close();
     const L = this.lobby; if (!L) return;
@@ -278,7 +278,7 @@ class Game {
     const c = pn.close;
     pn.close = () => { c(); L.menuOpen = false; this.ui.classList.remove("panel-open"); if (this.menu === pn) this.menu = null; };
     const xb = pn.wrap.querySelector(".x"); if (xb) xb.onclick = () => { sfx.ui(); pn.close(); };   // (Simulation has its own Back / Close)
-    this.menu = pn;
+    this.menu = pn; this.menuId = id;
   }
 
   // ---------------------------------------------------------------- matches
@@ -372,7 +372,7 @@ class Game {
         t.fresh ? h("div", { class: "muted", style: "font:700 13px Nunito" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
     }
     const racketWon = shardRes.length ? h("div", { class: "simres shardres" }, ...shardRes.map((s) => h("div", {},
-      `+${s.n} ${s.weapon} shards (${s.have}/${SHARDS_FOR})`, s.made ? h("b", { class: "simrw" }, ` · Duplicate ${s.weapon} forged! Fuse it in the Loadout.`) : null))) : null;
+      `${s.name} dropped! (${s.have}/${SHARDS_FOR} for a duplicate ${s.weapon})`, s.made ? h("b", { class: "simrw" }, ` · Duplicate ${s.weapon} forged! Fuse it in the Loadout.`) : null))) : null;
     const simRes = simResult(r, cfg);   // Simulation modes / Stamp Campaign / Virtual Crisis (modes.js)
     const clipBox = this.pendingClip ? this.clipPrompt() : null;
     chatVisible(true); chatInGame(false);
