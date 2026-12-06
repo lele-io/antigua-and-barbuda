@@ -527,3 +527,4 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Zoro technique `asura` (Nine Sword Style: Asura, legendary, summonable): 6 s buff (player.js reach ×1.4, shot ×1.12; computeShot treats it
   like Flow = every contact PERFECT, quiet halo); awakening "King of Hell: Three Thousand Worlds"; liberation iaido, domain storm.
 - Endless: Mahoraga's `recover` mul = max(0.35, 0.8/k²) (fast returns used to land during his swing recovery).
+- Token Exchange (events.js) has a "Rally Pass" row: buy a pass tier (`buyTier`, `tierPrice`) and, at tier 50, Redo pass (`redoPass`, `REDO_TOK`).
