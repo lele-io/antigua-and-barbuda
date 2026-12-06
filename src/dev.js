@@ -226,7 +226,10 @@ function imageCard() {
 // boss models (relay /bmodel/<id>, index /bmodels): a .glb per boss that replaces its default look in every match. Models
 // ripped from games live only here, never in the repo. Several files at once: each file named <boss id>.glb goes to that boss.
 // aw_<technique id> = awakening transformation: the player turns into that model while the technique is awakened
-const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan", ...Object.keys(AWAKEN).map((k) => "aw_" + k), ...Object.keys(AWAKEN).map((k) => "aww_" + k)];
+// (owner: "i uploaded it and it's not showing up": the extra Perona looks, her ghost and Lucy's tablet were missing here, so the
+// files were refused). Extra looks aw_<id>_2.._5 (keep in step with FORM_VARIANTS in bossmodel.js), plus every other id the game asks for.
+const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan", "founder", ...Object.keys(AWAKEN).map((k) => "aw_" + k), ...Object.keys(AWAKEN).map((k) => "aww_" + k),
+  ...["hollow"].flatMap((k) => [2, 3, 4, 5].map((n) => "aw_" + k + "_" + n)), "awt_quickhack", "perona_ghost"];
 function modelCard() {
   const status = h("div", { class: "sub", style: "line-height:1.6" }, S.bmNote || "Checking…");
   if (!S.bmIdx) fetch(RELAY + "/bmodels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((m) => { S.bmIdx = m; render(); }).catch(() => { status.textContent = "Couldn't reach the relay."; });
