@@ -225,7 +225,9 @@ export const techRarityColor = (id) => { const S = SKILL[id]; return !S ? "#fff"
 export function skillGlyph(id, size = 24) {
   const s = document.createElement("span");
   s.className = "ico skglyph" + (SKILL[id] && RARITY[SKILL[id].rarity]?.prism && !SKILL[id].boss ? " prism" : "");
-  s.style.cssText = `width:${size}px;height:${size}px;color:${techRarityColor(id)}`;
+  // owner (WuWa-style): the glyph keeps the technique's own color, the frame around it is the rarity color
+  // (cut-ins / cutscenes drop the frame in CSS and keep --rr as their color)
+  s.style.cssText = `width:${size}px;height:${size}px;color:${SKILL[id]?.color || techRarityColor(id)};--rr:${techRarityColor(id)}`;
   s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${G[id] || ""}</svg>`;
   return s;
 }

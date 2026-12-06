@@ -104,22 +104,32 @@ export function racketIcon(r, owned = true) {
 }
 
 // ---------------------------------------------------------------- loadout
-// Two sections: Rackets (equip, and a separate Fuse button like Wuthering Waves' Syntonize) and Techniques (equip a skill).
+// Three sections: Rackets (equip, and a separate Fuse button like Wuthering Waves' Syntonize), Techniques (equip a skill) and
+// Trails (the shuttle trail your shots leave; owner moved it here from Customize).
 const fuseCost = (id) => { const r = RACKET[id]; return 100 * (RARITY[r.rarity].tier + 1) * (1 + (profile().ranks?.[id] || 0)); };
 export function openLoadout(host, lobby, onChange) {
   const p = profile();
-  let sel = p.equipped, section = "rackets", fusing = false, skSel = p.skill || Object.keys(p.skills || {})[0] || null;
+  let sel = p.equipped, section = "rackets", fusing = false, skSel = p.skill || Object.keys(p.skills || {})[0] || null, trSel = cos().trail || "";
   const detail = h("div", { class: "detail" });
   const grid = h("div", { class: "rgrid" });
   const bar = h("div", { class: "tabs" });
   const rank = (id) => profile().ranks?.[id] || 0;
   const drawBar = () => {
     bar.innerHTML = "";
-    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"]])
+    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"], ["trails", "Trails"]])
       bar.append(h("button", { class: section === k ? "on" : "", onclick: () => { section = k; fusing = false; sfx.ui(); draw(); } }, n));
   };
   const drawGrid = () => {
     grid.innerHTML = "";
+    if (section === "trails") {
+      const c = cos();
+      for (const [id, T] of [["", { name: "Default", color: "#ffb347" }], ...Object.entries(TRAILS)]) {
+        const own = !id || !!c.trails[id];
+        grid.append(h("button", { class: "rcard trcard" + (own ? "" : " locked") + (id === trSel ? " sel" : "") + (id === (c.trail || "") ? " eq" : ""), style: `--rc:${T.color}`,
+          onclick: () => { trSel = id; sfx.ui(); draw(); } }, h("i", { class: "trsw" }), h("div", { class: "rn" }, T.name), own ? null : h("div", { class: "cnt" }, "PASS")));
+      }
+      return;
+    }
     if (section === "skills") {
       const own = profile().skills || {};
       // rarest first, like the Techniques guide (owner: order them by rarity); catalog order inside a rarity
@@ -129,7 +139,7 @@ export function openLoadout(host, lobby, onChange) {
         grid.append(h("button", {
           class: "rcard skcard" + (n ? "" : " locked") + (sk.id === skSel ? " sel" : "") + (sk.id === profile().skill ? " eq" : ""), style: `--rc:${techRarityColor(sk.id)}`,
           onclick: () => { if (!n) return; skSel = sk.id; sfx.ui(); draw(); },
-        }, skillGlyph(sk.id, 40), h("div", { class: "rn" }, n ? sk.name : "???"), sk.pass ? h("div", { class: "cnt" }, "PASS") : sk.boss ? h("div", { class: "cnt" }, "BOSS") : null));
+        }, skillGlyph(sk.id, 52), h("div", { class: "rn" }, n ? sk.name : "???"), sk.pass ? h("div", { class: "cnt" }, "PASS") : sk.boss ? h("div", { class: "cnt" }, "BOSS") : null));
       }
       return;
     }
@@ -181,6 +191,16 @@ export function openLoadout(host, lobby, onChange) {
   const drawDetail = () => {
     detail.innerHTML = "";
     if (section === "skills") return drawSkill();
+    if (section === "trails") {
+      const c = cos(), T = TRAILS[trSel] || { name: "Default", color: "#ffb347", text: "The standard shuttle trail." }, own = !trSel || !!c.trails[trSel], eq = (c.trail || "") === trSel;
+      detail.append(
+        h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dname", style: `color:${T.color}` }, T.name), h("span", { class: "chip" }, "Shuttle trail")),
+          eq ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", disabled: !own, onclick: () => { update((q) => { q.cos = { ...cos(q), trail: trSel }; }); sfx.ui(); onChange && onChange(); draw(); } }, own ? "Equip" : "Locked")),
+        h("div", { class: "trprev", style: `--rc:${T.color}` }, h("i"), h("b")),
+        h("div", { class: "muted", style: "margin:8px 0" }, T.text || ""),
+        own ? "" : h("div", { class: "muted", style: "font-size:13px" }, "Unlock it in the Rally Pass (Edgerunners season)."));
+      return;
+    }
     if (fusing) return drawFuse();
     const r = RACKET[sel], rk = rank(sel);
     detail.append(
@@ -456,9 +476,8 @@ export function openCustomize(host, lobby, onChange) {
       const c = cos(), pickCos = (key, id) => { update((q) => { q.cos = { ...cos(q), [key]: id }; }); sfx.ui(); onChange && onChange(); draw(); };
       const opt = (key, id, label, color, owned) => h("button", { class: "opt" + (c[key] === id ? " on" : "") + (owned ? "" : " locked"), disabled: !owned, style: color ? `--tc:${color}` : "",
         title: owned ? "" : "Unlock it in the Rally Pass", onclick: () => pickCos(key, id) }, color ? h("i", { class: "tcdot" }) : null, label, owned ? null : " 🔒");
-      return [row("Shuttle trail (your shots)", h("div", { class: "chipsel" }, opt("trail", "", "Default", null, true), ...Object.entries(TRAILS).map(([id, T]) => opt("trail", id, T.name, T.color, !!c.trails[id])))),
-        row("Name title", h("div", { class: "chipsel" }, opt("title", "", "None", null, true), ...Object.entries(TITLES).map(([id, T]) => opt("title", id, T.name, T.color, !!c.titles[id])))),
-        h("div", { class: "muted", style: "font-size:13px" }, "Trails and titles come from the Rally Pass (Edgerunners season).")];
+      return [row("Name title", h("div", { class: "chipsel" }, opt("title", "", "None", null, true), ...Object.entries(TITLES).map(([id, T]) => opt("title", id, T.name, T.color, !!c.titles[id])))),
+        h("div", { class: "muted", style: "font-size:13px" }, "Titles come from the Rally Pass (Edgerunners season). Shuttle trails moved to Loadout → Trails.")];
     },
   };
   let tab = "Body";

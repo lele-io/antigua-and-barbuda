@@ -948,3 +948,20 @@ body.hacked #ui::after { content: ""; position: fixed; inset: 0; pointer-events:
 .dn-chk { display: flex; align-items: center; gap: 10px; font: 700 15px 'RR Body'; cursor: pointer; margin-top: 4px; }
 .dn-chk input { width: 20px; height: 20px; accent-color: #ffcf5c; }
 .dn-box .btn.start[disabled] { opacity: .45; filter: grayscale(.6); }
+/* Loadout → Trails: a streak in the trail color as the card art, a longer one with a shuttle in the detail */
+.trcard .trsw { display: block; width: 74%; height: 40px; margin: 6px 0 2px; border-radius: 40px 4px 4px 40px; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rc) 35%, transparent) 30%, var(--rc)); box-shadow: 8px 0 16px color-mix(in srgb, var(--rc) 55%, transparent); }
+.trprev { position: relative; height: 70px; margin: 10px 0 4px; border-radius: 12px; background: rgba(0, 0, 0, .35); overflow: hidden; }
+.trprev i { position: absolute; left: 6%; right: 18%; top: 50%; height: 10px; transform: translateY(-50%); border-radius: 10px;
+  background: linear-gradient(90deg, transparent, var(--rc)); box-shadow: 0 0 18px var(--rc); animation: trRun 1.6s ease-in-out infinite alternate; transform-origin: right; }
+.trprev b { position: absolute; right: 14%; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); border-radius: 50% 50% 50% 0; background: #fff; box-shadow: 0 0 10px #fff; }
+@keyframes trRun { from { transform: translateY(-50%) scaleX(.7); } to { transform: translateY(-50%) scaleX(1); } }
+/* technique icons: own color glyph inside a rarity-colored frame (owner: like WuWa's gold 5-star / purple 4-star frames) */
+.skglyph { display: inline-grid; place-items: center; box-sizing: border-box; border-radius: 28%; border: 2px solid var(--rr, currentColor); flex: none;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rr, #888) 26%, #141720), #0a0b10 78%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 -6px 10px color-mix(in srgb, var(--rr, #888) 22%, transparent), 0 0 10px color-mix(in srgb, var(--rr, #888) 40%, transparent); filter: none; }
+.skglyph svg { width: 70%; height: 70%; filter: drop-shadow(0 0 3px currentColor); }
+.skglyph.prism { animation: skprismB 4s linear infinite; }
+@keyframes skprismB { 0% { border-color: #ff6b6b; } 20% { border-color: #ffd166; } 40% { border-color: #7dffb0; } 60% { border-color: #5ce1ff; } 80% { border-color: #c18bff; } 100% { border-color: #ff6b6b; } }
+.skcut .skglyph, .awcine .skglyph, .bk-emb .skglyph { border: 0; background: none; box-shadow: none; }
+.skcut .skglyph svg, .awcine .skglyph svg, .bk-emb .skglyph svg { width: 100%; height: 100%; filter: none; }
