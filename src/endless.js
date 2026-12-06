@@ -17,11 +17,13 @@ export class EndlessAdapter {
     // owner: "9-2, the adaptation isn't going that well". It remembers where the last game got to (profile.endless: brain level +
     // stats) and starts most of the way there, so a strong player doesn't get free early points every game
     const E = profile().endless;
-    if (E) { this.k = 1 + (E.k - 1) * 0.75; this.startLv = 0.4 + (E.lv - 0.4) * 0.75; }
+    if (E) { this.k = 1 + (E.k - 1) * 0.75; this.startLv = 0.4 + (E.lv - 0.4) * 0.75; this.clashCps = E.cps || 0; }
   }
   // first frame of the match: put the remembered strength on the bot(s)
   init() { if (this.done) return; this.done = true; if (this.startLv != null) this.apply(this.startLv, false); }
-  remember() { const B = this.bots().map((q) => this.m.brains.get(q)).find(Boolean); if (B) { profile().endless = { lv: B.level, k: this.k }; save(); } }
+  remember() { const B = this.bots().map((q) => this.m.brains.get(q)).find(Boolean); if (B) { profile().endless = { lv: B.level, k: this.k, cps: this.clashCps || 0 }; save(); } }
+  // domain clash: your clicks per second (match.tickClash); he keeps the faster of the new one and most of the old
+  learnCps(cps) { this.clashCps = Math.max(cps, (this.clashCps || 0) * 0.9); this.remember(); }
   bots() { return this.m.players.filter((q) => q.kind === "bot" && q.team !== (this.m.local?.team ?? 0)); }
   // a hit by the local player: remember what kind of shot it was (applyHit, after the landing is predicted)
   onHit(h, landing) {

@@ -697,7 +697,19 @@ export class Match {
       if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind) {
         const r = (c.rate ||= {})[q.id] ||= { k: 1, t: 0 };
         if ((r.t -= dt) <= 0) { r.t = 0.25 + Math.random() * 0.65; r.k = 0.45 + Math.random() * 1.1; }
-        c.n[q.id] = (c.n[q.id] || 0) + dt * clashRate(this.brains.get(q)?.level ?? 0.5) * r.k;
+        let rate = clashRate(this.brains.get(q)?.level ?? 0.5), k = r.k;
+        // Mahoraga adapts to your mashing (owner's ask): he measures the other team's humans' clicks per second in this clash and
+        // mashes 12% faster than that (steadier bursts), starting from what he learned in earlier clashes (endless.clashCps)
+        if (q.skill === "wheel") {
+          const foes = this.players.filter((o) => o.team !== q.team && o.kind !== "bot");
+          const cps = c.t > 0.6 ? foes.reduce((t, o) => t + (c.n[o.id] || 0), 0) / c.t : 0;
+          const learned = this.endless?.clashCps || 0, seen = c.t > 0.6 ? Math.max(cps, learned * 0.8) : learned;
+          if (seen) rate = Math.max(rate, seen * 1.12);
+          k = 0.85 + (r.k - 0.45) / 1.1 * 0.3;   // 0.85-1.15x instead of 0.45-1.55x
+          if (cps) c.mahoCps = cps;
+          if (!c.adaptedCps && c.t > 1.2 && cps) { c.adaptedCps = true; this.endless ? this.endless.adapt("your mashing") : this.ui?.popGlowC?.("ADAPTED · your mashing", "#f2d27a"); }
+        }
+        c.n[q.id] = (c.n[q.id] || 0) + dt * rate * k;
       }
       const pw = (s) => this.players.reduce((t, q) => t + (team(q) === s ? (c.n[q.id] || 0) * (q === s.p ? 1 : CLASH_HELP) : 0), 0) * this.clashRef(s.p);
       a = pw(c.L); b = pw(c.R);
@@ -727,6 +739,7 @@ export class Match {
   endClash(w) {
     const c = this.clash; if (!c) return;
     this.clash = null; c.el?.remove();
+    if (c.mahoCps && this.endless) this.endless.learnCps(c.mahoCps);   // Mahoraga remembers how fast you mash
     this.rec?.event("ce", w, c.tl);
     let won = null;
     for (const s of [c.L, c.R]) {
