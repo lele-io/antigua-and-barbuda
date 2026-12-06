@@ -438,3 +438,40 @@
 .sl-reel.lock .sl-win { box-shadow: inset 0 0 0 3px #ffd166, inset 0 8px 14px rgba(0, 0, 0, .35); } .sl-reel.lock i { color: #ffd166; }
 .sl-btns { display: flex; gap: 10px; justify-content: center; }
 @keyframes slSpin { 0% { transform: translateY(-160px); filter: blur(4px); } 70% { transform: translateY(10px); filter: blur(0); } 100% { transform: none; } }
+/* ============ Edgerunners pass events */
+.wu-tab.pass { --pb: color-mix(in srgb, var(--tc) 40%, transparent); box-shadow: inset 3px 0 0 var(--tc); }
+/* Arasaka Tower centre: the tower + Humanity gauge */
+.tw-wrap { display: flex; align-items: flex-end; gap: 40px; }
+.tw-tower { position: relative; display: grid; gap: 6px; padding: 30px 14px 10px; width: 300px; background: linear-gradient(#1a0b12, #0b0609); border: 2px solid #ff2d55;
+  clip-path: polygon(18% 0, 82% 0, 100% 6%, 100% 100%, 0 100%, 0 6%); box-shadow: inset 0 0 40px rgba(255, 45, 85, .2); }
+.tw-spire { position: absolute; left: 50%; top: 6px; width: 6px; height: 18px; transform: translateX(-50%); background: #ff2d55; box-shadow: 0 0 10px #ff2d55; }
+.tw-fl { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px; border-radius: 4px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 45, 85, .2); cursor: pointer; }
+.tw-fl b { width: 34px; font: 900 16px 'RR Display'; color: rgba(255, 255, 255, .5); } .tw-fl span { flex: 1; font: 700 13px 'RR Body'; color: rgba(255, 255, 255, .55); }
+.tw-fl.done { background: rgba(255, 45, 85, .18); border-color: #ff2d55; } .tw-fl.done b, .tw-fl.done span { color: #fff; }
+.tw-fl.cur { border: 2px solid #fff; animation: mxPulse 1.2s ease-in-out infinite; } .tw-fl.cur b, .tw-fl.cur span { color: #fff; }
+.tw-fl.boss { border-color: #ffd166; }
+.tw-side { display: grid; justify-items: center; gap: 6px; }
+.tw-humv { position: relative; width: 26px; height: 300px; border-radius: 14px; background: rgba(255, 255, 255, .08); overflow: hidden; border: 1px solid rgba(255, 255, 255, .2); }
+.tw-humv i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#7dffb0, #3fbf8f); box-shadow: 0 0 12px #7dffb0; }
+.tw-humv.psy { border-color: #ff2d55; animation: twGlitch .4s steps(2) infinite; }
+.tw-side b { font: 900 22px 'RR Display'; } .tw-side small { font: 700 12px 'RR Body'; color: rgba(255, 255, 255, .6); }
+.tw-hum { display: flex; align-items: center; gap: 12px; width: min(560px, 100%); font: 800 14px 'RR Body'; margin: 0 auto 10px; }
+.tw-hum div { flex: 1; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.tw-hum i { display: block; height: 100%; background: linear-gradient(90deg, #3fbf8f, #7dffb0); box-shadow: 0 0 10px #7dffb0; }
+.tw-hum.psy span { color: #ff2d55; animation: twGlitch .4s steps(2) infinite; }
+.tw-emb { color: #ff2d55; filter: drop-shadow(0 0 10px #ff2d55); }
+.tw-chrome .wu-sg-top { background: radial-gradient(circle at 50% 45%, rgba(255, 45, 85, .35), #120609 70%); }
+.tw-track .wu-gf small { font-size: 10px; }
+@keyframes twGlitch { 50% { transform: translateX(2px); filter: hue-rotate(40deg); } }
+/* Fly Me to the Moon centre: Earth -> Moon route */
+.mn-map { position: relative; width: min(calc(70vh / var(--fit, 1)), 640px); aspect-ratio: 16 / 11; border-radius: 18px; overflow: hidden; cursor: pointer;
+  background: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(1.5px 1.5px at 45% 80%, #fff, transparent), radial-gradient(1px 1px at 85% 45%, #fff, transparent), radial-gradient(1px 1px at 33% 12%, #fff, transparent), #04050c;
+  background-size: 120px 90px, 160px 130px, 200px 150px, 140px 110px, 180px 120px, auto; border: 1px solid rgba(188, 208, 255, .3); box-shadow: inset 0 0 60px rgba(0, 0, 0, .8); }
+.mn-earth { position: absolute; left: -12%; bottom: -30%; width: 46%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 60% 35%, #6fb6ff, #1f4f9a 60%, #0a1830); box-shadow: 0 0 40px rgba(111, 182, 255, .5); }
+.mn-moon { position: absolute; right: -4%; top: -6%; width: 26%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fffdf6, #cfd2e0 60%, #8f93a8); box-shadow: 0 0 50px rgba(255, 255, 255, .35);
+  -webkit-mask: radial-gradient(circle at 30% 60%, transparent 7%, #000 7.5%); }
+.mn-arc { position: absolute; inset: 0; } .mn-arc svg { width: 100%; height: 100%; }
+.mn-stop { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; }
+.mn-stop b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 900 16px 'RR Display'; background: #0c1020; border: 2px solid rgba(188, 208, 255, .5); color: rgba(255, 255, 255, .7); }
+.mn-stop small { font: 800 12px 'RR Body'; white-space: nowrap; color: #fff; text-shadow: 0 1px 4px #000; } .mn-stop em { font: 700 10px 'RR Body'; font-style: normal; color: #bcd0ff; }
+.mn-stop.done b { background: #bcd0ff; color: #0c1020; border-color: #fff; } .mn-stop.cur b { border-color: #fff; color: #fff; box-shadow: 0 0 16px #bcd0ff; animation: mxPulse 1.2s ease-in-out infinite; }

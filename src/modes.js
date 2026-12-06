@@ -106,6 +106,8 @@ function sim(p) {
   if (!S.end || S.end.week !== w) S.end = { week: w, run: null, best: 0, got: [] };
   if (S.end.run && S.end.run.idx == null) S.end.run = null;   // a run from the old one-boss-per-round gauntlet
   if (!S.rush || S.rush.week !== w) S.rush = { week: w, best: 0, got: [] };
+  if (!S.tower || S.tower.week !== w) S.tower = { week: w, run: null, best: 0, got: [] };
+  if (!S.moon || S.moon.week !== w) S.moon = { week: w, best: 0, got: [] };
   if (!S.simu || S.simu.week !== w) S.simu = { week: w, done: {}, got: {}, all: false };
   if (!S.camp || S.camp.week !== w) S.camp = { week: w, day: "", tasks: [], stamps: 1, wheel: 0, w: 0, taken: [], log: [] };
   const C = S.camp, d = dayKey();
@@ -260,6 +262,70 @@ function campSpin(p) {
   giveAll(p, W[i]); C.taken.push(i); return { i, slots: W, got: [W[i]] };
 }
 
+// ================================================================ Edgerunners pass events (owner: games made of the anime's own
+// stuff, not a recolor). Both reset with the pass (S.tower / S.moon keyed by weekKey).
+// ARASAKA TOWER: David's last gig. Climb TOWER floors on the neon rooftop (arena "cyber"); before each floor install 1 of 3
+// chrome implants (CHROME: stat boosts) that each cost Humanity. Humanity 0 = CYBERPSYCHOSIS: a big power spike, but the run
+// ends after the next floor (like David). One life (a Trauma Team card adds one). Floor 8 = Adam Smasher.
+export const TOWER = [
+  { name: "Arasaka Lobby", foe: "Arasaka security", level: 0.3, pts: 5 },
+  { name: "Security Floor", foe: "Arasaka security", level: 0.4, pts: 5 },
+  { name: "Militech Ambush", foe: "Militech squad (2 on 1)", level: 0.4, pts: 5, mods: ["outnumbered"] },
+  { name: "Faraday's Double-Cross", foe: "Faraday's fixer crew", level: 0.85, pts: 5 },
+  { name: "MaxTac Response", foe: "MaxTac squad (2 on 1)", level: 0.85, pts: 5, mods: ["outnumbered"] },
+  { name: "Arasaka Elite", foe: "Arasaka elite guard", level: 1, pts: 5, k: 1.08 },
+  { name: "Smasher's Floor", foe: "Arasaka cyber-soldiers", level: 1, pts: 7, k: 1.15 },
+  { name: "Adam Smasher", foe: "Adam Smasher", boss: "ironclad", level: 0.85, pts: 7 },
+];
+export const CHROME = [
+  { id: "sandy", name: "Sandevistan", hum: 25, text: "Run 12% faster, technique recharges 20% sooner", mul: { move: 1.12, cd: 0.8 } },
+  { id: "gorilla", name: "Gorilla Arms", hum: 15, text: "Shots 12% harder (Maine's arms)", mul: { shot: 1.12 } },
+  { id: "kiroshi", name: "Kiroshi Optics", hum: 10, text: "See where every enemy shot lands", hawk: true },
+  { id: "mantis", name: "Mantis Blades", hum: 15, text: "10% more reach", mul: { reach: 1.1 } },
+  { id: "mono", name: "Monowire", hum: 15, text: "8% more reach, charge 10% faster (Lucy's wire)", mul: { reach: 1.08, chargeTime: 0.9 } },
+  { id: "camo", name: "Optical Camo", hum: 15, text: "Opponents' reach -8% (they lose track of you)", foe: { reach: 0.92 } },
+  { id: "skel", name: "Cyberskeleton", hum: 40, text: "+10% speed, reach and shot power (David's last chrome)", mul: { move: 1.1, reach: 1.1, shot: 1.1 } },
+  { id: "spring", name: "Reinforced Tendons", hum: 10, text: "Jump 15% higher", mul: { jump: 1.15 } },
+  { id: "trauma", name: "Trauma Team Card", hum: 0, text: "Platinum cover: one extra life" },
+  { id: "ripper", name: "Ripperdoc Tune-up", hum: -20, text: "Gain back 20 Humanity (no chrome)" },
+];
+const CH = Object.fromEntries(CHROME.map((c) => [c.id, c]));
+// line glyphs for the chrome cards (24×24, stroked)
+const CHROME_ART = {
+  sandy: `<circle cx="13" cy="12" r="6"/><path d="M13 8.5V12l2.5 1.5M2 9h4M3 12h3M2 15h4"/>`,
+  gorilla: `<path d="M6 10V7a2 2 0 0 1 4 0v3M10 9V6a2 2 0 0 1 4 0v4M14 9.5V7a2 2 0 0 1 4 0v6a6 6 0 0 1-6 6H10a5 5 0 0 1-5-5v-2a2 2 0 0 1 4 0"/>`,
+  kiroshi: `<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 9v6M9 12h6" opacity=".6"/>`,
+  mantis: `<path d="M5 20l3-3M8 17L20 3c0 6-3 11-9 15z"/>`,
+  mono: `<path d="M4 20c4 0 4-6 8-6s4 6 8 6M12 14V4"/><circle cx="12" cy="4" r="1.5"/>`,
+  camo: `<circle cx="12" cy="6" r="3" stroke-dasharray="2 2"/><path d="M6 21v-5a6 6 0 0 1 12 0v5" stroke-dasharray="2 2"/>`,
+  skel: `<path d="M12 2v20M8 5h8M7 9h10M8 13h8M9 17h6"/>`,
+  spring: `<path d="M7 3h10M7 21h10M8 6l8 2-8 2 8 2-8 2 8 2-8 2"/>`,
+  trauma: `<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/>`,
+  ripper: `<path d="M4 20L16 8l3 3L7 23M16 8l3-5 2 2-5 3"/>`,
+};
+const TOWER_RW = { 1: { yen: 400, tok: 20 }, 2: { yen: 500, tok: 20 }, 3: { spins: 2, tok: 30 }, 4: { scrolls: 1, tok: 30 }, 5: { lucky: 1, tok: 40 },
+  6: { scrolls: 2, tok: 40 }, 7: { lucky: 2, tok: 50 }, 8: { lucky: 4, scrolls: 2, tok: 120, yen: 3000 } };
+const chromeOffer = (run) => { const pool = CHROME.filter((c) => c.id !== "ripper" || run.hum < 100).filter((c) => c.id !== "trauma" || !run.chrome.includes("trauma")); return [...pool].sort(() => Math.random() - 0.5).slice(0, 3).map((c) => c.id); };
+function towerCfg(run) {
+  const F = TOWER[run.floor - 1], my = {}, foe = { move: F.k || 1, reach: F.k || 1, shot: F.k || 1 };
+  for (const id of run.chrome) { const c = CH[id]; if (c?.mul) Object.assign(my, mergeMul(my, c.mul)); if (c?.foe) Object.assign(foe, mergeMul(foe, c.foe)); }
+  if (run.psycho) Object.assign(my, mergeMul(my, { move: 1.15, reach: 1.15, shot: 1.15, cd: 0.7 }));
+  return { type: "casual", size: 1, level: F.level, boss: F.boss, points: F.pts, myMul: my, foeMul: foe, mods: F.mods, hawkEye: run.chrome.includes("kiroshi"), arena: "cyber",
+    sim: { mode: "tower", floor: run.floor }, rewardLabel: `Arasaka Tower ${run.floor}F` };
+}
+// FLY ME TO THE MOON: Lucy dreamed of the moon and David promised to take her. Five legs from Night City up to the lunar surface;
+// each leg's shuttle gravity is lower (MOON[i].g → cfg.gravK → PHYS.g), the last three are played on the moon (moonarena.js).
+export const MOON = [
+  { name: "Night City", text: "Leave the city behind", g: 1, arena: "cyber", level: 0.4, pts: 7 },
+  { name: "Launch Pad", text: "Booster ignition", g: 0.85, arena: "cyber", level: 0.85, pts: 7 },
+  { name: "Low Orbit", text: "Weightless rallies", g: 0.7, arena: "moon", level: 0.85, pts: 7 },
+  { name: "Lunar Surface", text: "One-sixth gravity, nearly", g: 0.55, arena: "moon", level: 1, pts: 7 },
+  { name: "Lucy's Moon", text: "The promise, kept", g: 0.45, arena: "moon", level: 1, pts: 11 },
+];
+const MOON_RW = [{ yen: 600, tok: 30 }, { spins: 2, tok: 40 }, { scrolls: 2, tok: 50 }, { lucky: 2, tok: 60 }, { lucky: 4, scrolls: 2, tok: 150 }];
+const moonCfg = (i) => ({ type: "casual", size: 1, level: MOON[i].level, points: MOON[i].pts, arena: MOON[i].arena, gravK: MOON[i].g,
+  sim: { mode: "moon", leg: i }, rewardLabel: `To the Moon: ${MOON[i].name}` });
+
 // ================================================================ results (main.endScreen)
 export function simResult(r, cfg) {
   if (r.aborted) return null;
@@ -306,6 +372,27 @@ export function simResult(r, cfg) {
           else { lines.push(`Round ${run.round} complete: the bosses return stronger (×${matK(run.round + 1).toFixed(2)})`); run.round++; run.idx = 0; run.used = { rk: [], sk: [] }; }
         }
       } else { lines.push(`The run ends at ${run.round}-${run.idx + 1} (${(run.round - 1) * n + run.idx} bosses beaten)`); S.end.run = null; }
+    }
+    if (M.mode === "tower" && S.tower.run) {
+      const run = S.tower.run, F = TOWER[run.floor - 1];
+      if (r.won) {
+        lines.push(`${F.name} cleared (${run.floor}F)`);
+        if (run.floor > S.tower.best) { S.tower.best = run.floor; }
+        if (TOWER_RW[run.floor] && !S.tower.got.includes(run.floor)) { S.tower.got.push(run.floor); giveAll(p, TOWER_RW[run.floor]); rw = rwText(TOWER_RW[run.floor]); }
+        if (run.floor >= TOWER.length) { lines.push("Adam Smasher is down. You made it out of Arasaka Tower."); S.tower.run = null; }
+        else if (run.psycho) { lines.push("Cyberpsychosis: your chrome burns you out. The run ends here."); S.tower.run = null; }
+        else { run.floor++; run.offer = chromeOffer(run); run.picked = false; }
+      } else {
+        run.lives--;
+        if (run.lives > 0) { lines.push("Trauma Team pulls you out: one more try"); run.chrome = run.chrome.filter((c) => c !== "trauma"); }
+        else { lines.push(`Flatlined on ${run.floor}F. The gig is over.`); S.tower.run = null; }
+      }
+    }
+    if (M.mode === "moon" && r.won) {
+      lines.push(`${MOON[M.leg].name} cleared`);
+      if (M.leg + 1 > S.moon.best) { S.moon.best = M.leg + 1; }
+      if (!S.moon.got.includes(M.leg)) { S.moon.got.push(M.leg); giveAll(p, MOON_RW[M.leg]); rw = rwText(MOON_RW[M.leg]); }
+      if (M.leg === MOON.length - 1) lines.push("You made it to the moon.");
     }
     if (M.mode === "rush") {
       const sc = rushScore(r, cfg.level);
@@ -356,6 +443,8 @@ export function simClaimable() {
 // sigil cards (Gates), task rows (Simulacra), and reward lists ("Reach 1,500 points in ..." rows with Ongoing / Claimed).
 // Key art: public/ui/sim/<mode>.jpg if it exists (owner can drop generated art there), else a procedural backdrop.
 const NAV = {   // one list, no Featured / Recurring / Permanent split (owner); tags[0] = the glyph on the tab
+  tower: { name: "Arasaka Tower", color: "#ff2d55", tags: ["Combat"], pass: true },
+  moon: { name: "Fly Me to the Moon", color: "#bcd0ff", tags: ["Leisure"], pass: true },
   camp: { name: CAMP.name, color: CAMP.color, tags: ["Leisure"] },
   rush: { name: "Wasteland Rush", color: "#ff7a45", tags: ["Combat"] },
   simu: { name: "Tactical Simulacra", color: "#7dffb0", tags: ["Training"] },
@@ -364,7 +453,7 @@ const NAV = {   // one list, no Featured / Recurring / Permanent split (owner); 
   holo: { name: "Tactical Holograms", color: "#5ce1ff", tags: ["Combat"], keep: true },
   crisis: { name: "Virtual Crisis", color: "#ff4d6d", tags: ["Modifiers"] },
 };
-const ORDER = ["camp", "rush", "simu", "end", "gate", "holo", "crisis"];
+const ORDER = ["tower", "moon", "camp", "rush", "simu", "end", "gate", "holo", "crisis"];
 // filled cream glyphs (24×24), drawn for this game in the spirit of the owner's reference icons
 const G = {
   featured: `<path d="M10.5 2.5l1.6 5 5.2.2-4.1 3.2 1.4 5-4.1-2.9-4.3 2.9 1.5-5-4.2-3.2 5.3-.2z"/><path d="M18.5 13.5l.8 2.3 2.4.1-1.9 1.5.7 2.3-2-1.4-2 1.4.7-2.3-1.9-1.5 2.4-.1z"/>`,
@@ -396,6 +485,8 @@ const tokEl = (size = 24) => { const e = h("span", { class: "wu-tok" }); e.inner
 const gEl = (k, size = 24, cls = "") => { const e = h("span", { class: "wu-g " + cls }); e.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor">${G[k] || ""}</svg>`; return e; };
 // big line art (24×24, stroked) for each mode: the backdrop when there is no key-art image
 const ART = {
+  tower: `<path d="M8 22V6l4-4 4 4v16"/><path d="M8 22h8M10 9h4M10 12h4M10 15h4M10 18h4"/><path d="M5 22V12h3M19 22V14h-3"/>`,
+  moon: `<path d="M15 3a8.5 8.5 0 1 0 6 12.5A7 7 0 0 1 15 3z"/><circle cx="10" cy="14" r="1.2"/><circle cx="13" cy="9" r=".8"/><path d="M3 21c3-1 5-4 6-7"/>`,
   crisis: `<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 7v6M12 16v.5"/><path d="M3 7l9 5 9-5" opacity=".4"/>`,
   holo: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/><circle cx="12" cy="12" r="2"/>`,
   gate: `<path d="M5 21V9a7 7 0 0 1 14 0v12"/><path d="M9 21v-9a3 3 0 0 1 6 0v9"/><path d="M3 21h18"/>`,
@@ -410,7 +501,7 @@ const ART = {
 // backdrop = real depth; tools/simart-cut.py makes it), <mode>_bg.jpg = the backdrop with the character painted out, <mode>.mp4 = a short seamless loop (image-to-video) that plays over the still.
 const ART_OK = {};   // file url → true (exists) / false (missing) / null (checking)
 const IPOS = { crisis: "50% 12%" };   // image crop anchor (keeps the racket in frame)
-const FOCUS = { crisis: "50% 36%", holo: "62% 45%", end: "58% 42%", gate: "55% 38%", rush: "52% 45%", simu: "56% 42%", camp: "55% 45%" };
+const FOCUS = { tower: "50% 45%", moon: "55% 40%", crisis: "50% 36%", holo: "62% 45%", end: "58% 42%", gate: "55% 38%", rush: "52% 45%", simu: "56% 42%", camp: "55% 45%" };
 function probe(url, kind, done, fail) {
   if (ART_OK[url]) return done();
   if (ART_OK[url] === false) return fail && fail();
@@ -465,6 +556,7 @@ function itemTile(r, got) {
 }
 const tilesOf = (r, got) => h("div", { class: "wu-its" }, ...splitRw(r).map((x) => itemTile(x, got)));
 const PREVIEW = {
+  tower: { lucky: 7, scrolls: 5, tok: 350 }, moon: { lucky: 6, scrolls: 4, tok: 330 },
   crisis: { yen: 500, xp: 150 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
   end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 150 },
   camp: { lucky: 3, spins: 3, yen: 2000, scrolls: 1 },
@@ -479,7 +571,7 @@ const SIGIL_TAG = { soles: ["Movement", "#4f7dff"], reach: ["Reach", "#3fbf8f"],
 const SIGIL_ART = { soles: "Featured", reach: "Strategy", power: "Combat", spring: "Leisure", charge: "rewards", coil: "Recurring", flow: "Modifiers", awake: "featured", lead: "crest", life: "heart", gold: "Permanent" };
 
 export function openSim(host, play, onChange, start) {
-  let sel = start && NAV[start] ? start : "camp", stage = !!start && start !== "camp", holoBoss = null, holoLv = null, rwGroup = null;
+  let sel = start && NAV[start] ? start : "tower", stage = !!start && start !== "camp", holoBoss = null, holoLv = null, rwGroup = null;
   let endPick = { rk: null, sk: "" }, sigil = null, modal = null;
   let crisis = { foe: "bot", level: 0.85, boss: liveBosses()[0], mods: [] }, rushLv = 0.4, spinMsg = "", spinning = false;
   const page = h("div", { class: "wu" });
@@ -547,6 +639,10 @@ export function openSim(host, play, onChange, start) {
     }
     if (modal === "info") page.append(infoModal(sel));
     else if (modal === "quit") page.append(quitModal(S, redraw));
+    else if (modal === "quitTower") page.append(h("div", { class: "wu-modal-bg", onclick: (e) => { if (e.target === e.currentTarget) back(); } }, h("div", { class: "wu-modal" },
+      h("div", { class: "wu-mh" }, h("b", {}, "Abandon the gig?"), h("button", { class: "wu-mx-x", onclick: back }, gEl("close", 28))),
+      h("p", {}, "The run ends here. Floor rewards you already got stay yours."),
+      h("div", { class: "wu-btns" }, pill("Keep going", back, "ghost"), pill("Abandon", () => { update((q) => { sim(q).tower.run = null; }); modal = null; sfx.ui(); redraw(); })))));
     restore();
     function restore() { for (const [cls, t, l] of keep) { const e = [...page.querySelectorAll("*")].find((x) => x.className === cls); if (e) { e.scrollTop = t; e.scrollLeft = l; } } }
   };
@@ -554,6 +650,10 @@ export function openSim(host, play, onChange, start) {
   // ---- the info column of each mode (main view)
   const infoOf = (id, S, p) => {
     const proceed = (label = "Proceed") => pill(label, () => { sfx.ui(); stage = true; draw(); });
+    if (id === "tower") { const run = S.tower.run; return { desc: `David's last gig. Climb ${TOWER.length} floors of Arasaka Tower, with Adam Smasher at the top. Before every floor, install 1 of 3 pieces of chrome; each one costs Humanity. At 0 Humanity you go cyberpsycho: a huge power spike, but the run ends after that floor. One life.`,
+      rows: [["Highest floor", `${S.tower.best}/${TOWER.length}`], ["Current run", run ? `${run.floor}F · Humanity ${Math.max(0, run.hum)}` : "Not started"]], btn: proceed(run ? "Continue" : "Proceed") }; }
+    if (id === "moon") return { desc: "Lucy always wanted to go to the moon. Five legs from Night City to the lunar surface; every leg the shuttle gets lighter and floats longer. Win a leg to unlock the next.",
+      rows: [["Legs cleared", `${S.moon.best}/${MOON.length}`], ["Gravity on the next leg", `${Math.round(MOON[Math.min(S.moon.best, MOON.length - 1)].g * 100)}%`]], btn: proceed() };
     if (id === "rush") return { desc: `A ${RUSH_T / 60}-minute match against a bot. Every point, hit, smash, PERFECT and swerve scores; points you lose cost score. Reach score goals for rewards (once per pass season).`,
       rows: [["Season best score", `${S.rush.best.toLocaleString()} pts`], ["Score rewards claimed", `${S.rush.got.length}/${RUSH_RW.length}`]], btn: proceed() };
     if (id === "simu") { const list = simuWeek(); return { desc: "Six training simulations, each a match with a goal. Every one pays Yen, pass XP and tokens; finish all six for a bonus.",
@@ -636,6 +736,21 @@ export function openSim(host, play, onChange, start) {
   const open = (fn) => (e) => { e?.stopPropagation?.(); sfx.ui(); fn && fn(); stage = true; draw(); };
   const centerOf = (id, S) => {
     const box = (cls, ...kids) => h("div", { class: "wu-center cw-" + cls }, ...kids);
+    if (id === "tower") {   // the tower: floors stacked bottom to top, your Humanity draining on the side
+      const run = S.tower.run, at = run ? run.floor : S.tower.best + 1;
+      const fl = [...TOWER].map((F, k) => h("div", { class: "tw-fl" + (k + 1 < at ? " done" : "") + (k + 1 === at ? " cur" : "") + (F.boss ? " boss" : ""), onclick: open() }, h("b", {}, `${k + 1}F`), h("span", {}, F.name), F.boss ? bossPic(F.boss, 26) : null)).reverse();
+      const hum = run ? run.hum : 100;
+      return box("tower", h("div", { class: "tw-wrap" }, h("div", { class: "tw-tower" }, h("i", { class: "tw-spire" }), ...fl),
+        h("div", { class: "tw-side" }, h("div", { class: "tw-humv" + (hum <= 0 ? " psy" : "") }, h("i", { style: `height:${Math.max(0, hum)}%` })), h("b", {}, hum <= 0 ? "PSYCHO" : String(hum)), h("small", {}, "Humanity"))),
+        h("div", { class: "wl-msg" }, run ? `On ${run.floor}F · ${run.chrome.length} chrome installed` : S.tower.best >= TOWER.length ? "You beat Adam Smasher this season" : "Start the gig"));
+    }
+    if (id === "moon") {   // the trip: Earth bottom left, the moon top right, five stops on a dotted arc
+      const pts = [[12, 82], [28, 60], [47, 42], [66, 30], [78, 18]];
+      return box("moon", h("div", { class: "mn-map", onclick: open() }, h("i", { class: "mn-earth" }), h("i", { class: "mn-moon" }),
+        (() => { const e = h("div", { class: "mn-arc" }); e.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M12 82 Q 40 30 86 16" fill="none" stroke="rgba(188,208,255,.5)" stroke-width=".6" stroke-dasharray="1.5 1.5"/></svg>`; return e; })(),
+        ...MOON.map((L, i) => h("div", { class: "mn-stop" + (i < S.moon.best ? " done" : "") + (i === S.moon.best ? " cur" : ""), style: `left:${pts[i][0]}%;top:${pts[i][1]}%` }, h("b", {}, String(i + 1)), h("small", {}, L.name), h("em", {}, `${Math.round(L.g * 100)}% g`)))),
+        h("div", { class: "wl-msg" }, S.moon.best >= MOON.length ? "You made it to the moon" : `Next stop: ${MOON[S.moon.best].name}`));
+    }
     if (id === "rush") {   // a stopwatch: reward marks around the dial, the needle at your season best
       const MAX = RUSH_RW[RUSH_RW.length - 1][0], ang = (v) => -135 + 270 * Math.min(1, v / MAX), best = S.rush.best;
       const dial = h("div", { class: "rd-dial" }, h("i", { class: "rd-crown" }), h("i", { class: "rd-arc", style: `--a:${(ang(best) + 135) / 270}` }),
@@ -699,6 +814,8 @@ export function openSim(host, play, onChange, start) {
   const rewardGroups = (S) => {
     const row = (text, cur, need, r, got) => ({ text, prog: `${Math.min(cur, need).toLocaleString()}/${need.toLocaleString()}`, r, got });
     return {
+      tower: [{ name: "Arasaka Tower", rows: Object.entries(TOWER_RW).map(([f, g]) => row(`Clear floor ${f} (${TOWER[f - 1].name})`, S.tower.best, +f, g, S.tower.got.includes(+f))) }],
+      moon: [{ name: "Fly Me to the Moon", rows: MOON.map((L, i) => row(`Clear ${L.name}`, S.moon.best, i + 1, MOON_RW[i], S.moon.got.includes(i))) }],
       rush: [{ name: "Wasteland Rush", rows: RUSH_RW.map(([need, g], i) => row(`Reach ${need.toLocaleString()} points in Wasteland Rush`, S.rush.best, need, g, S.rush.got.includes(i))) }],
       end: [{ name: "Endstate Matrix", rows: Object.entries(END_RW).map(([f, g]) => row(`Beat ${f} bosses in one Matrix run`, S.end.best, +f, g, S.end.got.includes(+f))) }],
       gate: [{ name: "Thousand Gates", rows: Object.entries(GATE_RW).map(([f, g]) => row(`Clear gate ${f} in one run`, S.gate.best, +f, g, S.gate.got.includes(+f))) }],
@@ -721,6 +838,8 @@ export function openSim(host, play, onChange, start) {
   const stageOf = (id, S, p, redraw, groups) => {
     if (rwGroup != null && groups[id]) return { icon: "rewards", title: `${NAV[id].name}: Rewards`, sub: "Claimed automatically when you reach them", body: rewardsView(groups[id]) };
     if (id === "holo") return holoStage(S);
+    if (id === "tower") return towerStage(S);
+    if (id === "moon") return moonStage(S);
     if (id === "end") return endStage(S, p);
     if (id === "rush") return rushStage(S);
     if (id === "gate") return gateStage(S);
@@ -811,6 +930,43 @@ export function openSim(host, play, onChange, start) {
         h("div", { class: "wu-btns" }, pill("Start Challenge", () => go({ size: 1, level: rushLv, points: 99, timeLimit: RUSH_T, sim: { mode: "rush" } }))))) };
   };
 
+  const towerStage = (S) => {
+    const run = S.tower.run;
+    const humBar = (hum) => h("div", { class: "tw-hum" + (hum <= 0 ? " psy" : "") }, h("span", {}, hum <= 0 ? "CYBERPSYCHOSIS" : "Humanity"), h("div", {}, h("i", { style: `width:${Math.max(0, Math.min(100, hum))}%` })), h("b", {}, String(Math.max(0, hum))));
+    if (run && !run.picked) {
+      return { icon: "Combat", title: "Install Chrome", sub: `Arasaka Tower ${run.floor}F · ${TOWER[run.floor - 1].name}`, body: h("div", { class: "wu-sigils-wrap" }, humBar(run.hum),
+        h("div", { class: "wu-sigils" }, ...run.offer.map((id) => { const c = CH[id]; return h("button", { class: "wu-sigil tw-chrome" + (sigil === id ? " on" : ""), onclick: () => { sigil = id; sfx.ui(); draw(); } },
+          h("div", { class: "wu-sg-top" }, (() => { const e = h("div", { class: "wu-sg-emb tw-emb" }); e.innerHTML = `<svg viewBox="0 0 24 24" width="78" height="78" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${CHROME_ART[id] || ""}</svg>`; return e; })()),
+          h("div", { class: "wu-sg-ban" }, c.name), h("div", { class: "wu-sg-text" }, c.text + "."),
+          h("div", { class: "wu-sg-tag", style: `--tg:${c.hum > 0 ? "#ff2d55" : "#3fbf8f"}` }, c.hum > 0 ? `-${c.hum} Humanity` : c.hum < 0 ? `+${-c.hum} Humanity` : "No Humanity cost")); })),
+        h("div", { class: "wu-btns" }, pill("Install and go up", () => { const id = sigil; if (!id) return; update((q) => { const T = sim(q).tower.run; if (!T || T.picked) return; const c = CH[id];
+          if (id !== "ripper") T.chrome.push(id); if (id === "trauma") T.lives++; T.hum = Math.min(100, T.hum - c.hum); if (T.hum <= 0) T.psycho = true; T.picked = true; }); sigil = null; sfx.summon(2); draw(); }, "", !sigil))) };
+    }
+    const floors = h("div", { class: "wu-gtrack tw-track" }, ...TOWER.map((F, k) => { const f = k + 1, cur = run && run.floor === f, done = run ? f < run.floor : f <= S.tower.best;
+      return h("div", { class: "wu-gf" + (F.boss ? " boss" : "") + (cur ? " cur" : "") + (done ? " done" : "") }, h("b", {}, f + "F"), h("small", {}, F.name)); }));
+    const F = run ? TOWER[run.floor - 1] : null;
+    return { icon: "Combat", title: "Arasaka Tower", sub: run ? `${run.floor}F · ${F.name}` : "One run at a time", right: [rwBtn(rewardGroups(S).tower)], body: h("div", { class: "wu-gate" }, floors,
+      h("div", { class: "wu-gside" },
+        run ? humBar(run.hum) : null,
+        sec("Installed chrome"), h("div", { class: "wu-aids" }, ...(run && run.chrome.length ? run.chrome.map((c) => h("span", { class: "wu-aid", style: "--tg:#ff2d55" }, CH[c].name)) : [h("span", { class: "wu-muted" }, "None yet")])),
+        sec("Lives"), h("div", { class: "wu-lives" }, ...(run ? Array.from({ length: run.lives }, () => gEl("heart", 28)) : [h("span", { class: "wu-muted" }, "1 (a Trauma Team card adds one)")])),
+        run ? [sec("Next floor"), h("div", { class: "wu-enemy" }, h("div", { class: "wu-por" }, F.boss ? bossPic(F.boss, 44) : gEl("Combat", 40)),
+          h("div", {}, h("b", {}, F.foe), h("span", {}, `First to ${F.pts}${run.psycho ? " · CYBERPSYCHO: last floor of the run" : ""}`)))] : [],
+        h("div", { class: "wu-btns" }, run ? pill("Quit", () => { modal = "quitTower"; sfx.ui(); draw(); }, "ghost") : null,
+          pill(run ? `Go up to ${run.floor}F` : S.tower.best ? "Start a New Run" : "Start the gig", () => {
+            if (!run) { update((q) => { const R = { floor: 1, lives: 1, hum: 100, psycho: false, chrome: [], picked: false }; R.offer = chromeOffer(R); sim(q).tower.run = R; }); sigil = null; sfx.summon(1); draw(); return; }
+            go(towerCfg(run));
+          })))) };
+  };
+  const moonStage = (S) => {
+    const next = Math.min(S.moon.best, MOON.length - 1);
+    return { icon: "Leisure", title: "Fly Me to the Moon", sub: `${S.moon.best}/${MOON.length} legs`, right: [rwBtn(rewardGroups(S).moon)], body: h("div", { class: "wu-tlist" },
+      ...MOON.map((L, i) => { const done = i < S.moon.best, open = i <= S.moon.best;
+        return h("div", { class: "wu-trow" }, h("div", { class: "wu-tt" }, h("b", {}, `${i + 1}. ${L.name}: ${L.text}`),
+            h("span", {}, `Gravity ${Math.round(L.g * 100)}% · ${L.arena === "moon" ? "on the moon" : "Night City"} · first to ${L.pts} · ${LEVELS.find(([, l]) => l === L.level)?.[0]} bot`)),
+          tilesOf(MOON_RW[i], S.moon.got.includes(i)),
+          h("div", { class: "wu-tact" }, open ? (done ? darkPill("Replay", () => go(moonCfg(i))) : h("button", { class: "wu-ypill", onclick: () => go(moonCfg(i)) }, i === next ? "Launch" : "Play")) : h("span", { class: "wu-on" }, "Locked"))); })) };
+  };
   const gateStage = (S) => {
     const run = S.gate.run;
     const track = h("div", { class: "wu-gtrack" }, ...Array.from({ length: GATE_FLOORS }, (_, k) => {
@@ -863,6 +1019,8 @@ export function openSim(host, play, onChange, start) {
 
   const infoModal = (id) => {
     const T = {
+      tower: [`${TOWER.length} floors, one run. Floors 3 and 5 are 2-on-1; floor ${TOWER.length} is Adam Smasher.`, "Before every floor, pick 1 of 3 chrome implants. They stack for the whole run and each one costs Humanity.", "At 0 Humanity you go cyberpsycho: +15% to everything and faster techniques, but the run ends after that floor.", "One life. A Trauma Team card gives one more. Floor rewards pay once per pass season."],
+      moon: ["Five legs, in order. Win a leg to unlock the next; replay any time.", "Each leg lowers the shuttle's gravity (100% down to 45%): high shots hang in the air much longer.", "The last three legs are played on the moon. Every first clear pays once per pass season."],
       camp: [`Log in and finish the daily tasks to earn ${CAMP.cur}.`, `Each ${CAMP.one} spins the wheel once. A prize you win is greyed out and can't come up again.`, `Every wheel has one GRAND prize: land on it to win it plus everything left on that wheel, then the next wheel unlocks (${WHEELS.length} wheels). After the last one, an Encore wheel takes leftover ${CAMP.cur}.`, `Everything resets with the next Rally Pass season.`],
       rush: [`A ${RUSH_T / 60}-minute match; your score comes from what you do (see Scoring).`, "A harder opponent multiplies the whole score (×1 / ×1.5 / ×2).", "Score rewards are claimed automatically when your season best reaches them."],
       simu: ["Six objectives per pass season, each a match with a goal.", "Proceed starts the match; meet the goal, then Claim the reward here.", "Finish all six for a bonus."],

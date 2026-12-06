@@ -22,8 +22,10 @@ import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
+import { buildMoonArena } from "./moonarena.js";
 import { Liberation } from "./liberation.js";
-const BOSS_AWK = 0.65;   // owner: 1 was too often (2 by 2-4), 0.4 too rare; aim ~3-4 awakenings a game
+const BOSS_AWK = 0.65;
+const G0 = PHYS.g;   // normal shuttle gravity (Fly Me to the Moon lowers it for one match)   // owner: 1 was too often (2 by 2-4), 0.4 too rare; aim ~3-4 awakenings a game
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -93,9 +95,11 @@ export class Match {
     const s = this.scene, R = this.RAPIER, w = this.world;
     // Ironclad fights happen on a neon rooftop in a rainy megacity at night (cyberarena.js); everything else on the floating island
     const bp = this.opts.players.find((p) => p.boss);
-    let ar = bp && bossDef(bp.boss).arena;
+    let ar = this.opts.arena || (bp && bossDef(bp.boss).arena);
+    if (this.opts.gravK) { this.gravOwned = true; PHYS.g = G0 * this.opts.gravK; }   // Fly Me to the Moon: low gravity (offline only)
     if (ar === "random") ar = ARENA_POOL[Math.floor(Math.random() * ARENA_POOL.length)];   // The Ascendant
     if (ar === "cyber") this.env = buildCyberArena(s, this.courtK);
+    else if (ar === "moon") this.env = buildMoonArena(s, this.courtK);
     else if (ar) this.env = buildBossArena(s, ar, this.courtK);   // every other boss has its own home map (bossarena.js)
     else { this.courtObj = getModel("court"); s.add(this.courtObj); this.env = buildEnv(s, { shadowSize: 14 }); }
 
@@ -1707,7 +1711,7 @@ export class Match {
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose(); this.rumbling?.dispose();
-    releaseCourt(this);
+    releaseCourt(this); if (this.gravOwned) PHYS.g = G0;
     this.world.free();
     this.scene.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   }
