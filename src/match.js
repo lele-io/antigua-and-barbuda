@@ -23,7 +23,7 @@ import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
 import { Liberation } from "./liberation.js";
-const BOSS_AWK = 0.4;
+const BOSS_AWK = 0.65;   // owner: 1 was too often (2 by 2-4), 0.4 too rare; aim ~3-4 awakenings a game
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
