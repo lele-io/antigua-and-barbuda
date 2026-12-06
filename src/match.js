@@ -1151,7 +1151,7 @@ export class Match {
 
   computeShot(p, aim, serving, closeness) {
     const sh = this.shuttle, from = [...sh.p];
-    const boss = !!p.boss && !!bossDef(p.boss).smashOnly && !serving, A = p.arm, flow = !!p.buffs.flow || !!p.buffs.infinity;
+    const boss = !!p.boss && !!bossDef(p.boss).smashOnly && !serving, A = p.arm, flow = !!p.buffs.flow || !!p.buffs.infinity || !!p.buffs.asura;
     const c = serving ? 0 : boss ? 1 : p.swing.power;
     // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
     let smash = !serving && (boss || A.splitter || A.verdict || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
@@ -1304,7 +1304,7 @@ export class Match {
       for (const k of bungee ? [1.15, 1, 0.85] : [1, 0.85]) if (!j && d * shift * k >= 0.9 && Math.abs(land + shift * k) >= 2.2) j = solveJuke({ p: [...from], v: sol.v, s, t: top, dv }, sol.time, shift * k, J.late);
       p.swerveDue = !j && !mirage;
     }
-    if (flow && !sk) sk = p.buffs.infinity ? "infinity" : "flow";
+    if (flow && !sk) sk = p.buffs.infinity ? "infinity" : p.buffs.asura ? "asura" : "flow";
     return { by: p.id, j, team: p.team, p: from, v: sol.v, s, t: top, dv, kind: smash ? "smash" : drop || grav || feather ? "drop" : c > 0.4 || sk === "thunder" ? "power" : serving ? "serve" : "hit", c, seq: ++this.hitSeq,
       pf: !serving && closeness < 0.55 ? 1 : 0, sk, ph, bg: bungee && j ? 1 : 0 };   // sweet-spot contact (it is also the most accurate one: err grows with closeness)
   }
@@ -1352,7 +1352,7 @@ export class Match {
     for (const id of [h.sk, h.ph ? "phantom" : null]) if (id && SKILL[id]) {
       const S = SKILL[id];
       this.vfx.launch(new THREE.Vector3(...h.p), S);
-      const quiet = id === "flow" || id === "infinity";   // always-on buffs: no popup / halo on every single hit
+      const quiet = id === "flow" || id === "infinity" || id === "asura";   // always-on buffs: no popup / halo on every single hit
       if (p === this.local && !quiet) this.ui?.popGlowC?.(S.name.toUpperCase(), S.color);
       if (!quiet && !this.skShot) this.skShot = { id: sh.hitId, S };
     }
