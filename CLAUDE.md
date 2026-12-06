@@ -459,3 +459,13 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   winning a leg shows a "Next" pill on the end screen (`simResult` → `el.next` = next leg's cfg). Match opts `arena` forces an arena for any match.
 - Simulation hub to mode screen = zoom transition (`zoomInto` in modes.js; `open()` centre-piece clicks and Proceed): the hub dives toward the
   click point (`.wu.zoomout`, ring `.wu-zring`) for 0.42 s, then `.wu-stage.zin` grows out of the same point (simwu.css, end of file).
+- Technique icons (owner: "show what they are"): `techart.js` `ART` = full-color 64×64 SVG drawings (Gum-Gum fruit, Sandevistan spine,
+  Zangetsu, gavel...), no gradient ids. Settings → Technique icons: Illustrated (default) / Classic (`profile.settings.techIcons` = "line"
+  → the old `G` glyphs). `skillGlyph(id, size, line)`: liberation.js passes `line` (it recolors the stroke into a canvas emblem).
+- Bot net drops: `netMiss` was the reason bots "couldn't return a slow serve" (a misread = late read + slow run + late swing = lost
+  point). Now 0.3 / 0.14 / 0.08 / 0.04 / 0.02 (Easy..Nightmare); with 0 every tier returns soft drops 0.2-3 m from the net.
+- Arasaka Tower is hard (owner): Expert from 1F, Nightmare + `k` stat boosts from 4F, 7-9 points; end screen "Next floor" while the run
+  lives (`towerLive` in main.js → back to the chrome pick).
+- Finished events say so (owner): Simulation tab label "✓ Completed" + check, info column `.wu-donebar` "Event completed" (`doneAll` in
+  modes.js draw: tower / moon / end = every reward row got; simu / holo / gate / rush own rules); Events page tabs `.ev-done` (check-in day 7,
+  all trial stars + milestones, operation finale + steps).

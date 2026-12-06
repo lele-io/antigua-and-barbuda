@@ -105,6 +105,12 @@ export function openEvents(host, play, onChange, start) {
       op: E.steps.filter(([, k], i) => p.event.n[i] >= k && !p.event.got[i]).length + (!p.event.fin && E.steps.every(([, k], i) => p.event.n[i] >= k) ? 1 : 0),
       shop: 0,
     };
+    // owner: a finished event says so
+    const done = {
+      checkin: p.checkin.n >= CHECKIN.length,
+      trials: T.got.length >= MILESTONES.length && stars >= TRIALS.length * 3,
+      op: !!p.event.fin && E.steps.every((_, i) => p.event.got[i]),
+    };
     const NAV = [
       ["checkin", "Rally Check-in", "#7fd8ff", `Resets in ${untilText(nextWeek - now)}`, "7-day sign-in"],
       ["trials", "Court Trials", "#ff7a5c", `Ends in ${untilText(monthEnd - now)}`, `${stars} / ${TRIALS.length * 3} ★`],
@@ -112,8 +118,9 @@ export function openEvents(host, play, onChange, start) {
       ["shop", "Token Exchange", "#ffcf5c", `Restocks in ${untilText(nextWeek - now)}`, `${p.event.tok || 0} tokens`],
     ];
     const nav = h("div", { class: "ev-nav" }, ...NAV.map(([id, name, col, ends, sub]) =>
-      h("button", { class: "ev-tab" + (sel === id ? " on" : ""), style: `--ec:${col}`, onclick: () => { sel = id; sfx.ui(); draw(); } },
+      h("button", { class: "ev-tab" + (sel === id ? " on" : "") + (done[id] ? " done" : ""), style: `--ec:${col}`, onclick: () => { sel = id; sfx.ui(); draw(); } },
         h("div", { class: "ev-tn" }, name), h("div", { class: "ev-ts" }, sub), h("div", { class: "ev-te" }, ends),
+        done[id] ? h("span", { class: "ev-done" }, "✓ Completed") : null,
         dots[id] ? h("span", { class: "pp-dot" }, String(dots[id])) : null)));
 
     let main;

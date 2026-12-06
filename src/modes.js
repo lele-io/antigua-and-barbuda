@@ -267,15 +267,15 @@ function campSpin(p) {
 // ARASAKA TOWER: David's last gig. Climb TOWER floors on the neon rooftop (arena "cyber"); before each floor install 1 of 3
 // chrome implants (CHROME: stat boosts) that each cost Humanity. Humanity 0 = CYBERPSYCHOSIS: a big power spike, but the run
 // ends after the next floor (like David). One life (a Trauma Team card adds one). Floor 8 = Adam Smasher.
-export const TOWER = [
-  { name: "Arasaka Lobby", foe: "Arasaka security", level: 0.3, pts: 5 },
-  { name: "Security Floor", foe: "Arasaka security", level: 0.4, pts: 5 },
-  { name: "Militech Ambush", foe: "Militech squad (2 on 1)", level: 0.4, pts: 5, mods: ["outnumbered"] },
-  { name: "Faraday's Double-Cross", foe: "Faraday's fixer crew", level: 0.85, pts: 5 },
-  { name: "MaxTac Response", foe: "MaxTac squad (2 on 1)", level: 0.85, pts: 5, mods: ["outnumbered"] },
-  { name: "Arasaka Elite", foe: "Arasaka elite guard", level: 1, pts: 5, k: 1.08 },
-  { name: "Smasher's Floor", foe: "Arasaka cyber-soldiers", level: 1, pts: 7, k: 1.15 },
-  { name: "Adam Smasher", foe: "Adam Smasher", boss: "ironclad", level: 0.85, pts: 7 },
+export const TOWER = [   // owner: supposed to be hard (Expert from the lobby, Nightmare + stat boosts from 4F)
+  { name: "Arasaka Lobby", foe: "Arasaka security", level: 0.85, pts: 7 },
+  { name: "Security Floor", foe: "Arasaka security", level: 0.85, pts: 7, k: 1.05 },
+  { name: "Militech Ambush", foe: "Militech squad (2 on 1)", level: 0.85, pts: 7, mods: ["outnumbered"] },
+  { name: "Faraday's Double-Cross", foe: "Faraday's fixer crew", level: 1, pts: 7, k: 1.05 },
+  { name: "MaxTac Response", foe: "MaxTac squad (2 on 1)", level: 1, pts: 7, mods: ["outnumbered"] },
+  { name: "Arasaka Elite", foe: "Arasaka elite guard", level: 1, pts: 9, k: 1.12 },
+  { name: "Smasher's Floor", foe: "Arasaka cyber-soldiers", level: 1, pts: 9, k: 1.2 },
+  { name: "Adam Smasher", foe: "Adam Smasher", boss: "ironclad", level: 1, pts: 9, k: 1.1 },
 ];
 export const CHROME = [
   { id: "sandy", name: "Sandevistan", hum: 25, text: "Run 12% faster, technique recharges 20% sooner", mul: { move: 1.12, cd: 0.8 } },
@@ -612,17 +612,20 @@ export function openSim(host, play, onChange, start) {
     if (!stage) {
       // ---------------- event shell: rail · tabs · key art · info column
       const dots = { camp: S.camp.tasks.filter((t) => t.done && !t.got).length + (S.camp.login ? 0 : 1), simu: simuWeek().filter((o) => S.simu.done[o.id] && !S.simu.got[o.id]).length };
+      // owner: a finished event says so: every reward row claimed (or the mode's own finish line)
       const doneAll = { simu: S.simu.all, holo: liveBosses().every((id) => (S.holo[id] ?? -1) >= HOLO.length - 1), gate: S.gate.best >= GATE_FLOORS, rush: S.rush.got.length >= RUSH_RW.length };
+      for (const m of ["tower", "moon", "end"]) if (groups[m]) doneAll[m] = groups[m].every((g) => g.rows.every((r) => r.got));
       // every mode on one list (owner: no category rail, no Featured / Recurring labels)
       const tabs = h("div", { class: "wu-tabs" }, ...ORDER.map((m) => [
-        h("button", { class: "wu-tab" + (m === sel ? " on" : "") + (NAV[m].pass ? " pass" : ""), style: `--tc:${NAV[m].color}`, onclick: () => pickMode(m) },
+        h("button", { class: "wu-tab" + (m === sel ? " on" : "") + (NAV[m].pass ? " pass" : "") + (doneAll[m] ? " done" : ""), style: `--tc:${NAV[m].color}`, onclick: () => pickMode(m) },
           h("span", { class: "wu-tab-art" }, (() => { const e = h("span"); e.innerHTML = `<svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${ART[m]}</svg>`; return e; })()),
-          NAV[m].pass ? h("small", { class: "wu-tab-pass" }, PASS_EVENT.season + " event") : gEl(NAV[m].tags[0], 22, "wu-tab-ic"), h("b", {}, NAV[m].name),
+          doneAll[m] ? h("small", { class: "wu-tab-done" }, "✓ Completed") : NAV[m].pass ? h("small", { class: "wu-tab-pass" }, PASS_EVENT.season + " event") : gEl(NAV[m].tags[0], 22, "wu-tab-ic"), h("b", {}, NAV[m].name),
           doneAll[m] ? gEl("check", 22, "wu-tab-ok") : null, dots[m] ? h("i", { class: "wu-dot" }) : null)]).flat());
       const info = infoOf(sel, S, p);
       const right = h("div", { class: "wu-info" },
         h("div", { class: "wu-title" }, N.name),
         h("div", { class: "wu-tags" }, ...(N.pass ? [`${PASS_EVENT.season} pass event`] : N.tags).map((t, i) => [i ? h("i") : null, h("span", {}, G[t] ? gEl(t, 20) : null, t)]).flat()),
+        doneAll[sel] ? h("div", { class: "wu-donebar" }, gEl("check", 24), h("b", {}, "Event completed"), h("span", {}, "Every reward is claimed. You can still play it.")) : null,
         h("div", { class: "wu-remain" }, h("i"), N.keep ? "Progress is permanent" : `Resets with the pass: ${remain}`),
         h("div", { class: "wu-desc" }, info.desc),
         ...(info.extra || []),
