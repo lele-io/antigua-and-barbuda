@@ -3,7 +3,7 @@
 //   - Ghost Princess (her awakening): three Mini Hollows circle her; when one returns a shot for her (match.ghostSave,
 //     host / offline; the hit carries `gh`), a ghost darts to the shuttle (`dart`) and flies back
 import * as THREE from "three";
-import { bossModelClone } from "./bossmodel.js";
+import { bossModelClone, hasBossModel } from "./bossmodel.js";
 
 const PINK = "#ff9ad5";
 let tex = null;
@@ -70,6 +70,8 @@ export class Hollows {
       } else if (!on && set) { for (const g of set) this.drop(g.s); this.minis.delete(p); set = null; }
       if (!set) continue;
       for (const [i, g] of set.entries()) {
+        // her ghost model loads per match (bossmodel needForMatch): a mini still drawn as the sprite swaps once it is in
+        if (!g.s.userData.model && hasBossModel("perona_ghost")) { const n = sprite(0.55); n.position.copy(g.s.position); this.drop(g.s); m.scene.add(n); g.s = n; }
         g.a += dt * 1.6;
         const home = p.pos.clone().add(new THREE.Vector3(Math.cos(g.a) * 1.1, 1.7 + Math.sin(m.time * 3 + i * 2) * 0.25, Math.sin(g.a) * 1.1));
         if (g.dart) {

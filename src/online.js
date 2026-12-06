@@ -172,11 +172,13 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   function begin(m) {
     if (done) return;
     const watching = spectate || !m.roster.some((q) => q.id === me);
+    if (!game.RAPIER) { game.physics.then(() => begin(m)); return; }   // physics loads after the title (main.js): wait for it
     startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, spectate: watching, party });
   }
   // joined mid-match: build the same match with no player of our own, then jump to the host's snapshot
   function watch(start, snap) {
     if (done) return;
+    if (!game.RAPIER) { game.physics.then(() => watch(start, snap)); return; }
     const mt = startOnline(game, { conn, me, hostId: start.host, size: start.size, roster: start.roster, points: start.points, spectate: true, party });
     if (snap) mt.applySync(snap);
   }
