@@ -44,9 +44,10 @@ export class EndlessAdapter {
     this.apply(lv, true); this.remember();
     if (won) {
       this.adapt(this.adaptText());
-      // his domain (awakening "Divine General Mahoraga") is earned: it unlocks after he has adapted 4 times, with a full bar the first time
+      // his domain (awakening "Divine General Mahoraga") is earned: it unlocks after 8 adaptations (one full turn of the wheel,
+      // owner's ask), with a full bar the first time
       this.nAdapt = (this.nAdapt || 0) + 1;
-      if (this.nAdapt === 4) for (const q of this.bots()) if (q.skill === "wheel") { q.noAwaken = false; q.awk = 1; this.m.ui?.popGlowC?.("THE WHEEL IS READY", "#f2d27a"); }
+      if (this.nAdapt === 8) for (const q of this.bots()) if (q.skill === "wheel") { q.noAwaken = false; q.awk = 1; this.m.ui?.popGlowC?.("THE WHEEL IS READY", "#f2d27a"); }
     }
   }
   // what it just adapted to (shown with the wheel turn)
