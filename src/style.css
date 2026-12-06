@@ -251,6 +251,10 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .offarrow .tip::before { content: ""; position: absolute; left: 50%; top: 50%; margin: -13px 0 0 -4px; border: 13px solid transparent; border-left: 22px solid #fff; filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 2px var(--ink)); }
 .offarrow b { position: absolute; left: -30px; top: 22px; width: 60px; text-align: center; font: 14px 'RR Display'; color: #fff; -webkit-text-stroke: .18em var(--ink); paint-order: stroke fill; }
 @keyframes pop { 0% { transform: scale(1.8) rotate(-6deg); opacity: 0 } 14% { transform: scale(1) rotate(-4deg); opacity: 1 } 70% { opacity: 1 } 100% { transform: translateY(-48px) rotate(-4deg); opacity: 0 } }
+.servehint .sv-tag { display: block; width: max-content; margin: 0 auto 6px; padding: 6px 20px; border-radius: 999px; font: 800 24px 'RR Display', sans-serif; letter-spacing: .04em;
+  background: var(--sv); color: #14121a; text-shadow: none; box-shadow: 0 3px 0 rgba(0, 0, 0, .35), 0 0 22px color-mix(in srgb, var(--sv) 60%, transparent); }
+.servehint .sv-tag.mine { animation: svpulse 1s ease-in-out infinite; }
+@keyframes svpulse { 50% { transform: scale(1.07); } }
 .servehint { position: absolute; bottom: 96px; left: 0; right: 0; text-align: center; font-weight: 800; font-size: 18px; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 10px rgba(0, 0, 0, .5); transition: opacity .3s var(--ease); }
 .meters { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
 .meter { position: relative; width: 180px; height: 28px; border-radius: 10px; background: var(--panel); border: 1px solid var(--hair); overflow: hidden; }

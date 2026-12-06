@@ -137,7 +137,7 @@ export const GATE_FLOORS = 15;
 const gateFoe = (f) => {   // floor 1..15: bots, a boss every 5th floor, everything scales up
   const bosses = liveBosses();
   if (f % 5 === 0) return { boss: bosses[Math.min(bosses.length - 1, Math.floor((f / 5 - 1) * bosses.length / 3 + Math.random() * 3))], level: f >= 15 ? 1 : 0.85 };
-  return { level: f <= 2 ? 0.3 : f <= 4 ? 0.4 : f <= 9 ? 0.85 : 1 };
+  return { level: f <= 2 ? 0.4 : f <= 6 ? 0.85 : 1 };   // owner: bots get harder floor by floor (Hard -> Expert -> Nightmare + growing stats)
 };
 export const BLESS = [
   { id: "soles", name: "Swift Soles", text: "+10% running speed", mul: { move: 1.1 } },
@@ -177,11 +177,10 @@ const GATE_RW = { 5: { scrolls: 1, yen: 800 }, 10: { lucky: 1, scrolls: 1 }, 15:
 function gateCfg(run) {
   const f = run.floor, foe = gateFoe(f), mul = {}, cnt = (id) => run.bless.filter((b) => b === id).length;
   for (const b of run.bless) if (BL[b]?.mul) Object.assign(mul, mergeMul(mul, BL[b].mul));
-  // owner: first to 5 against the hard bosses was too much. Boss floors (5 / 10 / 15) now WEAKEN the boss (×0.8 / ×0.88 / ×0.95
-  // stats, technique cooldown longer by the same) instead of growing it; bot floors keep growing 3% per floor past 5
-  const bossK = [0.8, 0.88, 0.95][f / 5 - 1];
-  const grow = foe.boss ? bossK : 1 + Math.max(0, f - 5) * 0.03;
-  let fm = { move: grow, reach: grow, shot: grow, ...(foe.boss ? { cd: 1 / grow } : {}) };
+  // bots: +3% stats every floor from floor 2 (floor 14 = +39%). Bosses: the old +3% per floor past 5, and every boss except
+  // Adam Smasher gets 6% on top (owner: bosses slightly harder, Adam Smasher stays as he was)
+  const grow = foe.boss ? (1 + Math.max(0, f - 5) * 0.03) * (foe.boss === "ironclad" ? 1 : 1.06) : 1 + (f - 1) * 0.03;
+  let fm = { move: grow, reach: grow, shot: grow };
   for (const b of run.bless) if (BL[b]?.foe) fm = mergeMul(fm, BL[b].foe);   // hexes (and the Gambler's Oath)
   const lead = cnt("lead") + cnt("ward");
   return { type: "casual", size: 1, level: foe.level, boss: foe.boss, points: 5, myMul: mul,
@@ -250,7 +249,7 @@ const SIMU_POOL = [
   { id: "blind", text: "Beat an Expert bot with Blind Spot on", cfg: { size: 1, level: 0.85, mods: ["blind"] }, ok: (r) => r.won },
   { id: "shut", text: "Win vs a Hard bot conceding 2 points or fewer", cfg: { size: 1, level: 0.4 }, ok: (r) => r.won && r.score[1] <= 2 },
 ];
-const SIMU_RW = { yen: 400, xp: 50, tok: 15 }, SIMU_ALL = { lucky: 1, scrolls: 1 };
+const SIMU_RW = { yen: 400, xp: 90, tok: 15 }, SIMU_ALL = { lucky: 1, scrolls: 1 };
 function seeded(seed) { let s = 2166136261; for (const c of seed) s = Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0) / 4294967296); }
 export function simuWeek() { const rnd = seeded("simu" + weekKey()); return SIMU_POOL.map((o) => [rnd(), o]).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, o]) => o).filter((o) => !o.cfg.boss || bossLive(o.cfg.boss)); }
 
@@ -271,16 +270,16 @@ function pickTasks(d) { const rnd = seeded("camp" + d); return TASKS.map((t) => 
 // Slot 0 is the wheel's GRAND prize: landing on it pays it plus every prize still on the wheel and unlocks the next wheel.
 // After the last wheel the Encore wheel (ENCORE, weighted, nothing greys out) takes the leftover chips.
 export const WHEELS = [
-  [{ lucky: 3 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 70 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
-  [{ lucky: 4 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 100 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
-  [{ lucky: 5, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 140 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
-  [{ lucky: 6, scrolls: 1 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 180 }, { tok: 50 }, { lucky: 1 }, { yen: 2000 }],
-  [{ lucky: 8, scrolls: 3 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 210 }, { tok: 60 }, { lucky: 1 }, { yen: 3000 }],
+  [{ lucky: 3 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 120 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
+  [{ lucky: 4 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 180 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
+  [{ lucky: 5, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 240 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
+  [{ lucky: 6, scrolls: 1 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 300 }, { tok: 50 }, { lucky: 1 }, { yen: 2000 }],
+  [{ lucky: 8, scrolls: 3 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 360 }, { tok: 60 }, { lucky: 1 }, { yen: 3000 }],
 ];
 const GRAND_W = 0.5;   // the grand slot's weight (every other slot = 1): ~7% on a full wheel, certain once it is the last one
 export const ENCORE = [
   [22, { yen: 300 }], [14, { yen: 800 }], [5, { yen: 2000 }], [16, { spins: 1 }], [6, { spins: 3 }], [8, { dspins: 1 }],
-  [10, { xp: 100 }], [8, { tok: 30 }], [6, { scrolls: 1 }], [4, { lucky: 1 }], [1, { lucky: 3 }],
+  [10, { xp: 180 }], [8, { tok: 30 }], [6, { scrolls: 1 }], [4, { lucky: 1 }], [1, { lucky: 3 }],
 ];
 // the Stamp Campaign is a regular event (owner); the Rally Pass season's own events are PASS_EVENTS (Edgerunners)
 export const CAMP = { name: "Stamp Campaign", color: "#ffb347", cur: "stamps", one: "stamp" };
@@ -610,8 +609,8 @@ function itemTile(r, got) {
 const tilesOf = (r, got) => h("div", { class: "wu-its" }, ...splitRw(r).map((x) => itemTile(x, got)));
 const PREVIEW = {
   tower: { lucky: 7, scrolls: 5, tok: 350 }, moon: { lucky: 6, scrolls: 4, tok: 330 },
-  crisis: { yen: 500, xp: 50 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
-  end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 50 },
+  crisis: { yen: 500, xp: 90 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
+  end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 90 },
   camp: { lucky: 3, spins: 3, yen: 2000, scrolls: 1 },
 };
 let wheelRot = 0;   // the prize wheel's angle (deg) survives redraws

@@ -18,7 +18,7 @@ import { profile, update } from "./save.js";
 import { audioUnlock, sfx } from "./sfx.js";
 import { privateTab, rematchBox } from "./online.js";
 import { iconEl, icon2 } from "./icons.js";
-import { tierFor } from "./bot.js";
+import { tierFor, NIGHTMARE_MUL } from "./bot.js";
 import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
 import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
@@ -304,7 +304,7 @@ class Game {
     const tier = tierFor(level).rackets;
     const out = [];
     for (let i = 0; i < myTeamBots; i++) out.push({ id: "bt" + i, name: names.pop(), team: 0, racket: randomRacket(tier), kind: "bot", level, look: randomLook() });
-    for (let i = 0; i < size; i++) out.push({ id: "bo" + i, name: wall ? (size > 1 ? `The Wall ${i + 1}` : "The Wall") : names.pop(), team: 1, racket: randomRacket(tier), kind: "bot", level, look: randomLook(), wall });
+    for (let i = 0; i < size; i++) out.push({ id: "bo" + i, name: wall ? (size > 1 ? `The Wall ${i + 1}` : "The Wall") : names.pop(), team: 1, racket: randomRacket(tier), kind: "bot", level, look: randomLook(), wall, mul: level >= 0.95 && !wall ? { ...NIGHTMARE_MUL } : undefined });
     return out;
   }
   // bosses (bosses.js): Adam Smasher, Higuruma, Hisoka, Gojo
@@ -314,7 +314,7 @@ class Game {
     const p = profile();
     // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
     const base = cfg.base || cfg;
-    if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && Math.random() < 0.04) { const live = BOSS_IDS.filter(bossLive); cfg = { ...cfg, boss: live[Math.floor(Math.random() * live.length)], bossSurprise: true, base }; }
+    if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && !cfg.endless && Math.random() < 0.04) { const live = BOSS_IDS.filter(bossLive); cfg = { ...cfg, boss: live[Math.floor(Math.random() * live.length)], bossSurprise: true, base }; }
     else cfg = { ...cfg, base };
     this.pendingClip = null;
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; chatVisible(false);
@@ -334,7 +334,7 @@ class Game {
     const m = new Match(this, {
       teamSize: cfg.size, localId: cfg.localId || "me", pointsToWin: cfg.points || (cfg.size === 1 ? 11 : 15), ui: hud, players,
       net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: (cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace) * (cfg.paceK || 1),   // Easy / Normal: the whole game is a bit slower
-      bossIntro: !!cfg.boss || !!cfg.bosses, courtK: cfg.courtK || 1, oneRally: !!cfg.wall,
+      bossIntro: !!cfg.boss || !!cfg.bosses, courtK: cfg.courtK || 1, oneRally: !!cfg.wall, endless: !!cfg.endless,
       timeLimit: cfg.timeLimit || 0, startScore: cfg.startScore, noMarker: !!cfg.noMarker, hawkEye: !!cfg.hawkEye, paceK: cfg.paceK,
       arena: cfg.arena, gravK: cfg.gravK,   // pass events (modes.js): force an arena ("cyber" / "moon"), scale the shuttle's gravity
       // the recording waits in memory for the end screen's "Save replay?" (No = dropped)
@@ -349,6 +349,8 @@ class Game {
 
   // leave a match early (menu key / HUD button): no rewards; online, this closes our connection like the end screen does
   quitMatch() {
+    // Endless never ends by itself: leaving ends it with the normal result screen (score so far, rewards)
+    if (this.matchCfg?.endless && this.view?.state && this.view.state !== "over" && this.view.state !== "intro") { this.view.endlessDone = true; this.view.finish(); return; }
     const cfg = this.matchCfg; this.matchCfg = null;
     if (this.view?.state) this.view.state = "over";
     cfg?.net?.close?.();
@@ -366,6 +368,7 @@ class Game {
       st.best = Math.max(st.best || 0, r.stats.longest); st.perfects = (st.perfects || 0) + (r.stats.perfects || 0); st.swerves = (st.swerves || 0) + (r.stats.swerves || 0);
       st.skills = (st.skills || 0) + (r.stats.skills || 0);
       if (cfg.wall) st.wallBest = Math.max(st.wallBest || 0, r.stats.longest || 0);
+      if (cfg.endless) st.endlessBest = Math.max(st.endlessBest || 0, r.myPoints || 0);
       if (won && cfg.boss) {
         st.bossWins = (st.bossWins || 0) + 1; q.bossBeat = q.bossBeat || {};
         for (const b of cfg.bosses || [cfg.boss]) {
