@@ -417,7 +417,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   again), after the title is up and no login / username screen. `DOC_URL` (empty) adds an "Open the doc" button when set.
 - Bots: `tier.net` (bot.js) = skill at drops near the net (`netDrop`: faster read + run, lower / closer pickup, less error).
   Clash: bots mash in bursts (`c.rate`, 0.45-1.55× `clashRate` every 0.25-0.9 s).
-- Simulation key art is animated like WuWa Convene banners (modes.js keyArt + simwu.css: breathing zoom, mouse parallax, focal glow `FOCUS`, sheen, motes); optional `<mode>_fg.png` cut-out (more parallax) and `<mode>.mp4` loop.
+- Simulation key art is animated like WuWa Convene banners (modes.js keyArt + simwu.css: breathing zoom, mouse parallax, focal glow `FOCUS`, crop anchor `IPOS`, sheen, motes); optional `<mode>_fg.webp|png` cut-out (hovers, more parallax) + `<mode>_bg.jpg` plate with the character painted out (`tools/simart-cut.py`: rembg isnet-anime + racket shapes, run in a venv with rembg[cpu] + opencv), and `<mode>.mp4` loop. Virtual Crisis = owner's image, layered. The Simulation page has no category rail: all modes in one list with Featured / Recurring / Permanent labels.
 - Simulation key art: `public/ui/sim/{rush,simu,gate}.jpg` (ForgeGUI) + `{crisis,holo,end}.jpg` (renders from the game itself: `.playwright-mcp/keyart.js` places players / camera, hides UI + auras); camp uses line art. Flag `simart`
   (dev.html → Game switches → Simulation key art) turns the images off. Menus scale to fit (`--fit` zoom on `.fitpage`, main.js);
   on the Simulation page the chat button sits bottom left (chat.css `body:has(.panel-sim)`).
