@@ -499,7 +499,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   ironclad (owner never asked to weaken them). Perona `GHOST_CD` 1.5 s; Mini Hollows = model `perona_ghost` (her pack's ghost head + a
   tail, local-bosses, upload it) with a sprite fallback. Colossal awakening grows to 2.4×. Endless mode (`endless.js` `EndlessAdapter`,
   Play → Casual next to The Wall, `cfg.endless`): never ends (Menu ends it with results, `stats.endlessBest`), the bot steps level/stats
-  per point toward even and fits your style (smash defence, net cover, home depth / side via `B.homeX`/`homeZ`). Serve: `.sv-tag` pill +
+  per point toward even (step grows with the score gap; stats climb from a 3-point lead, move ≤1.5 reach ≤1.4 shot ≤1.35) and fits your style (smash defence, net cover, home depth / side via `B.homeX`/`homeZ`). Serve: `.sv-tag` pill +
   floating arrow/ring `match.serveMark` over the server. Nightmare: `smashD`, react 0.1, err 0.05 + `NIGHTMARE_MUL` stats on enemy bots.
   aw_bolt (Killua) / aw_meteor (Gouenji): arms cut off the body (bridge faces removed, arm verts 100% arm bones) so they can move.
 - Load speed (2026-12-06): Rapier is a dynamic import started at boot (`Game.physics`, sets `game.RAPIER`); the title no longer waits for
