@@ -492,3 +492,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   foeMul 1.05 → 1.35, points 7 → 11. Thousand Gates boss floors weaken the boss (×0.8 / 0.88 / 0.95) instead of growing it.
   Sigils: 29 (`BLESS`), tiers `t` 1-3 (blue / purple / gold frame `SIGIL_TIER`, gold half as likely in `pick3`), new kinds: Hex (`foe` muls on
   the guardian), Insight (hawkEye), Tempo (paceK), Gamble, Resonance. Bot names: 57 (`BOT_NAMES`).
+- Pass XP cut (owner, 2026-12-06: tiers 30 -> 50 in a day): match XP × `PASS_XP_K` 0.35 (recordMatch), daily missions 60 / weekly 220,
+  event steps 120, Simulation XP rewards ~35% (numbers in modes.js tables). `XP_PER_TIER` 400 and saved `p.pass.xp` untouched (no progress lost).

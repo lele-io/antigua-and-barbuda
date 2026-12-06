@@ -250,7 +250,7 @@ const SIMU_POOL = [
   { id: "blind", text: "Beat an Expert bot with Blind Spot on", cfg: { size: 1, level: 0.85, mods: ["blind"] }, ok: (r) => r.won },
   { id: "shut", text: "Win vs a Hard bot conceding 2 points or fewer", cfg: { size: 1, level: 0.4 }, ok: (r) => r.won && r.score[1] <= 2 },
 ];
-const SIMU_RW = { yen: 400, xp: 150, tok: 15 }, SIMU_ALL = { lucky: 1, scrolls: 1 };
+const SIMU_RW = { yen: 400, xp: 50, tok: 15 }, SIMU_ALL = { lucky: 1, scrolls: 1 };
 function seeded(seed) { let s = 2166136261; for (const c of seed) s = Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0) / 4294967296); }
 export function simuWeek() { const rnd = seeded("simu" + weekKey()); return SIMU_POOL.map((o) => [rnd(), o]).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, o]) => o).filter((o) => !o.cfg.boss || bossLive(o.cfg.boss)); }
 
@@ -271,16 +271,16 @@ function pickTasks(d) { const rnd = seeded("camp" + d); return TASKS.map((t) => 
 // Slot 0 is the wheel's GRAND prize: landing on it pays it plus every prize still on the wheel and unlocks the next wheel.
 // After the last wheel the Encore wheel (ENCORE, weighted, nothing greys out) takes the leftover chips.
 export const WHEELS = [
-  [{ lucky: 3 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 200 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
-  [{ lucky: 4 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 300 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
-  [{ lucky: 5, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 400 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
-  [{ lucky: 6, scrolls: 1 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 500 }, { tok: 50 }, { lucky: 1 }, { yen: 2000 }],
-  [{ lucky: 8, scrolls: 3 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 600 }, { tok: 60 }, { lucky: 1 }, { yen: 3000 }],
+  [{ lucky: 3 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 70 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
+  [{ lucky: 4 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 100 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
+  [{ lucky: 5, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 140 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
+  [{ lucky: 6, scrolls: 1 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 180 }, { tok: 50 }, { lucky: 1 }, { yen: 2000 }],
+  [{ lucky: 8, scrolls: 3 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 210 }, { tok: 60 }, { lucky: 1 }, { yen: 3000 }],
 ];
 const GRAND_W = 0.5;   // the grand slot's weight (every other slot = 1): ~7% on a full wheel, certain once it is the last one
 export const ENCORE = [
   [22, { yen: 300 }], [14, { yen: 800 }], [5, { yen: 2000 }], [16, { spins: 1 }], [6, { spins: 3 }], [8, { dspins: 1 }],
-  [10, { xp: 300 }], [8, { tok: 30 }], [6, { scrolls: 1 }], [4, { lucky: 1 }], [1, { lucky: 3 }],
+  [10, { xp: 100 }], [8, { tok: 30 }], [6, { scrolls: 1 }], [4, { lucky: 1 }], [1, { lucky: 3 }],
 ];
 // the Stamp Campaign is a regular event (owner); the Rally Pass season's own events are PASS_EVENTS (Edgerunners)
 export const CAMP = { name: "Stamp Campaign", color: "#ffb347", cur: "stamps", one: "stamp" };
@@ -610,8 +610,8 @@ function itemTile(r, got) {
 const tilesOf = (r, got) => h("div", { class: "wu-its" }, ...splitRw(r).map((x) => itemTile(x, got)));
 const PREVIEW = {
   tower: { lucky: 7, scrolls: 5, tok: 350 }, moon: { lucky: 6, scrolls: 4, tok: 330 },
-  crisis: { yen: 500, xp: 150 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
-  end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 150 },
+  crisis: { yen: 500, xp: 50 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
+  end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 50 },
   camp: { lucky: 3, spins: 3, yen: 2000, scrolls: 1 },
 };
 let wheelRot = 0;   // the prize wheel's angle (deg) survives redraws

@@ -22,7 +22,10 @@ export const TIERS = 50, XP_PER_TIER = 400, GOLD_PRICE = 4000, SEASON_WEEKS = 2;
 // tokens for the next tier (owner: 60 flat was too cheap): 108 for tier 1 .. 500 for tier 50, bonus rewards 520
 export const tierPrice = (xp) => 100 + 8 * Math.min(TIERS + 2.5, Math.floor(xp / XP_PER_TIER) + 1);
 export const SEASON_THEME = { name: "Edgerunners", tag: "RALLY PASS // EDGERUNNERS" };
-const DAILY = { n: 4, xp: 150, yen: 100 }, WEEKLY = { n: 5, xp: 600, yen: 300 };
+// owner (2026-12-06): tiers 30 -> 50 in one day was far too fast. XP earned is cut to ~35% everywhere (matches, missions, event
+// steps, Simulation rewards via PASS_XP_K); tier size and saved XP stay the same so nobody loses progress.
+export const PASS_XP_K = 0.35;
+const DAILY = { n: 4, xp: 60, yen: 100 }, WEEKLY = { n: 5, xp: 220, yen: 300 };
 
 // m = one finished match: { won, level (bots only), online, size, hits, smashes, longest, myPoints, margin, perfects, swerves, skills,
 // dashes, boss, rarity (tier of the racket you used) }. ev = progress from outside matches (questEvent: summon / fuse / scroll).
@@ -69,7 +72,7 @@ export const EVENTS = [
   { id: "arcana", name: "Arcana Week", color: "#b98cff", blurb: "The altar hums with old techniques. Summon, fuse, master.",
     steps: [["summon", 20], ["scroll", 3], ["skill", 25], ["fuse", 1], ["win", 5]], fin: { scrolls: 4, lucky: 1 } },
 ];
-export const STEP_RW = { xp: 350, yen: 250 }, STEP_TOK = 40, FIN_TOK = 120;   // tokens: the Events page shop (events.js)
+export const STEP_RW = { xp: 120, yen: 250 }, STEP_TOK = 40, FIN_TOK = 120;   // tokens: the Events page shop (events.js)
 
 // ---- dates (local time)
 const pad = (n) => String(n).padStart(2, "0");
@@ -271,7 +274,7 @@ export function recordMatch(m) {
     refresh(p);
     out.tierFrom = tierOfXp(p.pass.xp);
     out.xp = 60 + (m.won ? 50 : 0) + (m.level >= 0.95 ? 100 : m.level >= 0.85 ? 60 : m.level >= 0.4 ? 30 : 0) + (m.online ? 40 : 0) + (m.boss ? 80 : 0);
-    out.xp = Math.round(out.xp * Math.max(0.2, m.xpK || 1));   // Virtual Crisis modifiers scale XP like Yen
+    out.xp = Math.round(out.xp * Math.max(0.2, m.xpK || 1) * PASS_XP_K);   // Virtual Crisis modifiers scale XP like Yen
     out.done = bump(p, (id, C) => (C.ev ? 0 : C.inc(m)));
     p.pass.xp += out.xp;   // no cap: XP past the last tier earns bonus rewards
     out.tierTo = tierOfXp(p.pass.xp);
