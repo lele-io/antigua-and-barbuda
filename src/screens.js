@@ -1,6 +1,6 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
 import { BOSSES, BOSS_IDS, BOSS_ORDER, bossLive } from "./bosses.js";
-import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR } from "./bossrewards.js";
+import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR, shardIcon } from "./bossrewards.js";
 import { awakenBlock } from "./techguide.js";
 import { h } from "./ui.js";
 import { iconEl } from "./icons.js";
@@ -431,7 +431,7 @@ export function openPlay(host, start, extraTabs = []) {
       h("div", { class: "bk-emb" }, skillGlyph(S ? S.id : "splitter", 30), h("span", { class: "bk-rank" }, String(rank + 1))),
       h("div", { class: "bk-mid" },
         h("div", { class: "bk-name" + (B.name.length > 12 ? " long" : "") }, B.name, n ? h("span", { class: "bk-won" }, "✓") : null),
-        h("div", { class: "bk-facts" }, `¥×${B.mult}`, B.racketReward && (profile().inv || {})[B.racketReward] ? h("span", { class: "bk-shards", title: `${B.name} Shards: every win against ${B.name} has a chance to drop one. ${SHARDS_FOR} make a duplicate ${RACKET[B.racketReward]?.name} (Fuse). Tactical Holograms VI gives one too.` }, ` · ◆ ${shardsOf(id)}/${SHARDS_FOR} shards`) : null),
+        h("div", { class: "bk-facts" }, `¥×${B.mult}`, B.racketReward && (profile().inv || {})[B.racketReward] ? h("span", { class: "bk-shards", title: `${B.name} Shards: every win against ${B.name} has a chance to drop one. ${SHARDS_FOR} make a duplicate ${RACKET[B.racketReward]?.name} (Fuse). Tactical Holograms VI gives one too.` }, " · ", shardIcon(id, 18), ` ${shardsOf(id)}/${SHARDS_FOR} shards`) : null),
         rw ? h("div", { class: "bk-rw" + (got ? " got" : "") }, (claim ? "★ Rewards ready: " : got ? "✓ " : "🔒 ") + rw) : null),
       claim ? h("button", { class: "btn hot bossbtn claimbtn", onclick: () => { sfx.ui(); claimBoss(id, drawBosses); } }, "Claim")
         : h("button", { class: "btn bossbtn", onclick: () => start({ type: "casual", size: 1, level: B.level, boss: id, bossPick: true }) }, "Fight"));

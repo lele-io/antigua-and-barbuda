@@ -372,6 +372,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   recording (×0.03) while a cutscene / clash runs in real time; seek drops them.
 - Team domain clash: everyone on either domain owner's team mashes (`tickClash`), teammates count `CLASH_HELP` 0.5 each and get a
   "HELP <name>! MASH!" prompt (`.clash.helper`); clients send `clm` for themselves, host sums per team; bots on both teams mash.
+- Shards: `shardIcon(id)` crystal in the boss color (AOT:R-style), end screen shows `shardCard` (glowing card + progress bar fill).
 - Boss weapon duplicates: refight wins pay `SHARD_WIN` 2 shards (`addShards`, bossrewards.js, `p.shards[boss]`), `SHARDS_FOR` 20 → +1 copy;
   shown on Play → Bosses cards and the end screen; Tactical Holograms VI gives a copy.
 - Start buttons = `.btn.start` (bright yellow, owner: make start buttons pop).
