@@ -119,6 +119,10 @@ export const ART = {
   zephyr: `<path d="M2 50h20M6 58h22M2 42h12" stroke="#7dffb0" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
     <path d="M22 40c0-12 10-20 22-18 6 1 10 6 10 6l8 2-8 4c0 10-8 18-20 18-8 0-12-4-12-12z" fill="#7dffb0" ${o()}/><path d="M28 36c6-4 14-14 6-26-4 10-10 14-18 16z" fill="#c8ffd8" ${o(1.6)}/><circle cx="48" cy="28" r="2" fill="${K}"/>`,
   // Thorny Bind: thorny vines curling up
+  // Mahoraga's Dharma wheel: eight handles around a gold ring
+  wheel: `<circle cx="32" cy="32" r="17" fill="none" stroke="${K}" stroke-width="8"/><circle cx="32" cy="32" r="17" fill="none" stroke="#f2d27a" stroke-width="5"/>
+    <path d="M32 4v56M4 32h56M12 12l40 40M52 12L12 52" stroke="${K}" stroke-width="5" stroke-linecap="round"/><path d="M32 4v56M4 32h56M12 12l40 40M52 12L12 52" stroke="#e0c070" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="32" cy="32" r="6" fill="#f2d27a" ${o()}/>`,
   // Zoro: three katana crossed (white Wado Ichimonji, black Shusui, red Sandai Kitetsu)
   asura: `<path d="M8 56L54 10" stroke="${K}" stroke-width="7" stroke-linecap="round"/><path d="M8 56L54 10" stroke="#f4f4f4" stroke-width="4" stroke-linecap="round"/>
     <path d="M10 10l46 46" stroke="${K}" stroke-width="7" stroke-linecap="round"/><path d="M10 10l46 46" stroke="#2a2a32" stroke-width="4" stroke-linecap="round"/>

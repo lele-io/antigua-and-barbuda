@@ -517,6 +517,7 @@ export class Match {
     if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
     if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }   // Deadly Sentencing
     if (p.buffs.burnout) { if (p === this.local) this.ui?.pop("Burnt out!", DEBUFF.burnout.color, true); return; }             // lost a domain clash
+    if (this.mahoN(p) >= 3) { if (p === this.local) this.ui?.pop("Mahoraga adapted to it!", "#f2d27a", true); return; }        // Mahoraga's domain
     const tk = techK(p, S.boss);   // boss techniques used by players: easier boss = slightly weaker
     p.skillCd = S.cd / tk * (p.mul?.cd ?? 1) * (p.omni ? 0.65 : 1);
     if (p === this.local) this.stats.skills++;
@@ -546,6 +547,20 @@ export class Match {
   }
   // ---------------------------------------------------------------- awakenings (skills.js AWAKEN)
   // BOSS_AWK (top of file): bosses fill their awakening bar at this fraction of the normal rate
+  // ---- Mahoraga's domain (technique "wheel", Endless): while he is awakened the Dharma wheel turns one notch on every shot
+  // (anyone's) and each notch takes something from his foes (mahoN): 1 no swerves, 2 slower smashes, 3 technique sealed,
+  // 8 = a full turn: he returns every shot until the domain ends (wallSave)
+  mahoN(p) { let n = -1; for (const q of this.players) if (q.skill === "wheel" && q.team !== p.team && q.buffs.awaken > 0) n = Math.max(n, q.wheelN || 0); return n; }
+  wheelTurn() {
+    for (const q of this.players) {
+      if (q.skill !== "wheel" || !(q.buffs.awaken > 0) || (q.wheelN || 0) >= 8) continue;
+      const n = q.wheelN = (q.wheelN || 0) + 1;
+      const what = ["", "your swerve", "your smash", "your technique", "your pace", "your angles", "your reach", "your rhythm", "EVERYTHING"][n];
+      if (this.endless) this.endless.adapt(what); else this.ui?.popGlowC?.("ADAPTED · " + what, "#f2d27a");
+      this.scene.traverse((o) => { if (o.name === "DomWheel") { const s = o.getObjectByName("spin"); s.userData.goal = (s.userData.goal || 0) + Math.PI / 4; } });
+      if (n === 8) { this.fx.shake(0.8); this.ui?.popGlowC?.("FULLY ADAPTED", "#ffffff"); }
+    }
+  }
   gainAwk(p, x) {
     if (!p || !AWAKEN[p.skill] || p.noAwaken || p.buffs.awaken || p.buffs.confiscated || p.buffs.burnout || !(p === this.local || p.kind === "bot")) return;
     if (p.boss) x *= BOSS_AWK;   // owner: bosses awakened far too often (Whitebeard twice by 2-4)
@@ -576,6 +591,7 @@ export class Match {
   awakenGoes(p) {
     const A = AWAKEN[p.skill], S = SKILL[p.skill]; if (!A || !S) return;
     const mine = p === this.local, base = p.pos.clone().setY(0.05);
+    if (S.id === "wheel") p.wheelN = 0;
     this.rec?.event("aw", p.id, p.skill);          // replays: domains, clashes and cutscenes play back from this
     // the light pillar / sigil burst: on the cutscene's wide shot (up close it whited out the frame), at once in a clash
     const burst = () => { this.vfx.activate(p, S, mine); this.vfx.sigil(base, AWAKEN_COLOR, 6, 1.6, 2); this.vfx.pillar(base, AWAKEN_COLOR, 1.2, 14, 1.2);
@@ -615,6 +631,7 @@ export class Match {
     this.fading = (this.fading || []).filter((d) => { d.update(dt); return !d.done; });   // shattered clash losers
     const c = this.clash;
     if (c) { c.L.D.update(dt); c.R.D.update(dt); return; }
+    if (this.domain || this.clash) this.scene.traverse((o) => { if (o.name === "spin" && o.parent?.name === "DomWheel") { const u = o.userData; o.rotation.z += ((u.goal || 0) - o.rotation.z) * Math.min(1, dt * 5); } });
     const D = this.domain; if (!D) return;
     D.age += dt; D.update(dt);
     const q = D.owner, awake = q.kind === "remote" ? (q.remoteBuffs || []).includes("awaken") || D.age < 4 : q.buffs.awaken > 0;
@@ -1110,7 +1127,7 @@ export class Match {
     // Endless (owner: "17-4 with Mahoraga"): `q.saveK` = chance he adapts to a shot that beat him and dives for it (rolled once per
     // flight; only shots landing in the court, never ones going out)
     const inCourt = Math.abs(sh.p[0]) <= COURT.halfL && Math.abs(sh.p[2]) <= COURT.halfW;
-    const adapts = (q) => { if (!q.saveK || !low || !inCourt) return false; if (q.saveRoll?.id !== sh.hitId) q.saveRoll = { id: sh.hitId, ok: Math.random() < q.saveK }; return q.saveRoll.ok; };
+    const adapts = (q) => { const k = q.skill === "wheel" && q.buffs.awaken > 0 && (q.wheelN || 0) >= 8 ? 1 : q.saveK; if (!k || !low || !inCourt) return false; if (q.saveRoll?.id !== sh.hitId) q.saveRoll = { id: sh.hitId, ok: Math.random() < k }; return q.saveRoll.ok; };
     for (const q of this.players) if ((q.wall || adapts(q)) && q.kind === "bot" && q.team !== sh.lastTeam && sh.p[0] * q.side > 0.3) {
       const d = Math.hypot(q.pos.x - sh.p[0], q.pos.z - sh.p[2]); if (d < best) { best = d; p = q; }
     }
@@ -1194,7 +1211,8 @@ export class Match {
     if (spark) { speed *= 1.3; sk = "spark"; }
     if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }
     if (smash && A.splitter) { speed *= 1.15; sk = "splitter"; delete A.splitter; }
-    if (smash && A.verdict) { speed *= 1.2; sk = "verdict"; delete A.verdict; }   // Executioner's Sword (Deadly Sentencing)
+    if (smash && A.verdict) { speed *= 1.2; sk = "verdict"; delete A.verdict; }
+    if (smash && this.mahoN(p) >= 2) speed *= 0.82;   // Mahoraga's domain: adapted to your smash   // Executioner's Sword (Deadly Sentencing)
     const cyc = !serving && A.cyclone;
     if (cyc) { speed *= 1.1; sk = sk || "cyclone"; delete A.cyclone; }
     let ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
@@ -1296,7 +1314,7 @@ export class Match {
     if (bungee) { delete A.bungee; sk = sk || "bungee"; }
     const mirage = (!serving && A.mirage) || bungee || hyp;
     if (A.mirage && !serving) { delete A.mirage; sk = sk || "mirage"; }
-    if (!serving && J && sol.err < 50 && sol.time > 0.35 && (p.swerveDue || mirage || Math.random() < J.chance)) {
+    if (!serving && J && sol.err < 50 && sol.time > 0.35 && !(this.mahoN(p) >= 1) && (p.swerveDue || mirage || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
       // the receiver = the opponent closest to where the shot would land; swerve to the side of the court they're not on
       let rcv = null, rd = 1e9;
@@ -1336,6 +1354,7 @@ export class Match {
     // Gura Gura no Mi: the air cracks like glass where it was hit and the game stops while the crack spreads (every client)
     if (h.sk === "quake") this.quakeCrack(p, new THREE.Vector3(...h.p));
     if (h.km && p) this.hollows.kumaHit(p, new THREE.Vector3(...h.p));
+    this.wheelTurn();
     if (h.gh && p) { this.hollows.dart(p, new THREE.Vector3(...h.p)); if (p.team === this.local?.team) this.ui?.popGlowC?.("MINI HOLLOW!", "#ff9ad5"); }
     // Murakumogiri's Tremor perk: smashes shake the court (each client slows its own player / the host's bots)
     if (p && h.kind === "smash" && RACKET[p.racketId]?.perk?.id === "tremor") { this.debuffFoes(p, "quaked", 0.6); this.fx.shake(0.6); }

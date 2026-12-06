@@ -534,3 +534,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Tactical Holograms Synchronization: `holoOpen` (modes.js) = max(own cleared + 1, highest difficulty cleared on any boss).
 - Endless catch-up: `q.saveK` (endless.apply, 15% per point of your lead past 3, max 85%) lets Mahoraga dive like The Wall
   (`match.wallSave`, rolled once per flight, only shots landing in the court).
+- Mahoraga's domain (Endless): his technique `wheel` (Dharma Wheel, `boss: "mahoraga"` = never summoned), awakening "Divine General
+  Mahoraga" unlocks after 4 adapts (endless.js `nAdapt`, `noAwaken` until then). While awake `match.wheelTurn` (applyHit) turns the
+  wheel one notch per shot (head wheel + domain `DomWheel`/`spin`), `mahoN(p)`: 1 no swerves, 2 smashes ×0.82, 3 technique sealed,
+  8 = returns every in-court shot (wallSave). Domain theme "mahoraga" (domainprops `dharmaWheel`: giant wheel, shadow pools, stone teeth).

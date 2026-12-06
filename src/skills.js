@@ -52,6 +52,9 @@ export const SKILLS = [
   { id: "zephyr", name: "Wind Magic: Spirit of Zephyr", rarity: "rare", cd: 20, dur: 5, color: "#7dffb0", fx: "bolt", text: "The wind spirit carries you for 5 s: 20% faster, higher jumps and your dash recharges twice as fast." },
   { id: "hollow", name: "Negative Hollow", rarity: "legendary", cd: 24, dur: 0, color: "#ff9ad5", fx: "ghost",
     text: "A negative ghost flies through the other team: they collapse on all fours in despair for 1.3 s (can't move, jump or dash, half reach), then drag themselves up 60% slower for 1.7 s more." },
+  // Mahoraga (Endless only, owner's ask): the Dharma wheel. Never summoned (boss: "mahoraga" is not a real boss id: hidden unless owned)
+  { id: "wheel", name: "Dharma Wheel", rarity: "legendary", boss: "mahoraga", cd: 18, dur: 4, color: "#f2d27a",
+    text: "The wheel turns: for 4 s he reaches 20% further and moves 10% faster." },
   // One Piece: Zoro's Three Sword Style (owner's ask)
   { id: "asura", name: "Nine Sword Style: Asura", rarity: "legendary", cd: 24, dur: 6, color: "#5fd08a", fx: "bolt",
     text: "Three heads, six arms, nine swords: for 6 s you reach 40% further, your shots cut 12% faster and every contact is PERFECT." },
@@ -145,6 +148,7 @@ export const AWAKEN = {
   zephyr: { name: "Spirit Dive", dur: 7, m: { reach: 1.1 }, text: "The Spirit of Zephyr never leaves, plus 10% reach." },
   flame: { name: "Spirit of Salamander", dur: 10, m: { shot: 1.08, jump: 1.08 }, text: "Every shot is Leo Rugiens; harder shots and higher jumps." },
   valkyrie: { name: "Saint Valkyrie", dur: 10, m: { shot: 1.08 }, text: "Valkyrie Armor the whole time, and 8% harder shots." },
+  wheel: { name: "Divine General Mahoraga", dur: 14, m: { reach: 1.1 }, text: "Domain: the wheel turns on every shot. 1 turn: your shots can't swerve. 2: your smashes slow down. 3: your technique is sealed. 8 (a full turn): he returns everything until it ends." },
   asura: { name: "King of Hell: Three Thousand Worlds", dur: 12, m: { reach: 1.15, shot: 1.08, move: 1.1 }, text: "Asura the whole time, with even more reach, speed and cutting power." },
   hollow: { name: "Ghost Princess", dur: 12, m: { reach: 1.15 }, text: "Negative Hollow recharges every 3 s, +15% reach, and four Mini Hollows fly around your court: every shot that gets past you, one of them flies out and hits it back for you, and Kumacy swats some too." },
   thorns: { name: "Spirit of Gaia", dur: 12, m: { reach: 1.15, move: 1.1 }, debuff: "rooted", text: "The other team stays rooted while it lasts; +15% reach, 10% faster." },
@@ -211,6 +215,7 @@ const G = {
   portal: `<ellipse cx="8" cy="12" rx="3" ry="7"/><ellipse cx="17" cy="12" rx="3" ry="7"/><path d="M11 12h3M12.5 10.5L14 12l-1.5 1.5"/>`,
   valkyrie: `<path d="M12 3c3 2 6 2 7 2 0 8-3 13-7 16-4-3-7-8-7-16 1 0 4 0 7-2z"/><path d="M8 11c2 1 6 1 8 0M12 7v12"/>`,
   zephyr: `<path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h14a3 3 0 1 1-3 3"/><path d="M3 16h6"/><path d="M19 4l1 2 2 .5-1.5 1.5.5 2-2-1-2 1 .5-2L16 6.5l2-.5z" fill="currentColor" stroke="none"/>`,
+  wheel: `<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>`,
   asura: `<path d="M4 20L16 4M8 20L20 4M12 21V3"/><path d="M14 6l3 1M6 6l3-1M10 18h4"/>`,
   hollow: `<path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-2-2.3 2-2.4-2-2.3 2-2.4-2z"/><path d="M9.5 11v1M14.5 11v1"/>`,
   thorns: `<path d="M4 20c4-2 6-6 8-16 2 10 4 14 8 16"/><path d="M8 13l-2-1M9 9l-2-2M16 13l2-1M15 9l2-2M12 16v3"/>`,
