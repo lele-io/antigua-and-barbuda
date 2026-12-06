@@ -125,6 +125,14 @@ export class ReplayDriver {
       if (add.length) clip.ev = [...clip.ev, ...add].sort((a, b) => a[0] - b[0]);
     }
     this.cam = { pos: new THREE.Vector3(0, 10, 16), look: new THREE.Vector3() };
+    // The Wall: hit frames (rally count) and the frames the rally ran (clock), so the HUD shows them instead of 0 – 0
+    this.wall = !!clip.oneRally || clip.names?.[1] === "The Wall";
+    if (this.wall) {
+      this.hitF = clip.ev.filter((e) => e[1] === "h").map((e) => e[0]);
+      const so = this.ids.length * PF + 3, rally = ST.indexOf("rally");
+      this.rallyF = [];
+      for (let i = 0; i < clip.n; i++) if (clip.frames[i][so] >> 1 === rally) this.rallyF.push(i);
+    }
   }
   frameAt(t) {
     const x = Math.max(0, Math.min(this.clip.n - 1, t * this.clip.hz)), i = Math.floor(x);
@@ -176,7 +184,12 @@ export class ReplayDriver {
     m.prevShuttle.set(...prev); sh.p = now.sh; sh.flying = !!now.fl;
     sh.v = [(now.sh[0] - prev[0]) * 60, (now.sh[1] - prev[1]) * 60, (now.sh[2] - prev[2]) * 60];
     if (m.state !== now.st) { m.state = now.st; m.stateT = 0; }
-    if (m.score[0] !== now.score[0] || m.score[1] !== now.score[1]) { m.score = [...now.score]; m.ui?.score(m.score, 0); }
+    if (this.wall) {
+      let n = 0, rf = 0;
+      for (const x of this.hitF) { if (x > f) break; n++; }
+      for (const x of this.rallyF) { if (x > f) break; rf++; }
+      m.ui?.wall(n, rf / this.clip.hz);
+    } else if (m.score[0] !== now.score[0] || m.score[1] !== now.score[1]) { m.score = [...now.score]; m.ui?.score(m.score, 0); }
     // events between the last applied frame and this one (none while scrubbing)
     if (!jump && f > this.lastF) for (const e of this.clip.ev) if (e[0] > this.lastF && e[0] <= f) this.event(e);
     this.lastF = f;
