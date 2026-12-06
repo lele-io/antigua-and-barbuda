@@ -167,6 +167,7 @@ export class Player {
     if (b.bolt) { d.move *= 1.1; d.dashSpeed *= 1.3; d.dashCd *= 0.12; }
     if (b.frozen) { d.move *= 0.55; d.jump *= 0.8; d.dashCd *= 2; }   // Frost Lock (another player's skill)
     if (b.rubber) d.reach *= 2;
+    if (b.wheel) { d.reach *= 1.2; d.move *= 1.1; }                     // Mahoraga: Dharma Wheel (Endless)
     if (b.asura) { d.reach *= 1.4; d.shot *= 1.12; }                    // Zoro: Nine Sword Style Asura (PERFECT contacts: match.computeShot)
     if (b.demon) { d.move *= 1.2; d.jump *= 1.15; d.reach *= 1.15; d.shot *= 1.1; }
     if (b.pressed) { d.move *= 0.15; d.jump *= 0.5; d.dashCd *= 4; }   // King's Pressure

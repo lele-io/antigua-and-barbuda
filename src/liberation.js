@@ -12,7 +12,7 @@ import { sfx } from "./sfx.js";
 
 export const LIB_OF = {
   splitter: "slam", demon: "slam", meteor: "slam", quake: "slam", verdict: "slam", anti: "slam", gravity: "slam",
-  asura: "iaido", blink: "iaido", thunder: "iaido", cyclone: "iaido", shrine: "iaido", mirage: "iaido", phantom: "iaido",
+  asura: "iaido", wheel: "roar", blink: "iaido", thunder: "iaido", cyclone: "iaido", shrine: "iaido", mirage: "iaido", phantom: "iaido",
   domain: "gaze", infinity: "gaze", hypnosis: "gaze", zawarudo: "gaze", darkness: "gaze", vision: "gaze",
   spark: "beam", deathbeam: "beam", quickhack: "beam", flame: "beam", decay: "beam",
   valkyrie: "ascend", zephyr: "ascend", flow: "ascend", portal: "ascend", thorns: "ascend", hollow: "ascend", feather: "ascend", wind: "ascend",

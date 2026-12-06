@@ -9,6 +9,7 @@ import { fxK } from "./gfx.js";
 // top / bot: sky gradient, floor / floor2: floor colors, pat: sky + floor pattern (0 none, 1 rays, 2 grid, 3 rings, 4 stripes, 5 cracks)
 // part: particle kind, pc: particle color, n: particle count, fog: fog color
 export const THEME = {
+  mahoraga: { top: "#000000", bot: "#16161c", floor: "#030305", floor2: "#e8dcb8", pat: 3, part: "ash", pc: "#f4f0e6", n: 560, fog: "#0a0a0e" },   // Mahoraga: shadow water, white mist
   void:     { top: "#05030f", bot: "#3a2a8a", floor: "#0a0820", floor2: "#5a7dff", pat: 3, part: "stars", pc: "#ffffff", n: 900, fog: "#140c34" },
   shrine:   { top: "#0a0000", bot: "#5a0a10", floor: "#3a0408", floor2: "#c8102e", pat: 0, part: "slashes", pc: "#ff4a5a", n: 220, fog: "#2a0306" },
   court:    { top: "#020202", bot: "#141008", floor: "#2a1a10", floor2: "#e8c35a", pat: 0, part: "motes", pc: "#ffd77a", n: 160, fog: "#0c0a06" },
@@ -41,7 +42,7 @@ export const THEME = {
   ruins:    { top: "#1a1a1e", bot: "#6a6a70", floor: "#222226", floor2: "#9aa3ad", pat: 5, part: "ash", pc: "#c8c8d0", n: 500, fog: "#3a3a40" },
 };
 export const DOMAIN_OF = {
-  asura: "storm", blink: "moon", splitter: "moon", wall: "stone", armored: "stone", thunder: "storm", bolt: "storm", haki: "storm",
+  asura: "storm", wheel: "mahoraga", blink: "moon", splitter: "moon", wall: "stone", armored: "stone", thunder: "storm", bolt: "storm", haki: "storm",
   mirage: "court", verdict: "court", meteor: "fire", flame: "fire", phantom: "abyss", demon: "abyss", anti: "abyss",
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",

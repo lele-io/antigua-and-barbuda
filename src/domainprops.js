@@ -317,6 +317,7 @@ const sets = {
   netspace: (g, sx) => netspace(g, sx),
   rage: (g, sx) => berserkBlock(g, sx),
   thriller: (g, sx) => thrillerBark(g, sx),
+  mahoraga: (g, sx) => dharmaWheel(g, sx),
   mirror: (g, sx) => lasNoches(g, sx),
   void: (g) => infiniteVoid(g),
   cyber: (g) => { around(30, 18, 34, (x, z, i) => { const h = rr(10, 34), w = rr(3, 6); g.add(at(box(w, h, w, M("#0a1410")), x, h / 2, z)); for (let k = 0; k < 4; k++) g.add(at(box(w + 0.05, 0.15, w + 0.05, M(i % 2 ? "#3dff8a" : "#ff2d6e", 1.5)), x, rr(2, h), z)); }); },
@@ -369,6 +370,38 @@ function berserkBlock(g, sx) {
 
 // Perona: Thriller Bark (the ghost-ship island): the crooked mansion behind her, dead twisted trees, gravestones, pumpkins,
 // floating pink ghosts and bats
+// Mahoraga's domain: a giant Dharma wheel hangs in the black sky behind him (`DomWheel`, its `spin` child is turned one notch per
+// adaptation by match.wheelTurn), shadow-water pools on the floor and a ring of black stone teeth
+function dharmaWheel(g, sx) {
+  const gold = M("#c9a85a", 0.35), dark = M("#16161a"), glow = GLOW("#f2d27a", 0.35), ink = GLOW("#000000", 0.0);
+  const W = new THREE.Group(); W.name = "DomWheel"; W.position.set(sx * 34, 26, 0); W.rotation.y = Math.PI / 2;
+  const spin = new THREE.Group(); spin.name = "spin"; W.add(spin);
+  const R = 14;
+  spin.add(new THREE.Mesh(new THREE.TorusGeometry(R, 1.1, 10, 64), gold));
+  spin.add(new THREE.Mesh(new THREE.TorusGeometry(R * 0.32, 0.8, 8, 32), gold));
+  spin.add(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 1.6, 24).rotateX(Math.PI / 2), dark));
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2, arm = new THREE.Group(); arm.rotation.z = a;
+    arm.add(at(box(0.9, R - 2, 0.9, gold), 0, R / 2 + 1, 0));
+    const handle = cyl(0.8, 0.8, 5, gold, 10); handle.position.set(0, R + 3, 0); arm.add(handle);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), gold); knob.position.set(0, R + 6, 0); arm.add(knob);
+    spin.add(arm);
+  }
+  const halo = new THREE.Mesh(new THREE.RingGeometry(R - 3, R + 8, 64), glow); halo.position.z = -1; spin.add(halo);
+  g.add(W);
+  // shadow water: dark glossy pools with pale rims
+  for (let i = 0; i < 14; i++) {
+    const x = rr(-30, 30), z = rr(-22, 22); if (Math.abs(x) < 10 && Math.abs(z) < 6) continue;
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(rr(2, 6), 32), M("#020204")); pool.rotation.x = -Math.PI / 2;
+    pool.position.set(x, 0.02, z); pool.userData.flat = true; g.add(pool);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.04, 48), GLOW("#e8dcb8", 0.25)); rim.rotation.x = -Math.PI / 2; rim.scale.setScalar(pool.geometry.parameters.radius);
+    rim.position.set(x, 0.03, z); rim.userData.flat = true; g.add(rim);
+  }
+  // black stone teeth around the arena
+  around(26, 30, 40, (x, z) => { const h = rr(6, 18); const t = cyl(0.2, rr(1.2, 2.4), h, dark, 6); g.add(at(t, x, h / 2, z, rr(0, 3))); });
+  void ink;
+}
+
 function thrillerBark(g, sx) {
   const wall = M("#3a2a44"), roof = M("#1e1426"), win = M("#ffd27a", 1.2), wood = M("#2a1c22"), stone = M("#6a6474"), pink = GLOW("#ff9ad5", 0.55);
   const house = new THREE.Group(); house.position.set(sx * 40, 0, 0);

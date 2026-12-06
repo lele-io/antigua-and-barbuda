@@ -42,7 +42,12 @@ export class EndlessAdapter {
     const kStep = gap >= 2 ? 0.04 + 0.01 * gap : (lv >= 1 || lv <= 0.2) ? 0.03 : 0.01;
     this.k = Math.max(0.8, Math.min(1.9, this.k + (won ? kStep : -kStep)));
     this.apply(lv, true); this.remember();
-    if (won) this.adapt(this.adaptText());
+    if (won) {
+      this.adapt(this.adaptText());
+      // his domain (awakening "Divine General Mahoraga") is earned: it unlocks after he has adapted 4 times, with a full bar the first time
+      this.nAdapt = (this.nAdapt || 0) + 1;
+      if (this.nAdapt === 4) for (const q of this.bots()) if (q.skill === "wheel") { q.noAwaken = false; q.awk = 1; this.m.ui?.popGlowC?.("THE WHEEL IS READY", "#f2d27a"); }
+    }
   }
   // what it just adapted to (shown with the wheel turn)
   adaptText() {

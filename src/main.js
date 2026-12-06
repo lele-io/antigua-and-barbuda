@@ -337,7 +337,7 @@ class Game {
     if (cfg.bosses && !cfg.players) cfg.bosses.forEach((b, i) => { const ks = players.map((q, j) => (q.team === 1 ? j : -1)).filter((j) => j >= 0); if (ks[i] != null) players[ks[i]] = this.bossPlayer(players[ks[i]].id, b); });
     if (!cfg.players) applyCfgMods(players, cfg);   // Virtual Crisis modifiers + Simulation buffs / boss scaling (modes.js)
     // Endless (owner): the bot is Mahoraga, its uploaded model ("mahoraga", dev.html → Boss models) at 2.2x like the bosses
-    if (cfg.endless && !cfg.players) { const k = players.findIndex((q) => q.team === 1); if (k >= 0) players[k] = { ...players[k], name: "Mahoraga", model: "mahoraga", size: 2.2, hands: "sword" }; }   // his own sword (part of the model), no racket
+    if (cfg.endless && !cfg.players) { const k = players.findIndex((q) => q.team === 1); if (k >= 0) players[k] = { ...players[k], name: "Mahoraga", model: "mahoraga", size: 2.2, hands: "sword", skill: "wheel", noAwaken: true }; }   // his own sword (part of the model), no racket
     needForMatch(players, cfg);   // uploaded transformation / weapon models this match may need start loading now (bossmodel.js)
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
