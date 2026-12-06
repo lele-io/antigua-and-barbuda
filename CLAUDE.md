@@ -456,10 +456,3 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   centre piece = Earth to moon route). Match opts `arena` forces an arena for any match.
 - Simulation hub to mode screen = zoom transition (`zoomInto` in modes.js; `open()` centre-piece clicks and Proceed): the hub dives toward the
   click point (`.wu.zoomout`, ring `.wu-zring`) for 0.42 s, then `.wu-stage.zin` grows out of the same point (simwu.css, end of file).
-- Sketchfab hair + outfits (owner's ask, `blender/avatar_sk.py`, exec'd after avatar_toy.py): hair `twintails` / `longsoft`, outfits `croptank` /
-  `offtee`, cut from two CC BY characters by AoG.01 (credited in bossmodel.js CREDITS). `sk_extract_hair` / `sk_extract_outfit` (run by hand on
-  the imported source in scenes sk_src / sk_src2) split faces by baked texture colour, map them onto the toy body (`sk_map_hair`: skull shell +
-  height map so bangs end at the brows, long hair hangs to the hips; `sk_map_garment`: landmark height map + per-height torso profile, legs
-  around their axis, T-pose sleeves swung down to the toy arms) and save `blender/sk_parts/<slot>_<id>.glb`; the avatar build imports those
-  as normal options (fit_outfit + copy_weights / Head-rigid). Customize → Sets (`SETS` in looks.js) puts on a matching hair + outfit + colours.
-  `mat()` (build_models.py) now strips texture nodes / emission from materials reused by name (other imports once made all hair glow).
