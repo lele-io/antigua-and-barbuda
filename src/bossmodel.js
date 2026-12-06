@@ -21,9 +21,7 @@ const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "m
 // awakening forms tried in dev from local-bosses/aw_<technique id>.glb (filled by setFormIds, main.js passes the AWAKEN keys)
 let AW_LOCAL = [];
 export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k)]; };
-export const CREDITS = ["Twin Tails hair + Crop Tank outfit: cut from \"Cute Anime Girl 3D Model – Stylized Blue Hair\" by AoG.01 (sketchfab.com/AoG.01), CC BY 4.0, refitted to the game's avatar",
-  "Long Waves hair + Off-shoulder Tee outfit: cut from \"Anime Girl Casual Outfit | Stylized 3D Character\" by AoG.01 (sketchfab.com/AoG.01), CC BY 4.0, refitted to the game's avatar",
-  "Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
+export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
   "Founding Titan: \"Eren Founding Titan\" by self-study (Sketchfab), CC BY 4.0, reduced for the game",

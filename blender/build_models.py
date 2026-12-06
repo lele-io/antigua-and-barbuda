@@ -12,20 +12,13 @@ OUT = r"C:/games/racket-game/public/models"
 def mat(name, color, metal=0.0, rough=0.5, emit=0.0, alpha=1.0):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
-    nt = m.node_tree
-    # a material reused by name may come from another import with textures wired in: keep only Principled -> Output
-    b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None) or nt.nodes.new("ShaderNodeBsdfPrincipled")
-    out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None) or nt.nodes.new("ShaderNodeOutputMaterial")
-    for n in [n for n in nt.nodes if n not in (b, out)]: nt.nodes.remove(n)
-    for l in list(b.inputs.values()):
-        for lk in list(l.links): nt.links.remove(lk)
-    if not out.inputs["Surface"].links: nt.links.new(b.outputs["BSDF"], out.inputs["Surface"])
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b.inputs["Base Color"].default_value = (*color, 1)
     b.inputs["Metallic"].default_value = metal
     b.inputs["Roughness"].default_value = rough
-    # reset emission too: a material reused by name (another import named "Hair") once made every hair glow
-    b.inputs["Emission Color"].default_value = (*color, 1) if emit > 0 else (0, 0, 0, 1)
-    b.inputs["Emission Strength"].default_value = emit
+    if emit > 0:
+        b.inputs["Emission Color"].default_value = (*color, 1)
+        b.inputs["Emission Strength"].default_value = emit
     if alpha < 1:
         b.inputs["Alpha"].default_value = alpha
         try: m.surface_render_method = "BLENDED"
@@ -236,7 +229,6 @@ def jitter(obj, amt, seed=1, zmin=-1e9):
 exec(open(r"C:/games/racket-game/blender/avatar.py", encoding="utf-8").read())
 exec(open(r"C:/games/racket-game/blender/avatar_rig.py", encoding="utf-8").read())   # rigged anime avatar (uses avatar.py parts)
 exec(open(r"C:/games/racket-game/blender/avatar_toy.py", encoding="utf-8").read())   # designer-toy style: overrides the rig proportions + hair
-exec(open(r"C:/games/racket-game/blender/avatar_sk.py", encoding="utf-8").read())    # hair + outfits cut from CC BY Sketchfab characters (sk_parts/*.glb)
 
 
 # ---------------------------------------------------------------- shared environment pieces

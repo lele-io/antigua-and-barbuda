@@ -14,7 +14,7 @@ import { TRAILS, TITLES, cos } from "./cosmetics.js";
 import { binds, keyName } from "./keybinds.js";
 import { sfx } from "./sfx.js";
 import "./summon.css";
-import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, SETS, normalizeLook, randomLook } from "./looks.js";
+import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
 
 export function panel(host, title, onClose, ...body) {
   const close = () => { wrap.remove(); removeEventListener("keydown", esc); onClose && onClose(); };
@@ -464,11 +464,6 @@ export function openCustomize(host, lobby, onChange) {
   const row = (label, ...kids) => h("div", { class: "col", style: "gap:6px" }, h("div", { class: "lbl" }, label), ...kids);
   // categories like a character creator: body, face, hair, clothes, then Roblox-style accessory slots that all stack
   const tabs = {
-    Sets: () => [row("Matching hair + outfit", h("div", { class: "chipsel" }, ...SETS.map((S) => {
-      const on = Object.entries(S.look).every(([k, v]) => look[k] === v);
-      return h("button", { class: "opt" + (on ? " on" : ""), onclick: () => { Object.assign(look, S.look); sfx.ui(); commit(); draw(); } },
-        h("i", { class: "tcdot", style: `--tc:${S.look.hairColor}` }), S.name);
-    }))), h("div", { class: "muted", style: "font-size:13px" }, "Sets put on a matching hairstyle and outfit with their colors; change any piece afterwards in the other tabs.")],
     Body: () => [row("Skin tone", swatches("skin", SKIN_TONES)), row("Build", chips(BUILD, "build"))],
     Face: () => [row("Eyes", chips(EYES, "eyeStyle")), row("Eye color", swatches("eyes", EYE_COLORS)), row("Brows", chips(BROWS, "brows")),
       row("Mouth", chips(MOUTH, "mouth")), row("Face detail", chips(FACE, "face"))],
