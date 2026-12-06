@@ -415,8 +415,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   window's rAF is throttled to ~2 fps).
 - One-time notice (`docnote.js`, owner's ask): "put requests on the doc", once per device (`rallyriot.docnote` = `V`; bump V to show it
   again), after the title is up and no login / username screen. `DOC_URL` (empty) adds an "Open the doc" button when set.
-- Bosses fill the awakening bar at `BOSS_AWK` 0.4× (match.js gainAwk; owner: Whitebeard awakened twice by 2-4).
-- Bots: `tier.net` (bot.js) = skill at drops near the net (`netDrop`: faster read + run, lower / closer pickup, less error).
+- Bosses fill the awakening bar at `BOSS_AWK` 0.65× (match.js gainAwk; ~3-4 awakenings a game).
+- Bots: `tier.net` (bot.js) = skill at drops near the net (`netDrop`: faster read + run, lower / closer pickup, less error); `tier.netMiss`
+  = chance to misread one (late read, slower run, swings late): returns ~65 / 77 / 80 / 85% Normal..Nightmare (owner: never a 100% guarantee).
   Clash: bots mash in bursts (`c.rate`, 0.45-1.55× `clashRate` every 0.25-0.9 s).
 - Simulation key art is animated like WuWa Convene banners (modes.js keyArt + simwu.css: breathing zoom, mouse parallax, focal glow `FOCUS`, crop anchor `IPOS`, sheen, motes); optional `<mode>_fg.webp|png` cut-out (hovers, more parallax) + `<mode>_bg.jpg` plate with the character painted out (`tools/simart-cut.py`: rembg isnet-anime + racket shapes, run in a venv with rembg[cpu] + opencv), and `<mode>.mp4` loop. Virtual Crisis = owner's image, layered. The Simulation page has no category rail: all modes in one list with Featured / Recurring / Permanent labels.
 - Simulation key art: `public/ui/sim/{rush,simu,gate}.jpg` (ForgeGUI) + `{crisis,holo,end}.jpg` (renders from the game itself: `.playwright-mcp/keyart.js` places players / camera, hides UI + auras); camp uses line art. Flag `simart`
@@ -435,8 +436,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `aw_<technique id>` (dev.html → Boss models, relay ids now `[a-z0-9_]{2,32}`; or local-bosses/aw_<id>.glb in dev, `setFormIds`) replaces the
   avatar while awakened (`attachForm` / `detach` in bossmodel.js, `Player.awForm`). Rig them with blender/boss_prep.py like boss models.
 - Simulation events reset with the Rally Pass season (modes.js `weekKey` = `passKey`; seeded rotations too; Remaining = `passEnd`). No Featured /
-  Recurring / Permanent split: one tab list. Stamp Campaign became the pass event `PASS_EVENT` (Edgerunners: "Neon Jackpot", chips = stamps,
-  cyber wheel): Lollo Campaign rules (`WHEELS`, `campSpin`): won slots grey out, slot 0 = GRAND (weight `GRAND_W`) pays itself + everything
+  Recurring / Permanent split: one tab list. Stamp Campaign (`CAMP`, a regular event again, cream Lollo look) follows the
+  Lollo Campaign rules (`WHEELS`, `campSpin`): won slots grey out, slot 0 = GRAND (weight `GRAND_W`) pays itself + everything
   left and unlocks the next wheel; after the last, the weighted `ENCORE` wheel. Pointer highlight = SVG wedge one slice wide (`wedge`), the
   wheel always rests with a slice centred in it. Event tokens use `tokEl` (hex coin) instead of "TOK" text.
 - Technique icons (`skillGlyph`): glyph in the technique's own `color`, framed by a rounded badge in the rarity color (`--rr` = techRarityColor);

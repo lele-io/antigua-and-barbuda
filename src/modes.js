@@ -232,19 +232,20 @@ function pickTasks(d) { const rnd = seeded("camp" + d); return TASKS.map((t) => 
 // Slot 0 is the wheel's GRAND prize: landing on it pays it plus every prize still on the wheel and unlocks the next wheel.
 // After the last wheel the Encore wheel (ENCORE, weighted, nothing greys out) takes the leftover chips.
 export const WHEELS = [
-  [{ lucky: 1 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 200 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
-  [{ lucky: 2 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 300 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
-  [{ lucky: 2, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 400 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
-  [{ lucky: 3 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 500 }, { tok: 50 }, { lucky: 1 }, { yen: 2000 }],
-  [{ lucky: 4, scrolls: 2 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 600 }, { tok: 60 }, { lucky: 1 }, { yen: 3000 }],
+  [{ lucky: 3 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 200 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
+  [{ lucky: 4 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 300 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
+  [{ lucky: 5, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 400 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
+  [{ lucky: 6, scrolls: 1 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 500 }, { tok: 50 }, { lucky: 1 }, { yen: 2000 }],
+  [{ lucky: 8, scrolls: 3 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 600 }, { tok: 60 }, { lucky: 1 }, { yen: 3000 }],
 ];
 const GRAND_W = 0.5;   // the grand slot's weight (every other slot = 1): ~7% on a full wheel, certain once it is the last one
 export const ENCORE = [
   [22, { yen: 300 }], [14, { yen: 800 }], [5, { yen: 2000 }], [16, { spins: 1 }], [6, { spins: 3 }], [8, { dspins: 1 }],
   [10, { xp: 300 }], [8, { tok: 30 }], [6, { scrolls: 1 }], [4, { lucky: 1 }], [1, { lucky: 3 }],
 ];
-// the event's look follows the pass season (pass.js: Edgerunners)
-export const PASS_EVENT = { name: "Neon Jackpot", color: "#ff3ea5", cur: "chips", one: "chip", season: "Edgerunners" };
+// the Stamp Campaign is a regular event (owner); the Rally Pass season's own events are PASS_EVENTS (Edgerunners)
+export const CAMP = { name: "Stamp Campaign", color: "#ffb347", cur: "stamps", one: "stamp" };
+export const PASS_EVENT = { season: "Edgerunners" };
 function campSpin(p) {
   const C = sim(p).camp;
   if (C.w >= WHEELS.length) {
@@ -355,7 +356,7 @@ export function simClaimable() {
 // sigil cards (Gates), task rows (Simulacra), and reward lists ("Reach 1,500 points in ..." rows with Ongoing / Claimed).
 // Key art: public/ui/sim/<mode>.jpg if it exists (owner can drop generated art there), else a procedural backdrop.
 const NAV = {   // one list, no Featured / Recurring / Permanent split (owner); tags[0] = the glyph on the tab
-  camp: { name: PASS_EVENT.name, color: PASS_EVENT.color, tags: ["Leisure"], pass: true },
+  camp: { name: CAMP.name, color: CAMP.color, tags: ["Leisure"] },
   rush: { name: "Wasteland Rush", color: "#ff7a45", tags: ["Combat"] },
   simu: { name: "Tactical Simulacra", color: "#7dffb0", tags: ["Training"] },
   end: { name: "Endstate Matrix", color: "#b18cff", tags: ["Combat"] },
@@ -534,7 +535,7 @@ export function openSim(host, play, onChange, start) {
         info.rows?.length ? h("div", { class: "wu-rows" }, ...info.rows.map(([a, b]) => h("div", { class: "wu-row" }, h("span", {}, a), h("b", {}, b)))) : null,
         h("div", { class: "wu-rp" }, info.rpTitle || "Rewards Preview"), info.rp || tilesOf(PREVIEW[sel]),
         info.btn);
-      page.append(keyArt(sel), top("featured", "Simulation", `Rally Pass season: ${remain} left`, [sel === "camp" ? h("div", { class: "wu-cap" }, gEl("chip", 26), h("b", {}, String(S.camp.stamps)), h("small", {}, PASS_EVENT.cur)) : null, iBtn, xBtn]),
+      page.append(keyArt(sel), top("featured", "Simulation", `Rally Pass season: ${remain} left`, [sel === "camp" ? h("div", { class: "wu-cap" }, gEl("stamp", 26), h("b", {}, String(S.camp.stamps)), h("small", {}, CAMP.cur)) : null, iBtn, xBtn]),
         tabs, sel === "camp" ? campWheel(S, redraw) : null, right);
     } else {
       // ---------------- the mode's own screen
@@ -567,18 +568,18 @@ export function openSim(host, play, onChange, start) {
     const Cm = S.camp;
     const task = (done, got, text, act) => h("div", { class: "wu-task" + (got ? " got" : "") }, h("i", { class: "wu-tk" + (got ? " on" : "") }, got ? gEl("check", 16) : null), h("span", {}, text), act || null);
     const claim = (fn) => h("button", { class: "wu-claim", onclick: (e) => { e.stopPropagation(); fn(); } }, "Claim");
-    const extra = [sec(`Get ${PASS_EVENT.cur}`, h("small", {}, "New tasks every day")), h("div", { class: "wu-tasks" },
-      task(Cm.login, Cm.login, `Log in today: 1 ${PASS_EVENT.one}`, Cm.login ? null : claim(() => { update((q) => { const c = sim(q).camp; if (!c.login) { c.login = true; c.stamps++; } }); sfx.summon(1); onChange?.(); draw(); })),
-      ...Cm.tasks.map((t) => { const T = TK[t.id]; return task(t.done, t.got, `${T.text} (${t.n}/${T.n}): ${T.st} ${T.st > 1 ? PASS_EVENT.cur : PASS_EVENT.one}`,
+    const extra = [sec(`Get ${CAMP.cur}`, h("small", {}, "New tasks every day")), h("div", { class: "wu-tasks" },
+      task(Cm.login, Cm.login, `Log in today: 1 ${CAMP.one}`, Cm.login ? null : claim(() => { update((q) => { const c = sim(q).camp; if (!c.login) { c.login = true; c.stamps++; } }); sfx.summon(1); onChange?.(); draw(); })),
+      ...Cm.tasks.map((t) => { const T = TK[t.id]; return task(t.done, t.got, `${T.text} (${t.n}/${T.n}): ${T.st} ${T.st > 1 ? CAMP.cur : CAMP.one}`,
         t.done && !t.got ? claim(() => { update((q) => { const x = sim(q).camp.tasks.find((y) => y.id === t.id); if (x && x.done && !x.got) { x.got = true; sim(q).camp.stamps += T.st; } }); sfx.summon(1); onChange?.(); draw(); }) : null); }))];
     const enc = Cm.w >= WHEELS.length, grand = enc ? null : WHEELS[Cm.w][0];
-    return { desc: `The ${PASS_EVENT.season} pass event. Every ${PASS_EVENT.one} spins the wheel once, and a prize you win is greyed out. Land on the GRAND prize to win it plus everything left on the wheel, then move on to the next wheel (${WHEELS.length} in all). Resets with the next Rally Pass.`,
+    return { desc: `Every ${CAMP.one} spins the wheel once, and a prize you win is greyed out. Land on the GRAND prize to win it plus everything left on the wheel, then move on to the next wheel (${WHEELS.length} in all). Resets with the next Rally Pass.`,
       extra, rows: [["Wheel", enc ? "Encore (all wheels cleared)" : `${Cm.w + 1}/${WHEELS.length}`], ["Prizes left on this wheel", enc ? "Endless" : String(8 - Cm.taken.length)]],
       rpTitle: enc ? "Encore wheel" : "Grand prize", rp: enc ? null : tilesOf(grand),
-      btn: pill(spinning ? "Spinning…" : Cm.stamps ? `Spin the wheel (1 ${PASS_EVENT.one})` : `No ${PASS_EVENT.cur}: finish a task`, () => spin(), "", spinning || Cm.stamps < 1) };
+      btn: pill(spinning ? "Spinning…" : Cm.stamps ? `Spin the wheel (1 ${CAMP.one})` : `No ${CAMP.cur}: finish a task`, () => spin(), "", spinning || Cm.stamps < 1) };
   };
 
-  // ---- pass event wheel (Lollo style: prize ring around a dark lens, pointer on the right; won prizes greyed out)
+  // ---- Stamp Campaign wheel (Lollo style: prize ring around a dark lens, pointer on the right; won prizes greyed out)
   let disc = null, msgEl = null;
   const slotArt = (g, size) => { const k = Object.keys(g)[0]; return k === "xp" ? h("span", { class: "wu-txt" }, "XP") : k === "tok" ? tokEl(size) : rewardArt(g, "wl-art", size); };
   // the highlight under the pointer: an annular wedge exactly one slice wide (owner: the old rounded box didn't match the slice)
@@ -588,9 +589,9 @@ export function openSim(host, play, onChange, start) {
     const Cm = S.camp, enc = Cm.w >= WHEELS.length, slots = enc ? ENCORE.map(([, g]) => g) : WHEELS[Cm.w], taken = enc ? [] : Cm.taken;
     const n = slots.length, seg = 360 / n, home = 90 - seg / 2;
     if (!spinning) wheelRot = Math.round((wheelRot - home) / seg) * seg + home;   // a slice always sits exactly in the pointer wedge
-    const col = (i) => (taken.includes(i) ? "#08090d" : !enc && i === 0 ? "#3d0f33" : i % 2 ? "#151a28" : "#1b2234");
-    const ring = slots.map((_, i) => `${col(i)} ${i * seg}deg ${(i + 1) * seg - 0.6}deg, #2de2ff55 ${(i + 1) * seg - 0.6}deg ${(i + 1) * seg}deg`).join(", ");
-    const band = slots.map((g, i) => { const k = Object.keys(g)[0]; return `${taken.includes(i) ? "#2a2c33" : !enc && i === 0 ? "#ffd166" : RW_COL[k] || "#999"} ${i * seg + 1}deg ${(i + 1) * seg - 1}deg, transparent ${(i + 1) * seg - 1}deg ${(i + 1) * seg + 1}deg`; }).join(", ");
+    const col = (i) => (taken.includes(i) ? "#8d877c" : !enc && i === 0 ? "#f7dc93" : i % 2 ? "#e6dfd2" : "#ece6db");
+    const ring = slots.map((_, i) => `${col(i)} ${i * seg}deg ${(i + 1) * seg - 0.6}deg, #b8b0a2 ${(i + 1) * seg - 0.6}deg ${(i + 1) * seg}deg`).join(", ");
+    const band = slots.map((g, i) => { const k = Object.keys(g)[0]; return `${taken.includes(i) ? "#6d685f" : !enc && i === 0 ? "#e0a020" : RW_COL[k] || "#999"} ${i * seg + 1}deg ${(i + 1) * seg - 1}deg, transparent ${(i + 1) * seg - 1}deg ${(i + 1) * seg + 1}deg`; }).join(", ");
     disc = h("div", { class: "wl-disc", style: `background:conic-gradient(${ring});transform:rotate(${wheelRot}deg)` },
       h("div", { class: "wl-band", style: `background:conic-gradient(${band})` }),
       ...slots.map((g, i) => { const k = Object.keys(g)[0], v = g[k], many = Object.keys(g).length > 1;
@@ -599,7 +600,7 @@ export function openSim(host, play, onChange, start) {
             h("b", {}, typeof v === "number" ? v.toLocaleString() + (many ? " +" : "") : ""), taken.includes(i) ? gEl("check", 26, "wl-chk") : null)); }));
     msgEl = h("div", { class: "wl-msg" + (spinMsg ? " on" : "") }, spinMsg || (enc ? "Encore wheel: every wheel is cleared" : `Wheel ${Cm.w + 1} of ${WHEELS.length}`));
     return h("div", { class: "wu-center" }, h("div", { class: "wl-wheel" + (enc ? " enc" : "") }, h("div", { class: "wl-frame" }), disc, wedge(seg),
-      h("div", { class: "wl-lens" }, gEl("chip", 58), h("b", {}, String(Cm.stamps)), h("small", {}, PASS_EVENT.cur)),
+      h("div", { class: "wl-lens" }, gEl("stamp", 58), h("b", {}, String(Cm.stamps)), h("small", {}, CAMP.cur)),
       h("div", { class: "wl-ptr" }, h("i"), h("i"))),
       enc ? null : h("div", { class: "wl-steps" }, ...WHEELS.map((_, k) => h("i", { class: k < Cm.w ? "done" : k === Cm.w ? "on" : "" }))), msgEl);
   };
@@ -797,7 +798,7 @@ export function openSim(host, play, onChange, start) {
 
   const infoModal = (id) => {
     const T = {
-      camp: [`Log in and finish the daily tasks to earn ${PASS_EVENT.cur}.`, `Each ${PASS_EVENT.one} spins the wheel once. A prize you win is greyed out and can't come up again.`, `Every wheel has one GRAND prize: land on it to win it plus everything left on that wheel, then the next wheel unlocks (${WHEELS.length} wheels). After the last one, an Encore wheel takes leftover ${PASS_EVENT.cur}.`, `Everything resets with the next Rally Pass season.`],
+      camp: [`Log in and finish the daily tasks to earn ${CAMP.cur}.`, `Each ${CAMP.one} spins the wheel once. A prize you win is greyed out and can't come up again.`, `Every wheel has one GRAND prize: land on it to win it plus everything left on that wheel, then the next wheel unlocks (${WHEELS.length} wheels). After the last one, an Encore wheel takes leftover ${CAMP.cur}.`, `Everything resets with the next Rally Pass season.`],
       rush: [`A ${RUSH_T / 60}-minute match; your score comes from what you do (see Scoring).`, "A harder opponent multiplies the whole score (×1 / ×1.5 / ×2).", "Score rewards are claimed automatically when your season best reaches them."],
       simu: ["Six objectives per pass season, each a match with a goal.", "Proceed starts the match; meet the goal, then Claim the reward here.", "Finish all six for a bonus."],
       end: [`Beat all ${matrixWeek().length} bosses of this season's rotation to clear a round.`, `Every round they come back ${Math.round(MATRIX_STEP * 100)}% stronger (Nightmare brains from round 2).`, "Only Legendary, Mythical, Transcendent or boss rackets and techniques are allowed, and every fight needs a technique.", "Every racket / technique you use is locked until the round ends. One loss ends the run."],
