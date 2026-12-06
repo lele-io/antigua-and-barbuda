@@ -23,7 +23,7 @@ export class EndlessAdapter {
   init() { if (this.done) return; this.done = true; if (this.startLv != null) this.apply(this.startLv, false); }
   remember() { const B = this.bots().map((q) => this.m.brains.get(q)).find(Boolean); if (B) { profile().endless = { lv: B.level, k: this.k, cps: this.clashCps || 0 }; save(); } }
   // domain clash: your clicks per second (match.tickClash); he keeps the faster of the new one and most of the old
-  learnCps(cps) { this.clashCps = Math.max(cps, (this.clashCps || 0) * 0.9); this.remember(); }
+  learnCps(cps) { this.clashCps = Math.max(cps, (this.clashCps || 0) * 0.8); this.remember(); }
   bots() { return this.m.players.filter((q) => q.kind === "bot" && q.team !== (this.m.local?.team ?? 0)); }
   // a hit by the local player: remember what kind of shot it was (applyHit, after the landing is predicted)
   onHit(h, landing) {
