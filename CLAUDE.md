@@ -528,3 +528,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   like Flow = every contact PERFECT, quiet halo); awakening "King of Hell: Three Thousand Worlds"; liberation iaido, domain storm.
 - Endless: Mahoraga's `recover` mul = max(0.35, 0.8/k²) (fast returns used to land during his swing recovery).
 - Token Exchange (events.js) has a "Rally Pass" row: buy a pass tier (`buyTier`, `tierPrice`) and, at tier 50, Redo pass (`redoPass`, `REDO_TOK`).
+- Zoro (local-bosses, game rips, never commit): aw_asura (Bounty Rush FBX, rigged from its CH_* bones' posed heads) + swords from the
+  fan-art pack: aww_asura (Enma, right hand), aww_asura_l (Sandai Kitetsu, left), aww_asura_m (Wado Ichimonji, mouth). `attachSwords`
+  (bossmodel.js) mounts them on any Rig-named root (avatar during the Asura buff = `Player.swords`, the form while awakened).
+- Tactical Holograms Synchronization: `holoOpen` (modes.js) = max(own cleared + 1, highest difficulty cleared on any boss).
+- Endless catch-up: `q.saveK` (endless.apply, 15% per point of your lead past 3, max 85%) lets Mahoraga dive like The Wall
+  (`match.wallSave`, rolled once per flight, only shots landing in the court).
