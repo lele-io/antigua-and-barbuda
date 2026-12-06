@@ -379,17 +379,18 @@ const ART = {
 };
 // Animated like WuWa Convene banners (owner's ask): the image breathes (slow zoom + drift), follows the mouse a little (parallax),
 // a light sheen sweeps across now and then, glowing motes rise and a soft light pulses at the focal point (`FOCUS`).
-// Optional extra files in public/ui/sim/: <mode>_fg.png = transparent cut-out of the character (moves more than the backdrop
-// = real depth), <mode>.mp4 = a short seamless loop (image-to-video) that plays over the still.
+// Optional extra files in public/ui/sim/: <mode>_fg.webp|png = transparent cut-out of the character (hovers + moves more than the
+// backdrop = real depth; tools/simart-cut.py makes it), <mode>_bg.jpg = the backdrop with the character painted out, <mode>.mp4 = a short seamless loop (image-to-video) that plays over the still.
 const ART_OK = {};   // file url → true (exists) / false (missing) / null (checking)
-const FOCUS = { crisis: "56% 40%", holo: "62% 45%", end: "58% 42%", gate: "55% 38%", rush: "52% 45%", simu: "56% 42%", camp: "55% 45%" };
-function probe(url, kind, done) {
+const IPOS = { crisis: "50% 12%" };   // image crop anchor (keeps the racket in frame)
+const FOCUS = { crisis: "50% 36%", holo: "62% 45%", end: "58% 42%", gate: "55% 38%", rush: "52% 45%", simu: "56% 42%", camp: "55% 45%" };
+function probe(url, kind, done, fail) {
   if (ART_OK[url]) return done();
-  if (ART_OK[url] === false) return;
-  const waiting = (probe.q[url] ||= []); waiting.push(done);
+  if (ART_OK[url] === false) return fail && fail();
+  const waiting = (probe.q[url] ||= []); waiting.push([done, fail]);
   if (ART_OK[url] === null) return;
   ART_OK[url] = null;
-  const ok = () => { ART_OK[url] = true; probe.q[url].splice(0).forEach((f) => f()); }, bad = () => { ART_OK[url] = false; probe.q[url] = []; };
+  const ok = () => { ART_OK[url] = true; probe.q[url].splice(0).forEach((f) => f[0]()); }, bad = () => { ART_OK[url] = false; probe.q[url].splice(0).forEach((f) => f[1] && f[1]()); };
   if (kind === "video") { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = ok; v.onerror = bad; v.src = url; }
   else { const im = new Image(); im.onload = ok; im.onerror = bad; im.src = url; }
 }
@@ -405,14 +406,19 @@ function parallax() {
 }
 function keyArt(id, dim) {
   const motes = h("div", { class: "wu-motes" }, ...Array.from({ length: 16 }, () => h("i", { style: `left:${(Math.random() * 100).toFixed(1)}%;--s:${(2 + Math.random() * 4).toFixed(1)}px;--d:${(9 + Math.random() * 10).toFixed(1)}s;--w:${(-Math.random() * 18).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px` })));
-  const el = h("div", { class: "wu-bg" + (dim ? " dim" : ""), style: `--ec:${NAV[id].color};--focus:${FOCUS[id] || "56% 42%"}`, "data-a": id },
+  const el = h("div", { class: "wu-bg" + (dim ? " dim" : ""), style: `--ec:${NAV[id].color};--focus:${FOCUS[id] || "56% 42%"};--ipos:${IPOS[id] || "center"}`, "data-a": id },
     h("div", { class: "wu-bgart" }), h("div", { class: "wu-img" }), h("div", { class: "wu-glow" }), h("div", { class: "wu-sheen" }), motes, h("div", { class: "wu-dust" }));
   el.firstChild.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".35" stroke-linecap="round" stroke-linejoin="round">${ART[id]}</svg>`;
   if (!FLAGS.simart) return el;   // dev.html → Game switches → Simulation key art
   const base = `${import.meta.env.BASE_URL}ui/sim/${id}`;
   const img = el.querySelector(".wu-img");
-  probe(base + ".jpg", "img", () => { img.style.backgroundImage = `url("${base}.jpg")`; el.classList.add("img"); parallax(); });
-  probe(base + "_fg.png", "img", () => { img.after(h("img", { class: "wu-fg", src: base + "_fg.png", alt: "" })); });
+  probe(base + ".jpg", "img", () => { if (!img.style.backgroundImage) img.style.backgroundImage = `url("${base}.jpg")`; el.classList.add("img"); parallax(); });
+  // depth: a cut-out character (_fg.webp / _fg.png) over the backdrop with the character painted out (_bg.jpg, optional)
+  const addFg = (src) => {
+    const put = (plate) => { if (plate) img.style.backgroundImage = `url("${plate}")`; img.append(h("img", { class: "wu-fg", src, alt: "" })); el.classList.add("fg"); };
+    probe(base + "_bg.jpg", "img", () => put(base + "_bg.jpg"), () => put(null));
+  };
+  probe(base + "_fg.webp", "img", () => addFg(base + "_fg.webp"), () => probe(base + "_fg.png", "img", () => addFg(base + "_fg.png")));
   probe(base + ".mp4", "video", () => {
     const v = h("video", { class: "wu-vid", src: base + ".mp4", muted: true, loop: true, autoplay: true, playsinline: true });
     v.muted = true; v.addEventListener("playing", () => v.classList.add("on"), { once: true });
@@ -487,15 +493,14 @@ export function openSim(host, play, onChange, start) {
       const dots = { camp: S.camp.tasks.filter((t) => t.done && !t.got).length + (S.camp.login ? 0 : 1), simu: simuWeek().filter((o) => S.simu.done[o.id] && !S.simu.got[o.id]).length };
       const doneAll = { simu: S.simu.all, holo: liveBosses().every((id) => (S.holo[id] ?? -1) >= HOLO.length - 1), gate: S.gate.best >= GATE_FLOORS, rush: S.rush.got.length >= RUSH_RW.length };
       const cat = N.cat;
-      const rail = h("div", { class: "wu-rail" }, ...["featured", "recurring", "permanent"].map((c, i) => [
-        i === 2 ? h("i", { class: "wu-rdiv" }) : null,
-        h("button", { class: "wu-rb" + (c === cat ? " on" : ""), title: c[0].toUpperCase() + c.slice(1), onclick: () => pickMode(ORDER.find((m) => NAV[m].cat === c)) }, gEl(c, 40),
-          ORDER.some((m) => NAV[m].cat === c && dots[m]) ? h("i", { class: "wu-dot" }) : null)]).flat());
-      const tabs = h("div", { class: "wu-tabs" }, ...ORDER.filter((m) => NAV[m].cat === cat).map((m) =>
+      // every mode on one list (owner: no category rail), grouped under small Featured / Recurring / Permanent labels
+      const CAT_NAME = { featured: "Featured", recurring: "Recurring", permanent: "Permanent" };
+      const tabs = h("div", { class: "wu-tabs" }, ...ORDER.map((m, i) => [
+        NAV[m].cat !== NAV[ORDER[i - 1]]?.cat ? h("div", { class: "wu-tgrp" }, gEl(NAV[m].cat, 16), CAT_NAME[NAV[m].cat]) : null,
         h("button", { class: "wu-tab" + (m === sel ? " on" : ""), style: `--tc:${NAV[m].color}`, onclick: () => pickMode(m) },
           h("span", { class: "wu-tab-art" }, (() => { const e = h("span"); e.innerHTML = `<svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${ART[m]}</svg>`; return e; })()),
           gEl(NAV[m].tags[1], 22, "wu-tab-ic"), h("b", {}, NAV[m].name),
-          doneAll[m] ? gEl("check", 22, "wu-tab-ok") : null, dots[m] ? h("i", { class: "wu-dot" }) : null)));
+          doneAll[m] ? gEl("check", 22, "wu-tab-ok") : null, dots[m] ? h("i", { class: "wu-dot" }) : null)]).flat());
       const info = infoOf(sel, S, p);
       const right = h("div", { class: "wu-info" },
         h("div", { class: "wu-title" }, N.name),
@@ -507,8 +512,8 @@ export function openSim(host, play, onChange, start) {
         h("div", { class: "wu-rp" }, info.rpTitle || "Rewards Preview"), info.rp || tilesOf(PREVIEW[sel]),
         info.btn);
       const catName = { featured: "Featured Event", recurring: "Recurring Event", permanent: "Permanent Challenge" }[cat];
-      page.append(keyArt(sel), top(cat, catName, null, [sel === "camp" ? h("div", { class: "wu-cap" }, gEl("stamp", 26), h("b", {}, String(S.camp.stamps)), h("small", {}, "stamps")) : null, iBtn, xBtn]),
-        rail, tabs, sel === "camp" ? campWheel(S, redraw) : null, right);
+      page.append(keyArt(sel), top("featured", "Simulation", catName, [sel === "camp" ? h("div", { class: "wu-cap" }, gEl("stamp", 26), h("b", {}, String(S.camp.stamps)), h("small", {}, "stamps")) : null, iBtn, xBtn]),
+        tabs, sel === "camp" ? campWheel(S, redraw) : null, right);
     } else {
       // ---------------- the mode's own screen
       page.append(keyArt(sel, true));
