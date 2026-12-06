@@ -1,6 +1,6 @@
 // Cosmetics (Rally Pass, Edgerunners season): shuttle trails (your shots leave this color) and name titles (shown under your
 // name on the player card and the in-match name tags). Owned in p.cos = { trails: {id: 1}, titles: {id: 1}, trail, title }.
-// Picked in Customize → Edgerunner. Ids are save keys (never rename).
+// Picked in Loadout → Trails / Titles. Ids are save keys (never rename).
 import { profile } from "./save.js";
 
 export const TRAILS = {

@@ -330,8 +330,8 @@ export function eventClaimable() { return openList(state()).evCount; }
 // (Free above, Gold below) with the next milestone (every 10 tiers) pinned at its right end.
 const DESC = {
   racket: (r) => (RACKET[r.racket]?.blurb || "") + " Pass exclusive weapon." + (RACKET[r.racket]?.perk ? ` Perk: ${RACKET[r.racket].perk.text}` : ""),
-  trail: (r) => (TRAILS[r.trail]?.text || "") + " Pick it in Customize → Edgerunner.",
-  title: (r) => `A name title shown under your name. Pick it in Customize → Edgerunner.`,
+  trail: (r) => (TRAILS[r.trail]?.text || "") + " Pick it in Loadout → Trails.",
+  title: (r) => `A name title shown under your name. Pick it in Loadout → Titles.`,
   skill: (r) => SKILL[r.skill]?.text + " Pass exclusive.",
   lucky: () => "A Lucky Spin summons a racket that is always Rare or better.",
   scrolls: () => "Technique Scrolls summon anime-style skills in the Summon Altar's Techniques section.",

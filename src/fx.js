@@ -19,17 +19,32 @@ export class FX {
     scene.add(this.points);
     this.i = 0;
 
-    // shuttle trail
+    // shuttle trail: ONE solid-colored ribbon (owner: the old dotted trail had dark rims and gaps). It faces the camera
+    // (rebuilt in onBeforeRender) and tapers to a point at the tail instead of fading, so it is always one flat color.
     this.trailN = 40;
     const tg = new THREE.BufferGeometry();
-    this.tPos = new Float32Array(this.trailN * 3); this.tCol = new Float32Array(this.trailN * 4);
+    this.tPos = new Float32Array(this.trailN * 2 * 3);
     tg.setAttribute("position", new THREE.BufferAttribute(this.tPos, 3));
-    tg.setAttribute("color", new THREE.BufferAttribute(this.tCol, 4));   // rgba: the fade is alpha, not brightness
-    // normal blending (not additive) + no tone mapping: an additive white trail vanished into bright skies under the bloom (owner)
-    this.trail = new THREE.Points(tg, new THREE.PointsMaterial({
-      size: 0.3, vertexColors: true, depthWrite: false, transparent: true, map: trailTexture(), toneMapped: false,
-    }));
+    const idx = [];
+    for (let i = 0; i < this.trailN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    tg.setIndex(idx);
+    this.trail = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, toneMapped: false, fog: false }));
     this.trail.frustumCulled = false;
+    const tA = new THREE.Vector3(), tD = new THREE.Vector3(), tV = new THREE.Vector3(), tS = new THREE.Vector3();
+    this.trail.onBeforeRender = (r, s, cam) => {
+      const H = this.hist, n = Math.min(this.trailLen || 0, H.length), P = this.tPos;
+      for (let i = 0; i < this.trailN; i++) {
+        if (i >= n) { const q = H[Math.max(0, n - 1)] || tA.set(0, -999, 0); for (let k = 0; k < 2; k++) P.set([q.x, q.y, q.z], (i * 2 + k) * 3); continue; }
+        const p = H[i], nx = H[Math.min(i + 1, n - 1)], pv = H[Math.max(i - 1, 0)];
+        tD.subVectors(pv, nx); if (tD.lengthSq() < 1e-8) tD.set(1, 0, 0);
+        tV.subVectors(cam.position, p);
+        tS.crossVectors(tD, tV).normalize();
+        const w = this.trailW * (1 - i / Math.max(1, n - 1));
+        P.set([p.x + tS.x * w, p.y + tS.y * w, p.z + tS.z * w], i * 6);
+        P.set([p.x - tS.x * w, p.y - tS.y * w, p.z - tS.z * w], i * 6 + 3);
+      }
+      tg.attributes.position.needsUpdate = true;
+    };
     scene.add(this.trail);
     this.trailColor = new THREE.Color("#ff8a2a"); this.trailBoost = 0; this.hist = [];
 
@@ -84,16 +99,9 @@ export class FX {
 
     if (flying) { this.hist.unshift(shuttlePos.clone()); if (this.hist.length > this.trailN) this.hist.pop(); }
     else if (this.hist.length) this.hist.pop();
-    const len = this.trailBoost > 0 ? this.trailN : 18;
-    for (let i = 0; i < this.trailN; i++) {
-      const h = this.hist[i];
-      const f = h && i < len ? Math.min(1, (1 - i / len) * (0.55 + this.trailBoost)) : 0;
-      if (h) { this.tPos[i * 3] = h.x; this.tPos[i * 3 + 1] = h.y; this.tPos[i * 3 + 2] = h.z; }
-      this.tCol[i * 4] = this.trailColor.r; this.tCol[i * 4 + 1] = this.trailColor.g; this.tCol[i * 4 + 2] = this.trailColor.b; this.tCol[i * 4 + 3] = f;
-    }
-    this.trail.material.size = 0.34 + this.trailBoost * 0.35;
-    this.trail.geometry.attributes.position.needsUpdate = true;
-    this.trail.geometry.attributes.color.needsUpdate = true;
+    this.trailLen = this.trailBoost > 0 ? this.trailN : 18;
+    this.trailW = 0.07 + Math.min(this.trailBoost, 2) * 0.05;
+    this.trail.material.color.copy(this.trailColor);
     if (flying && this.trailBoost > 0 && Math.random() < 0.6) this.emit(shuttlePos, this.trailColor, 1, 1.2, 0.35, 0, 0);
 
     for (let i = this.rings.length - 1; i >= 0; i--) {
@@ -112,17 +120,6 @@ export class FX {
 }
 
 let dotTex = null;
-// trail dot: solid colored core with a dark rim, so it reads on bright skies / white domains as well as dark ones
-let trailTex = null;
-function trailTexture() {
-  if (trailTex) return trailTex;
-  const c = document.createElement("canvas"); c.width = c.height = 64;
-  const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.45, "rgba(255,255,255,1)"); g.addColorStop(0.62, "rgba(40,30,50,0.9)");
-  g.addColorStop(0.8, "rgba(20,14,30,0.45)"); g.addColorStop(1, "rgba(20,14,30,0)");
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (trailTex = t);
-}
 function dotTexture() {
   if (dotTex) return dotTex;
   const c = document.createElement("canvas"); c.width = c.height = 64;
