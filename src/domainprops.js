@@ -314,6 +314,8 @@ const sets = {
   susanoo: (g, sx) => susanoo(g, sx),
   quake: (g, sx) => marineford(g, sx),
   ruins: (g) => ruins(g),
+  netspace: (g, sx) => netspace(g, sx),
+  rage: (g, sx) => berserkBlock(g, sx),
   mirror: (g, sx) => lasNoches(g, sx),
   void: (g) => infiniteVoid(g),
   cyber: (g) => { around(30, 18, 34, (x, z, i) => { const h = rr(10, 34), w = rr(3, 6); g.add(at(box(w, h, w, M("#0a1410")), x, h / 2, z)); for (let k = 0; k < 4; k++) g.add(at(box(w + 0.05, 0.15, w + 0.05, M(i % 2 ? "#3dff8a" : "#ff2d6e", 1.5)), x, rr(2, h), z)); }); },
@@ -335,6 +337,34 @@ const sets = {
   cartoon: (g) => { around(16, 18, 30, (x, z) => { const c = new THREE.Group(); c.position.set(x, rr(8, 18), z); c.userData.bob = 1; for (let k = 0; k < 4; k++) c.add(at(ball(rr(1.5, 2.6), M("#ffffff", 0.3), 12), k * 1.8 - 2.7, rr(-0.5, 0.5), 0)); g.add(c); }); const sun = ball(5, M("#fff27a", 0.8), 24); sun.position.set(20, 28, -30); g.add(sun); },
   blackflash: (g) => { around(28, 14, 28, (x, z) => { const s = new THREE.Mesh(new THREE.OctahedronGeometry(rr(0.8, 2), 0), M("#120004")); s.scale.y = rr(2, 4); s.position.set(x, rr(1, 4), z); s.rotation.set(rr(-0.4, 0.4), rr(0, 3), rr(-0.4, 0.4)); g.add(s); g.add(at(ball(0.3, M("#ff2244", 2), 6), x, 0.4, z)); }); },
 };
+
+// Quickhack (Lucy): cyberspace. A wireframe grid world of floating data blocks and ICE walls, a huge wireframe moon behind her
+// (the moon she always wanted to reach), and data streams falling from the sky.
+function netspace(g, sx) {
+  const wire = (geo, c, o = 0.8) => new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false, fog: false }));
+  const moon = wire(new THREE.IcosahedronGeometry(16, 2), "#e8fbff", 0.7); moon.position.set(sx * 46, 30, 0); moon.userData.spin = 0.05; g.add(moon);
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(19, 40), GLOW("#00f0ff", 0.12)); halo.position.copy(moon.position); halo.lookAt(0, 30, 0); g.add(halo);
+  around(26, 16, 34, (x, z, i) => { const s = rr(1.2, 3.4), c = wire(new THREE.BoxGeometry(s, s, s), i % 3 ? "#00f0ff" : "#ff3df0");
+    c.position.set(x, rr(3, 16), z); c.rotation.set(rr(0, 3), rr(0, 3), 0); c.userData.bob = 1; c.userData.flat = 1; g.add(c);
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(s * 0.5, s * 0.5, s * 0.5), GLOW(i % 3 ? "#00f0ff" : "#ff3df0", 0.25)), x, c.position.y, z)); });
+  // ICE: translucent firewall panels with a hex lattice
+  const hex = canvasTex(256, 256, (x, w, h) => { x.strokeStyle = "#00f0ff"; x.lineWidth = 3; for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) { const cx = c * 32 + (r % 2) * 16, cy = r * 28; x.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; x.lineTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14); } x.closePath(); x.stroke(); } });
+  for (const z of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshBasicMaterial({ map: hex, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.position.set(0, 7, z * 22); g.add(m); }
+  // data rain: thin glowing columns
+  around(40, 14, 36, (x, z) => { const h = rr(8, 26); g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), GLOW("#7ff8ff", 0.5)), x, h / 2 + rr(2, 10), z)); });
+}
+// Berserk (Maine): a wrecked Night City block seen through the implant's red haze: crushed cars, burning barrels,
+// bent street lights, warning beacons and a giant cracked red HUD ring behind him.
+function berserkBlock(g, sx) {
+  const metal = M("#2a2224"), rust = M("#5a2a1a"), red = M("#ff3b3b", 1.4), fire = GLOW("#ff7a2a", 0.6);
+  around(14, 16, 30, (x, z) => { const car = new THREE.Group(); car.position.set(x, 0, z); car.rotation.set(rr(-0.2, 0.2), rr(0, 6), rr(-0.4, 0.4));
+    car.add(at(box(4.2, 1.1, 2, rust), 0, 0.7, 0), at(box(2.2, 0.8, 1.8, metal), -0.3, 1.5, 0)); car.children[1].rotation.z = rr(-0.4, 0.4); g.add(car); });
+  around(12, 14, 26, (x, z) => { g.add(at(cyl(0.6, 0.6, 1.6, metal), x, 0.8, z)); const f = cone(0.7, 2.2, fire, 8); f.position.set(x, 2.4, z); f.userData.flat = 1; g.add(f); });
+  around(10, 20, 30, (x, z) => { const pole = cyl(0.15, 0.2, 9, metal, 6); pole.position.set(x, 4.5, z); pole.rotation.z = rr(-0.5, 0.5); g.add(pole); g.add(at(ball(0.5, red, 8), x, rr(2, 8), z)); });
+  around(24, 28, 40, (x, z) => { const h = rr(10, 26), w = rr(4, 8); g.add(at(box(w, h, w, M("#140808")), x, h / 2, z)); g.add(at(box(w + 0.1, 0.3, w + 0.1, red), x, rr(2, h - 1), z)); });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(15, 0.6, 8, 48, Math.PI * 1.7), GLOW("#ff2a2a", 0.7)); ring.position.set(sx * 40, 18, 0); ring.lookAt(0, 18, 0); ring.userData.spin = 0.2; g.add(ring);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(11, 0.3, 6, 40, Math.PI * 1.2), GLOW("#ff6a3a", 0.6)); ring2.position.copy(ring.position); ring2.lookAt(0, 18, 0); ring2.userData.spin = -0.35; g.add(ring2);
+}
 
 export function buildProps(themeId, ownerX = 0) {
   seed = 1 + [...themeId].reduce((a, c) => a + c.charCodeAt(0), 0) * 97;
