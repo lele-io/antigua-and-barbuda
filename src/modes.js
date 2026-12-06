@@ -128,6 +128,10 @@ export const HOLO = [
   { n: "VI", level: 1, mul: 1.75, pts: 11, r: { lucky: 2, scrolls: 2, yen: 3000 } },
 ];
 // level VI also pays a copy of the boss's signature weapon (a Fuse duplicate; refights pay shards, bossrewards.js)
+// Synchronization (like WuWa's Tactical Hologram: Synchronization, owner's ask): clearing a difficulty on ANY boss opens that
+// difficulty on every other boss, so you can start a new boss at the highest level you've beaten anywhere (+1 on its own track)
+const holoTop = (S) => Math.max(-1, ...Object.values(S.holo || {}).map((v) => v ?? -1));
+const holoOpen = (S, id) => Math.min(HOLO.length - 1, Math.max((S.holo[id] ?? -1) + 1, holoTop(S)));
 const holoReward = (id, i) => (i === HOLO.length - 1 && BOSSES[id]?.racketReward && RACKET[BOSSES[id].racketReward] ? { ...HOLO[i].r, racket: BOSSES[id].racketReward } : HOLO[i].r);
 const holoCfg = (id, i) => ({ type: "casual", size: 1, level: HOLO[i].level, boss: id, points: HOLO[i].pts, foeMul: { move: HOLO[i].mul, reach: HOLO[i].mul, shot: HOLO[i].mul, cd: 1 / HOLO[i].mul },
   sim: { mode: "holo", boss: id, lv: i }, rewardK: 1 + i * 0.15, rewardLabel: `Hologram ${HOLO[i].n}` });
@@ -941,10 +945,10 @@ export function openSim(host, play, onChange, start) {
             h("div", { class: "wu-por" }, bossPic(id, 56)),
             h("div", { class: "wu-lname" }, h("b", {}, `Tactical Hologram: ${B.name}`), h("span", {}, `Current difficulty: ${lv + 1}/${HOLO.length}`)),
             tilesOf(holoReward(id, next), all),
-            darkPill(all ? "Replay" : "Challenge", () => { holoBoss = id; holoLv = Math.min(lv + 1, HOLO.length - 1); sfx.ui(); draw(); })); })) };
+            darkPill(all ? "Replay" : "Challenge", () => { holoBoss = id; holoLv = holoOpen(S, id); sfx.ui(); draw(); })); })) };
     }
-    const B = BOSSES[holoBoss], lv = S.holo[holoBoss] ?? -1, i = holoLv ?? 0, L = HOLO[i], done = i <= lv, open = i <= lv + 1, SK = SKILL[B.skill];
-    const nums = h("div", { class: "wu-nums" }, ...HOLO.map((X, k) => h("button", { class: "wu-num" + (k === i ? " on" : "") + (k <= lv ? " done" : "") + (k > lv + 1 ? " lock" : ""),
+    const B = BOSSES[holoBoss], lv = S.holo[holoBoss] ?? -1, i = holoLv ?? 0, L = HOLO[i], done = i <= lv, top = holoOpen(S, holoBoss), open = i <= top, SK = SKILL[B.skill];
+    const nums = h("div", { class: "wu-nums" }, ...HOLO.map((X, k) => h("button", { class: "wu-num" + (k === i ? " on" : "") + (k <= lv ? " done" : "") + (k > top ? " lock" : ""),
       onclick: () => { holoLv = k; sfx.ui(); draw(); } }, h("b", {}, X.n), k <= lv ? gEl("check", 30, "wu-numok") : null)));
     return { icon: "permanent", title: `Tactical Hologram: ${B.name}`, sub: `Difficulty ${L.n}`, right: [rwBtn(rewardGroups(S).holo)], body: h("div", { class: "wu-holo", style: `--bc:${B.color}` }, nums,
       h("div", { class: "wu-emb" }, h("div", { class: "wu-emb-ring" }), bossPic(holoBoss, 220, "big")),
@@ -955,7 +959,7 @@ export function openSim(host, play, onChange, start) {
           h("p", {}, h("b", {}, "[Hologram]: "), L.mul > 1 ? `Moves, reaches and hits ×${L.mul.toFixed(2)}; its technique recharges ${Math.round((1 - 1 / L.mul) * 100)}% faster.` : "The boss at its normal strength.")),
         h("div", { class: "wu-rec" }, done ? "Cleared" : "No challenge record", h("span", {}, "›")),
         sec("First-Clear Rewards"), tilesOf(holoReward(holoBoss, i), done),
-        !open ? h("div", { class: "wu-warn" }, `Clear Difficulty ${HOLO[i - 1].n} first`) : null,
+        !open ? h("div", { class: "wu-warn" }, `Clear Difficulty ${HOLO[i - 1].n} on this boss, or Difficulty ${HOLO[i].n} on any boss, first`) : null,
         h("button", { class: "wu-orn", disabled: !open, onclick: () => go(holoCfg(holoBoss, i)) }, done ? "Challenge Again" : "Challenge"))) };
   };
 
@@ -1111,7 +1115,7 @@ export function openSim(host, play, onChange, start) {
       simu: ["Six objectives per pass season, each a match with a goal.", "Proceed starts the match; meet the goal, then Claim the reward here.", "Finish all six for a bonus."],
       end: [`Beat all ${matrixWeek().length} bosses of this season's rotation to clear a round.`, `Every round they come back ${Math.round(MATRIX_STEP * 100)}% stronger (Nightmare brains from round 2).`, "Only Legendary, Mythical, Transcendent or boss rackets and techniques are allowed, and every fight needs a technique.", "Every racket / technique you use is locked until the round ends. One loss ends the run."],
       gate: [`${GATE_FLOORS} gates in one run: each is a first-to-5 match, a boss on every fifth.`, "Before each gate, pick 1 of 3 sigils (they last the whole run).", "Lose a gate and you lose a life; 0 lives ends the run."],
-      holo: ["Six difficulties per boss; clear one to unlock the next.", "Each difficulty multiplies the boss's speed, reach and shot power.", "First clears pay once; Difficulty VI adds a copy of the boss's weapon."],
+      holo: ["Six difficulties per boss; clear one to unlock the next.", "Synchronization: clearing a difficulty on any boss unlocks that difficulty for every boss (clearing a higher one also counts the lower ones as cleared).", "Each difficulty multiplies the boss's speed, reach and shot power.", "First clears pay once; Difficulty VI adds a copy of the boss's weapon."],
       crisis: ["Pick a bot or boss and stack modifiers.", "Harder modifiers add their % to your Yen / pass XP and to the Crisis score (if you win).", "Easier modifiers take their % off."],
     }[id];
     return h("div", { class: "wu-modal-bg", onclick: (e) => { if (e.target === e.currentTarget) back(); } }, h("div", { class: "wu-modal" },
