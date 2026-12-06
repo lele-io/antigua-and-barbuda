@@ -151,17 +151,54 @@ export const BLESS = [
   { id: "lead", name: "Opening Gambit", text: "Start every floor 1 point ahead" },
   { id: "life", name: "Second Wind", text: "+1 life" },
   { id: "gold", name: "Gilded Dream", text: "+25% Yen from this run" },
+  // more sigils (owner: WuWa-style variety): tiers (t 1 blue / 2 purple / 3 gold, gold ones are rarer in the offers), trade-offs,
+  // hexes that weaken the gate's guardian (`foe` = multipliers on the foe), insight and tempo sigils that change the match itself
+  { id: "gale", name: "Gale Stride", t: 2, text: "+15% running speed, dash recharges 10% sooner", mul: { move: 1.15, dashCd: 0.9 } },
+  { id: "titanarm", name: "Titan's Arm", t: 2, text: "+15% reach, but 5% slower on your feet", mul: { reach: 1.15, move: 0.95 } },
+  { id: "glass", name: "Glass Cannon", t: 2, text: "+16% shot speed, but 8% less reach", mul: { shot: 1.16, reach: 0.92 } },
+  { id: "feather", name: "Featherfall", t: 1, text: "+20% jump and +5% speed", mul: { jump: 1.2, move: 1.05 } },
+  { id: "core", name: "Overclocked Core", t: 2, text: "Technique recharges 30% sooner, but charging takes 10% longer", mul: { cd: 0.7, chargeTime: 1.1 } },
+  { id: "harmony", name: "Resonant Harmony", t: 3, text: "+6% to every stat", mul: { move: 1.06, reach: 1.06, shot: 1.06, jump: 1.06, chargeTime: 0.94, dashCd: 0.94, cd: 0.94 } },
+  { id: "keen", name: "Keen Edge", t: 1, text: "Charge 10% faster and +4% shot speed", mul: { chargeTime: 0.9, shot: 1.04 } },
+  { id: "hexslow", name: "Hex of Lead", t: 2, text: "The guardian runs 8% slower", foe: { move: 0.92 } },
+  { id: "hexdull", name: "Hex of Dulling", t: 2, text: "The guardian's shots fly 8% slower", foe: { shot: 0.92 } },
+  { id: "hexshort", name: "Hex of the Short Arm", t: 2, text: "The guardian has 8% less reach", foe: { reach: 0.92 } },
+  { id: "hexseal", name: "Seal of Silence", t: 3, text: "The guardian's technique recharges 40% slower and it runs 5% slower", foe: { cd: 1.4, move: 0.95 } },
+  { id: "eye", name: "Hawk's Insight", t: 3, text: "See where every enemy shot lands, not just smashes" },
+  { id: "tempo", name: "Slow Tempo", t: 1, text: "The whole match plays 8% slower: more time to read every shot" },
+  { id: "burst", name: "Full Burst", t: 3, text: "Start every floor with a full awakening bar, but 5% slower", mul: { move: 0.95 } },
+  { id: "spark2", name: "Kindled Spark", t: 1, text: "Start every floor with +20% awakening and +4% reach", mul: { reach: 1.04 } },
+  { id: "gamble", name: "Gambler's Oath", t: 3, text: "+50% Yen from this run, but the guardian gets +5% to its stats", foe: { move: 1.05, reach: 1.05, shot: 1.05 } },
+  { id: "ward", name: "Warding Charm", t: 2, text: "Start every floor 1 point ahead, but 4% less reach", mul: { reach: 0.96 } },
+  { id: "phoenix", name: "Phoenix Feather", t: 3, text: "+1 life and +5% running speed", mul: { move: 1.05 } },
 ];
 const BL = Object.fromEntries(BLESS.map((b) => [b.id, b]));
 const GATE_RW = { 5: { scrolls: 1, yen: 800 }, 10: { lucky: 1, scrolls: 1 }, 15: { lucky: 2, scrolls: 2, yen: 2000 } };
 function gateCfg(run) {
   const f = run.floor, foe = gateFoe(f), mul = {}, cnt = (id) => run.bless.filter((b) => b === id).length;
   for (const b of run.bless) if (BL[b]?.mul) Object.assign(mul, mergeMul(mul, BL[b].mul));
-  const grow = 1 + Math.max(0, f - 5) * 0.03;
-  return { type: "casual", size: 1, level: foe.level, boss: foe.boss, points: 5, myMul: mul, startAwk: Math.min(1, cnt("awake") * 0.35), startScore: cnt("lead") ? [cnt("lead"), 0] : undefined,
-    foeMul: { move: grow, reach: grow, shot: grow }, sim: { mode: "gate", floor: f }, rewardK: 1 + cnt("gold") * 0.25, rewardLabel: `Gate ${f}` };
+  // owner: first to 5 against the hard bosses was too much. Boss floors (5 / 10 / 15) now WEAKEN the boss (×0.8 / ×0.88 / ×0.95
+  // stats, technique cooldown longer by the same) instead of growing it; bot floors keep growing 3% per floor past 5
+  const bossK = [0.8, 0.88, 0.95][f / 5 - 1];
+  const grow = foe.boss ? bossK : 1 + Math.max(0, f - 5) * 0.03;
+  let fm = { move: grow, reach: grow, shot: grow, ...(foe.boss ? { cd: 1 / grow } : {}) };
+  for (const b of run.bless) if (BL[b]?.foe) fm = mergeMul(fm, BL[b].foe);   // hexes (and the Gambler's Oath)
+  const lead = cnt("lead") + cnt("ward");
+  return { type: "casual", size: 1, level: foe.level, boss: foe.boss, points: 5, myMul: mul,
+    startAwk: Math.min(1, cnt("awake") * 0.35 + cnt("spark2") * 0.2 + (cnt("burst") ? 1 : 0)), startScore: lead ? [lead, 0] : undefined,
+    hawkEye: cnt("eye") > 0, paceK: cnt("tempo") ? Math.pow(0.92, cnt("tempo")) : undefined,
+    foeMul: fm, sim: { mode: "gate", floor: f }, rewardK: 1 + cnt("gold") * 0.25 + cnt("gamble") * 0.5, rewardLabel: `Gate ${f}` };
 }
-const pick3 = () => [...BLESS].sort(() => Math.random() - 0.5).slice(0, 3).map((b) => b.id);
+// 3 different sigils; gold (t 3) ones turn up about half as often as the rest
+const pick3 = () => {
+  const out = [], pool = [...BLESS];
+  while (out.length < 3 && pool.length) {
+    const w = pool.map((b) => (b.t === 3 ? 0.5 : 1)), tot = w.reduce((a, x) => a + x, 0);
+    let r = Math.random() * tot, i = 0; while ((r -= w[i]) > 0) i++;
+    out.push(pool.splice(Math.min(i, pool.length - 1), 1)[0].id);
+  }
+  return out;
+};
 
 // ================================================================ Endstate Matrix (like WuWa's Matrix): a weekly rotation of
 // MATRIX_N bosses. A round = all of them back to back; every round they come back stronger (×MATRIX_STEP stats per round, a
@@ -353,7 +390,7 @@ export function simResult(r, cfg) {
       const run = S.gate.run;
       if (r.won) {
         lines.push(`Gate ${run.floor} cleared`);
-        if (run.floor > S.gate.best) { S.gate.best = run.floor; const g = { yen: Math.round(120 * run.floor * (1 + run.bless.filter((b) => b === "gold").length * 0.25)) }; giveAll(p, g); rw = rwText(g); if (GATE_RW[run.floor] && !S.gate.got.includes(run.floor)) { S.gate.got.push(run.floor); giveAll(p, GATE_RW[run.floor]); rw += " + " + rwText(GATE_RW[run.floor]); } }
+        if (run.floor > S.gate.best) { S.gate.best = run.floor; const g = { yen: Math.round(120 * run.floor * (1 + run.bless.filter((b) => b === "gold").length * 0.25 + run.bless.filter((b) => b === "gamble").length * 0.5)) }; giveAll(p, g); rw = rwText(g); if (GATE_RW[run.floor] && !S.gate.got.includes(run.floor)) { S.gate.got.push(run.floor); giveAll(p, GATE_RW[run.floor]); rw += " + " + rwText(GATE_RW[run.floor]); } }
         if (run.floor >= GATE_FLOORS) { lines.push("All gates cleared!"); S.gate.run = null; } else { run.floor++; run.offer = pick3(); run.picked = false; }
       } else { run.lives--; lines.push(run.lives > 0 ? `Lost a life (${run.lives} left)` : "Out of lives: the run is over"); if (run.lives <= 0) S.gate.run = null; }
     }
@@ -480,6 +517,20 @@ const G = {
   pin: `<path d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5c0 4.8-6.5 12.5-6.5 12.5S5.5 13.8 5.5 9A6.5 6.5 0 0 1 12 2.5zm0 3.8a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z"/>`,
   rewards: `<path d="M12 2.5l2.3 5.6 6 .5-4.6 3.9 1.4 5.9L12 15.2l-5.1 3.2 1.4-5.9-4.6-3.9 6-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="11.4" r="2.2"/>`,
   chip: `<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3M12 2.5v3M15 2.5v3M9 18.5v3M12 18.5v3M15 18.5v3M2.5 9h3M2.5 12h3M2.5 15h3M18.5 9h3M18.5 12h3M18.5 15h3" stroke="currentColor" stroke-width="1.6"/><rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="#0b0d12"/>`,
+  sg_gale: `<path d="M3 8h11a3 3 0 1 0-3-3h2a1 1 0 1 1 1 1H3zM3 12h15a3 3 0 1 1-3 3h2a1 1 0 1 0-1-1H3zM3 16h7v2H3z"/>`,
+  sg_arm: `<path d="M5 20l3-9 4-3 3 1 3-4 2 1-2 5-4 1-3 3-2 5z"/>`,
+  sg_glass: `<path d="M12 2l6 7-6 13L6 9z" fill-opacity=".85"/><path d="M12 2v20M6 9h12" stroke="#0b0d12" stroke-width="1.2" fill="none"/>`,
+  sg_feather: `<path d="M20 3C11 4 6 9 5 17l-2 4 1.4.7L6 19c8-1 13-6 14-16zM8 16l7-7" fill-rule="evenodd"/>`,
+  sg_harmony: `<circle cx="12" cy="12" r="3"/><path d="M12 2l2 6h-4zM12 22l-2-6h4zM2 12l6-2v4zM22 12l-6 2v-4z"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/>`,
+  sg_blade: `<path d="M4 20l2-2 9-12 5-3-3 5-12 9zM4 20l-1 1M6 14l4 4" stroke="currentColor" stroke-width="1.5"/>`,
+  sg_hex: `<path d="M12 2l8.7 5v10L12 22l-8.7-5V7z" fill-opacity=".9"/><path d="M8 9l8 6M16 9l-8 6" stroke="#0b0d12" stroke-width="2"/>`,
+  sg_seal: `<circle cx="12" cy="12" r="9"/><path d="M7 12h10M12 7v10" stroke="#0b0d12" stroke-width="2.2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#0b0d12" stroke-width="1.5"/>`,
+  sg_eye: `<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.5" fill="#0b0d12"/><circle cx="13.2" cy="10.8" r="1.1"/>`,
+  sg_burst: `<path d="M12 1l2.4 6.3L21 5l-3.2 5.6L23 13l-6 1.3 2 6.7-6-3.6L9.5 23l-1-6.4L2 18.5l3.6-5.5L1 9.6l6.5-.8L6 2.5l5 4z"/>`,
+  sg_spark: `<path d="M13 2L5 14h6l-2 8 10-13h-6z"/>`,
+  sg_dice: `<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.6" fill="#0b0d12"/><circle cx="16" cy="16" r="1.6" fill="#0b0d12"/><circle cx="12" cy="12" r="1.6" fill="#0b0d12"/><circle cx="16" cy="8" r="1.6" fill="#0b0d12"/><circle cx="8" cy="16" r="1.6" fill="#0b0d12"/>`,
+  sg_ward: `<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8 12l3 3 5-6" stroke="#0b0d12" stroke-width="2" fill="none"/>`,
+  sg_phoenix: `<path d="M12 21c-3-2-4-5-3-8-3 1-5 0-7-3 4 0 6-1 8-4 0 3 1 4 2 5 1-1 2-2 2-5 2 3 4 4 8 4-2 3-4 4-7 3 1 3 0 6-3 8z"/>`,
   stamp: `<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M7 15h10" stroke="#0b0d12" stroke-width="1.6"/>`,
 };
 // event token: a hex coin with a star (was the text "TOK")
@@ -569,8 +620,17 @@ const darkPill = (text, onclick, dis = false) => h("button", { class: "wu-dpill"
 const sec = (t, right) => h("div", { class: "wu-sec" }, h("span", {}, t), right || null);
 const grade = (k) => (k <= 0 ? "D" : k < 0.2 ? "C" : k < 0.4 ? "B" : k < 0.6 ? "A" : k < 0.85 ? "S" : "SS");
 const SIGIL_TAG = { soles: ["Movement", "#4f7dff"], reach: ["Reach", "#3fbf8f"], power: ["Power", "#e8553f"], spring: ["Movement", "#4f7dff"], charge: ["Power", "#e8553f"],
-  coil: ["Movement", "#4f7dff"], flow: ["Technique", "#9b5cff"], awake: ["Awakening", "#d9a400"], lead: ["Score", "#e8553f"], life: ["Survival", "#3fbf8f"], gold: ["Reward", "#d9a400"] };
-const SIGIL_ART = { soles: "Featured", reach: "Strategy", power: "Combat", spring: "Leisure", charge: "rewards", coil: "Recurring", flow: "Modifiers", awake: "featured", lead: "crest", life: "heart", gold: "Permanent" };
+  coil: ["Movement", "#4f7dff"], flow: ["Technique", "#9b5cff"], awake: ["Awakening", "#d9a400"], lead: ["Score", "#e8553f"], life: ["Survival", "#3fbf8f"], gold: ["Reward", "#d9a400"],
+  gale: ["Movement", "#4f7dff"], titanarm: ["Reach", "#3fbf8f"], glass: ["Power", "#e8553f"], feather: ["Movement", "#4f7dff"], core: ["Technique", "#9b5cff"],
+  harmony: ["Resonance", "#ffd54a"], keen: ["Power", "#e8553f"], hexslow: ["Hex", "#c2185b"], hexdull: ["Hex", "#c2185b"], hexshort: ["Hex", "#c2185b"],
+  hexseal: ["Hex", "#c2185b"], eye: ["Insight", "#29b6f6"], tempo: ["Tempo", "#29b6f6"], burst: ["Awakening", "#d9a400"], spark2: ["Awakening", "#d9a400"],
+  gamble: ["Gamble", "#ff8f00"], ward: ["Score", "#e8553f"], phoenix: ["Survival", "#3fbf8f"] };
+// sigil tier frame (WuWa-style blue / purple / gold); the old sigils without `t` count as tier 1
+const SIGIL_TIER = ["#5aa0ff", "#5aa0ff", "#b07bff", "#ffc83d"];
+const SIGIL_ART = { soles: "Featured", reach: "Strategy", power: "Combat", spring: "Leisure", charge: "rewards", coil: "Recurring", flow: "Modifiers", awake: "featured", lead: "crest", life: "heart", gold: "Permanent",
+  gale: "sg_gale", titanarm: "sg_arm", glass: "sg_glass", feather: "sg_feather", core: "chip", harmony: "sg_harmony", keen: "sg_blade",
+  hexslow: "sg_hex", hexdull: "sg_hex", hexshort: "sg_hex", hexseal: "sg_seal", eye: "sg_eye", tempo: "clock", burst: "sg_burst", spark2: "sg_spark",
+  gamble: "sg_dice", ward: "sg_ward", phoenix: "sg_phoenix" };
 
 export function openSim(host, play, onChange, start) {
   let sel = start && NAV[start] ? start : "tower", stage = !!start && start !== "camp", holoBoss = null, holoLv = null, rwGroup = null;
@@ -725,7 +785,7 @@ export function openSim(host, play, onChange, start) {
     page.querySelector(".wu-info .wu-pill")?.setAttribute("disabled", "");
     if (msgEl) msgEl.textContent = "Spinning…";
     requestAnimationFrame(() => { d.style.transition = "transform 4.2s cubic-bezier(.12,.72,.08,1)"; d.style.transform = `rotate(${wheelRot}deg)`; });
-    let last = 0; const t0 = performance.now(), tick = () => { const k = Math.min(1, (performance.now() - t0) / 4200), e = 1 - Math.pow(1 - k, 3.2), a = (from + (wheelRot - from) * e) / seg | 0; if (a !== last) { last = a; sfx.hit?.(0.15, 0); } if (k < 1 && page.isConnected) requestAnimationFrame(tick); }; tick();
+    let last = 0; const t0 = performance.now(), tick = () => { const k = Math.min(1, (performance.now() - t0) / 4200), e = 1 - Math.pow(1 - k, 3.2), a = (from + (wheelRot - from) * e) / seg | 0; if (a !== last) { last = a; sfx.wheelTick(); } if (k < 1 && page.isConnected) requestAnimationFrame(tick); }; tick();
     setTimeout(() => {
       spinning = false;
       if (res.grand) {
@@ -735,7 +795,7 @@ export function openSim(host, play, onChange, start) {
         showRewards(rewardPop(sum), "Grand prize: the whole wheel is yours");
         return;
       }
-      spinMsg = "You won " + rwText(res.got[0]) + "!"; sfx.summon(3); if (page.isConnected) { onChange?.(); draw(); }
+      spinMsg = "You won " + rwText(res.got[0]) + "!"; sfx.summon(1); if (page.isConnected) { onChange?.(); draw(); }
     }, 4400);
   };
 
@@ -1002,11 +1062,11 @@ export function openSim(host, play, onChange, start) {
     const blessings = h("div", { class: "wu-aids" }, ...(run && run.bless.length ? run.bless.map((b) => h("span", { class: "wu-aid", style: `--tg:${SIGIL_TAG[b][1]}` }, gEl(SIGIL_ART[b], 18), BL[b].name)) : [h("span", { class: "wu-muted" }, "No sigils yet")]));
     if (run && !run.picked) {   // choose a sigil (3 cards)
       return { icon: "recurring", title: "Select Sigil", sub: `Gate ${run.floor} of ${GATE_FLOORS}`, body: h("div", { class: "wu-sigils-wrap" },
-        h("div", { class: "wu-sigils" }, ...run.offer.map((id) => h("button", { class: "wu-sigil" + (sigil === id ? " on" : ""), onclick: () => { sigil = id; sfx.ui(); draw(); } },
+        h("div", { class: "wu-sigils" }, ...run.offer.map((id) => h("button", { class: "wu-sigil" + (sigil === id ? " on" : "") + " t" + (BL[id].t || 1), style: `--st:${SIGIL_TIER[BL[id].t || 1]}`, onclick: () => { sigil = id; sfx.ui(); draw(); } },
           h("div", { class: "wu-sg-top" }, h("div", { class: "wu-sg-emb" }, gEl(SIGIL_ART[id], 84))),
           h("div", { class: "wu-sg-ban" }, BL[id].name), h("div", { class: "wu-sg-text" }, BL[id].text + "."),
           h("div", { class: "wu-sg-tag", style: `--tg:${SIGIL_TAG[id][1]}` }, SIGIL_TAG[id][0])))),
-        h("div", { class: "wu-btns" }, pill("Enter Challenge", () => { const id = sigil; if (!id) return; update((q) => { const R = sim(q).gate.run; if (!R || R.picked) return; R.bless.push(id); if (id === "life") R.lives++; R.picked = true; }); sigil = null; sfx.summon(2); draw(); }, "", !sigil))) };
+        h("div", { class: "wu-btns" }, pill("Enter Challenge", () => { const id = sigil; if (!id) return; update((q) => { const R = sim(q).gate.run; if (!R || R.picked) return; R.bless.push(id); if (id === "life" || id === "phoenix") R.lives++; R.picked = true; }); sigil = null; sfx.summon(2); draw(); }, "", !sigil))) };
     }
     const foe = run ? gateCfg(run) : null;
     return { icon: "recurring", title: "Thousand Gates", sub: run ? `Gate ${run.floor} of ${GATE_FLOORS}` : "One run per season", right: [rwBtn(rewardGroups(S).gate)], body: h("div", { class: "wu-gate" },

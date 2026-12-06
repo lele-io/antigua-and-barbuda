@@ -373,7 +373,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Team domain clash: everyone on either domain owner's team mashes (`tickClash`), teammates count `CLASH_HELP` 0.5 each and get a
   "HELP <name>! MASH!" prompt (`.clash.helper`); clients send `clm` for themselves, host sums per team; bots on both teams mash.
 - Shards: `shardIcon(id)` crystal in the boss color (AOT:R-style), end screen shows `shardCard` (glowing card + progress bar fill).
-- Boss weapon duplicates: refight wins pay `SHARD_WIN` 2 shards (`addShards`, bossrewards.js, `p.shards[boss]`), `SHARDS_FOR` 20 → +1 copy;
+- Boss weapon duplicates: each refight win has `SHARD_CHANCE` 50% to drop 1 shard (`addShards`, bossrewards.js, `p.shards[boss]`), `SHARDS_FOR` 20 → +1 copy;
   shown on Play → Bosses cards and the end screen; Tactical Holograms VI gives a copy.
 - Start buttons = `.btn.start` (bright yellow, owner: make start buttons pop).
 - Toy UI skin (owner's sprite sheet): `<html class="skin-toy">` from flag `toyui` (flags.js; index.html applies the cached flag before load).
@@ -427,8 +427,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Transformation weapons: `aww_<technique>` models (boss_prep `bm_weapon`: pommel at origin, blade +Y, real metres) replace the racket's
   look while transformed (`attachForm(player, id, weaponId)`; racket hidden, kept for hit maths). Flag `awforms` (dev.html → Game
   switches → Awakening transformations, `FLAGS.awforms` in flags.js, on unless set false) turns transformations off.
-  Files in local-bosses/: aw_{rubber,thunder,domain,spark,odm,titan,colossal,haki,frost,blink,splitter,demon,anti,overclock,quickhack,berserk,zephyr,flow,phantom}.glb +
-  aww_{blink,splitter,demon,anti,thunder,odm,haki,frost}.glb (owner uploads them on dev.html → Boss models; never commit).
+  Files in local-bosses/: aw_{rubber,thunder,domain,spark,odm,titan,colossal,haki,frost,blink,splitter,demon,anti,overclock,quickhack,berserk,zephyr,flow,phantom,
+  armored,flame,portal,valkyrie,hollow,hollow_2,hollow_3}.glb + aww_{blink,splitter,demon,anti,thunder,odm,haki,frost,quickhack,hollow}.glb + awt_quickhack.glb (owner uploads them on dev.html → Boss models; never commit).
   boss_prep: `bm_prenorm` / `bm_est_joints` (unrigged models), `bm_fill_unweighted`, `ref=` meshes for height, a missing arm mirrors.
   The MCP add-on's Sketchfab switch is per scene: `bm_scene` copies it to the scratch scenes.
   odm got an awakening (Humanity's Strongest) so Levi can appear; the other uncommon techniques still have none.
@@ -477,3 +477,18 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   flow = Isagi, phantom = Kuroko (unrigged FBX: prenorm + est_joints + prox weights). Rigged sources: joints taken from the source bones'
   posed heads (weight boundaries failed on Lucy). Rejected downloads: aotwa Armored Titan (rip is mangled at the neck in every pose),
   killua.glb (static jump-pose sculpt), the chibi "Gouenji" (fused figurine on a base).
+- 2026-12-06 batch: community poll card removed from the title screen (poll.js / dev.html card stay). Perona technique `hollow` (Negative Hollow,
+  legendary, summonable): debuff `negative` (1.5 s: move ×0.4, jump ×0.25, dash cd ×8, charge ×2) + "I'm so sorry I was even born…" for the hit
+  player; ghosts drawn by `hollow.js` (`Hollows`: big ghost through foes, 3 Mini Hollows orbit her while awakened). Awakening Ghost Princess:
+  `match.ghostSave` (host / offline) returns a shot about to land in her court once per `GHOST_CD` 2.5 s (hit carries `gh` → `hollows.dart`).
+  Domain "thriller" (`thrillerBark` in domainprops). Transformation looks: `FORM_VARIANTS` (bossmodel.js) = aw_<id>, aw_<id>_2.. ; picked in
+  Loadout → Techniques ("Transformation look", `profile.formVar[id]`, sent online as `fv`, Player `formVar`). `formFor`: a boss technique with
+  no aw_ model turns its owner into that boss's model. Lucy: gun = aww_quickhack, tablet = awt_quickhack floats in front of her in her
+  liberation (liberation.js tick). Perona models: game rips (one with umbrella → aww_hollow). Noelle came as .psk: read with a tiny PSK
+  parser (scratch script, no addon), all Finral / Noelle textures hooked by hand (T_*.png).
+- Fuse: boss weapons (`isBossWeapon`: exclusive to a boss id) also raise their other stats (+round(0.65·rank)) and swerve +5% / rank, so R5
+  boss weapons (~83 stat points, 65%) sit just above R5 Transcendents (~78, 62%) (owner: they're harder to get).
+- Court Trials ramp (owner: too easy): Normal → Expert → 2×Expert → bosses with Nightmare brains (`bossLevel`, main.startMatch) and `k`
+  foeMul 1.05 → 1.35, points 7 → 11. Thousand Gates boss floors weaken the boss (×0.8 / 0.88 / 0.95) instead of growing it.
+  Sigils: 29 (`BLESS`), tiers `t` 1-3 (blue / purple / gold frame `SIGIL_TIER`, gold half as likely in `pick3`), new kinds: Hex (`foe` muls on
+  the guardian), Insight (hawkEye), Tempo (paceK), Gamble, Resonance. Bot names: 57 (`BOT_NAMES`).

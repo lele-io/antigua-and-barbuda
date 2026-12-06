@@ -119,6 +119,7 @@ export const ART = {
   zephyr: `<path d="M2 50h20M6 58h22M2 42h12" stroke="#7dffb0" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
     <path d="M22 40c0-12 10-20 22-18 6 1 10 6 10 6l8 2-8 4c0 10-8 18-20 18-8 0-12-4-12-12z" fill="#7dffb0" ${o()}/><path d="M28 36c6-4 14-14 6-26-4 10-10 14-18 16z" fill="#c8ffd8" ${o(1.6)}/><circle cx="48" cy="28" r="2" fill="${K}"/>`,
   // Thorny Bind: thorny vines curling up
+  hollow: `<path d="M14 56V30a18 18 0 0 1 36 0v26l-6-5-6 5-6-5-6 5-6-5z" fill="#fff4fb" stroke="${K}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="25" cy="31" rx="3" ry="4.5" fill="${K}"/><ellipse cx="39" cy="31" rx="3" ry="4.5" fill="${K}"/><path d="M28 40q4 5 8 0z" fill="#ff6aa8" stroke="${K}" stroke-width="2"/><circle cx="20" cy="38" r="3" fill="#ffb3d9"/><circle cx="44" cy="38" r="3" fill="#ffb3d9"/><path d="M44 12l10-6 4 8-10 4z" fill="#ff9ad5" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/><path d="M52 10v18" stroke="${K}" stroke-width="2.5"/>`,
   thorns: `<path d="M8 60c4-14 18-14 18-30 0-10-8-14-6-22M56 60c-4-14-18-14-18-30 0-10 8-14 6-22M32 60V30" fill="none" stroke="#2f7a3a" stroke-width="5" stroke-linecap="round"/>
     <path d="M8 60c4-14 18-14 18-30 0-10-8-14-6-22M56 60c-4-14-18-14-18-30 0-10 8-14 6-22M32 60V30" fill="none" stroke="#4fd06a" stroke-width="2.6" stroke-linecap="round"/>
     <path d="M14 46l-5-2M24 36l5-3M20 18l-5 1M50 46l5-2M40 36l-5-3M44 18l5 1M32 44l-5-3M32 36l5-3" stroke="#d8f0a0" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="27" r="4" fill="#ff5a8a" ${o(1.4)}/>`,

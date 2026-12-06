@@ -316,6 +316,7 @@ const sets = {
   ruins: (g) => ruins(g),
   netspace: (g, sx) => netspace(g, sx),
   rage: (g, sx) => berserkBlock(g, sx),
+  thriller: (g, sx) => thrillerBark(g, sx),
   mirror: (g, sx) => lasNoches(g, sx),
   void: (g) => infiniteVoid(g),
   cyber: (g) => { around(30, 18, 34, (x, z, i) => { const h = rr(10, 34), w = rr(3, 6); g.add(at(box(w, h, w, M("#0a1410")), x, h / 2, z)); for (let k = 0; k < 4; k++) g.add(at(box(w + 0.05, 0.15, w + 0.05, M(i % 2 ? "#3dff8a" : "#ff2d6e", 1.5)), x, rr(2, h), z)); }); },
@@ -364,6 +365,29 @@ function berserkBlock(g, sx) {
   around(24, 28, 40, (x, z) => { const h = rr(10, 26), w = rr(4, 8); g.add(at(box(w, h, w, M("#140808")), x, h / 2, z)); g.add(at(box(w + 0.1, 0.3, w + 0.1, red), x, rr(2, h - 1), z)); });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(15, 0.6, 8, 48, Math.PI * 1.7), GLOW("#ff2a2a", 0.7)); ring.position.set(sx * 40, 18, 0); ring.lookAt(0, 18, 0); ring.userData.spin = 0.2; g.add(ring);
   const ring2 = new THREE.Mesh(new THREE.TorusGeometry(11, 0.3, 6, 40, Math.PI * 1.2), GLOW("#ff6a3a", 0.6)); ring2.position.copy(ring.position); ring2.lookAt(0, 18, 0); ring2.userData.spin = -0.35; g.add(ring2);
+}
+
+// Perona: Thriller Bark (the ghost-ship island): the crooked mansion behind her, dead twisted trees, gravestones, pumpkins,
+// floating pink ghosts and bats
+function thrillerBark(g, sx) {
+  const wall = M("#3a2a44"), roof = M("#1e1426"), win = M("#ffd27a", 1.2), wood = M("#2a1c22"), stone = M("#6a6474"), pink = GLOW("#ff9ad5", 0.55);
+  const house = new THREE.Group(); house.position.set(sx * 40, 0, 0);
+  for (const [x, z, w, h] of [[0, 0, 14, 16], [-9, 6, 8, 22], [9, -6, 8, 20], [0, -9, 6, 28]]) {
+    const b = at(box(w, h, w * 0.8, wall), x, h / 2, z); b.rotation.z = rr(-0.06, 0.06); house.add(b);
+    const r = at(cone(w * 0.75, w * 0.9, roof, 4), x, h + w * 0.42, z, Math.PI / 4); r.rotation.z = rr(-0.15, 0.15); house.add(r);
+    for (let i = 0; i < 3; i++) house.add(at(box(1.2, 1.8, 0.2, win), x + rr(-w / 3, w / 3), rr(3, h - 2), z + w * 0.41));
+  }
+  face(house); g.add(house);
+  around(16, 18, 30, (x, z) => {   // dead trees: a bent trunk and three crooked branches
+    const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = rr(0, 6);
+    const tr = at(cyl(0.25, 0.7, 7, wood, 6), 0, 3.5, 0); tr.rotation.z = rr(-0.25, 0.25); t.add(tr);
+    for (let i = 0; i < 3; i++) { const br = at(cyl(0.06, 0.2, 3.2, wood, 5), rr(-0.5, 0.5), rr(4.5, 6.8), 0, rr(0, 6)); br.rotation.z = rr(0.7, 1.3) * (i % 2 ? 1 : -1); t.add(br); }
+    g.add(t);
+  });
+  around(26, 13, 20, (x, z) => { const s = at(box(1, 1.6, 0.3, stone), x, 0.8, z); s.lookAt(0, 0.8, 0); s.rotation.z = rr(-0.2, 0.2); g.add(s); g.add(at(box(0.18, 0.9, 0.12, stone), x, 2, z)); });
+  around(10, 14, 22, (x, z) => { const pk = at(ball(0.7, M("#ff8a2a", 0.3), 10), x, 0.55, z); pk.scale.y = 0.8; g.add(pk); });
+  around(14, 12, 26, (x, z) => { const gh = at(ball(rr(0.8, 1.6), pink, 12), x, rr(5, 12), z); gh.scale.y = 1.25; gh.userData.bob = 1; g.add(gh); });
+  around(20, 16, 34, (x, z) => { const bat = at(box(1.4, 0.08, 0.5, M("#0a0610")), x, rr(9, 20), z, rr(0, 6)); bat.userData.bob = 1; g.add(bat); });
 }
 
 export function buildProps(themeId, ownerX = 0) {

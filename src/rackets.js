@@ -119,8 +119,10 @@ const JUKE_OVERRIDE = { pickle: { chance: 0.72, dist: 3.5, late: 0 } };   // the
 // rank = fuse rank (0 = R1 .. 4 = R5): every rank adds +3% swerve chance
 export const jukeFor = (id, rank = 0) => {
   const r = RACKET[id] || RACKET.practice, J = JUKE_OVERRIDE[r.id] || JUKE[r.rarity];
-  return rank ? { ...J, chance: Math.min(0.9, J.chance + 0.03 * rank) } : J;
+  return rank ? { ...J, chance: Math.min(0.9, J.chance + (isBossWeapon(r) ? 0.05 : 0.03) * rank) } : J;   // boss weapons +5% / rank
 };
+// a boss's own weapon (exclusive to a boss id; Rally Pass items are exclusive "pass")
+export const isBossWeapon = (r) => !!r?.exclusive && r.exclusive !== "pass";
 
 // ---- fusing (like syntonizing in Wuthering Waves): feed a duplicate into a racket to raise its rank R1 -> R5.
 // Every rank adds +1 to the racket's two best stats (can go past 12, up to 14) and +3% swerve.
@@ -137,6 +139,9 @@ export function racketStats(id, rank = 0) {
   for (const k of STAT_KEYS) s[k] = Math.max(1, Math.min(12, r.stats[k] + (adj[k] || 0)));
   rank = Math.max(0, Math.min(MAX_RANK, rank | 0));
   if (rank) for (const k of fuseBoost(id)) s[k] = Math.min(14, s[k] + rank);
+  // boss weapons (owner: much harder to get than a Transcendent): every rank also lifts the other stats (+1/+2/+2/+3 at R2..R5),
+  // so a fully fused boss weapon (~83 stat points) ends a little above a fully fused Transcendent (~78)
+  if (rank && isBossWeapon(r)) { const top = fuseBoost(id); for (const k of STAT_KEYS) if (!top.includes(k)) s[k] = Math.min(14, s[k] + Math.round(rank * 0.65)); }
   return s;
 }
 

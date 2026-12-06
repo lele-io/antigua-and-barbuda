@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { skillGlyph } from "./skills.js";
+import { bossModelClone } from "./bossmodel.js";
 import { sfx } from "./sfx.js";
 
 export const LIB_OF = {
@@ -14,7 +15,7 @@ export const LIB_OF = {
   blink: "iaido", thunder: "iaido", cyclone: "iaido", shrine: "iaido", mirage: "iaido", phantom: "iaido",
   domain: "gaze", infinity: "gaze", hypnosis: "gaze", zawarudo: "gaze", darkness: "gaze", vision: "gaze",
   spark: "beam", deathbeam: "beam", quickhack: "beam", flame: "beam", decay: "beam",
-  valkyrie: "ascend", zephyr: "ascend", flow: "ascend", portal: "ascend", thorns: "ascend", feather: "ascend", wind: "ascend",
+  valkyrie: "ascend", zephyr: "ascend", flow: "ascend", portal: "ascend", thorns: "ascend", hollow: "ascend", feather: "ascend", wind: "ascend",
   titan: "giant", colossal: "giant", susanoo: "giant", rumbling: "giant",
   haki: "roar", berserk: "roar", armored: "roar", compass: "roar", wall: "roar",
   overclock: "dash", bolt: "dash", odm: "dash",
@@ -249,6 +250,19 @@ export class Liberation {
   // Match.renderCine, every frame
   tick(t, dt) {
     const m = this.m, fx = m.fx, s = this.sc, col = this.col, C = this.C0, R = this.rootPos(t);
+    // Lucy (quickhack): her netrunner tablet floats up in front of her once she transforms, like her resonance liberation
+    // (model "awt_quickhack", uploaded on dev.html → Boss models; nothing if it isn't there)
+    if (this.S.id === "quickhack" && t >= this.reveal) {
+      if (this.tab === undefined) { this.tab = bossModelClone("awt_quickhack"); if (this.tab) { const c = this.tab.children[0]; c.position.set(0, 0, 0); c.scale.setScalar(1); this.add(this.tab); } }   // (undo prepare(): keep real metres)
+      if (this.tab) {
+        const k = Math.min(1, (t - this.reveal) / 0.4);
+        this.tab.position.copy(R).addScaledVector(this.fwd, 0.5 * s).addScaledVector(this.right, 0.18 * s).setY((0.9 + 0.35 * k + Math.sin(t * 3) * 0.03) * s);
+        this.tab.scale.setScalar(s * k);
+        this.tab.lookAt(this.tab.position.clone().sub(this.fwd));
+        this.tab.rotateX(-0.35); this.tab.rotateZ(Math.PI / 2);
+        if (Math.random() < 0.4) fx.emit(this.tab.position, "#00f0ff", 2, 0.6, 0.4, 0, 0);
+      }
+    }
     const up = (y) => C.clone().setY(y * s);
     switch (this.kind) {
       case "slam": {

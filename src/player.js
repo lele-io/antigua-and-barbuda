@@ -3,8 +3,8 @@ import { makeAvatar, makeRacket, toonRamp, outlineMaterial } from "./assets.js";
 import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
-import { attachBossModel, attachStand, attachForm, formId, hasBossModel } from "./bossmodel.js";
-import { AWAKEN } from "./skills.js";
+import { attachBossModel, attachStand, attachForm, formId, formFor, hasBossModel } from "./bossmodel.js";
+import { AWAKEN, SKILL } from "./skills.js";
 import { bossDef } from "./bosses.js";
 import { FLAGS } from "./flags.js";
 
@@ -89,7 +89,7 @@ function brighten(root, k = 0.55) {
 }
 
 export class Player {
-  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false, mul = null, omni = null, awk = 0, noAwaken = false }) {
+  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false, mul = null, omni = null, awk = 0, noAwaken = false, fv = 0 }) {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
     this.side = team === 0 ? -1 : 1; // which half of the court (sign of x)
     this.wall = !!wall;               // The Wall (bot): returns everything, never smashes (match.wallSave / computeShot)
@@ -97,6 +97,7 @@ export class Player {
     // mul: stat multipliers from Simulation modes / crisis modifiers (modes.js), applied last in refreshD:
     //   { move, reach, shot, jump, chargeTime, dashCd, cd (technique cooldown) }. omni: a list of techniques it rotates through
     this.mul = mul || null; this.omni = omni || null;
+    this.formVar = fv | 0;   // which transformation look (bossmodel.formVariants) this player picked
     this.skill = skill || ""; this.awk = awk || 0; this.noAwaken = !!noAwaken; this.skillCd = 0; this.buffs = {}; this.arm = {};   // skills.js: cooldown, timed buffs {id: s left}, next-shot effects
     this.setRacket(racket, rank);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.prevPos = new THREE.Vector3();
@@ -181,6 +182,7 @@ export class Player {
     if (b.compass) { d.move *= 1.25; d.reach *= 1.2; d.chargeTime *= 0.5; }   // Akaza: Compass Needle
     if (b.titan) { d.reach *= 1.6; d.jump *= 1.15; d.shot *= 1.1; d.move *= 0.9; }   // Attack Titan form
     if (b.armored) { d.reach *= 1.25; d.shot *= 1.1; }                  // Armored Titan
+    if (b.negative) { d.move *= 0.4; d.jump *= 0.25; d.dashCd *= 8; d.chargeTime *= 2; }   // Perona: Negative Hollow
     if (b.berserk) { d.shot *= 1.15; d.reach *= 1.1; d.jump *= 1.12; }  // Berserk implant (Rally Pass)
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
     if (aw) for (const k in aw.m) d[k] *= aw.m[k];
@@ -362,10 +364,12 @@ export class Player {
       if (aw !== !!this.racketModel) this.attachRacket(aw ? alt : null);
     }
     // awakening transformation: an uploaded "aw_<technique>" model stands in for the avatar while awakened (bosses keep their own)
-    if (!this.custom && this.skill && FLAGS.awforms && hasBossModel(formId(this.skill))) {
+    // (variants: the look the player picked, `fv`; a boss technique with no aw_ model turns you into the boss itself)
+    const form = !this.custom && this.skill && FLAGS.awforms ? formFor(this.skill, this.formVar, SKILL[this.skill]?.boss) : null;
+    if (form) {
       const aw = this.kind === "remote" ? (this.remoteBuffs || []).includes("awaken") : this.buffs.awaken > 0;
       const hold = cine && cine.p === this && cine.t < cine.revealAt;   // the transformation is revealed on the cutscene's first cut
-      if (aw && !hold && !this.awForm) { this.awForm = attachForm(this, formId(this.skill), "aww_" + this.skill); if (this.awForm) this.match?.fx?.emit(this.pos.clone().setY(1), "#ffffff", 50, 6, 0.6); }
+      if (aw && !hold && !this.awForm) { this.awForm = attachForm(this, form, "aww_" + this.skill); if (this.awForm) this.match?.fx?.emit(this.pos.clone().setY(1), "#ffffff", 50, 6, 0.6); }
       else if (!aw && this.awForm) { this.awForm.detach(); this.awForm = null; }
     }
     this.awForm?.sync();

@@ -35,7 +35,6 @@ import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
-import { pollCard } from "./poll.js";
 import { saveClip, loadClip, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
@@ -46,7 +45,12 @@ import { applyCfgMods, simResult, openSim, simClaimable, rewardTiles } from "./m
 import { challengeTab } from "./challenge.js";
 import { openTrade, tradeWaiting } from "./trade.js";
 
-const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt"];
+const BOT_NAMES = ["Shuttlebug", "Netrunner", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Birdie Sanders", "Topspinner", "Clearwater", "Backhand Bo", "Kit Kourt",
+  "Drop Shot Dot", "Sir Smashalot", "Net Ninja", "Lobster", "Captain Clear", "Feather Fury", "Shuttle Puff", "Wristy", "Hairpin Hana",
+  "Jump Smash Jo", "Corner Kid", "Sliceopath", "Spin Doctor", "Baseline Bea", "Rally Ricky", "Deuce Bigalow", "Ace Ventura", "Sweet Spot",
+  "Bounce Castle", "Racket Rascal", "Flick Fox", "Mr. Lob", "Nettie", "Smash Bandicoot", "Courtney", "Lineout Lou", "Birdbrain",
+  "Gutstring Gus", "Double Fault", "Drive Thru", "Sky Lift", "Grip Tape", "Pocket Rocket", "Feather Duster", "Cross Court Cass",
+  "Sling Shot", "Volley Polly", "Dink Dynasty", "Overhead Ollie", "Swerve Sully", "Tiny Tornado", "Whiffy", "Shuttlecraft", "Kiwi Kick"];
 
 // warm painterly grade: slight vignette, lifted shadows toward violet, gentle saturation
 // uWarp (0..1): Overclock — acid-green tint, chromatic split toward the edges, faint scanlines
@@ -211,7 +215,6 @@ class Game {
           h("div", { class: "tbrow" },
             (this.simBtn = big("sim", "holo", "SIMULATION", "sim")),
             big("friends", "friends", "PARTY", "friends")))),
-      pollCard(),   // community poll (poll.js POLL)
       h("div", { class: "bottombar" },
         (this.passBtn = small("pass", "w_pass", "Pass", "pass")),
         (this.eventsBtn = small("events", "w_events", "Events", "events")),
@@ -319,9 +322,9 @@ class Game {
     chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
     // (Simulation modes may pick the racket / technique for this match: cfg.racket / cfg.skill; "" = no technique)
     const myRk = cfg.racket || p.equipped, mySk = cfg.skill != null ? cfg.skill : p.skill || "";
-    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: myRk, rank: (p.ranks || {})[myRk] || 0, skill: mySk, kind: "local", look: this.look(), trail: trailColor() },
+    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: myRk, rank: (p.ranks || {})[myRk] || 0, skill: mySk, kind: "local", look: this.look(), trail: trailColor(), fv: (p.formVar || {})[mySk] | 0 },
       ...this.botPlayers(cfg.size, cfg.level, cfg.solo ? 0 : cfg.size - 1, !!cfg.wall)];
-    if (cfg.boss && !cfg.players && !cfg.bosses) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id, cfg.boss); }
+    if (cfg.boss && !cfg.players && !cfg.bosses) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id, cfg.boss); if (cfg.bossLevel != null) players[k].level = cfg.bossLevel; }   // bossLevel: a tougher brain (Court Trials)
     // Boss Brawl: every enemy seat is a boss (cfg.bosses)
     if (cfg.bosses && !cfg.players) cfg.bosses.forEach((b, i) => { const ks = players.map((q, j) => (q.team === 1 ? j : -1)).filter((j) => j >= 0); if (ks[i] != null) players[ks[i]] = this.bossPlayer(players[ks[i]].id, b); });
     if (!cfg.players) applyCfgMods(players, cfg);   // Virtual Crisis modifiers + Simulation buffs / boss scaling (modes.js)
