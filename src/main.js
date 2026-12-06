@@ -374,6 +374,7 @@ class Game {
 
   endScreen(r, cfg) {
     const won = r.won;
+    this.input.setWantLock(false);   // owner: the result screen frees the mouse by itself (no Alt / Esc needed to click its buttons)
     if (cfg.spectate) return this.spectateEnd(r, cfg);
     const shardRes = [];
     if (!r.aborted) update((q) => {
