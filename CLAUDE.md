@@ -448,3 +448,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   (reward marks around the dial, needle = season best), Simulacra flip cards (+ bonus card), Matrix boss × round grid (beaten stamped,
   current pulses), Gates 15-door winding path (boss every 5th, sigils on doors), Holograms 3D turning ring (`holoSpin`, front one opens
   its levels), Crisis slot machine (`slot`: 3 reels of hard modifiers, click to lock, Pull, "Use this mix" sets `crisis.mods`).
+- Edgerunners pass events (modes.js, top of the Simulation list, NAV `pass: true`, state `S.tower` / `S.moon`, reset with the pass):
+  Arasaka Tower (`TOWER` 8 floors on the cyber arena, Adam Smasher on 8F; before each floor pick 1 of 3 `CHROME` implants = stat
+  multipliers costing Humanity; 0 Humanity = cyberpsycho +15% but the run ends after that floor; 1 life, Trauma Team card +1;
+  `towerCfg`, `TOWER_RW`, centre piece = tower + Humanity gauge) and Fly Me to the Moon (`MOON` 5 legs, `cfg.gravK` scales `PHYS.g`
+  for that match (match.build sets, dispose restores G0; offline only), last 3 legs on `moonarena.js` `buildMoonArena` (opts.arena "moon"),
+  centre piece = Earth to moon route). Match opts `arena` forces an arena for any match.
