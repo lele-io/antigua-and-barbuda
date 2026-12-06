@@ -512,3 +512,13 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   head + long tapering curled body + two long ear-like arms + tongue (`taperTube`), Mini Hollow = head + 4 tentacle legs; head = her
   `perona_ghost` model (tail mesh hidden) or a painted-face sphere. Perona keeps ONE transformation (owner: "keep only look 2"): old look 2
   is now aw_hollow (local-bosses/_old has looks 1 and 3), `FORM_VARIANTS` = [] (picker code kept).
+- Endless = Mahoraga (owner): enemy bot gets `model: "mahoraga"`, `size` 2.2, `hands: "sword"` (Player opts; his sword is in the model,
+  `handHit` case "sword"). Model local-bosses/mahoraga.glb (Sketchfab "JJK MAHORAGA V3" repost, rip: never commit; a stretched back-of-head
+  fin was cut) with node `DharmaWheel` bone-parented to Head: `EndlessAdapter.adapt` turns it 1/8 (quaternion about its local Y) + "ADAPTED ·
+  <what>" each point you win. Endless remembers its strength in `profile.endless` {lv, k} (starts 75% of the way there); steps grow with
+  the gap; HUD `.endquit` "End run". Play → Casual special modes = `.modecard` cards.
+- Perona: `perona_ghost` = her pack's ghost posed in Blender (curled tail, arms up), 1 m, used whole (see-through); 4 Mini Hollows roam her
+  half (random goals) and face where they fly. Kumacy (`kumacy` model, pack bear) walks her half while she is awakened (`Hollows.kuma*`),
+  drifts toward `m.landing`, and `match.kumaSave` (host / offline, `KUMA_CD` 2.5 s, 1.3 m) swats shots back (hit `km`).
+- Title poll is an idea board (`POLL.ideas`, id "custom-ideas"): relay Poll DO `i:<id>` ideas (max 3 per voter, 140 chars) with up/down
+  rates `r:<id>:<voter>`; GET returns `ideas`; dev.html Poll answers lists them with Delete (dev-signed `{t:"pollread", del}`).

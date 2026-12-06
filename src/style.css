@@ -1025,3 +1025,14 @@ body.hacked #ui::after { content: ""; position: fixed; inset: 0; pointer-events:
   background: linear-gradient(#e0475f, #a3203a); border: 2px solid #ffb3c0; border-radius: 12px; padding: 8px 16px; cursor: pointer;
   box-shadow: 0 4px 0 rgba(0,0,0,.35); }
 .hud .endquit:hover { filter: brightness(1.1); }
+
+/* ideas poll (poll.js ideasCard): type an idea, everyone rates them */
+.poll.ideas { width: 320px; max-height: 52vh; display: flex; flex-direction: column; }
+.poll.ideas .plist { overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.poll .pidea { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 8px; }
+.poll .pidea .pi-t { flex: 1; font-size: 13px; line-height: 1.3; color: var(--text); word-break: break-word; }
+.poll .pidea .pi-t small { opacity: .6; }
+.poll .pidea .pi-v { display: flex; gap: 4px; }
+.poll .pv { font: 800 12px 'RR Body'; border: 1px solid var(--hair2); background: transparent; color: var(--text); border-radius: 8px; padding: 3px 7px; cursor: pointer; }
+.poll .pv.up.on { background: #3fae6a; border-color: #3fae6a; color: #fff; }
+.poll .pv.down.on { background: #c8475b; border-color: #c8475b; color: #fff; }
