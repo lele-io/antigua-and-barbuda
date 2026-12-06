@@ -538,3 +538,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Mahoraga" unlocks after 8 adapts (one full wheel turn) (endless.js `nAdapt`, `noAwaken` until then). While awake `match.wheelTurn` (applyHit) turns the
   wheel one notch per shot (head wheel + domain `DomWheel`/`spin`), `mahoN(p)`: 1 no swerves, 2 smashes ×0.82, 3 technique sealed,
   8 = returns every in-court shot (wallSave). Domain theme "mahoraga" (domainprops `dharmaWheel`: giant wheel, shadow pools, stone teeth).
+- Mahoraga in domain clashes (match.tickClash, `q.skill === "wheel"`): mashes 1.12x the other team's humans' measured cps (from 0.6 s in),
+  steadier bursts, starts from `endless.clashCps` (learned per clash, `learnCps` in endClash, saved in profile.endless.cps); "ADAPTED · your mashing".
