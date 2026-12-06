@@ -23,6 +23,7 @@ import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
 import { Liberation } from "./liberation.js";
+const BOSS_AWK = 0.4;
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
 const keyNameOf = (a) => keyName(binds()[a]);
 
@@ -533,8 +534,10 @@ export class Match {
     if (p.omni && !p.buffs.awaken) { const next = p.omni.filter((id) => id !== S.id); p.skill = next[Math.floor(Math.random() * next.length)] || p.skill; }
   }
   // ---------------------------------------------------------------- awakenings (skills.js AWAKEN)
+  // BOSS_AWK (top of file): bosses fill their awakening bar at this fraction of the normal rate
   gainAwk(p, x) {
     if (!p || !AWAKEN[p.skill] || p.noAwaken || p.buffs.awaken || p.buffs.confiscated || p.buffs.burnout || !(p === this.local || p.kind === "bot")) return;
+    if (p.boss) x *= BOSS_AWK;   // owner: bosses awakened far too often (Whitebeard twice by 2-4)
     const was = p.awk; p.awk = Math.min(1, p.awk + x);
     if (p === this.local && was < 1 && p.awk >= 1) { this.ui?.popGlowC?.("AWAKENING READY", AWAKEN_COLOR); sfx.ui(); }
   }

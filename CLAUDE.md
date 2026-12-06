@@ -415,6 +415,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   window's rAF is throttled to ~2 fps).
 - One-time notice (`docnote.js`, owner's ask): "put requests on the doc", once per device (`rallyriot.docnote` = `V`; bump V to show it
   again), after the title is up and no login / username screen. `DOC_URL` (empty) adds an "Open the doc" button when set.
+- Bosses fill the awakening bar at `BOSS_AWK` 0.4× (match.js gainAwk; owner: Whitebeard awakened twice by 2-4).
 - Bots: `tier.net` (bot.js) = skill at drops near the net (`netDrop`: faster read + run, lower / closer pickup, less error).
   Clash: bots mash in bursts (`c.rate`, 0.45-1.55× `clashRate` every 0.25-0.9 s).
 - Simulation key art is animated like WuWa Convene banners (modes.js keyArt + simwu.css: breathing zoom, mouse parallax, focal glow `FOCUS`, crop anchor `IPOS`, sheen, motes); optional `<mode>_fg.webp|png` cut-out (hovers, more parallax) + `<mode>_bg.jpg` plate with the character painted out (`tools/simart-cut.py`: rembg isnet-anime + racket shapes, run in a venv with rembg[cpu] + opencv), and `<mode>.mp4` loop. Virtual Crisis = owner's image, layered. The Simulation page has no category rail: all modes in one list with Featured / Recurring / Permanent labels.
