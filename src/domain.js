@@ -41,7 +41,7 @@ export const THEME = {
   ruins:    { top: "#1a1a1e", bot: "#6a6a70", floor: "#222226", floor2: "#9aa3ad", pat: 5, part: "ash", pc: "#c8c8d0", n: 500, fog: "#3a3a40" },
 };
 export const DOMAIN_OF = {
-  blink: "moon", splitter: "moon", wall: "stone", armored: "stone", thunder: "storm", bolt: "storm", haki: "storm",
+  asura: "storm", blink: "moon", splitter: "moon", wall: "stone", armored: "stone", thunder: "storm", bolt: "storm", haki: "storm",
   mirage: "court", verdict: "court", meteor: "fire", flame: "fire", phantom: "abyss", demon: "abyss", anti: "abyss",
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",
