@@ -174,8 +174,7 @@ export function openLoadout(host, lobby, onChange) {
       h("div", { class: "muted", style: "margin:8px 0" }, sk.text),
       h("div", { class: "row", style: "justify-content:flex-start;gap:8px" }, h("span", { class: "chip" }, `Cooldown ${sk.cd} s`), sk.dur ? h("span", { class: "chip" }, `Lasts ${sk.dur} s`) : null,
         h("span", { class: "chip" }, `Key: ${keyName(binds().skill)}`)),
-      awakenBlock(sk.id),   // owner: show the awakening right where you pick the technique
-      formPicker(sk.id));
+      ...[awakenBlock(sk.id), formPicker(sk.id)].filter(Boolean));   // owner: awakening shown where you pick the technique (append(null) printed "null")
   };
   // several transformation models for one technique (owner: Perona): pick which one you turn into (profile.formVar, sent online as fv)
   const formPicker = (id) => {
