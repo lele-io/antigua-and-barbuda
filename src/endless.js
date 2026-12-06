@@ -81,7 +81,10 @@ export class EndlessAdapter {
         B.homeZ = (r(S.left) - 0.5) * 2.4;                                                                // leans to your favourite side
       }
       B.tier = T;
-      const k = this.k; q.mul = { ...(q.mul || {}), move: Math.min(k, 1.7), reach: Math.min(k, 1.6), shot: Math.min(k, 1.45), dashCd: 1 / Math.min(k, 1.7) };
+      const k = this.k; q.mul = { ...(q.mul || {}), move: Math.min(k, 1.7), reach: Math.min(k, 1.6), shot: Math.min(k, 1.45), dashCd: 1 / Math.min(k, 1.7),
+        // owner: "points are from him not being able to return my birdie": he hit it, but a fast return arrived while he was still
+        // in his swing recovery (0.33 s). Adapting now also shortens the recovery (and he starts a bit quicker than a normal bot)
+        recover: Math.max(0.35, 0.8 / (k * k)) };
       if (k > 1) B.react /= k;   // past the brain's range it also reads you faster
       q.refreshD();
     }
