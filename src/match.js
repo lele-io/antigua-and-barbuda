@@ -40,6 +40,7 @@ const CLASH = 3.6;       // s (real time): domain clash tug-of-war (JJS style: m
 // bots' presses per second in a clash, by tier: Easy ~4, Normal ~4.5, Hard ~5, Expert ~7, Nightmare ~8
 // (owner: 12/s was impossible on a Chromebook trackpad; beatable by a fast human at every tier)
 // (A human press used to count on every frame until the next sim tick, i.e. many times over; now 1 click = 1 press.)
+const MAHO_CPS = 11;   // Mahoraga's clash mashing cap (clicks / s)
 const clashRate = (lv) => 3 + 5 * lv + Math.random();
 const CLASH_HELP = 0.5;  // team clash: each teammate's press is worth half of the domain owner's
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
@@ -698,13 +699,18 @@ export class Match {
         const r = (c.rate ||= {})[q.id] ||= { k: 1, t: 0 };
         if ((r.t -= dt) <= 0) { r.t = 0.25 + Math.random() * 0.65; r.k = 0.45 + Math.random() * 1.1; }
         let rate = clashRate(this.brains.get(q)?.level ?? 0.5), k = r.k;
-        // Mahoraga adapts to your mashing (owner's ask): he measures the other team's humans' clicks per second in this clash and
-        // mashes 12% faster than that (steadier bursts), starting from what he learned in earlier clashes (endless.clashCps)
+        // Mahoraga adapts to your mashing (owner's ask): he measures the other team's humans' average clicks per second in this
+        // clash and mashes ~15% above or below it (coin flip per clash) (steadier bursts), starting from what he learned in earlier clashes (endless.clashCps),
+        // capped at MAHO_CPS. (1.12x made him unbeatable: owner "now it's impossible to win"). He follows your AVERAGE, so
+        // speeding up mid-clash beats him; a matched clash (< 6% apart) shatters both domains.
         if (q.skill === "wheel") {
           const foes = this.players.filter((o) => o.team !== q.team && o.kind !== "bot");
           const cps = c.t > 0.6 ? foes.reduce((t, o) => t + (c.n[o.id] || 0), 0) / c.t : 0;
           const learned = this.endless?.clashCps || 0, seen = c.t > 0.6 ? Math.max(cps, learned * 0.8) : learned;
-          if (seen) rate = Math.max(rate, seen * 1.12);
+          // owner: "it should be basically even": each clash is a coin flip: he mashes either ~15% faster or ~15% slower than you
+          // (anything within ~13% lands in the "both shatter" zone, so a plain 90-110% roll tied every time)
+          c.mahoK ||= 1 + (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.06);
+          if (seen) rate = Math.max(rate, Math.min(MAHO_CPS, seen * c.mahoK));
           k = 0.85 + (r.k - 0.45) / 1.1 * 0.3;   // 0.85-1.15x instead of 0.45-1.55x
           if (cps) c.mahoCps = cps;
           if (!c.adaptedCps && c.t > 1.2 && cps) { c.adaptedCps = true; this.endless ? this.endless.adapt("your mashing") : this.ui?.popGlowC?.("ADAPTED · your mashing", "#f2d27a"); }
