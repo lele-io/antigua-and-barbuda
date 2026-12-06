@@ -994,3 +994,6 @@ body.hacked #ui::after { content: ""; position: fixed; inset: 0; pointer-events:
 @keyframes scFill { to { width: var(--p1); } }
 @keyframes scSheen { 60%, 100% { transform: translateX(100%); } }
 @keyframes scFloat { 50% { transform: translateY(-4px) rotate(-4deg); } }
+/* summon results: each card framed in its rarity color (owner's ask) */
+.sumgrid .rcard { border: 2px solid var(--rc); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -10px 18px color-mix(in srgb, var(--rc) 22%, transparent), 0 0 12px color-mix(in srgb, var(--rc) 45%, transparent); }
+.sumgrid .rcard.prism { animation: skprismB 4s linear infinite; }
