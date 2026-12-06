@@ -318,7 +318,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   debuff immune like armored), trails trauma/psycho/moon, titles choom/gonk/psycho/moon. Pass exclusives: Lucy's
   Monowire (`monowire`, `makeMonowire`: a real wire, not a racket: vertex-shader-bent tube animated by `userData.anim(dt, swing)` which
   Player calls every frame; perk `lash` reach ×1.1), Mantis Blades (`mantis`), technique `quickhack` (debuff `hacked`: move ×0.7,
-  reach ×0.85, screen glitch `body.hacked`; domain "cyber"), trails + titles in `cosmetics.js` (`p.cos`, Customize → Edgerunner; trail color is
+  reach ×0.85, screen glitch `body.hacked`; domain "cyber"), trails + titles in `cosmetics.js` (`p.cos`, Loadout → Trails / Titles; trail color is
   sent online as `trail`). Aizen's katana: `userData.rot`/`grip` = held like a sword.
 - `Player` opts `mul` (stat multipliers applied last in `refreshD`), `omni` (technique list: rotates after each use, cd ×0.65), `awk` (start
   awakening), `noAwaken`. Match opts `timeLimit` (`tickClock`, `.simclock`, leader wins at time), `startScore`, `noMarker`, `hawkEye`, `paceK`.
@@ -405,7 +405,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Used on Tactical Holograms (list + detail), Matrix board, gate enemy.
 - Technique UI color = rarity (`techRarityColor`, skills.js; boss techniques `BOSS_TECH_COLOR` red, Transcendent glyphs cycle hue); match VFX keep `color`.
 - Loadout is full screen (`.drawer.panel-loadout`: grid left, detail pinned right).
-- Shuttle readability (owner: bloom hid the white shuttle + white trail): trail = normal-blended rgba points with a dark rim (`trailTexture`, fx.js),
+- Shuttle readability (owner: bloom hid the white shuttle + white trail): trail = one solid-color camera-facing ribbon that tapers to the tail (fx.js `onBeforeRender`; owner: no dark rims / dots),
   `setTrail` forces colors vivid (grey/white → orange); match `bloomK` 0.3 (0.18 in bright domains), halo opacity 0.85.
 - Liberations (`liberation.js`, replaced awpose.js; owner: "they all pan from the body to the head"): every technique plays one of 10
   choreographies (`LIB_OF`: slam / iaido / gaze / beam / ascend / giant / roar / dash / joy / frost) = `ACT` full-body keyframes + root

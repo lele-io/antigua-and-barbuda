@@ -109,18 +109,27 @@ export function racketIcon(r, owned = true) {
 const fuseCost = (id) => { const r = RACKET[id]; return 100 * (RARITY[r.rarity].tier + 1) * (1 + (profile().ranks?.[id] || 0)); };
 export function openLoadout(host, lobby, onChange) {
   const p = profile();
-  let sel = p.equipped, section = "rackets", fusing = false, skSel = p.skill || Object.keys(p.skills || {})[0] || null, trSel = cos().trail || "";
+  let sel = p.equipped, section = "rackets", fusing = false, skSel = p.skill || Object.keys(p.skills || {})[0] || null, trSel = cos().trail || "", tiSel = cos().title || "";
   const detail = h("div", { class: "detail" });
   const grid = h("div", { class: "rgrid" });
   const bar = h("div", { class: "tabs" });
   const rank = (id) => profile().ranks?.[id] || 0;
   const drawBar = () => {
     bar.innerHTML = "";
-    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"], ["trails", "Trails"]])
+    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"], ["trails", "Trails"], ["titles", "Titles"]])
       bar.append(h("button", { class: section === k ? "on" : "", onclick: () => { section = k; fusing = false; sfx.ui(); draw(); } }, n));
   };
   const drawGrid = () => {
     grid.innerHTML = "";
+    if (section === "titles") {
+      const c = cos();
+      for (const [id, T] of [["", { name: "No title", color: "#9a93a8" }], ...Object.entries(TITLES)]) {
+        const own = !id || !!c.titles[id];
+        grid.append(h("button", { class: "rcard ticard" + (own ? "" : " locked") + (id === tiSel ? " sel" : "") + (id === (c.title || "") ? " eq" : ""), style: `--tc:${T.color}`,
+          onclick: () => { tiSel = id; sfx.ui(); draw(); } }, h("span", { class: "ttart" }, T.name), own ? null : h("div", { class: "cnt" }, "PASS")));
+      }
+      return;
+    }
     if (section === "trails") {
       const c = cos();
       for (const [id, T] of [["", { name: "Default", color: "#ffb347" }], ...Object.entries(TRAILS)]) {
@@ -191,6 +200,15 @@ export function openLoadout(host, lobby, onChange) {
   const drawDetail = () => {
     detail.innerHTML = "";
     if (section === "skills") return drawSkill();
+    if (section === "titles") {
+      const c = cos(), T = TITLES[tiSel] || { name: "No title", color: "#9a93a8" }, own = !tiSel || !!c.titles[tiSel], eq = (c.title || "") === tiSel;
+      detail.append(
+        h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dname", style: `color:${T.color}` }, T.name), h("span", { class: "chip" }, "Name title")),
+          eq ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", disabled: !own, onclick: () => { update((q) => { q.cos = { ...cos(q), title: tiSel }; }); sfx.ui(); onChange && onChange(); draw(); } }, own ? "Equip" : "Locked")),
+        h("div", { class: "muted", style: "margin:8px 0" }, "Shown under your name on your player card and on your in-match name tag."),
+        own ? "" : h("div", { class: "muted", style: "font-size:13px" }, "Unlock it in the Rally Pass (Edgerunners season)."));
+      return;
+    }
     if (section === "trails") {
       const c = cos(), T = TRAILS[trSel] || { name: "Default", color: "#ffb347", text: "The standard shuttle trail." }, own = !trSel || !!c.trails[trSel], eq = (c.trail || "") === trSel;
       detail.append(
@@ -471,14 +489,6 @@ export function openCustomize(host, lobby, onChange) {
     Outfit: () => [row("Outfit", chips(OUTFIT, "outfit")), row("Main color", swatches("c1", PALETTE)), row("Trim / shorts color", swatches("c2", PALETTE))],
     Accessories: () => [row("Head", chips(HAT, "hat")), row("Eyewear", chips(EYEWEAR, "eyewear")), row("Neck", chips(NECK, "neck")), row("Wrists", chips(WRIST, "wrist")),
       row("Accessory color", swatches("hatColor", PALETTE)), row("Accent color", swatches("hatBand", PALETTE))],
-    // Rally Pass cosmetics (Edgerunners season): shuttle trail + name title
-    Edgerunner: () => {
-      const c = cos(), pickCos = (key, id) => { update((q) => { q.cos = { ...cos(q), [key]: id }; }); sfx.ui(); onChange && onChange(); draw(); };
-      const opt = (key, id, label, color, owned) => h("button", { class: "opt" + (c[key] === id ? " on" : "") + (owned ? "" : " locked"), disabled: !owned, style: color ? `--tc:${color}` : "",
-        title: owned ? "" : "Unlock it in the Rally Pass", onclick: () => pickCos(key, id) }, color ? h("i", { class: "tcdot" }) : null, label, owned ? null : " 🔒");
-      return [row("Name title", h("div", { class: "chipsel" }, opt("title", "", "None", null, true), ...Object.entries(TITLES).map(([id, T]) => opt("title", id, T.name, T.color, !!c.titles[id])))),
-        h("div", { class: "muted", style: "font-size:13px" }, "Titles come from the Rally Pass (Edgerunners season). Shuttle trails moved to Loadout → Trails.")];
-    },
   };
   let tab = "Body";
   const bar = h("div", { class: "tabs" });

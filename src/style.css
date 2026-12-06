@@ -955,6 +955,9 @@ body.hacked #ui::after { content: ""; position: fixed; inset: 0; pointer-events:
 .trprev i { position: absolute; left: 6%; right: 18%; top: 50%; height: 10px; transform: translateY(-50%); border-radius: 10px;
   background: linear-gradient(90deg, transparent, var(--rc)); box-shadow: 0 0 18px var(--rc); animation: trRun 1.6s ease-in-out infinite alternate; transform-origin: right; }
 .trprev b { position: absolute; right: 14%; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); border-radius: 50% 50% 50% 0; background: #fff; box-shadow: 0 0 10px #fff; }
+/* Loadout → Titles: the title tag itself as the card art */
+.ticard { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.ticard .ttart { font-size: 15px; max-width: 92%; }
 @keyframes trRun { from { transform: translateY(-50%) scaleX(.7); } to { transform: translateY(-50%) scaleX(1); } }
 /* technique icons: own color glyph inside a rarity-colored frame (owner: like WuWa's gold 5-star / purple 4-star frames) */
 .skglyph { display: inline-grid; place-items: center; box-sizing: border-box; border-radius: 28%; border: 2px solid var(--rr, currentColor); flex: none;
