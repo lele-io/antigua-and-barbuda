@@ -395,7 +395,7 @@ class Game {
     // Simulation matches: a "Challenge Complete" result (owner's WuWa reference): emblem, title band, item tiles, two white pills
     if (cfg.sim && !r.aborted) {
       const back = () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); };
-      const run = ["gate", "end"].includes(cfg.sim.mode), list = [...(reward?.yen ? [{ yen: reward.yen }] : []), ...(simRes?.rewards || [])];
+      const run = ["gate", "end", "tower"].includes(cfg.sim.mode), list = [...(reward?.yen ? [{ yen: reward.yen }] : []), ...(simRes?.rewards || [])];
       const pill = (t, fn, sub) => h("div", { class: "we-act" }, h("button", { class: "wu-pill", onclick: () => { sfx.ui(); fn(); } }, t), sub ? h("small", {}, sub) : null);
       this.ui.append(h("div", { class: "screen end wuend" + (won ? "" : " fail") },
         h("div", { class: "we-emb" }), h("div", { class: "we-band" }, h("b", {}, won ? "Challenge Complete" : "Challenge Failed")), h("i", { class: "we-line" }),
@@ -404,7 +404,8 @@ class Game {
         simRes?.lines?.length ? h("div", { class: "we-lines" }, ...simRes.lines.map((t) => h("div", {}, t))) : null,
         racketWon, clipBox,
         h("div", { class: "we-btns" }, pill("Exit", () => { cfg.net?.close?.(); this.goTitle(); }, "Back to the title screen"),
-          pill(run ? "Continue" : "Back", back, run ? "Next stage of the run" : "To the Simulation page"),
+          cfg.sim.mode === "tower" ? (towerLive() ? pill("Next floor", back, "Install chrome, then go up") : pill("Back", back, "To Arasaka Tower"))
+            : pill(run ? "Continue" : "Back", back, run ? "Next stage of the run" : "To the Simulation page"),
           !run ? pill("Restart", () => this.startMatch(cfg.base || cfg), "Same challenge again") : null,
           simRes?.next ? pill("Next", () => this.startMatch(simRes.next), "Play the next leg") : null)));
       return;
@@ -476,6 +477,9 @@ class Game {
   }
 }
 
+// Arasaka Tower: is a run still going (the end screen offers "Next floor")?
+const towerLive = () => !!profile().sim?.tower?.run;
+
 // WebGL could not start: after a GPU crash Chrome blocks 3D for a site for a few minutes. Say so, and retry by itself.
 function gpuBlocked() {
   document.getElementById("loading")?.classList.add("done");
@@ -502,6 +506,10 @@ function settings() {
       h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms)."),
       toggle("lowFx", g.low, "Low graphics & VFX", "No glow (bloom) or shadows, about a third of the particles in hits, techniques, domains and the sky."),
       toggle("perf", g.perf, "Performance mode", "Renders at a lower resolution with no post-processing and no anti-aliasing (applies fully after a reload). Use it if the game stutters."),
+      h("div", { class: "lbl", style: "margin-top:10px" }, "Technique icons"),
+      h("div", { class: "seg" }, ...[["Illustrated", "art"], ["Classic", "line"]].map(([n, v]) => h("button", {
+        class: (profile().settings.techIcons === "line" ? "line" : "art") === v ? "on" : "", onclick: () => { update((q) => (q.settings.techIcons = v)); sfx.ui(); draw(); } }, n))),
+      h("div", { class: "muted", style: "font-size:13px" }, "Illustrated shows what each technique is (the fruit, the implant, the blade); Classic uses the simple line symbols."),
       accountBox(draw));
   };
   draw();

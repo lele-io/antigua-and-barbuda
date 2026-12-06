@@ -223,7 +223,7 @@ export class Liberation {
     x.strokeStyle = hex; x.lineWidth = 6; x.shadowColor = hex; x.shadowBlur = 24;
     for (const r of [236, 200]) { x.beginPath(); x.arc(256, 256, r, 0, Math.PI * 2); x.stroke(); }
     for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; x.beginPath(); x.moveTo(256 + Math.cos(a) * 200, 256 + Math.sin(a) * 200); x.lineTo(256 + Math.cos(a) * (k % 2 ? 214 : 226), 256 + Math.sin(a) * (k % 2 ? 214 : 226)); x.stroke(); }
-    const svg = skillGlyph(this.S.id, 300).innerHTML.replace('stroke="currentColor"', `stroke="${hex}"`).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" ');
+    const svg = skillGlyph(this.S.id, 300, true).innerHTML.replace('stroke="currentColor"', `stroke="${hex}"`).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" ');
     const img = new Image(); img.onload = () => { x.drawImage(img, 106, 106, 300, 300); tex.needsUpdate = true; };
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     const m = this.glow("#ffffff", 0); m.map = tex;

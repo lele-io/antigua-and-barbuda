@@ -115,3 +115,7 @@
   .tr-grid, .tr-miles, .ev-hero.row2 { grid-template-columns: 1fr; }
 }
 .ev-tab:not(.on) .ev-te { display: none; }
+
+/* finished events */
+.ev-tab .ev-done { position: absolute; right: 10px; bottom: 8px; padding: 1px 7px; border: 2px solid #7dffb0; border-radius: 4px; color: #7dffb0;
+  background: rgba(10, 30, 18, .85); font: 900 11px 'RR Body'; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-4deg); }

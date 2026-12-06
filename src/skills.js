@@ -3,6 +3,8 @@
 // Names are the anime powers they're based on (owner's private game); effects are Rally Riot's own.
 //   cd: cooldown (s)  dur: active time (s, 0 = instant / next shot)  arm: the effect waits for your next shot / jump
 import { RARITY } from "./rackets.js";
+import { profile } from "./save.js";
+import { techArt } from "./techart.js";
 
 export const SKILLS = [
   { id: "wind", name: "Eight Gates", rarity: "uncommon", cd: 16, dur: 4, color: "#9dffb0", text: "Force open your inner gate: your dash recharges at once and you run 25% faster for 4 s." },
@@ -222,12 +224,17 @@ const G = {
 // UI color of a technique = its rarity (owner's ask); boss techniques have their own "Boss" red. (In matches the VFX keep `color`.)
 export const BOSS_TECH_COLOR = "#ff3b2f";
 export const techRarityColor = (id) => { const S = SKILL[id]; return !S ? "#fff" : S.boss ? BOSS_TECH_COLOR : (RARITY[S.rarity]?.color || S.color); };
-export function skillGlyph(id, size = 24) {
+// Settings → Technique icons: "art" (illustrated, techart.js, default) or "line" (the old glyphs). `line` forces the glyph
+// (liberation.js recolors its stroke into a canvas emblem).
+export const techIconMode = () => (profile()?.settings?.techIcons === "line" ? "line" : "art");
+export function skillGlyph(id, size = 24, line = false) {
   const s = document.createElement("span");
-  s.className = "ico skglyph" + (SKILL[id] && RARITY[SKILL[id].rarity]?.prism && !SKILL[id].boss ? " prism" : "");
+  const art = !line && techIconMode() === "art" && techArt(id);
+  s.className = "ico skglyph" + (art ? " art" : "") + (SKILL[id] && RARITY[SKILL[id].rarity]?.prism && !SKILL[id].boss ? " prism" : "");
   // owner (WuWa-style): the glyph keeps the technique's own color, the frame around it is the rarity color
   // (cut-ins / cutscenes drop the frame in CSS and keep --rr as their color)
   s.style.cssText = `width:${size}px;height:${size}px;color:${SKILL[id]?.color || techRarityColor(id)};--rr:${techRarityColor(id)}`;
+  if (art) { s.innerHTML = art; return s; }
   s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${G[id] || ""}</svg>`;
   return s;
 }
