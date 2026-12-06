@@ -22,7 +22,7 @@ const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "m
 // awakening forms tried in dev from local-bosses/aw_<technique id>.glb (filled by setFormIds, main.js passes the AWAKEN keys)
 let AW_LOCAL = [];
 // FORM_VARIANTS: techniques with several transformation looks ("aw_hollow", "aw_hollow_2", ...): the player picks one in Loadout
-export const FORM_VARIANTS = ["hollow"];
+export const FORM_VARIANTS = [];   // (owner, 2026-12-06: Perona keeps only her look 2, now aw_hollow; the picker code stays for later)
 export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack", "perona_ghost"]; };
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
@@ -36,7 +36,7 @@ const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder
 // `src` = every model that can be loaded (id -> url); `models` = the ones that are in.
 const src = new Map(), loading = new Map();
 const isForm = (id) => /^aw[wt]?_/.test(id) || id === "perona_ghost";
-const formIdsOf = (k) => [formId(k), ...[2, 3, 4, 5].map((n) => formId(k) + "_" + n)];
+const formIdsOf = (k) => [formId(k), ...(FORM_VARIANTS.includes(k) ? [2, 3, 4, 5].map((n) => formId(k) + "_" + n) : [])];
 export function needModel(id) {
   if (models[id]) return Promise.resolve(models[id]);
   const url = src.get(id); if (!url) return Promise.resolve(null);

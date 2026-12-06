@@ -508,3 +508,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   (`needForMatch(players, cfg)` in startMatch, `needModel(id)`; `formFor` returns null and triggers the load until it's in;
   `formVariants` lists loadable ids so the Loadout look picker works before loading). Hollow minis swap sprite -> model when it arrives.
   No Blender rebuild was involved (court still 18 x 10).
+- Perona ghosts (owner refs: anime Hollows): `hollow.js` builds them in code, see-through (opacity ~0.6, depthWrite off): Negative Hollow =
+  head + long tapering curled body + two long ear-like arms + tongue (`taperTube`), Mini Hollow = head + 4 tentacle legs; head = her
+  `perona_ghost` model (tail mesh hidden) or a painted-face sphere. Perona keeps ONE transformation (owner: "keep only look 2"): old look 2
+  is now aw_hollow (local-bosses/_old has looks 1 and 3), `FORM_VARIANTS` = [] (picker code kept).
