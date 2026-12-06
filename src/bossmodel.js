@@ -10,6 +10,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { RELAY_URL } from "./net.js";
 import { toonRamp } from "./assets.js";
+import { SKILL } from "./skills.js";
 
 // Per boss id. Shipped files in public/models (FILES: only freely licensed models, credited in CREDITS below and in CLAUDE.md);
 // everything else is uploaded by the owner on dev.html (relay /bmodel/<id>, index /bmodels: models ripped from games never go
@@ -29,11 +30,33 @@ export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchf
   "Founding Titan: \"Eren Founding Titan\" by self-study (Sketchfab), CC BY 4.0, reduced for the game",
   "Awakening weapons: \"Zenitsu's Katana - demon slayer\" by htetwaiphyo5328, \"Attack on titan Odm Blade\" by AyazMousavi, \"Gryphon\" by DuduOliveira (Sketchfab), CC BY 4.0"];
 const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
+// Load speed (owner, 2026-12-06): the relay holds ~50 uploaded models (bosses + every awakening form / weapon) and boot used to
+// download and parse ALL of them. Now boss models still preload in the background once the title is up (portraits, boss
+// matches), but forms (aw_ / aww_ / awt_ / perona_ghost) only load when a match has a player with that technique (needForMatch).
+// `src` = every model that can be loaded (id -> url); `models` = the ones that are in.
+const src = new Map(), loading = new Map();
+const isForm = (id) => /^aw[wt]?_/.test(id) || id === "perona_ghost";
+const formIdsOf = (k) => [formId(k), ...[2, 3, 4, 5].map((n) => formId(k) + "_" + n)];
+export function needModel(id) {
+  if (models[id]) return Promise.resolve(models[id]);
+  const url = src.get(id); if (!url) return Promise.resolve(null);
+  if (!loading.has(id)) loading.set(id, fetch(url).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })
+    .then(loadGlb).then((m) => (models[id] = m)).catch((e) => { console.warn("model not loaded", id, e); return null; }));
+  return loading.get(id);
+}
+// every model a match with these players may need: their techniques' transformations (+ looks 2..5), weapons, a boss
+// technique's boss model, extras (Lucy's tablet, Perona's ghosts, DIO's stand, the Founder's wall titans)
+const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
+export function needForMatch(players, cfg = {}) {
+  const ids = new Set();
+  const tech = (k) => { if (!k) return; for (const id of formIdsOf(k)) ids.add(id); ids.add("aww_" + k); for (const e of EXTRA[k] || []) ids.add(e); if (SKILL[k]?.boss) ids.add(SKILL[k].boss); };
+  const boss = (b) => { if (!b) return; ids.add(b); for (const e of BOSS_EXTRA[b] || []) ids.add(e); };
+  for (const q of players || []) { tech(q.skill); for (const k of q.omni || []) tech(k); boss(q.boss); }
+  boss(cfg.boss); for (const b of cfg.bosses || []) boss(b);
+  for (const id of ids) needModel(id);
+}
 export async function preloadBossModel() {
-  const shipped = [];   // awaited at the end (portrait.js waits for every model before drawing boss portraits)
-  for (const [id, f] of Object.entries(FILES)) {
-    shipped.push(fetch(import.meta.env.BASE_URL + "models/" + f).then((r) => r.arrayBuffer()).then(loadGlb).then((m) => (models[id] = m)).catch((e) => console.warn("boss model not loaded", id, e)));
-  }
+  for (const [id, f] of Object.entries(FILES)) src.set(id, import.meta.env.BASE_URL + "models/" + f);
   const local = new Set();
   if (import.meta.env.DEV) {
     await Promise.all([...LOCAL, ...AW_LOCAL].map((id) => fetch("/local-bosses/" + id + ".glb").then((r) => {
@@ -46,14 +69,10 @@ export async function preloadBossModel() {
   if (!idx) {
     try { const r = await fetch(RELAY_URL + "/bmodel?info", { cache: "no-store" }); if (r.ok) idx = { ironclad: (await r.json()).at }; } catch (e) { idx = {}; }
   }
-  await Promise.all(Object.entries(idx || {}).map(async ([id, at]) => {
-    if (local.has(id) || !at) return;
-    try {
-      const url = RELAY_URL + "/bmodel" + (id === "ironclad" ? "" : "/" + id) + "?v=" + at;
-      models[id] = await loadGlb(await (await fetch(url)).arrayBuffer());
-    } catch (e) { console.warn("boss model not loaded", id, e); }
-  }));
-  await Promise.all(shipped);
+  for (const [id, at] of Object.entries(idx || {})) if (!local.has(id) && at) src.set(id, RELAY_URL + "/bmodel" + (id === "ironclad" ? "" : "/" + id) + "?v=" + at);   // ?v: cached for good
+  // boss models now (two at a time, so they don't hog the connection); forms wait for a match that needs them
+  const queue = [...src.keys()].filter((id) => !isForm(id) && !models[id]);
+  await Promise.all([0, 1].map(async () => { while (queue.length) await needModel(queue.shift()); }));
 }
 export const hasBossModel = (id = "ironclad") => !!models[id];
 // a standalone copy of an uploaded model (the Founding Titan's "wall_titan" walkers, titans.js); null if there is none
@@ -102,11 +121,13 @@ export function attachBossModel(player, id = "ironclad", opts = {}) {
 // replaces the player's avatar while that technique is awakened. attachForm puts it on and remembers what it hid; detach() undoes it.
 export const formId = (skill) => "aw_" + skill;
 // every transformation look loaded for a technique (variant 0 = "aw_<id>", then "aw_<id>_2" ...)
-export const formVariants = (skill) => [formId(skill), ...[2, 3, 4, 5].map((n) => formId(skill) + "_" + n)].filter((id) => models[id]);
+// looks that exist (loaded or loadable: the Loadout picker shows them before a match has loaded them)
+export const formVariants = (skill) => formIdsOf(skill).filter((id) => models[id] || src.has(id));
 // the model a player turns into: their chosen look, else (owner) a boss technique turns you into that boss (its uploaded model)
 export function formFor(skill, v = 0, bossOf = null) {
   const ids = formVariants(skill);
-  if (ids.length) return ids[Math.max(0, Math.min(v | 0, ids.length - 1))];
+  if (ids.length) { const id = ids[Math.max(0, Math.min(v | 0, ids.length - 1))]; if (models[id]) return id; needModel(id); needModel("aww_" + skill); return null; }   // not in yet: load it, a later frame tries again
+  if (bossOf && !models[bossOf]) needModel(bossOf);
   return bossOf && models[bossOf] ? bossOf : null;
 }
 // The character's signature weapon ("aww_<technique id>", exported by boss_prep.bm_weapon in real metres: pommel at the origin,

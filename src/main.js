@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import RAPIER from "@dimforge/rapier3d-compat";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -28,7 +27,7 @@ import { docNote } from "./docnote.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
 import { AWAKEN as AWAKEN_FORMS } from "./skills.js";
-import { preloadBossModel, CREDITS, setFormIds } from "./bossmodel.js";
+import { preloadBossModel, CREDITS, setFormIds, needForMatch } from "./bossmodel.js";
 import { setPortraitRenderer } from "./portrait.js";
 import { bossClaimable, claimBoss, addShards, SHARDS_FOR, shardCard } from "./bossrewards.js";
 import { techGuide } from "./techguide.js";
@@ -82,6 +81,7 @@ const GradeShader = {
 
 
 class Game {
+  ready = new Promise((r) => (this.readyNow = r));   // resolves when the title screen is up (core models in)
   async start() {
     const canvas = document.getElementById("c");
     // the GPU can drop the WebGL context (driver reset, out of video memory). Without handling it the canvas just went blank
@@ -104,9 +104,13 @@ class Game {
 
     const bar = document.querySelector("#loading .bar i");
     // physics (wasm) and the models load at the same time
-    await Promise.all([RAPIER.init(), loadAssets((f) => (bar.style.width = f * 100 + "%"))]);
-    this.RAPIER = RAPIER;
+    // physics (Rapier, 4.3 MB of wasm) is only needed in a match: it loads in the background while the title is up
+    // (load speed: it used to be a static import, so nothing ran until it had downloaded); startMatch waits for it if needed
+    this.physics = import("@dimforge/rapier3d-compat").then(async (mod) => { const R = mod.default; await R.init(); this.RAPIER = R; return R; });
+    this.physics.catch((e) => console.error("physics failed to load", e));
+    await loadAssets((f) => (bar.style.width = f * 100 + "%"));
     document.getElementById("loading").classList.add("done");
+    this.readyNow();
 
     addEventListener("resize", () => this.resize());
     // menus fit the window (owner: pages were cut off on short laptop screens): --fit scales every menu page (.fitpage) down to 0.6
@@ -311,6 +315,8 @@ class Game {
   bossPlayer(id = "boss", bossId = "ironclad") { return bossPlayer(bossId, id); }
 
   startMatch(cfg) {
+    // physics still loading (it loads after the title shows): start once it is in
+    if (!this.RAPIER) { this.toast("Loading…"); this.physics.then(() => this.startMatch(cfg)); return null; }
     const p = profile();
     // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
     const base = cfg.base || cfg;
@@ -328,6 +334,7 @@ class Game {
     // Boss Brawl: every enemy seat is a boss (cfg.bosses)
     if (cfg.bosses && !cfg.players) cfg.bosses.forEach((b, i) => { const ks = players.map((q, j) => (q.team === 1 ? j : -1)).filter((j) => j >= 0); if (ks[i] != null) players[ks[i]] = this.bossPlayer(players[ks[i]].id, b); });
     if (!cfg.players) applyCfgMods(players, cfg);   // Virtual Crisis modifiers + Simulation buffs / boss scaling (modes.js)
+    needForMatch(players, cfg);   // uploaded transformation / weapon models this match may need start loading now (bossmodel.js)
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
     const hud = new MatchHUD(this.ui, names, localTeam === 1);
@@ -450,7 +457,8 @@ class Game {
 
   // play a saved replay (replay.js): a Match whose players are puppets fed from the recording
   async watchReplay(id, view = "video") {
-    const clip = typeof id === "object" ? id : await loadClip(id);   // (an unpacked clip object plays without the relay: tests)
+    const clip = typeof id === "object" ? id : await loadClip(id);
+    await this.physics; needForMatch(clip.players || [], {});   // (an unpacked clip object plays without the relay: tests)
     this.menu?.close();
     this.clearUI(); this.lobby = null; this.menu = null; this.topbar = null; this.passBtn = null; this.eventsBtn = null; this.pendingClip = null; chatVisible(false);
     const hud = new MatchHUD(this.ui, clip.names, false);
@@ -602,7 +610,8 @@ gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => set
   const g = new Game();
   // boss models (shipped + uploaded); boss portraits (portrait.js) are drawn only once they are in
   setFormIds(Object.keys(AWAKEN_FORMS));   // awakening transformations (aw_<technique>.glb in local-bosses/ while developing)
-  preloadBossModel().catch(() => {}).finally(() => setPortraitRenderer(g.renderer));
+  // (started once the title is up so they don't compete with the core models; forms / weapons load per match: needForMatch)
+  g.ready.then(() => preloadBossModel()).catch(() => {}).finally(() => setPortraitRenderer(g.renderer));
   // a save from another device replaced this one mid-session: show it (in a match: after it ends)
   onRemoteProfile(() => { g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
   g.start();

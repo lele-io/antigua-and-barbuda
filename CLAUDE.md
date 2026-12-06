@@ -502,3 +502,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   per point toward even and fits your style (smash defence, net cover, home depth / side via `B.homeX`/`homeZ`). Serve: `.sv-tag` pill +
   floating arrow/ring `match.serveMark` over the server. Nightmare: `smashD`, react 0.1, err 0.05 + `NIGHTMARE_MUL` stats on enemy bots.
   aw_bolt (Killua) / aw_meteor (Gouenji): arms cut off the body (bridge faces removed, arm verts 100% arm bones) so they can move.
+- Load speed (2026-12-06): Rapier is a dynamic import started at boot (`Game.physics`, sets `game.RAPIER`); the title no longer waits for
+  it, `startMatch` / online `begin`/`watch` / `watchReplay` wait if it isn't in yet. Uploaded models: `preloadBossModel` (after `Game.ready`
+  = title up) only fills `src` (id -> url) and preloads BOSS models 2 at a time; forms (aw_ / aww_ / awt_ / perona_ghost) load per match
+  (`needForMatch(players, cfg)` in startMatch, `needModel(id)`; `formFor` returns null and triggers the load until it's in;
+  `formVariants` lists loadable ids so the Loadout look picker works before loading). Hollow minis swap sprite -> model when it arrives.
+  No Blender rebuild was involved (court still 18 x 10).
