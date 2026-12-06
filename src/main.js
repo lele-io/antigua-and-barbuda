@@ -30,7 +30,7 @@ import { openPlayers } from "./players.js";
 import { AWAKEN as AWAKEN_FORMS } from "./skills.js";
 import { preloadBossModel, CREDITS, setFormIds } from "./bossmodel.js";
 import { setPortraitRenderer } from "./portrait.js";
-import { bossClaimable, claimBoss, addShards, SHARDS_FOR } from "./bossrewards.js";
+import { bossClaimable, claimBoss, addShards, SHARDS_FOR, shardCard } from "./bossrewards.js";
 import { techGuide } from "./techguide.js";
 import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
@@ -385,8 +385,7 @@ class Game {
       trialRes = h("div", { class: "trialres" }, `Court Trial · ${TRIAL[cfg.trial].name}`, h("span", { class: "tr-stars" }, starText(t.stars)),
         t.fresh ? h("div", { class: "muted", style: "font:700 13px 'RR Body'" }, `+${t.fresh} new star${t.fresh > 1 ? "s" : ""} (best ${starText(t.best)})`) : null);
     }
-    const racketWon = shardRes.length ? h("div", { class: "simres shardres" }, ...shardRes.map((s) => h("div", {},
-      `${s.name} dropped! (${s.have}/${SHARDS_FOR} for a duplicate ${s.weapon})`, s.made ? h("b", { class: "simrw" }, ` · Duplicate ${s.weapon} forged! Fuse it in the Loadout.`) : null))) : null;
+    const racketWon = shardRes.length ? h("div", { class: "shardres" }, ...shardRes.map((s) => shardCard(s))) : null;   // owner: make the drop noticeable
     const simRes = simResult(r, cfg);   // Simulation modes / Stamp Campaign / Virtual Crisis (modes.js)
     const clipBox = this.pendingClip ? this.clipPrompt() : null;
     chatVisible(true); chatInGame(false);

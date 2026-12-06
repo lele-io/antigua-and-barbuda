@@ -38,6 +38,26 @@ export function addShards(q, id, n = 1) {
   return { id, n, have, made, weapon: RACKET[R].name, name: shardName(id) };
 }
 export const shardsOf = (id, p = profile()) => (p.shards || {})[id] || 0;
+// shard icon (owner: like AOT:R's titan shards): a faceted crystal splinter in the boss's color, glowing core + chip
+export function shardIcon(id, size = 48) {
+  const c = BOSSES[id]?.color || "#ffd166", e = document.createElement("span");
+  e.className = "shardic"; e.style.cssText = `width:${size}px;height:${size}px;--sc:${c}`;
+  e.innerHTML = `<svg viewBox="0 0 48 48"><defs><linearGradient id="sg-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="#16121c"/></linearGradient></defs>
+    <path d="M22 3l9 12-3 24-8 6-6-14z" fill="url(#sg-${id})" stroke="#fff8" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M22 3l-2 28 8 8 3-24z" fill="${c}" opacity=".55"/><path d="M22 3l-6 28 4 0z" fill="#fff" opacity=".35"/>
+    <path d="M33 22l8 4-2 13-7 2 1-12z" fill="url(#sg-${id})" stroke="#fff6" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M12 30l-5 4 3 7 6 1z" fill="${c}" stroke="#fff5" stroke-width="1" stroke-linejoin="round"/></svg>`;
+  return e;
+}
+// end-screen card for a shard drop: big glowing shard, the boss name, a progress bar toward the next duplicate
+export function shardCard(s) {
+  const B = BOSSES[s.id], pct = Math.round((s.made ? SHARDS_FOR : s.have) / SHARDS_FOR * 100), from = Math.round(Math.max(0, s.have - s.n) / SHARDS_FOR * 100);
+  return h("div", { class: "shardcard" + (s.made ? " made" : ""), style: `--sc:${B?.color || "#ffd166"};--p0:${from}%;--p1:${pct}%` },
+    h("div", { class: "sc-ic" }, shardIcon(s.id, 72), h("b", {}, "+" + s.n)),
+    h("div", { class: "sc-txt" }, h("small", {}, "Shard dropped"), h("b", {}, s.name),
+      h("div", { class: "sc-bar" }, h("i")),
+      h("span", {}, s.made ? `Duplicate ${s.weapon} forged! Fuse it in the Loadout.` : `${s.have}/${SHARDS_FOR} toward a duplicate ${s.weapon}`)));
+}
 
 export function bossClaimable(id, p = profile()) {
   if (!(p.bossBeat || {})[id] || (p.bossClaimed || {})[id]) return false;
