@@ -10,7 +10,7 @@ import "./events.css";
 import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
 import { BOSSES } from "./bosses.js";
-import { state, eventDef, claimSet, showClaimed, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, seasonKey, grant, rewardArt, rewardName } from "./pass.js";
+import { state, eventDef, claimSet, showClaimed, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, seasonKey, grant, rewardArt, rewardName, buyTier, redoPass, tierPrice, REDO_TOK, TIERS, tierOfXp, bonusOfXp } from "./pass.js";
 
 // ---------------------------------------------------------------- check-in
 export const CHECKIN = [{ yen: 300 }, { spins: 1 }, { yen: 500 }, { scrolls: 1 }, { dspins: 2 }, { yen: 800 }, { lucky: 1 }];
@@ -204,6 +204,20 @@ export function openEvents(host, play, onChange, start) {
           h("div", {}, h("div", { class: "ev-tag" }, "Event shop"), h("div", { class: "ev-name" }, "Token Exchange"),
             h("div", { class: "muted" }, "Spend the tokens from the weekly operation and Court Trial stars. Stock and tokens reset with the weekly event.")),
           h("div", { class: "tok-have" }, h("span", { class: "tok" }), h("b", {}, String(tok)), h("small", {}, "tokens"))),
+        // Rally Pass items (owner: "add the pass token stuff in the token exchange page"): the same buyTier / redoPass as the Pass page
+        (() => {
+          const P = p.pass || { xp: 0 }, tier = tierOfXp(P.xp), maxed = tier >= TIERS, price = tierPrice(P.xp);
+          const card = (art, name, sub, cost, can, go) => h("div", { class: "shop-it pass" },
+            h("div", { class: "shop-art pass-art" }, art), h("div", { class: "shop-n" }, name), h("div", { class: "muted", style: "font-size:12px" }, sub),
+            h("button", { class: "btn " + (can ? "hot" : ""), disabled: !can, onclick: go }, h("span", { class: "tok sm" }), ` ${cost}`));
+          return h("div", {}, h("div", { class: "ev-tag", style: "margin:4px 0 8px" }, "Rally Pass"),
+            h("div", { class: "shop-grid" },
+              card("+1", maxed ? "Pass bonus reward" : "Pass tier", maxed ? `bonus ${bonusOfXp(P.xp) + 1}` : `tier ${tier} → ${tier + 1}`, price, tok >= price,
+                () => { if (buyTier()) { sfx.summon(2); redraw(); } }),
+              maxed ? card("↺", "Redo pass", "back to tier 0, earn every reward again" + (P.redo ? ` · done ${P.redo}×` : ""), REDO_TOK, tok >= REDO_TOK,
+                () => { if (confirm(`Redo the Rally Pass for ${REDO_TOK} tokens? You go back to tier 0 and can earn every reward again.`) && redoPass()) { sfx.summon(3); redraw(); } }) : null),
+            h("div", { class: "ev-tag", style: "margin:14px 0 8px" }, "This week's stock"));
+        })(),
         h("div", { class: "shop-grid" }, ...SHOP.map((it) => {
           const left = it.stock - (bought[it.id] || 0), can = left > 0 && tok >= it.cost;
           return h("div", { class: "shop-it" + (left ? "" : " sold") },
