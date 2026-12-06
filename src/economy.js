@@ -28,12 +28,14 @@ export function difficultyMult(cfg) {
 // every match pays, win or lose. Winning, and winning by more, is what pays: the score margin dominates and a
 // shutout gets a bonus. Long rallies / smashes only add a little (they used to outweigh the margin, so a close
 // 11-3 with long rallies paid more than an 11-0 against the same bot).
+// owner (2026-12-06): "increase money earned": every match pays YEN_K x what it used to (The Wall too)
+const YEN_K = 1.5;
 export function payout(r, cfg) {
   const mine = r.myPoints ?? 0, theirs = (r.score?.[0] ?? 0) + (r.score?.[1] ?? 0) - mine;
   let yen;
   if (cfg.wall) {   // The Wall: one rally; Yen grows faster the longer it lasts
     const n = r.stats.longest || 0;
-    return { yen: Math.round(4 * n + 0.08 * n * n), mult: 1, label: `${n}-shot rally` };
+    return { yen: Math.round((4 * n + 0.08 * n * n) * YEN_K), mult: 1, label: `${n}-shot rally` };
   }
   if (r.won) yen = 100 + Math.max(0, mine - theirs) * 12 + (theirs === 0 ? 60 : 0) + ((cfg.level ?? 0) >= 0.95 ? 200 : 0);   // Nightmare wins get a flat bonus on top
   else yen = 30 + mine * 5;
@@ -41,7 +43,7 @@ export function payout(r, cfg) {
   let { mult, label } = difficultyMult(cfg);
   // Virtual Crisis / Simulation modes (modes.js): modifier reward multiplier on top
   if (cfg.rewardK && cfg.rewardK !== 1) { mult = Math.round(mult * cfg.rewardK * 100) / 100; label += ` · ${cfg.rewardLabel || "modifiers"}`; }
-  return { yen: Math.round(yen * mult), mult, label };
+  return { yen: Math.round(yen * mult * YEN_K), mult, label };
 }
 
 // the buy row inside the Summon panel. kind "racket": Spin / 10 spins / Lucky spin + the free Daily Spin ticket;
