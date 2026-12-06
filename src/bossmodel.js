@@ -18,12 +18,12 @@ import { SKILL } from "./skills.js";
 // "dio_stand" = The World, DIO's stand (attachStand).
 const models = {};
 const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
-const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan"];
+const LOCAL = ["mahoraga", "kumacy", "ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan"];
 // awakening forms tried in dev from local-bosses/aw_<technique id>.glb (filled by setFormIds, main.js passes the AWAKEN keys)
 let AW_LOCAL = [];
 // FORM_VARIANTS: techniques with several transformation looks ("aw_hollow", "aw_hollow_2", ...): the player picks one in Loadout
 export const FORM_VARIANTS = [];   // (owner, 2026-12-06: Perona keeps only her look 2, now aw_hollow; the picker code stays for later)
-export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack", "perona_ghost"]; };
+export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack", "perona_ghost", "kumacy"]; };
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
@@ -35,7 +35,7 @@ const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder
 // matches), but forms (aw_ / aww_ / awt_ / perona_ghost) only load when a match has a player with that technique (needForMatch).
 // `src` = every model that can be loaded (id -> url); `models` = the ones that are in.
 const src = new Map(), loading = new Map();
-const isForm = (id) => /^aw[wt]?_/.test(id) || id === "perona_ghost";
+const isForm = (id) => /^aw[wt]?_/.test(id) || id === "perona_ghost" || id === "kumacy";
 const formIdsOf = (k) => [formId(k), ...(FORM_VARIANTS.includes(k) ? [2, 3, 4, 5].map((n) => formId(k) + "_" + n) : [])];
 export function needModel(id) {
   if (models[id]) return Promise.resolve(models[id]);
@@ -46,12 +46,12 @@ export function needModel(id) {
 }
 // every model a match with these players may need: their techniques' transformations (+ looks 2..5), weapons, a boss
 // technique's boss model, extras (Lucy's tablet, Perona's ghosts, DIO's stand, the Founder's wall titans)
-const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
+const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost", "kumacy"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
 export function needForMatch(players, cfg = {}) {
   const ids = new Set();
   const tech = (k) => { if (!k) return; for (const id of formIdsOf(k)) ids.add(id); ids.add("aww_" + k); for (const e of EXTRA[k] || []) ids.add(e); if (SKILL[k]?.boss) ids.add(SKILL[k].boss); };
   const boss = (b) => { if (!b) return; ids.add(b); for (const e of BOSS_EXTRA[b] || []) ids.add(e); };
-  for (const q of players || []) { tech(q.skill); for (const k of q.omni || []) tech(k); boss(q.boss); }
+  for (const q of players || []) { tech(q.skill); for (const k of q.omni || []) tech(k); boss(q.boss); if (q.model) ids.add(q.model); }
   boss(cfg.boss); for (const b of cfg.bosses || []) boss(b);
   for (const id of ids) needModel(id);
 }

@@ -47,7 +47,8 @@ const CINE = 2.6;        // s (real time): awakening cutscene; the whole world n
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
 const TITAN_SPEED = 0.7;  // and slower than a normal shot
-const GHOST_CD = 1.5;     // Perona's Mini Hollows (ghostSave): one save per this many seconds
+const GHOST_CD = 1.5;
+const KUMA_CD = 2.5;      // Kumacy (Perona's awakening) swats at most one shot per this many seconds     // Perona's Mini Hollows (ghostSave): one save per this many seconds
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
@@ -264,6 +265,7 @@ export class Match {
   // ---------------------------------------------------------------- per-tick
   update(dt) {
     if (this.replay) return this.updateReplay(dt);
+    this.endless?.init();   // Endless: start the bot where your last Endless game left it (endless.js)
     if (this.paused) { this.render(0, this.acc / TICK); return; }
     this.slowmo = Math.max(0, this.slowmo - dt);
     // Overclock (anyone's, online too): counted in real time; the world slows, the user keeps moving (see tick)
@@ -378,7 +380,7 @@ export class Match {
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
-    if (this.wallSave() || this.titanSave() || this.ghostSave()) return;
+    if (this.wallSave() || this.titanSave() || this.kumaSave() || this.ghostSave()) return;
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
     if (this.state !== "rally" || !this.authority) {
       // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
@@ -739,6 +741,11 @@ export class Match {
         if (smash) { this.vfx.beam(hand, at.clone().addScaledVector(dir, 2.5), "#ff2d3d", 0.25); this.fx.ring(at, "#ff2d3d", 2.4, 0.35, false); this.fx.shake(0.5); }
         break;
       }
+      case "sword": {   // Mahoraga (Endless): the Sword of Extermination cuts it back, a pale gold slash
+        this.vfx.beam(hand, at, "#f2e2b0", smash ? 0.3 : 0.16); this.fx.emit(at, "#fff4d0", smash ? 50 : 20, smash ? 8 : 5, 0.35, 0, 2);
+        if (smash) { this.fx.ring(at, "#f2e2b0", 2.6, 0.35, false); this.fx.shake(0.35); }
+        break;
+      }
       case "stand": {   // The World punches it: a rush of fist flashes around the contact point
         const fist = p.stand?.obj.getObjectByName("HandR")?.getWorldPosition(new THREE.Vector3()) || hand;
         for (let i = 0; i < (smash ? 7 : 4); i++) {
@@ -1072,6 +1079,27 @@ export class Match {
     this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
     return true;
   }
+  // Kumacy (Perona's awakening, hollow.js): a shot coming down within reach of him is swatted back (host / offline)
+  kumaSave() {
+    const sh = this.shuttle;
+    if (this.state !== "rally" || !sh.flying || sh.netted || (this.net && !this.opts.isHost)) return false;
+    if (!(sh.p[1] < 1.3 && sh.v[1] < 0)) return false;
+    for (const p of this.players) {
+      if (p.skill !== "hollow" || p.team === sh.lastTeam || sh.p[0] * p.side <= 0.3 || this.time < (p.kumaAt || 0)) continue;
+      const k = this.hollows.kumaPos(p); if (!k || Math.hypot(k.x - sh.p[0], k.z - sh.p[2]) > 1.3) continue;
+      p.kumaAt = this.time + KUMA_CD;
+      this.prevShuttle.set(...sh.p);
+      const pw = p.swing.power; p.swing.power = 0.35;
+      const aim = [-p.side * (3 + Math.random() * (COURT.halfL - 4)), (Math.random() * 2 - 1) * (COURT.halfW - 1.2)];
+      const hit = this.computeShot(p, aim, false, 0.3);
+      p.swing.power = pw;
+      hit.base = sh.hitId; hit.km = 1;
+      this.applyHit(hit);
+      this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
+      return true;
+    }
+    return false;
+  }
   wallSave() {
     const sh = this.shuttle;
     if (this.state !== "rally" || !sh.flying || sh.netted || (this.net && !this.opts.isHost)) return false;
@@ -1303,6 +1331,7 @@ export class Match {
     this.rec?.event("h", h.by, h.kind, Math.round((h.c || 0) * 100) / 100, h.pf ? 1 : 0);
     // Gura Gura no Mi: the air cracks like glass where it was hit and the game stops while the crack spreads (every client)
     if (h.sk === "quake") this.quakeCrack(p, new THREE.Vector3(...h.p));
+    if (h.km && p) this.hollows.kumaHit(p, new THREE.Vector3(...h.p));
     if (h.gh && p) { this.hollows.dart(p, new THREE.Vector3(...h.p)); if (p.team === this.local?.team) this.ui?.popGlowC?.("MINI HOLLOW!", "#ff9ad5"); }
     // Murakumogiri's Tremor perk: smashes shake the court (each client slows its own player / the host's bots)
     if (p && h.kind === "smash" && RACKET[p.racketId]?.perk?.id === "tremor") { this.debuffFoes(p, "quaked", 0.6); this.fx.shake(0.6); }
@@ -1553,7 +1582,7 @@ export class Match {
         }
       }
     }
-    this.hollows.tick(dt);
+    this.endless?.tick(dt); this.hollows.tick(dt);
     if (this.state === "boss") { this.renderBoss(dt); return; }
     const sh = this.shuttle;
     const sp = this.prevShuttle.clone().lerp(new THREE.Vector3(...sh.p), alpha).add(this.shErr);

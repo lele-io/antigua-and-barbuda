@@ -89,7 +89,7 @@ function brighten(root, k = 0.55) {
 }
 
 export class Player {
-  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false, mul = null, omni = null, awk = 0, noAwaken = false, fv = 0 }) {
+  constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false, mul = null, omni = null, awk = 0, noAwaken = false, fv = 0, model = null, size = 1, hands = null }) {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
     this.side = team === 0 ? -1 : 1; // which half of the court (sign of x)
     this.wall = !!wall;               // The Wall (bot): returns everything, never smashes (match.wallSave / computeShot)
@@ -127,9 +127,11 @@ export class Player {
     this.avatarBase = this.avatar.scale.clone();
     this.rig = new Rig(this.avatar);          // skeleton: arms/forearms/hands, legs/shins/feet, spine (anim.js)
     this.hand = this.avatar.getObjectByName("HandR");
-    this.hands = B?.hands || null;   // bosses that fight without a weapon (fists / stand / finger beam): the racket stays, invisible
+    this.hands = B?.hands || hands || null;   // bosses that fight without a weapon (fists / stand / finger beam): the racket stays, invisible
     this.attachRacket();
     if (boss) this.custom = attachBossModel(this, boss, { still: B.still });   // a real model for this boss, if there is one (bossmodel.js)
+    // a non-boss player with its own model and size (Endless: Mahoraga, true to size like the bosses)
+    if (!boss && model) { this.avatar.scale.multiplyScalar(size); this.avatarBase = this.avatar.scale.clone(); this.custom = attachBossModel(this, model); }
     if (B?.stand) this.stand = attachStand(this, B.stand);                      // DIO's The World
     if (B?.arena === "cyber") brighten(this.avatar);   // he stood out too little against the night city: self-lit so he always reads
     // team ring on the floor (the scarf is optional now, so this is what always shows the team)
@@ -205,7 +207,7 @@ export class Player {
     mountRacket(this.racketObj);
     this.hand.add(this.racketObj);
     this.accent = this.racketObj.userData.accent;
-    if (this.hands) { this.racketObj.visible = false; this.accent = new THREE.Color(bossDef(this.boss).color); }
+    if (this.hands) { this.racketObj.visible = false; this.accent = new THREE.Color(this.boss ? bossDef(this.boss).color : "#f2e2b0"); }
     if (this.wall) { this.racketObj.visible = false; this.accent = new THREE.Color("#c9b99a"); if (!this.stone) this.stone = stoneWall(this.avatar); }
   }
 

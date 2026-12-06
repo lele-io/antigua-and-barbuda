@@ -4,15 +4,24 @@
 //     longer you play the closer the score gets to 50/50
 //   - playstyle: it watches your shots (smashes, net drops, deep clears, which side you aim at) and answers them: better smash
 //     defence, a faster read on drops, standing deeper, leaning toward the side you favour
+import * as THREE from "three";
 import { tierFor } from "./bot.js";
+import { profile, save } from "./save.js";
 import { COURT } from "./shuttle.js";
 
 const STEP = 0.05;   // brain level change per point
 export class EndlessAdapter {
   constructor(match) {
-    this.m = match; this.k = 1;
+    this.m = match; this.k = 1; this.wheels = new Set();
     this.seen = { shots: 0, smash: 0, drop: 0, deep: 0, left: 0 };
+    // owner: "9-2, the adaptation isn't going that well". It remembers where the last game got to (profile.endless: brain level +
+    // stats) and starts most of the way there, so a strong player doesn't get free early points every game
+    const E = profile().endless;
+    if (E) { this.k = 1 + (E.k - 1) * 0.75; this.startLv = 0.4 + (E.lv - 0.4) * 0.75; }
   }
+  // first frame of the match: put the remembered strength on the bot(s)
+  init() { if (this.done) return; this.done = true; if (this.startLv != null) this.apply(this.startLv, false); }
+  remember() { const B = this.bots().map((q) => this.m.brains.get(q)).find(Boolean); if (B) { profile().endless = { lv: B.level, k: this.k }; save(); } }
   bots() { return this.m.players.filter((q) => q.kind === "bot" && q.team !== (this.m.local?.team ?? 0)); }
   // a hit by the local player: remember what kind of shot it was (applyHit, after the landing is predicted)
   onHit(h, landing) {
@@ -25,26 +34,56 @@ export class EndlessAdapter {
   }
   // after every point: step the bot toward an even match, then re-fit it to your style
   onPoint(team) {
+    this.init();
     const me = this.m.local?.team ?? 0, won = team === me;
+    const sc = this.m.score || [0, 0], lead = (sc[me] || 0) - (sc[1 - me] || 0), gap = Math.max(0, won ? lead : -lead);
+    const B0 = this.bots().map((q) => this.m.brains.get(q)).find(Boolean); if (!B0) return;
+    const lv = Math.max(0.2, Math.min(1, B0.level + (won ? 1 : -1) * (STEP + 0.025 * gap)));
+    const kStep = gap >= 2 ? 0.04 + 0.01 * gap : (lv >= 1 || lv <= 0.2) ? 0.03 : 0.01;
+    this.k = Math.max(0.8, Math.min(1.9, this.k + (won ? kStep : -kStep)));
+    this.apply(lv, true); this.remember();
+    if (won) this.adapt(this.adaptText());
+  }
+  // what it just adapted to (shown with the wheel turn)
+  adaptText() {
+    const S = this.seen, n = Math.max(1, S.shots), r = (x) => x / n;
+    if (S.shots < 6) return "your pace";
+    const opts = [[r(S.smash), "your smashes"], [r(S.drop), "your net drops"], [r(S.deep), "your clears"], [Math.abs(r(S.left) - 0.5) * 2, "your angles"]];
+    return opts.sort((a, b) => b[0] - a[0])[0][1];
+  }
+  // Mahoraga's Dharma wheel turns one notch (1/8 turn, like the manga) each time it adapts
+  adapt(what) {
+    for (const q of this.bots()) {
+      const w = q.custom?.obj?.getObjectByName("DharmaWheel");
+      if (w) { w.userData.base ||= w.quaternion.clone(); w.userData.goal = (w.userData.goal || 0) + Math.PI / 4; this.wheels.add(w); }
+      this.m.fx?.ring(q.pos.clone().setY(3.6 * (q.avatar?.scale.y || 1) / 1.62), "#f2d27a", 1.6, 0.5, false);
+    }
+    this.m.ui?.popGlowC?.("ADAPTED · " + what, "#f2d27a");
+  }
+  tick(dt) {
+    for (const w of this.wheels) {
+      const u = w.userData; u.ang = u.ang ?? 0;
+      const d = u.goal - u.ang; if (Math.abs(d) < 1e-3) { u.ang = u.goal; this.wheels.delete(w); }
+      else u.ang += d * Math.min(1, dt * 6);
+      w.quaternion.copy(u.base).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), u.ang));
+    }
+  }
+  apply(lv, fit) {
     for (const q of this.bots()) {
       const B = this.m.brains.get(q); if (!B) continue;
-      // owner (2026-12-06): "doesn't adapt that well, rn its 15-3". Steps now grow with the score gap, and the stats
-      // (move / reach / shot) climb from a 3-point lead on, not only once the brain is maxed
-      const sc = this.m.score || [0, 0], lead = (sc[me] || 0) - (sc[1 - me] || 0), gap = Math.max(0, won ? lead : -lead);
-      const lv = Math.max(0.2, Math.min(1, B.level + (won ? 1 : -1) * (STEP + 0.015 * gap)));
-      const kStep = gap >= 3 ? 0.025 + 0.006 * gap : (lv >= 1 || lv <= 0.2) ? 0.02 : 0.008;
-      this.k = Math.max(0.8, Math.min(1.7, this.k + (won ? kStep : -kStep)));
       B.level = lv; const T = { ...tierFor(lv) }; B.react = T.react[0] - T.react[1] * lv; B.speedMul = Math.min(1, 0.72 + 0.4 * lv);
       B.smashChance = T.smash ?? Math.min(0.92, lv * 1.05); B.dashes = lv >= 0.3;
       const S = this.seen, n = Math.max(1, S.shots), r = (x) => x / n;
-      if (S.shots >= 6) {
+      if (fit && S.shots >= 6) {
         if (r(S.smash) > 0.25) T.smashD = [0.4, Math.min(0.9, 0.4 + r(S.smash))];                       // you smash a lot: it reads smashes
         if (r(S.drop) > 0.2) { T.net = Math.min(1, (T.net || 0) + r(S.drop)); T.netMiss = Math.max(0.02, (T.netMiss ?? 0.3) * 0.5); }   // you drop a lot: it covers the net
         B.homeX = r(S.deep) > 0.3 ? 0.9 : r(S.drop) > 0.3 ? -0.9 : 0;                                    // stands deeper / closer
         B.homeZ = (r(S.left) - 0.5) * 2.4;                                                                // leans to your favourite side
       }
       B.tier = T;
-      const k = this.k; q.mul = { ...(q.mul || {}), move: Math.min(k, 1.5), reach: Math.min(k, 1.4), shot: Math.min(k, 1.35), dashCd: 1 / Math.min(k, 1.5) }; q.refreshD();
+      const k = this.k; q.mul = { ...(q.mul || {}), move: Math.min(k, 1.7), reach: Math.min(k, 1.6), shot: Math.min(k, 1.45), dashCd: 1 / Math.min(k, 1.7) };
+      if (k > 1) B.react /= k;   // past the brain's range it also reads you faster
+      q.refreshD();
     }
   }
 }
