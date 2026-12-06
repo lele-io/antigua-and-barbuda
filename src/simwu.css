@@ -475,3 +475,19 @@
 .mn-stop b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 900 16px 'RR Display'; background: #0c1020; border: 2px solid rgba(188, 208, 255, .5); color: rgba(255, 255, 255, .7); }
 .mn-stop small { font: 800 12px 'RR Body'; white-space: nowrap; color: #fff; text-shadow: 0 1px 4px #000; } .mn-stop em { font: 700 10px 'RR Body'; font-style: normal; color: #bcd0ff; }
 .mn-stop.done b { background: #bcd0ff; color: #0c1020; border-color: #fff; } .mn-stop.cur b { border-color: #fff; color: #fff; box-shadow: 0 0 16px #bcd0ff; animation: mxPulse 1.2s ease-in-out infinite; }
+/* ============ zoom into a centre piece (modes.js zoomInto): hub dives toward the click, the mode screen grows out of it */
+.wu.zoomout { pointer-events: none; }
+.wu.zoomout > * { transform-origin: var(--zx) var(--zy); animation: wuDive .42s cubic-bezier(.55, 0, .9, .4) forwards; }
+.wu.zoomout > .wu-bg { animation: wuDiveBg .42s ease-in forwards; }
+.wu.zoomout > .wu-zring { animation: wuRing .42s ease-out forwards; transform-origin: 50% 50%; }
+@keyframes wuDive { to { transform: scale(2.6); opacity: 0; filter: blur(6px); } }
+@keyframes wuDiveBg { to { transform: scale(1.35); filter: brightness(1.8) blur(4px); } }
+.wu-zring { position: absolute; z-index: 50; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none;
+  border: 3px solid #fff; box-shadow: 0 0 24px #fff, inset 0 0 18px rgba(255, 255, 255, .8); }
+@keyframes wuRing { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(14); opacity: 0; border-width: 1px; } }
+.wu-stage.zin { animation: wuGrow .55s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes wuGrow { from { transform: scale(.35); opacity: 0; filter: blur(8px) brightness(1.8); } 60% { filter: none; } to { transform: none; opacity: 1; } }
+.wu.zinpage > .wu-bg { animation: wuSettle .6s ease-out both; }
+.wu.zinpage > .wu-top { animation: wuFade .5s .1s ease-out both; }
+@keyframes wuSettle { from { transform: scale(1.3); filter: brightness(1.8); } to { transform: none; filter: none; } }
+@keyframes wuFade { from { opacity: 0; transform: translateY(-10px); } }

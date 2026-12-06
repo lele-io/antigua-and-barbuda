@@ -649,7 +649,8 @@ export function openSim(host, play, onChange, start) {
 
   // ---- the info column of each mode (main view)
   const infoOf = (id, S, p) => {
-    const proceed = (label = "Proceed") => pill(label, () => { sfx.ui(); stage = true; draw(); });
+    const proceed = (label = "Proceed") => { const b = pill(label, () => {}); b.onclick = (e) => { sfx.ui(); const c = page.querySelector(".wu-center"); const r = c?.getBoundingClientRect();
+      zoomInto(r ? { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 } : e, () => { stage = true; }); }; return b; };
     if (id === "tower") { const run = S.tower.run; return { desc: `David's last gig. Climb ${TOWER.length} floors of Arasaka Tower, with Adam Smasher at the top. Before every floor, install 1 of 3 pieces of chrome; each one costs Humanity. At 0 Humanity you go cyberpsycho: a huge power spike, but the run ends after that floor. One life.`,
       rows: [["Highest floor", `${S.tower.best}/${TOWER.length}`], ["Current run", run ? `${run.floor}F · Humanity ${Math.max(0, run.hum)}` : "Not started"]], btn: proceed(run ? "Continue" : "Proceed") }; }
     if (id === "moon") return { desc: "Lucy always wanted to go to the moon. Five legs from Night City to the lunar surface; every leg the shuttle gets lighter and floats longer. Win a leg to unlock the next.",
@@ -733,7 +734,26 @@ export function openSim(host, play, onChange, start) {
   };
 
   // ---- centre pieces (owner: something to look at / play with instead of only key art, like the Stamp Campaign wheel)
-  const open = (fn) => (e) => { e?.stopPropagation?.(); sfx.ui(); fn && fn(); stage = true; draw(); };
+  // clicking a centre piece zooms INTO the spot you clicked (owner: not just a popup): the hub dives toward the point with a
+  // flash ring there, then the mode's screen grows out of that same point (zoomInto / .wu-stage.zin, simwu.css)
+  const open = (fn) => (e) => { e?.stopPropagation?.(); sfx.ui(); zoomInto(e, () => { fn && fn(); stage = true; }); };
+  let zooming = false;
+  const zoomInto = (e, then) => {
+    if (zooming) return;
+    const x = e?.clientX ?? innerWidth / 2, y = e?.clientY ?? innerHeight / 2, R = page.getBoundingClientRect(), k = page.getBoundingClientRect().width / page.offsetWidth || 1;
+    const px = (x - R.left) / k, py = (y - R.top) / k;   // page coordinates (the page may be zoomed by --fit)
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { then(); draw(); return; }
+    zooming = true;
+    page.style.setProperty("--zx", px + "px"); page.style.setProperty("--zy", py + "px");
+    page.classList.add("zoomout");
+    page.append(h("i", { class: "wu-zring", style: `left:${px}px;top:${py}px` }));
+    setTimeout(() => {
+      then(); page.classList.remove("zoomout"); draw(); zooming = false;
+      const st = page.querySelector(".wu-stage");
+      if (st) { const b = st.getBoundingClientRect(); st.style.transformOrigin = `${(x - b.left) / k}px ${(y - b.top) / k}px`; st.classList.add("zin"); }
+      page.classList.add("zinpage"); setTimeout(() => page.classList.remove("zinpage"), 600);
+    }, 420);
+  };
   const centerOf = (id, S) => {
     const box = (cls, ...kids) => h("div", { class: "wu-center cw-" + cls }, ...kids);
     if (id === "tower") {   // the tower: floors stacked bottom to top, your Humanity draining on the side
