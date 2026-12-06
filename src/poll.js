@@ -8,10 +8,12 @@ import { profile } from "./save.js";
 
 // (owner) dev.html → Poll answers lists who picked what (the relay keeps each voter's name with the vote)
 export const POLL = {
-  id: "awaken-char",
-  q: "Make awakenings turn you into the character? e.g. Gear 5 would turn you into Luffy, Cyberskeleton would turn you into David, Thunderclap would turn you into Zenitsu, etc.",
-  opts: [["yes", "Yes"], ["no", "No"]],
+  id: "custom-ideas",
+  q: "Ideas for character customization?",
+  ideas: true,   // (owner) type an idea; every idea shows on the card for everyone to like / dislike (relay "i:" entries)
+  opts: [],
 };
+// the previous poll (kept for dev.html history): { id: "awaken-char", q: "Make awakenings turn you into the character? ...", opts: [["yes", "Yes"], ["no", "No"]] }
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -29,8 +31,57 @@ async function call(body) {
   if (!r.ok) throw new Error("poll " + r.status);
   return (await r.json()).counts || {};
 }
+// ideas poll: same endpoint, the reply carries the idea list
+async function callIdeas(body) {
+  const r = await fetch(`${RELAY_URL}/poll/${POLL.id}`, body
+    ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && !j.ideas) throw new Error(j.error || "poll " + r.status);
+  return { ideas: j.ideas || [], error: r.ok ? "" : j.error || "" };
+}
+function ideasCard() {
+  const rk = "rallyriot.poll." + POLL.id + ".rated";
+  let ideas = null, note = "", busy = false;
+  const rated = (() => { try { return JSON.parse(store.get(rk) || "{}"); } catch (e) { return {}; } })();
+  const el = h("div", { class: "poll ideas" });
+  const inp = h("input", { class: "ptext", maxlength: 140, placeholder: "Type an idea… (Enter to send)" });
+  const send = async () => {
+    const t = inp.value.trim(); if (!t || busy) return;
+    busy = true; sfx.ui();
+    try { const r = await callIdeas({ voter: voterId(), idea: t, name: profile().name }); ideas = r.ideas; note = r.error || "Idea posted!"; if (!r.error) inp.value = ""; } catch (e) { note = "Couldn't reach the server"; }
+    busy = false; draw();
+  };
+  inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") send(); });
+  const rate = async (id, r) => {
+    if (busy) return;
+    const now = rated[id] === r ? 0 : r; rated[id] = now; store.set(rk, JSON.stringify(rated)); sfx.ui();
+    busy = true; draw();
+    try { ideas = (await callIdeas({ voter: voterId(), rate: id, r: now })).ideas; } catch (e) { note = "Couldn't reach the server"; }
+    busy = false; draw();
+  };
+  const list = h("div", { class: "plist" });
+  const draw = () => {
+    list.innerHTML = "";
+    const sorted = (ideas || []).slice().sort((a, b) => (b.up - b.down) - (a.up - a.down) || b.at - a.at);
+    if (!ideas) list.append(h("div", { class: "pfoot" }, "Loading ideas…"));
+    else if (!sorted.length) list.append(h("div", { class: "pfoot" }, "No ideas yet. Be the first!"));
+    for (const it of sorted) list.append(h("div", { class: "pidea" },
+      h("div", { class: "pi-t" }, it.text, h("small", {}, it.name ? " · " + it.name : "")),
+      h("div", { class: "pi-v" },
+        h("button", { class: "pv up" + (rated[it.id] === 1 ? " on" : ""), title: "I like it", onclick: () => rate(it.id, 1) }, "▲ " + it.up),
+        h("button", { class: "pv down" + (rated[it.id] === -1 ? " on" : ""), title: "Not for me", onclick: () => rate(it.id, -1) }, "▼ " + it.down))));
+    foot.textContent = note;
+  };
+  const foot = h("div", { class: "pfoot" });
+  el.append(h("div", { class: "ptag" }, "Community poll"), h("div", { class: "pq" }, POLL.q),
+    h("div", { class: "pother" }, inp, h("button", { class: "psend", onclick: send }, "Send")), list, foot);
+  draw();
+  callIdeas().then((r) => { ideas = r.ideas; draw(); }).catch(() => { note = "Couldn't reach the server"; ideas = []; draw(); });
+  return el;
+}
 
 export function pollCard() {
+  if (POLL.ideas) return ideasCard();
   const key = "rallyriot.poll." + POLL.id;
   let mine = store.get(key), counts = null, busy = false, failed = false, typing = false, sent = store.get(key + ".text") || "";
   const el = h("div", { class: "poll" });

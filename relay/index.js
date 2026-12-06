@@ -48,7 +48,7 @@ export default {
         if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
         let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
         if (p.t !== "pollread" || p.id !== id || Math.abs(Date.now() - p.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
-        fwd = new Request("https://poll/answers", { method: "GET" });
+        fwd = typeof p.del === "string" ? new Request("https://poll/ideadel", { method: "POST", body: JSON.stringify({ id: p.del }) }) : new Request("https://poll/answers", { method: "GET" });
       } else if (parts[2]) return json({ error: "not found" }, 404);
       const res = await env.POLL.get(env.POLL.idFromName(id)).fetch(fwd);
       return new Response(res.body, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
@@ -82,15 +82,42 @@ export class Poll extends DurableObject {
       for (const k of ["yes", "no"]) { const n = await st.get(k); if (n) c[k] = Math.max(c[k] || 0, n); }
       return c;
     };
+    // "ideas" polls (owner: "ideas for character customization?"): anyone types an idea (max 3 per voter), it shows on the card
+    // for everyone to rate up / down ("i:<id>" = {id, text, name, by, at, up, down}, "r:<id>:<voter>" = 1 | -1)
+    const ideas = async () => [...(await st.list({ prefix: "i:" })).values()].map(({ by, ...x }) => x);
+    if (new URL(req.url).pathname === "/ideadel") {   // dev-signed (route above)
+      const { id } = await req.json(); await st.delete("i:" + id);
+      return json({ ok: true, ideas: await ideas() });
+    }
     if (new URL(req.url).pathname === "/answers") {   // only reached through the dev-signed route above
       const list = [...(await st.list({ prefix: "t:" })).values()].sort((a, b) => b.at - a.at);
       const voters = [...(await st.list({ prefix: "n:" })).values()].sort((a, b) => b.at - a.at);   // who voted what
-      return json({ counts: await counts(), answers: list, voters });
+      return json({ counts: await counts(), answers: list, voters, ideas: [...(await st.list({ prefix: "i:" })).values()] });
     }
     if (req.method === "POST") {
       let body; try { body = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
       const voter = String(body?.voter || ""), v = String(body?.v || "");
-      if (!ID_RE.test(voter) || !OPT_RE.test(v)) return json({ error: "bad vote" }, 400);
+      if (!ID_RE.test(voter)) return json({ error: "bad vote" }, 400);
+      if (typeof body.idea === "string") {   // a new idea
+        const text = body.idea.replace(/\s+/g, " ").trim().slice(0, 140);
+        if (!text) return json({ error: "empty" }, 400);
+        const all = await ideas(), mineN = [...(await st.list({ prefix: "i:" })).values()].filter((x) => x.by === voter).length;
+        if (mineN >= 3) return json({ error: "max 3 ideas each", ideas: all }, 429);
+        if (all.length >= 300) return json({ error: "full", ideas: all }, 429);
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await st.put("i:" + id, { id, text, name: String(body.name || "").slice(0, 20), by: voter, at: Date.now(), up: 0, down: 0 });
+        return json({ counts: await counts(), ideas: await ideas() });
+      }
+      if (typeof body.rate === "string") {   // rate an idea: r = 1 (like) / -1 (dislike) / 0 (clear)
+        const it = await st.get("i:" + body.rate); if (!it) return json({ error: "gone", ideas: await ideas() }, 404);
+        const rk = "r:" + body.rate + ":" + voter, prev = (await st.get(rk)) || 0, r = [1, -1, 0].includes(body.r) ? body.r : 0;
+        if (prev === 1) it.up--; else if (prev === -1) it.down--;
+        if (r === 1) it.up++; else if (r === -1) it.down++;
+        it.up = Math.max(0, it.up); it.down = Math.max(0, it.down);
+        await st.put("i:" + body.rate, it); if (r) await st.put(rk, r); else await st.delete(rk);
+        return json({ counts: await counts(), ideas: await ideas() });
+      }
+      if (!OPT_RE.test(v)) return json({ error: "bad vote" }, 400);
       const prev = await st.get("v:" + voter), c = await counts();
       if (prev !== v) {
         if (prev && c[prev]) c[prev] = Math.max(0, c[prev] - 1);
@@ -102,7 +129,7 @@ export class Poll extends DurableObject {
       if (v === "other" && text) await st.put("t:" + voter, { text, name: String(body.name || "").slice(0, 20), at: Date.now() });
       else if (v !== "other") await st.delete("t:" + voter);
     }
-    return json({ counts: await counts() });
+    return json({ counts: await counts(), ideas: await ideas() });
   }
 }
 

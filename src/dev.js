@@ -114,6 +114,22 @@ function pollCard() {
   };
   if (!S.poll && !S.pollNote) load();
   const P = S.poll, c = (P && P.counts) || {}, total = Object.values(c).reduce((a, b) => a + b, 0);
+  if (POLL.ideas) {   // idea board: every idea with its likes / dislikes; Delete removes one for everyone (dev-signed)
+    const del = async (id) => {
+      if (!confirm("Delete this idea for everyone?")) return;
+      try { const m = await devSign({ t: "pollread", at: Date.now(), id: POLL.id, del: id }); await fetch(RELAY + "/poll/" + POLL.id + "/answers", { method: "POST", body: JSON.stringify(m) }); } catch (e) { S.pollNote = "Couldn't delete: " + (e.message || e); }
+      load();
+    };
+    const list = ((P && P.ideas) || []).slice().sort((a, b) => (b.up - b.down) - (a.up - a.down) || b.at - a.at);
+    return h("div", { class: "card" }, h("h2", {}, "Poll answers"),
+      h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q + ` · ${list.length} idea${list.length === 1 ? "" : "s"}`),
+      h("div", { class: "row" }, h("button", { onclick: load }, "Refresh")),
+      list.length ? h("div", { class: "pans" }, ...list.map((x) => h("div", { class: "pan" },
+        h("b", {}, x.name || "anonymous"), h("span", { class: "sub" }, ` · ${new Date(x.at).toLocaleString()} · ▲ ${x.up}  ▼ ${x.down}`),
+        h("div", {}, x.text), h("button", { class: "bad", style: "margin-top:4px", onclick: () => del(x.id) }, "Delete"))))
+        : h("div", { class: "sub" }, "No ideas yet."),
+      h("div", { class: "sub" }, S.pollNote || ""));
+  }
   return h("div", { class: "card" }, h("h2", {}, "Poll answers"),
     h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q),
     h("div", { class: "row" }, ...POLL.opts.map(([v, l]) => h("span", { class: "chip" }, `${l}: ${c[v] || 0}${total ? ` (${Math.round(((c[v] || 0) / total) * 100)}%)` : ""}`)),

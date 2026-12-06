@@ -6,6 +6,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import "./style.css";
 import { loadAssets } from "./assets.js";
+import { pollCard } from "./poll.js";
 import { Input } from "./input.js";
 import { Match } from "./match.js";
 import { Lobby } from "./lobby.js";
@@ -219,6 +220,7 @@ class Game {
           h("div", { class: "tbrow" },
             (this.simBtn = big("sim", "holo", "SIMULATION", "sim")),
             big("friends", "friends", "PARTY", "friends")))),
+      pollCard(),   // community poll (poll.js POLL; now the "ideas for character customization?" idea board)
       h("div", { class: "bottombar" },
         (this.passBtn = small("pass", "w_pass", "Pass", "pass")),
         (this.eventsBtn = small("events", "w_events", "Events", "events")),
