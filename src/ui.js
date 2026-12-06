@@ -96,6 +96,14 @@ export class MatchHUD {
     c.style.setProperty("--heat", n >= 15 ? "#ff6bd5" : n >= 10 ? "#ffb347" : n >= 5 ? "#7fd8ff" : "#fbf6ea");
     this.replay(c, "hop");
   }
+  // The Wall: rally count + time replace the score (live matches and replays)
+  wall(n, secs) {
+    if (!this.wallOn) { this.wallOn = true; this.root.classList.add("wallmode"); }
+    const r = String(n), s = Math.floor(secs);
+    const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, rb = this.wbR || (this.wbR = $(".wb-r", this.root)), tb = this.wbT || (this.wbT = $(".wb-t", this.root));
+    if (rb.textContent !== r) { rb.textContent = r; rb.classList.remove("bump"); void rb.offsetWidth; rb.classList.add("bump"); }
+    if (tb.textContent !== t) tb.textContent = t;
+  }
   // charge meter flashes the new tier's color
   chargeTier(t) {
     const m = $(".meter.charge", this.root); m.dataset.tier = t; this.replay(m, "tierup");
@@ -107,14 +115,7 @@ export class MatchHUD {
     s.style.opacity = mine || name ? 1 : 0;
   }
   hud(p, mt) {
-    if (mt?.opts.oneRally) {
-      const m = mt;
-      if (!this.wallOn) { this.wallOn = true; this.root.classList.add("wallmode"); }
-      const r = String(m.stats.longest > m.stats.rally ? m.stats.longest : m.stats.rally), s = Math.floor(m.wallT || 0);
-      const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, rb = this.wbR || (this.wbR = $(".wb-r", this.root)), tb = this.wbT || (this.wbT = $(".wb-t", this.root));
-      if (rb.textContent !== r) { rb.textContent = r; rb.classList.remove("bump"); void rb.offsetWidth; rb.classList.add("bump"); }
-      if (tb.textContent !== t) tb.textContent = t;
-    }
+    if (mt?.opts.oneRally) this.wall(mt.stats.longest > mt.stats.rally ? mt.stats.longest : mt.stats.rally, mt.wallT || 0);
     // colored vignette while your technique / awakening runs; it pulses through the last 3 s (awakening = a stronger, themed frame)
     {
       const v = this.vig || (this.vig = $(".skvig", this.root)), S = SKILL[p.skill];
