@@ -24,6 +24,7 @@ import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
 import { buildMoonArena } from "./moonarena.js";
 import { Liberation } from "./liberation.js";
+import { Hollows } from "./hollow.js";
 const BOSS_AWK = 0.65;
 const G0 = PHYS.g;   // normal shuttle gravity (Fly Me to the Moon lowers it for one match)   // owner: 1 was too often (2 by 2-4), 0.4 too rare; aim ~3-4 awakenings a game
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
@@ -45,6 +46,7 @@ const CINE = 2.6;        // s (real time): awakening cutscene; the whole world n
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
 const TITAN_SPEED = 0.7;  // and slower than a normal shot
+const GHOST_CD = 2.5;     // Perona's Mini Hollows (ghostSave): one save per this many seconds
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
@@ -137,7 +139,7 @@ export class Match {
     for (const o of [this.landRing, this.landFill]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 6; this.landMark.add(o); }
     this.landMark.position.y = 0.075; this.landMark.visible = false; s.add(this.landMark);
     this.fx = new FX(s);
-    this.vfx = new SkillVFX(s, this.fx);
+    this.vfx = new SkillVFX(s, this.fx); this.hollows = new Hollows(this);
 
     this.players = this.opts.players.map((pd, i) => new Player(this, { ...pd, slot: i }));
     this.local = this.players.find((p) => p.id === this.opts.localId) || null;
@@ -375,7 +377,7 @@ export class Match {
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
-    if (this.wallSave() || this.titanSave()) return;
+    if (this.wallSave() || this.titanSave() || this.ghostSave()) return;
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
     if (this.state !== "rally" || !this.authority) {
       // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
@@ -856,6 +858,7 @@ export class Match {
     if (S.id === "overclock") this.warp = { p, t: S.dur };
     // Gura Gura no Mi (armed): a low rumble now, the real crack comes on the next hit (quakeCrack)
     if (S.id === "rumbling") { this.fx.shake(1.2); sfx.boom(); this.ui?.popGlowC?.("THE RUMBLING", S.color); }
+    if (S.id === "hollow") { this.hollows.launch(p); if (this.local && this.local.team !== p.team) setTimeout(() => this.ui?.popGlowC?.("I'm so sorry I was even born…", "#ff9ad5"), 420); }
     if (S.id === "quake") { this.fx.shake(0.5); this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 5, 0.6); }
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
@@ -1045,6 +1048,27 @@ export class Match {
     if (this.local && this.boss && this.local.team !== this.boss.team && Math.hypot(this.local.pos.x - at[0], this.local.pos.z - at[1]) < HEAT_R + 2) this.ui?.pop("HEAT! Get out of the circle", "#ff6a2a");
   }
 
+  // Perona's Ghost Princess (awakened "hollow"): a Mini Hollow returns a shot that got past her (about to land in her court),
+  // at most once every GHOST_CD s. Host / offline decides; the hit carries `gh` so every client draws the ghost (applyHit).
+  ghostSave() {
+    const sh = this.shuttle;
+    if (this.state !== "rally" || !sh.flying || sh.netted || (this.net && !this.opts.isHost)) return false;
+    if (!(sh.p[1] < 0.7 && sh.v[1] < 0)) return false;
+    if (Math.abs(sh.p[0]) > COURT.halfL + 0.05 || Math.abs(sh.p[2]) > COURT.halfW + 0.05) return false;   // going out: let it
+    const p = this.players.find((q) => q.skill === "hollow" && q.team !== sh.lastTeam && sh.p[0] * q.side > 0.3
+      && (q.kind === "remote" ? (q.remoteBuffs || []).includes("awaken") : q.buffs.awaken > 0) && this.time >= (q.ghostAt || 0));
+    if (!p) return false;
+    p.ghostAt = this.time + GHOST_CD;
+    sh.p[1] = 0.7; this.prevShuttle.set(...sh.p);
+    const pw = p.swing.power; p.swing.power = 0.4;
+    const aim = this.brains.get(p)?.aim || [-p.side * (3 + Math.random() * (COURT.halfL - 4)), (Math.random() * 2 - 1) * (COURT.halfW - 1.2)];
+    const hit = this.computeShot(p, aim, false, 0.3);
+    p.swing.power = pw;
+    hit.base = sh.hitId; hit.gh = 1;
+    this.applyHit(hit);
+    this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
+    return true;
+  }
   wallSave() {
     const sh = this.shuttle;
     if (this.state !== "rally" || !sh.flying || sh.netted || (this.net && !this.opts.isHost)) return false;
@@ -1276,6 +1300,7 @@ export class Match {
     this.rec?.event("h", h.by, h.kind, Math.round((h.c || 0) * 100) / 100, h.pf ? 1 : 0);
     // Gura Gura no Mi: the air cracks like glass where it was hit and the game stops while the crack spreads (every client)
     if (h.sk === "quake") this.quakeCrack(p, new THREE.Vector3(...h.p));
+    if (h.gh && p) { this.hollows.dart(p, new THREE.Vector3(...h.p)); if (p.team === this.local?.team) this.ui?.popGlowC?.("MINI HOLLOW!", "#ff9ad5"); }
     // Murakumogiri's Tremor perk: smashes shake the court (each client slows its own player / the host's bots)
     if (p && h.kind === "smash" && RACKET[p.racketId]?.perk?.id === "tremor") { this.debuffFoes(p, "quaked", 0.6); this.fx.shake(0.6); }
     this.flightT = 0;
@@ -1505,6 +1530,7 @@ export class Match {
   render(dt, alpha) {
     for (const p of this.players) p.render(dt, alpha);
     this.renderSkills(dt);
+    this.hollows.tick(dt);
     if (this.state === "boss") { this.renderBoss(dt); return; }
     const sh = this.shuttle;
     const sp = this.prevShuttle.clone().lerp(new THREE.Vector3(...sh.p), alpha).add(this.shErr);
@@ -1707,7 +1733,7 @@ export class Match {
     if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
     this.bossEl?.remove(); this.game.setWarp?.(0);
     for (const g of this.afterimg.values()) g.dispose();
-    this.vfx.dispose();
+    this.vfx.dispose(); this.hollows.dispose();
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose(); this.rumbling?.dispose();

@@ -50,6 +50,8 @@ export const SKILLS = [
   { id: "portal", name: "Spatial Magic", rarity: "rare", cd: 14, dur: 0, arm: true, color: "#c77dff", text: "Your next shot goes through a portal and comes out aimed at the back corner farthest from the receiver, 15% faster." },
   { id: "valkyrie", name: "Water Magic: Valkyrie Armor", rarity: "epic", cd: 24, dur: 6, color: "#5ad1ff", text: "Clad in armor of water for 6 s: +30% reach and 15% faster footwork." },
   { id: "zephyr", name: "Wind Magic: Spirit of Zephyr", rarity: "rare", cd: 20, dur: 5, color: "#7dffb0", fx: "bolt", text: "The wind spirit carries you for 5 s: 20% faster, higher jumps and your dash recharges twice as fast." },
+  { id: "hollow", name: "Negative Hollow", rarity: "legendary", cd: 24, dur: 0, color: "#ff9ad5", fx: "ghost",
+    text: "A negative ghost flies through the other team: for 1.5 s they sink into despair, 60% slower, can't jump or dash, and charge half as fast." },
   { id: "thorns", name: "Plant Magic: Thorny Bind", rarity: "legendary", cd: 26, dur: 0, color: "#4fd06a", text: "Thorny vines bind the other team's feet for 3 s: 25% slower and they can barely dash." },
   // boss techniques (bosses.js): never summoned; beating the boss once gives you theirs (`boss` = the boss id)
   { id: "verdict", name: "Deadly Sentencing", rarity: "mythical", cd: 26, dur: 0, arm: true, color: "#e8c35a", boss: "higuruma",
@@ -95,11 +97,12 @@ export const DEBUFF = {
   gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5, fx: "35% slower, slow dash" },
   scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5, fx: "35% slower" },
   rooted: { name: "Rooted", color: "#4fd06a", dur: 3, fx: "25% slower, dash locked" },            // Plant Magic: Thorny Bind
+  negative: { name: "Negative", color: "#ff9ad5", dur: 1.5, fx: "60% slower, no jump or dash, slow charge" },   // Perona: Negative Hollow
   hacked: { name: "Short Circuit", color: "#00f0ff", dur: 3, fx: "30% slower, 15% less reach, glitched view" },   // Quickhack (Rally Pass)
   cleaved: { name: "Cleaved", color: "#c8102e", dur: 4, fx: "20% slower, 20% less reach" },          // Sukuna
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", rumbling: "trampled", quickhack: "hacked" };
+export const DEBUFF_BY = { hollow: "negative", frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", rumbling: "trampled", quickhack: "hacked" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -139,6 +142,7 @@ export const AWAKEN = {
   zephyr: { name: "Spirit Dive", dur: 7, m: { reach: 1.1 }, text: "The Spirit of Zephyr never leaves, plus 10% reach." },
   flame: { name: "Spirit of Salamander", dur: 10, m: { shot: 1.08, jump: 1.08 }, text: "Every shot is Leo Rugiens; harder shots and higher jumps." },
   valkyrie: { name: "Saint Valkyrie", dur: 10, m: { shot: 1.08 }, text: "Valkyrie Armor the whole time, and 8% harder shots." },
+  hollow: { name: "Ghost Princess", dur: 12, m: { reach: 1.15 }, text: "Negative Hollow recharges every 3 s, +15% reach, and three Mini Hollows fly at your side: when a shot gets past you, one of them flies out and hits it back for you (once every 2.5 s)." },
   thorns: { name: "Spirit of Gaia", dur: 12, m: { reach: 1.15, move: 1.1 }, debuff: "rooted", text: "The other team stays rooted while it lasts; +15% reach, 10% faster." },
   // boss techniques: `debuff` = put on the other team when the awakening starts
   verdict: { name: "Death Penalty", ref: 1.2, dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
@@ -203,6 +207,7 @@ const G = {
   portal: `<ellipse cx="8" cy="12" rx="3" ry="7"/><ellipse cx="17" cy="12" rx="3" ry="7"/><path d="M11 12h3M12.5 10.5L14 12l-1.5 1.5"/>`,
   valkyrie: `<path d="M12 3c3 2 6 2 7 2 0 8-3 13-7 16-4-3-7-8-7-16 1 0 4 0 7-2z"/><path d="M8 11c2 1 6 1 8 0M12 7v12"/>`,
   zephyr: `<path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M3 12h14a3 3 0 1 1-3 3"/><path d="M3 16h6"/><path d="M19 4l1 2 2 .5-1.5 1.5.5 2-2-1-2 1 .5-2L16 6.5l2-.5z" fill="currentColor" stroke="none"/>`,
+  hollow: `<path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-2-2.3 2-2.4-2-2.3 2-2.4-2z"/><path d="M9.5 11v1M14.5 11v1"/>`,
   thorns: `<path d="M4 20c4-2 6-6 8-16 2 10 4 14 8 16"/><path d="M8 13l-2-1M9 9l-2-2M16 13l2-1M15 9l2-2M12 16v3"/>`,
   shrine: `<path d="M3 9l9-5 9 5"/><path d="M5 9v11M19 9v11M5 13h14"/><path d="M8 20l8-8M10 20l6-6" opacity=".7"/>`,
   hypnosis: `<path d="M12 4v4M7 12a5 5 0 0 1 10 0"/><path d="M5 18c2-3 4-4 7-4s5 1 7 4"/><path d="M4 9l3 1M20 9l-3 1"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>`,

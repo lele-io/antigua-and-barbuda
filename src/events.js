@@ -23,15 +23,17 @@ const canCheckin = (p) => { const c = checkin(p); return c.last !== dayKey() && 
 
 // ---------------------------------------------------------------- court trials (match setups for main.startMatch)
 // cfg: size, level, points, boss?, solo (you alone vs `size` bots)
+// Owner: trial bots were too easy. Starts easy (Normal) and climbs every stage: tougher brains, more points, and from stage 3
+// the bots / bosses get `k` stat boosts (move, reach, shot, technique cooldown) through foeMul (modes.applyCfgMods).
 export const TRIALS = [
-  { id: "t1", name: "Opening Statement", text: "1v1 against a Hard bot, first to 7.", cfg: { size: 1, level: 0.4, points: 7 } },
+  { id: "t1", name: "Opening Statement", text: "1v1 against a Normal bot, first to 7. A warm-up.", cfg: { size: 1, level: 0.3, points: 7 } },
   { id: "t2", name: "Smash Gauntlet", text: "1v1 against an Expert bot, first to 7. It smashes almost everything.", cfg: { size: 1, level: 0.85, points: 7 } },
-  { id: "t3", name: "Outnumbered", text: "You alone against two Hard bots, first to 7.", cfg: { size: 2, level: 0.4, points: 7, solo: true } },
-  { id: "t4", name: "Iron Curtain", text: "Adam Smasher, first to 7. Every shot is a smash.", cfg: { size: 1, boss: "ironclad", points: 7 } },
-  { id: "t5", name: "Sticky Situation", text: "Hisoka, first to 9. Watch the gum.", cfg: { size: 1, boss: "hisoka", points: 9 } },
-  { id: "t6", name: "Trial by Verdict", text: "Higuruma, first to 9. Use your technique before he confiscates it.", cfg: { size: 1, boss: "higuruma", points: 9 } },
-  { id: "t7", name: "Nightmare Sprint", text: "1v1 against a Nightmare bot, first to 7.", cfg: { size: 1, level: 1, points: 7 } },
-  { id: "t8", name: "Know Your Place", text: "Sukuna, first to 11. Good luck.", cfg: { size: 1, boss: "sukuna", points: 11 } },
+  { id: "t3", name: "Outnumbered", text: "You alone against two Expert bots (+5% stats), first to 7.", cfg: { size: 2, level: 0.85, points: 7, solo: true, k: 1.05 } },
+  { id: "t4", name: "Iron Curtain", text: "Adam Smasher with a Nightmare brain (+10% stats), first to 9. Every shot is a smash.", cfg: { size: 1, boss: "ironclad", level: 1, points: 9, k: 1.1 } },
+  { id: "t5", name: "Sticky Situation", text: "Hisoka with a Nightmare brain (+15% stats), first to 9. Watch the gum.", cfg: { size: 1, boss: "hisoka", level: 1, points: 9, k: 1.15 } },
+  { id: "t6", name: "Trial by Verdict", text: "Higuruma with a Nightmare brain (+20% stats), first to 11. Use your technique before he confiscates it.", cfg: { size: 1, boss: "higuruma", level: 1, points: 11, k: 1.2 } },
+  { id: "t7", name: "Nightmare Sprint", text: "1v1 against a Nightmare bot (+25% stats), first to 11.", cfg: { size: 1, level: 1, points: 11, k: 1.25 } },
+  { id: "t8", name: "Know Your Place", text: "Sukuna with a Nightmare brain (+35% stats), first to 11. Good luck.", cfg: { size: 1, boss: "sukuna", level: 1, points: 11, k: 1.35 } },
 ];
 export const TRIAL = Object.fromEntries(TRIALS.map((t) => [t.id, t]));
 const MILESTONES = [[4, { yen: 800 }], [10, { scrolls: 2 }], [16, { lucky: 2 }], [24, { lucky: 3, scrolls: 3 }]];
@@ -226,5 +228,7 @@ export function openEvents(host, play, onChange, start) {
 // the match setup of a trial stage (main.startMatch)
 export function trialCfg(tr) {
   const c = tr.cfg, B = c.boss ? BOSSES[c.boss] : null;
-  return { type: "casual", size: c.size, level: B ? B.level : c.level, points: c.points, boss: c.boss, bossPick: !!c.boss, solo: !!c.solo, trial: tr.id };
+  const k = c.k || 1;
+  return { type: "casual", size: c.size, level: c.level ?? B?.level, points: c.points, boss: c.boss, bossPick: !!c.boss, solo: !!c.solo, trial: tr.id, bossLevel: c.boss ? c.level : undefined,
+    foeMul: k > 1 ? { move: k, reach: k, shot: k, cd: 1 / k } : undefined };
 }

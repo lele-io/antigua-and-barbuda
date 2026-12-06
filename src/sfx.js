@@ -41,6 +41,7 @@ export const sfx = {
   land() { noise(0.1, 300, 1, 0.5, "lowpass"); },
   point(good) { if (good) { tone(660, 990, 0.18, 0.25, "triangle"); setTimeout(() => tone(990, 1320, 0.25, 0.25, "triangle"), 120); } else tone(400, 200, 0.35, 0.25, "triangle"); },
   ui() { tone(800, 1000, 0.06, 0.12, "square"); },
+  wheelTick() { tone(1500, 1300, 0.025, 0.035, "sine"); },   // Stamp Campaign wheel clicks (owner: the old hit sound was too loud)
   // skills: a rising chime in the skill's register; Overclock = a heartbeat thump + a falling "time drag" sweep
   skill(id) {
     if (id === "overclock") { tone(90, 40, 0.5, 0.6, "sine"); tone(1800, 120, 0.9, 0.12, "sawtooth"); noise(0.6, 400, 0.5, 0.6, "lowpass"); setTimeout(() => tone(70, 40, 0.3, 0.5, "sine"), 380); return; }

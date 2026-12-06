@@ -20,7 +20,9 @@ const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
 const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan"];
 // awakening forms tried in dev from local-bosses/aw_<technique id>.glb (filled by setFormIds, main.js passes the AWAKEN keys)
 let AW_LOCAL = [];
-export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k)]; };
+// FORM_VARIANTS: techniques with several transformation looks ("aw_hollow", "aw_hollow_2", ...): the player picks one in Loadout
+export const FORM_VARIANTS = ["hollow"];
+export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack"]; };
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
@@ -99,6 +101,14 @@ export function attachBossModel(player, id = "ironclad", opts = {}) {
 // awakening transformation (owner's ask): a model uploaded as "aw_<technique id>" (dev.html → Boss models, or local-bosses/ in dev)
 // replaces the player's avatar while that technique is awakened. attachForm puts it on and remembers what it hid; detach() undoes it.
 export const formId = (skill) => "aw_" + skill;
+// every transformation look loaded for a technique (variant 0 = "aw_<id>", then "aw_<id>_2" ...)
+export const formVariants = (skill) => [formId(skill), ...[2, 3, 4, 5].map((n) => formId(skill) + "_" + n)].filter((id) => models[id]);
+// the model a player turns into: their chosen look, else (owner) a boss technique turns you into that boss (its uploaded model)
+export function formFor(skill, v = 0, bossOf = null) {
+  const ids = formVariants(skill);
+  if (ids.length) return ids[Math.max(0, Math.min(v | 0, ids.length - 1))];
+  return bossOf && models[bossOf] ? bossOf : null;
+}
 // The character's signature weapon ("aww_<technique id>", exported by boss_prep.bm_weapon in real metres: pommel at the origin,
 // blade up +Y) replaces the racket's look while transformed; the racket stays (hidden) for the hit maths.
 export function attachForm(player, id, weaponId) {

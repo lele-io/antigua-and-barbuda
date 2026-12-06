@@ -7,6 +7,7 @@ import { iconEl } from "./icons.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
 import { profile, update } from "./save.js";
 import { buySpins } from "./economy.js";
+import { formVariants } from "./bossmodel.js";
 import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph, techRarityColor } from "./skills.js";
 import { item, yenAmt } from "./tickets.js";
 import { questEvent } from "./pass.js";
@@ -173,7 +174,16 @@ export function openLoadout(host, lobby, onChange) {
       h("div", { class: "muted", style: "margin:8px 0" }, sk.text),
       h("div", { class: "row", style: "justify-content:flex-start;gap:8px" }, h("span", { class: "chip" }, `Cooldown ${sk.cd} s`), sk.dur ? h("span", { class: "chip" }, `Lasts ${sk.dur} s`) : null,
         h("span", { class: "chip" }, `Key: ${keyName(binds().skill)}`)),
-      awakenBlock(sk.id));   // owner: show the awakening right where you pick the technique
+      awakenBlock(sk.id),   // owner: show the awakening right where you pick the technique
+      formPicker(sk.id));
+  };
+  // several transformation models for one technique (owner: Perona): pick which one you turn into (profile.formVar, sent online as fv)
+  const formPicker = (id) => {
+    const ids = formVariants(id); if (ids.length < 2) return null;
+    const cur = Math.min((profile().formVar || {})[id] | 0, ids.length - 1);
+    return h("div", { class: "col", style: "gap:6px;margin-top:12px" }, h("div", { class: "lbl" }, "Transformation look"),
+      h("div", { class: "seg" }, ...ids.map((_, i) => h("button", { class: i === cur ? "on" : "", onclick: () => { update((q) => { q.formVar = q.formVar || {}; q.formVar[id] = i; }); sfx.ui(); draw(); } }, `Look ${i + 1}`))),
+      h("div", { class: "muted", style: "font-size:13px" }, "The model you turn into when you awaken. Everyone in the match sees the one you pick."));
   };
   const drawFuse = () => {
     const r = RACKET[sel], rk = rank(sel), n = p.inv[sel] || 0, cost = fuseCost(sel), max = rk >= MAX_RANK;
@@ -189,7 +199,7 @@ export function openLoadout(host, lobby, onChange) {
       h("div", { class: "fuse-pips" }, ...Array.from({ length: MAX_RANK + 1 }, (_, i) => h("i", { class: i <= rk ? "on" : "" }))),
       max ? h("div", { class: "muted" }, "This racket is at its highest rank (R5).")
         : h("div", { class: "col", style: "gap:6px" },
-          ...boost.map((k) => h("div", { class: "fuse-row" }, h("span", {}, STAT_LABEL[k]), h("b", {}, `${cur[k]} ➜ `, h("span", { class: "up" }, String(nxt[k]))))),
+          ...STAT_KEYS.filter((k) => nxt[k] !== cur[k] || boost.includes(k)).map((k) => h("div", { class: "fuse-row" }, h("span", {}, STAT_LABEL[k]), h("b", {}, `${cur[k]} ➜ `, h("span", { class: "up" }, String(nxt[k]))))),
           h("div", { class: "fuse-row" }, h("span", {}, "Swerve"), h("b", {}, `${Math.round(jukeFor(sel, rk).chance * 100)}% ➜ `, h("span", { class: "up" }, `${Math.round(jukeFor(sel, rk + 1).chance * 100)}%`))),
           h("div", { class: "fuse-row cost" }, h("span", {}, "Needs"), h("b", {}, `1 duplicate (you have ${Math.max(0, n - 1)}) + `, yenAmt(cost, 16))),
           h("button", { class: "btn hot", disabled: !ok, onclick: () => {
