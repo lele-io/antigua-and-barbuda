@@ -3,6 +3,7 @@
 //   - Ghost Princess (her awakening): three Mini Hollows circle her; when one returns a shot for her (match.ghostSave,
 //     host / offline; the hit carries `gh`), a ghost darts to the shuttle (`dart`) and flies back
 import * as THREE from "three";
+import { bossModelClone } from "./bossmodel.js";
 
 const PINK = "#ff9ad5";
 let tex = null;
@@ -23,11 +24,23 @@ function ghostTex() {
   tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+// Perona's own ghost (model "perona_ghost": her game model's ghost head + a tail, uploaded on dev.html → Boss models); the
+// canvas sprite is the fallback. Both expose .material (opacity) so the code below treats them alike.
 function sprite(size) {
+  const m = bossModelClone("perona_ghost");
+  if (m) {
+    const inner = m.children[0]; inner.position.set(0, 0, 0); inner.scale.setScalar(1);   // undo prepare(): keep the file's size / pivot
+    const g = new THREE.Group(); g.add(m); g.scale.setScalar(size * 1.2); g.userData.model = true;
+    const mats = []; m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; mats.push(o.material); } });
+    g.material = { set opacity(v) { for (const x of mats) x.opacity = v; }, get opacity() { return mats[0]?.opacity ?? 1; }, rotation: 0, dispose() { for (const x of mats) x.dispose(); } };
+    return g;
+  }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ghostTex(), transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
   s.scale.setScalar(size);
   return s;
 }
+// models turn their face (+Z) to the camera; sprites do that by themselves
+const face = (o, cam) => { if (o.userData.model && cam) o.lookAt(cam.position); };
 
 export class Hollows {
   constructor(match) { this.m = match; this.minis = new Map(); this.fliers = []; }
@@ -65,7 +78,7 @@ export class Hollows {
           if (k < 1) g.s.position.lerp(g.dart.at, Math.min(1, k * 1.4));
           else { g.s.position.lerp(home, Math.min(1, dt * 6)); if (g.dart.t > 0.9) g.dart = null; }
         } else g.s.position.lerp(home, Math.min(1, dt * 8));
-        g.s.material.rotation = Math.sin(m.time * 4 + i) * 0.2;
+        g.s.material.rotation = Math.sin(m.time * 4 + i) * 0.2; face(g.s, m.camera);
       }
     }
     for (const f of this.fliers) {
@@ -76,7 +89,7 @@ export class Hollows {
         f.s.position.copy(f.from).addScaledVector(dir, k * 1.35).setY(f.from.y + (end.y - f.from.y) * k + Math.sin(k * Math.PI) * 0.6);
         if (!f.hit && k >= 0.74) { f.hit = true; m.fx.emit(end, PINK, 40, 4, 0.6, 1, 2); }
       }
-      f.s.material.opacity = 0.9 * (1 - Math.max(0, (k - 0.8) / 0.2));
+      f.s.material.opacity = 0.9 * (1 - Math.max(0, (k - 0.8) / 0.2)); face(f.s, m.camera);
     }
     this.fliers = this.fliers.filter((f) => { if (f.t < f.dur) return true; this.drop(f.s); return false; });
   }

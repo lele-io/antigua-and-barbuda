@@ -22,7 +22,7 @@ const LOCAL = ["ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "m
 let AW_LOCAL = [];
 // FORM_VARIANTS: techniques with several transformation looks ("aw_hollow", "aw_hollow_2", ...): the player picks one in Loadout
 export const FORM_VARIANTS = ["hollow"];
-export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack"]; };
+export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack", "perona_ghost"]; };
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
