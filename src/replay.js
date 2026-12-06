@@ -51,6 +51,7 @@ export class Recorder {
     const body = { v: 1, hz: REC_HZ, n, cols, ev: this.ev, players, names, size: m.opts.teamSize, points: m.pointsToWin, courtK: m.courtK, oneRally: !!m.opts.oneRally };
     const data = await gzip(JSON.stringify(body));
     const meta = { names, score: [...m.score], dur: Math.round(n / REC_HZ), mode: modeLabel(cfg) };
+    if (cfg?.wall) meta.rally = this.ev.filter((e) => e[1] === "h").length;   // The Wall: the clip card shows the rally length, not a score
     return { meta, data };
   }
 }
@@ -284,7 +285,7 @@ export function replaysBody(game) {
       h("button", { class: "btn sm bad", onclick: (e) => { if (confirm("Delete this clip?")) act(c, "del", e.target); } }, "Delete"),
     ] : [];
     return h("div", { class: "rcard" },
-      h("div", { class: "rc-top" }, h("b", {}, `${c.names?.[0] ?? "?"}  ${c.score?.[0] ?? 0} – ${c.score?.[1] ?? 0}  ${c.names?.[1] ?? "?"}`),
+      h("div", { class: "rc-top" }, h("b", {}, c.mode === "vs The Wall" ? `${c.names?.[0] ?? "?"}${c.rally != null ? `  ·  ${c.rally}-shot rally` : ""}` : `${c.names?.[0] ?? "?"}  ${c.score?.[0] ?? 0} – ${c.score?.[1] ?? 0}  ${c.names?.[1] ?? "?"}`),
         c.mine ? h("span", { class: "rchip" + (c.posted ? " on" : "") }, c.posted ? "Posted" : "Not posted") : null),
       h("div", { class: "rc-sub" }, `${c.mode || "Match"} · ${fmt(c.dur || 0)} · ${c.by || "?"} · ${when}`),
       h("div", { class: "rc-row" }, watch("video"), ...mine));

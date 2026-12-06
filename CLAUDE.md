@@ -438,3 +438,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   cyber wheel): Lollo Campaign rules (`WHEELS`, `campSpin`): won slots grey out, slot 0 = GRAND (weight `GRAND_W`) pays itself + everything
   left and unlocks the next wheel; after the last, the weighted `ENCORE` wheel. Pointer highlight = SVG wedge one slice wide (`wedge`), the
   wheel always rests with a slice centred in it. Event tokens use `tokEl` (hex coin) instead of "TOK" text.
+- Technique icons (`skillGlyph`): glyph in the technique's own `color`, framed by a rounded badge in the rarity color (`--rr` = techRarityColor);
+  cut-ins / cutscenes drop the frame (style.css). Shuttle trails moved from Customize to Loadout → Trails. The Wall clips: meta `rally`
+  (hit count) → the clip card shows "N-shot rally" instead of 0 – 1 (relay cleanClip keeps `rally`).

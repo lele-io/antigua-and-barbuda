@@ -51,7 +51,7 @@ function cleanClip(raw) {
   if (!j || typeof j !== "object" || !/^[A-Za-z0-9_-]{4,40}$/.test(String(j.o || ""))) return null;
   const names = Array.isArray(j.names) ? j.names.slice(0, 2).map((s) => clipStr(s, 24)) : ["?", "?"];
   const score = Array.isArray(j.score) ? j.score.slice(0, 2).map((s) => Math.max(0, Math.min(999, Math.floor(+s || 0)))) : [0, 0];
-  return { o: j.o, by: clipStr(j.by, 24), names, score, dur: Math.max(0, Math.min(36000, Math.floor(+j.dur || 0))), mode: clipStr(j.mode, 40), posted: false, at: Date.now() };
+  return { o: j.o, by: clipStr(j.by, 24), names, score, dur: Math.max(0, Math.min(36000, Math.floor(+j.dur || 0))), mode: clipStr(j.mode, 40), ...(j.rally != null ? { rally: Math.max(0, Math.min(9999, Math.floor(+j.rally || 0))) } : {}), posted: false, at: Date.now() };
 }
 
 export async function storeRoute(req, env, url, parts, json, CORS) {
