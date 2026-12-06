@@ -444,3 +444,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Technique icons (`skillGlyph`): glyph in the technique's own `color`, framed by a rounded badge in the rarity color (`--rr` = techRarityColor);
   cut-ins / cutscenes drop the frame (style.css). Shuttle trails moved from Customize to Loadout → Trails. The Wall clips: meta `rally`
   (hit count) → the clip card shows "N-shot rally" instead of 0 – 1 (relay cleanClip keeps `rally`).
+- Simulation centre pieces (`centerOf` in modes.js, styles at the end of simwu.css, page class `.cw` dims the key art): Rush stopwatch
+  (reward marks around the dial, needle = season best), Simulacra flip cards (+ bonus card), Matrix boss × round grid (beaten stamped,
+  current pulses), Gates 15-door winding path (boss every 5th, sigils on doors), Holograms 3D turning ring (`holoSpin`, front one opens
+  its levels), Crisis slot machine (`slot`: 3 reels of hard modifiers, click to lock, Pull, "Use this mix" sets `crisis.mods`).
