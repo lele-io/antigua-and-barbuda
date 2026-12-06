@@ -7,7 +7,7 @@
 import { tierFor } from "./bot.js";
 import { COURT } from "./shuttle.js";
 
-const STEP = 0.035;   // brain level change per point
+const STEP = 0.05;   // brain level change per point
 export class EndlessAdapter {
   constructor(match) {
     this.m = match; this.k = 1;
@@ -28,8 +28,12 @@ export class EndlessAdapter {
     const me = this.m.local?.team ?? 0, won = team === me;
     for (const q of this.bots()) {
       const B = this.m.brains.get(q); if (!B) continue;
-      const lv = Math.max(0.2, Math.min(1, B.level + (won ? STEP : -STEP)));
-      this.k = Math.max(0.8, Math.min(1.45, this.k + (won ? 0.01 : -0.01) * (lv >= 1 || lv <= 0.2 ? 3 : 1)));   // past the brain's range the stats carry on
+      // owner (2026-12-06): "doesn't adapt that well, rn its 15-3". Steps now grow with the score gap, and the stats
+      // (move / reach / shot) climb from a 3-point lead on, not only once the brain is maxed
+      const sc = this.m.score || [0, 0], lead = (sc[me] || 0) - (sc[1 - me] || 0), gap = Math.max(0, won ? lead : -lead);
+      const lv = Math.max(0.2, Math.min(1, B.level + (won ? 1 : -1) * (STEP + 0.015 * gap)));
+      const kStep = gap >= 3 ? 0.025 + 0.006 * gap : (lv >= 1 || lv <= 0.2) ? 0.02 : 0.008;
+      this.k = Math.max(0.8, Math.min(1.7, this.k + (won ? kStep : -kStep)));
       B.level = lv; const T = { ...tierFor(lv) }; B.react = T.react[0] - T.react[1] * lv; B.speedMul = Math.min(1, 0.72 + 0.4 * lv);
       B.smashChance = T.smash ?? Math.min(0.92, lv * 1.05); B.dashes = lv >= 0.3;
       const S = this.seen, n = Math.max(1, S.shots), r = (x) => x / n;
@@ -40,7 +44,7 @@ export class EndlessAdapter {
         B.homeZ = (r(S.left) - 0.5) * 2.4;                                                                // leans to your favourite side
       }
       B.tier = T;
-      q.mul = { ...(q.mul || {}), move: this.k, reach: this.k, shot: this.k }; q.refreshD();
+      const k = this.k; q.mul = { ...(q.mul || {}), move: Math.min(k, 1.5), reach: Math.min(k, 1.4), shot: Math.min(k, 1.35), dashCd: 1 / Math.min(k, 1.5) }; q.refreshD();
     }
   }
 }
