@@ -433,3 +433,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `POSE_OF` technique → archetype), blended in by Player.render while `match.cine.p === this`. Transformations: a model uploaded as
   `aw_<technique id>` (dev.html → Boss models, relay ids now `[a-z0-9_]{2,32}`; or local-bosses/aw_<id>.glb in dev, `setFormIds`) replaces the
   avatar while awakened (`attachForm` / `detach` in bossmodel.js, `Player.awForm`). Rig them with blender/boss_prep.py like boss models.
+- Simulation events reset with the Rally Pass season (modes.js `weekKey` = `passKey`; seeded rotations too; Remaining = `passEnd`). No Featured /
+  Recurring / Permanent split: one tab list. Stamp Campaign became the pass event `PASS_EVENT` (Edgerunners: "Neon Jackpot", chips = stamps,
+  cyber wheel): Lollo Campaign rules (`WHEELS`, `campSpin`): won slots grey out, slot 0 = GRAND (weight `GRAND_W`) pays itself + everything
+  left and unlocks the next wheel; after the last, the weighted `ENCORE` wheel. Pointer highlight = SVG wedge one slice wide (`wedge`), the
+  wheel always rests with a slice centred in it. Event tokens use `tokEl` (hex coin) instead of "TOK" text.
