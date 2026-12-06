@@ -405,7 +405,8 @@ class Game {
         racketWon, clipBox,
         h("div", { class: "we-btns" }, pill("Exit", () => { cfg.net?.close?.(); this.goTitle(); }, "Back to the title screen"),
           pill(run ? "Continue" : "Back", back, run ? "Next stage of the run" : "To the Simulation page"),
-          !run ? pill("Restart", () => this.startMatch(cfg.base || cfg), "Same challenge again") : null)));
+          !run ? pill("Restart", () => this.startMatch(cfg.base || cfg), "Same challenge again") : null,
+          simRes?.next ? pill("Next", () => this.startMatch(simRes.next), "Play the next leg") : null)));
       return;
     }
     this.ui.append(h("div", { class: "screen dim end" },
