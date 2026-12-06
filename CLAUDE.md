@@ -454,3 +454,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `towerCfg`, `TOWER_RW`, centre piece = tower + Humanity gauge) and Fly Me to the Moon (`MOON` 5 legs, `cfg.gravK` scales `PHYS.g`
   for that match (match.build sets, dispose restores G0; offline only), last 3 legs on `moonarena.js` `buildMoonArena` (opts.arena "moon"),
   centre piece = Earth to moon route). Match opts `arena` forces an arena for any match.
+- Simulation hub to mode screen = zoom transition (`zoomInto` in modes.js; `open()` centre-piece clicks and Proceed): the hub dives toward the
+  click point (`.wu.zoomout`, ring `.wu-zring`) for 0.42 s, then `.wu-stage.zin` grows out of the same point (simwu.css, end of file).
