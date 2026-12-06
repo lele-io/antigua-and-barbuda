@@ -8,11 +8,11 @@ import { simulate, solveShot, COURT } from "./shuttle.js";
 //   shot / loft / pull: non-smash shot speed, chance of a lofted shot, pull of the aim toward the receiver
 //   smashSpeed / smashPull: smash speed factor, smash aim pull toward the receiver   pace: whole-match shuttle pace   rackets: max rarity tier
 //   net: 0..1 skill at shots that drop near the net (faster read, run, lower and closer pickup, less misjudging)
-//   smashD: [reaction factor, chance] smash defense on that share of incoming smashes: faster reaction + swing assist (Normal only)
+//   smashD: [reaction factor, chance] smash defense on that share of incoming smashes: faster reaction + swing assist (Normal, Hard)
 export const TIERS = {
   easy:   { net: 0, netMiss: 0.45, react: [0.42, 0.2], smash: 0.05, err: 1.1, hunt: 0.1, shot: 0.78, loft: 0.85, pull: 0.5, smashSpeed: 0.86, smashPull: 0.65, pace: 0.85, rackets: 1 },
   normal: { net: 0.35, netMiss: 0.35, react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.45, 0.55] },
-  hard:   { net: 0.65, netMiss: 0.25, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3 },
+  hard:   { net: 0.65, netMiss: 0.25, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3, smashD: [0.4, 0.6] },
   expert: { net: 0.85, netMiss: 0.18, react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true },
   // Nightmare (1.0): instant reactions, and every shot is aimed at the spot that is hardest to reach from where you are (hardestAim)
   nightmare: { net: 1, netMiss: 0.12, react: [0.13, 0], smash: 0.75, err: 0.1, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },

@@ -443,7 +443,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   wheel always rests with a slice centred in it. Event tokens use `tokEl` (hex coin) instead of "TOK" text.
 - Technique icons (`skillGlyph`): glyph in the technique's own `color`, framed by a rounded badge in the rarity color (`--rr` = techRarityColor);
   cut-ins / cutscenes drop the frame (style.css). Shuttle trails moved from Customize to Loadout → Trails. The Wall clips: meta `rally`
-  (hit count) → the clip card shows "N-shot rally" instead of 0 – 1 (relay cleanClip keeps `rally`).
+  (hit count) → the clip card shows "N-shot rally" instead of 0 – 1 (relay cleanClip keeps `rally`). Wall replays: the HUD shows rally count + rally
+  time (`ReplayDriver` hit / rally frames → `MatchHUD.wall`) instead of the score.
+- Hard bots have `smashD` too (they returned ~17% of smashes near the net; now ~58%, Normal ~45%).
 - Simulation centre pieces (`centerOf` in modes.js, styles at the end of simwu.css, page class `.cw` dims the key art): Rush stopwatch
   (reward marks around the dial, needle = season best), Simulacra flip cards (+ bonus card), Matrix boss × round grid (beaten stamped,
   current pulses), Gates 15-door winding path (boss every 5th, sigils on doors), Holograms 3D turning ring (`holoSpin`, front one opens
@@ -453,6 +455,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   multipliers costing Humanity; 0 Humanity = cyberpsycho +15% but the run ends after that floor; 1 life, Trauma Team card +1;
   `towerCfg`, `TOWER_RW`, centre piece = tower + Humanity gauge) and Fly Me to the Moon (`MOON` 5 legs, `cfg.gravK` scales `PHYS.g`
   for that match (match.build sets, dispose restores G0; offline only), last 3 legs on `moonarena.js` `buildMoonArena` (opts.arena "moon"),
-  centre piece = Earth to moon route). Match opts `arena` forces an arena for any match.
+  centre piece = Earth to moon route). Moon legs are all Nightmare bots with `foeMul` ×`MOON[i].k` 1.1 → 1.55 (owner: events must be hard);
+  winning a leg shows a "Next" pill on the end screen (`simResult` → `el.next` = next leg's cfg). Match opts `arena` forces an arena for any match.
 - Simulation hub to mode screen = zoom transition (`zoomInto` in modes.js; `open()` centre-piece clicks and Proceed): the hub dives toward the
   click point (`.wu.zoomout`, ring `.wu-zring`) for 0.42 s, then `.wu-stage.zin` grows out of the same point (simwu.css, end of file).

@@ -315,21 +315,22 @@ function towerCfg(run) {
 }
 // FLY ME TO THE MOON: Lucy dreamed of the moon and David promised to take her. Five legs from Night City up to the lunar surface;
 // each leg's shuttle gravity is lower (MOON[i].g → cfg.gravK → PHYS.g), the last three are played on the moon (moonarena.js).
-export const MOON = [
-  { name: "Night City", text: "Leave the city behind", g: 1, arena: "cyber", level: 0.4, pts: 7 },
-  { name: "Launch Pad", text: "Booster ignition", g: 0.85, arena: "cyber", level: 0.85, pts: 7 },
-  { name: "Low Orbit", text: "Weightless rallies", g: 0.7, arena: "moon", level: 0.85, pts: 7 },
-  { name: "Lunar Surface", text: "One-sixth gravity, nearly", g: 0.55, arena: "moon", level: 1, pts: 7 },
-  { name: "Lucy's Moon", text: "The promise, kept", g: 0.45, arena: "moon", level: 1, pts: 11 },
+export const MOON = [   // owner: events are supposed to be hard -> every leg is a Nightmare bot, boosted more each leg (k = move / reach / shot)
+  { name: "Night City", text: "Leave the city behind", g: 1, arena: "cyber", level: 1, k: 1.1, pts: 7 },
+  { name: "Launch Pad", text: "Booster ignition", g: 0.85, arena: "cyber", level: 1, k: 1.2, pts: 7 },
+  { name: "Low Orbit", text: "Weightless rallies", g: 0.7, arena: "moon", level: 1, k: 1.3, pts: 7 },
+  { name: "Lunar Surface", text: "One-sixth gravity, nearly", g: 0.55, arena: "moon", level: 1, k: 1.4, pts: 7 },
+  { name: "Lucy's Moon", text: "The promise, kept", g: 0.45, arena: "moon", level: 1, k: 1.55, pts: 11 },
 ];
 const MOON_RW = [{ yen: 600, tok: 30 }, { spins: 2, tok: 40 }, { scrolls: 2, tok: 50 }, { lucky: 2, tok: 60 }, { lucky: 4, scrolls: 2, tok: 150 }];
 const moonCfg = (i) => ({ type: "casual", size: 1, level: MOON[i].level, points: MOON[i].pts, arena: MOON[i].arena, gravK: MOON[i].g,
+  foeMul: { move: MOON[i].k, reach: MOON[i].k, shot: MOON[i].k },
   sim: { mode: "moon", leg: i }, rewardLabel: `To the Moon: ${MOON[i].name}` });
 
 // ================================================================ results (main.endScreen)
 export function simResult(r, cfg) {
   if (r.aborted) return null;
-  const lines = [], objs = []; let rw = null;
+  const lines = [], objs = []; let rw = null, next = null;
   const giveAll = (p, g) => { giveAllReal(p, g); objs.push(g); };   // (the end screen shows these as item tiles)
   update((p) => {
     const S = sim(p);
@@ -393,6 +394,7 @@ export function simResult(r, cfg) {
       if (M.leg + 1 > S.moon.best) { S.moon.best = M.leg + 1; }
       if (!S.moon.got.includes(M.leg)) { S.moon.got.push(M.leg); giveAll(p, MOON_RW[M.leg]); rw = rwText(MOON_RW[M.leg]); }
       if (M.leg === MOON.length - 1) lines.push("You made it to the moon.");
+      else next = moonCfg(M.leg + 1);   // end screen "Next" button: straight into the next leg (owner's ask)
     }
     if (M.mode === "rush") {
       const sc = rushScore(r, cfg.level);
@@ -410,7 +412,7 @@ export function simResult(r, cfg) {
   if (!lines.length && !rw) return null;
   const el = h("div", { class: "simres" }, ...lines.map((t) => h("div", {}, t)), rw ? h("div", { class: "simrw" }, "Rewards: ", h("b", {}, rw)) : null,
     cfg.sim ? h("div", { class: "muted", style: "font:700 12px 'RR Body'" }, "Continue on the Simulation page.") : null);
-  el.rewards = objs; el.lines = lines;
+  el.rewards = objs; el.lines = lines; el.next = next;
   return el;
 }
 // item tiles for a list of reward objects (same kinds added up): the "Challenge Complete" end screen
@@ -983,7 +985,7 @@ export function openSim(host, play, onChange, start) {
     return { icon: "Leisure", title: "Fly Me to the Moon", sub: `${S.moon.best}/${MOON.length} legs`, right: [rwBtn(rewardGroups(S).moon)], body: h("div", { class: "wu-tlist" },
       ...MOON.map((L, i) => { const done = i < S.moon.best, open = i <= S.moon.best;
         return h("div", { class: "wu-trow" }, h("div", { class: "wu-tt" }, h("b", {}, `${i + 1}. ${L.name}: ${L.text}`),
-            h("span", {}, `Gravity ${Math.round(L.g * 100)}% · ${L.arena === "moon" ? "on the moon" : "Night City"} · first to ${L.pts} · ${LEVELS.find(([, l]) => l === L.level)?.[0]} bot`)),
+            h("span", {}, `Gravity ${Math.round(L.g * 100)}% · ${L.arena === "moon" ? "on the moon" : "Night City"} · first to ${L.pts} · ${LEVELS.find(([, l]) => l === L.level)?.[0]} bot ×${L.k}`)),
           tilesOf(MOON_RW[i], S.moon.got.includes(i)),
           h("div", { class: "wu-tact" }, open ? (done ? darkPill("Replay", () => go(moonCfg(i))) : h("button", { class: "wu-ypill", onclick: () => go(moonCfg(i)) }, i === next ? "Launch" : "Play")) : h("span", { class: "wu-on" }, "Locked"))); })) };
   };
@@ -1040,7 +1042,7 @@ export function openSim(host, play, onChange, start) {
   const infoModal = (id) => {
     const T = {
       tower: [`${TOWER.length} floors, one run. Floors 3 and 5 are 2-on-1; floor ${TOWER.length} is Adam Smasher.`, "Before every floor, pick 1 of 3 chrome implants. They stack for the whole run and each one costs Humanity.", "At 0 Humanity you go cyberpsycho: +15% to everything and faster techniques, but the run ends after that floor.", "One life. A Trauma Team card gives one more. Floor rewards pay once per pass season."],
-      moon: ["Five legs, in order. Win a leg to unlock the next; replay any time.", "Each leg lowers the shuttle's gravity (100% down to 45%): high shots hang in the air much longer.", "The last three legs are played on the moon. Every first clear pays once per pass season."],
+      moon: ["Five legs, in order. Win a leg to unlock the next; replay any time.", "Each leg lowers the shuttle's gravity (100% down to 45%): high shots hang in the air much longer.", "Every leg is a Nightmare bot with boosted speed, reach and shot power (×1.1 up to ×1.55).", "The last three legs are played on the moon. Every first clear pays once per pass season."],
       camp: [`Log in and finish the daily tasks to earn ${CAMP.cur}.`, `Each ${CAMP.one} spins the wheel once. A prize you win is greyed out and can't come up again.`, `Every wheel has one GRAND prize: land on it to win it plus everything left on that wheel, then the next wheel unlocks (${WHEELS.length} wheels). After the last one, an Encore wheel takes leftover ${CAMP.cur}.`, `Everything resets with the next Rally Pass season.`],
       rush: [`A ${RUSH_T / 60}-minute match; your score comes from what you do (see Scoring).`, "A harder opponent multiplies the whole score (×1 / ×1.5 / ×2).", "Score rewards are claimed automatically when your season best reaches them."],
       simu: ["Six objectives per pass season, each a match with a goal.", "Proceed starts the match; meet the goal, then Claim the reward here.", "Finish all six for a bonus."],
