@@ -86,6 +86,10 @@ export class EndlessAdapter {
         // in his swing recovery (0.33 s). Adapting now also shortens the recovery (and he starts a bit quicker than a normal bot)
         recover: Math.max(0.35, 0.8 / (k * k)) };
       if (k > 1) B.react /= k;   // past the brain's range it also reads you faster
+      // still behind by 4+ with everything maxed: he starts adapting to the shots that beat him (match.wallSave dive), 15% per point
+      // of the gap past 3, up to 85%, so the score can't run away
+      const sc = this.m.score || [0, 0], me = this.m.local?.team ?? 0, gap = (sc[me] || 0) - (sc[1 - me] || 0);
+      q.saveK = gap >= 4 ? Math.min(0.85, 0.15 * (gap - 3)) : 0;
       q.refreshD();
     }
   }

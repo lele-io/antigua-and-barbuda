@@ -3,7 +3,7 @@ import { makeAvatar, makeRacket, toonRamp, outlineMaterial } from "./assets.js";
 import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
-import { attachBossModel, attachStand, attachForm, formId, formFor, hasBossModel } from "./bossmodel.js";
+import { attachBossModel, attachStand, attachForm, attachSwords, formId, formFor, hasBossModel } from "./bossmodel.js";
 import { AWAKEN, SKILL } from "./skills.js";
 import { bossDef } from "./bosses.js";
 import { FLAGS } from "./flags.js";
@@ -400,6 +400,11 @@ export class Player {
       else if (!aw && this.awForm) { this.awForm.detach(); this.awForm = null; }
     }
     this.awForm?.sync();
+    // Zoro's Asura without the transformation: your own avatar draws three swords (racket hidden) while it runs
+    const asura = !this.awForm && !this.custom && (this.kind === "remote" ? (this.remoteBuffs || []).includes("asura") : this.buffs.asura > 0);
+    if (asura && !this.swords) this.swords = attachSwords(this, this.avatar);
+    else if (!asura && this.swords) { this.swords.detach(); this.swords = null; }
+    this.swords?.sync();
     this.custom?.sync();   // custom boss model (bossmodel.js) copies the pose
     this.stand?.sync(dt);
     this.racketObj.userData.anim?.(dt, s);   // animated weapons (Lucy's monowire)

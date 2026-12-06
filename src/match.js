@@ -1107,7 +1107,11 @@ export class Match {
     const edge = Math.abs(sh.p[0]) > COURT.arenaX - 0.6 || Math.abs(sh.p[2]) > COURT.arenaZ - 0.6 || sh.p[1] > COURT.ceiling - 0.5;
     if (!low && !edge) return false;
     let p = null, best = 1e9;
-    for (const q of this.players) if (q.wall && q.kind === "bot" && q.team !== sh.lastTeam && sh.p[0] * q.side > 0.3) {
+    // Endless (owner: "17-4 with Mahoraga"): `q.saveK` = chance he adapts to a shot that beat him and dives for it (rolled once per
+    // flight; only shots landing in the court, never ones going out)
+    const inCourt = Math.abs(sh.p[0]) <= COURT.halfL && Math.abs(sh.p[2]) <= COURT.halfW;
+    const adapts = (q) => { if (!q.saveK || !low || !inCourt) return false; if (q.saveRoll?.id !== sh.hitId) q.saveRoll = { id: sh.hitId, ok: Math.random() < q.saveK }; return q.saveRoll.ok; };
+    for (const q of this.players) if ((q.wall || adapts(q)) && q.kind === "bot" && q.team !== sh.lastTeam && sh.p[0] * q.side > 0.3) {
       const d = Math.hypot(q.pos.x - sh.p[0], q.pos.z - sh.p[2]); if (d < best) { best = d; p = q; }
     }
     if (!p) return false;

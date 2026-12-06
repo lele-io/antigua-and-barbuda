@@ -23,7 +23,7 @@ const LOCAL = ["mahoraga", "kumacy", "ironclad", "higuruma", "hisoka", "sukuna",
 let AW_LOCAL = [];
 // FORM_VARIANTS: techniques with several transformation looks ("aw_hollow", "aw_hollow_2", ...): the player picks one in Loadout
 export const FORM_VARIANTS = [];   // (owner, 2026-12-06: Perona keeps only her look 2, now aw_hollow; the picker code stays for later)
-export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack", "perona_ghost", "kumacy"]; };
+export const setFormIds = (ids) => { AW_LOCAL = [...ids.map(formId), ...ids.map((k) => "aww_" + k), ...FORM_VARIANTS.flatMap((k) => [2, 3, 4, 5].map((n) => formId(k) + "_" + n)), "awt_quickhack", "perona_ghost", "kumacy", ...SWORD_IDS]; };
 export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchfab.com/CriticalMammal), CC BY 4.0, rigged for the game",
   "Frieza model: \"Frieza\" by ChrisLee (sketchfab.com/chrisleeX), CC BY 4.0, rigged for the game",
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
@@ -46,7 +46,7 @@ export function needModel(id) {
 }
 // every model a match with these players may need: their techniques' transformations (+ looks 2..5), weapons, a boss
 // technique's boss model, extras (Lucy's tablet, Perona's ghosts, DIO's stand, the Founder's wall titans)
-const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost", "kumacy"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
+const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost", "kumacy"], asura: ["aww_asura_l", "aww_asura_m"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
 export function needForMatch(players, cfg = {}) {
   const ids = new Set();
   const tech = (k) => { if (!k) return; for (const id of formIdsOf(k)) ids.add(id); ids.add("aww_" + k); for (const e of EXTRA[k] || []) ids.add(e); if (SKILL[k]?.boss) ids.add(SKILL[k].boss); };
@@ -130,6 +130,32 @@ export function formFor(skill, v = 0, bossOf = null) {
   if (bossOf && !models[bossOf]) needModel(bossOf);
   return bossOf && models[bossOf] ? bossOf : null;
 }
+// Zoro's Three Sword Style (owner: "make him use swords instead of rackets"): Enma in the right hand (the racket's place),
+// Sandai Kitetsu in the left, Wado Ichimonji held in the mouth. Shown for the Asura technique and while transformed.
+const SWORD_IDS = ["aww_asura", "aww_asura_l", "aww_asura_m"];
+const swordOf = (id) => { if (!models[id]) { needModel(id); return null; }
+  const inner = cloneSkinned(models[id]); inner.children[0].position.set(0, 0, 0); inner.children[0].scale.setScalar(1);
+  const g = new THREE.Group(); g.add(inner); return g; };
+// root: the avatar or a form model (bones named like the Rig); hides the racket meshes while they're out. Returns { sync(), detach() }
+export function attachSwords(player, root, withRight = true) {
+  const r = player.racketObj, handR = root.getObjectByName("HandR"), handL = root.getObjectByName("HandL"), head = root.getObjectByName("Head");
+  const R = withRight && handR ? swordOf("aww_asura") : null, L = handL ? swordOf("aww_asura_l") : null, M = head ? swordOf("aww_asura_m") : null;
+  if (!R && !L && !M) return null;
+  const hid = [];
+  if (R) { r?.traverse((o) => { if (o.isMesh && o.visible) { hid.push(o); o.visible = false; } }); R.rotation.set(-Math.PI / 2, 0, 0); R.translateY(-0.09); handR.add(R); }
+  if (L) { L.rotation.set(-Math.PI / 2, 0, 0); L.translateY(-0.09); handL.add(L); }
+  // in the mouth: blade out to his left, grip between the teeth (bone space: +Y up the head, +Z forward, +X = his left)
+  if (M) { M.rotation.set(0, 0, -Math.PI / 2); head.add(M); }
+  const ws = new THREE.Vector3(), ws2 = new THREE.Vector3();
+  return {
+    sync() {
+      // 1 m swords whatever the bone's world scale (form models are scaled by prepare + the avatar)
+      for (const [w, b] of [[R, handR], [L, handL], [M, head]]) if (w) { b.getWorldScale(ws); player.avatar.getWorldScale(ws2); w.scale.setScalar(ws2.y / ws.y); }
+      if (M) { const k = M.scale.x; M.position.set(-0.2 * k, 0.05 * k, 0.17 * k); }
+    },
+    detach() { for (const w of [R, L, M]) w?.parent?.remove(w); for (const o of hid) o.visible = true; },
+  };
+}
 // The character's signature weapon ("aww_<technique id>", exported by boss_prep.bm_weapon in real metres: pommel at the origin,
 // blade up +Y) replaces the racket's look while transformed; the racket stays (hidden) for the hit maths.
 export function attachForm(player, id, weaponId) {
@@ -140,6 +166,8 @@ export function attachForm(player, id, weaponId) {
   if (!R) return null;
   let wpn = null; const hid = [];
   const r = player.racketObj;
+  const sw = weaponId === "aww_asura" ? attachSwords(player, R.obj, false) : null;
+  if (sw) { r?.traverse((o) => { if (o.isMesh && o.visible) { hid.push(o); o.visible = false; } }); }
   if (weaponId && models[weaponId] && r && player.hand) {
     const inner = cloneSkinned(models[weaponId]);
     inner.children[0].position.set(0, 0, 0); inner.children[0].scale.setScalar(1);   // undo prepare(): keep the file's metres + pivot
@@ -154,14 +182,14 @@ export function attachForm(player, id, weaponId) {
   return {
     obj: R.obj,
     sync() {
-      R.sync();
+      R.sync(); sw?.sync();
       // follow the racket's offset to the model's hand (retarget moves the racket there)
       if (wpn && player.racketObj) wpn.position.copy(wpn.userData.base).add(player.racketObj.position).sub(rb);
     },
     detach() {
       R.obj.parent?.remove(R.obj);
       for (const o of shown) o.visible = true;
-      if (wpn) wpn.parent?.remove(wpn);
+      if (wpn) wpn.parent?.remove(wpn); sw?.detach();
       for (const o of hid) o.visible = true;
       if (racketPos && player.racketObj) player.racketObj.position.copy(racketPos);
     },
