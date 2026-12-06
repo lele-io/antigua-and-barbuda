@@ -500,3 +500,7 @@
   background: rgba(10, 40, 22, .82); color: #7dffb0; font: 700 15px 'RR Body'; flex-wrap: wrap; }
 .wu-donebar b { font: 900 19px 'RR Display'; text-transform: uppercase; letter-spacing: .06em; }
 .wu-donebar span { color: #d8f5e2; font-size: 14px; }
+
+/* Stamp Campaign: Spin button right under the wheel so it is always on screen */
+.wl-spin { margin-top: 10px; display: flex; justify-content: center; }
+.wl-spin > * { min-width: 300px; }

@@ -34,6 +34,9 @@ export const THEME = {
   compass:  { top: "#020818", bot: "#1a2a5a", floor: "#050a20", floor2: "#7a9aff", pat: 0, part: "snow", pc: "#c8d8ff", n: 300, fog: "#0c1640", moon: "#f2f4ff" },
   quake:    { top: "#f4f8ff", bot: "#7aa8d8", floor: "#1a5a8a", floor2: "#bfe6ff", pat: 3, part: "streaks", pc: "#e8f4ff", n: 260, fog: "#9ac0e8" },
   paths:    { top: "#02061a", bot: "#2a5a9a", floor: "#cbb48e", floor2: "#fff4c8", pat: 0, part: "motes", pc: "#bfe8ff", n: 420, fog: "#1a2a4a" },   // Founding Titan: the Paths
+  // Edgerunners: three techniques, three worlds (owner: same series, still different domains)
+  netspace: { top: "#00030a", bot: "#062a4a", floor: "#010812", floor2: "#00f0ff", pat: 2, part: "bits", pc: "#7ff8ff", n: 520, fog: "#04182c", moon: "#e8fbff" },   // Lucy: cyberspace, her moon
+  rage:     { top: "#0a0000", bot: "#6a0808", floor: "#140404", floor2: "#ff3b3b", pat: 5, part: "embers", pc: "#ff5a3a", n: 520, fog: "#2a0404" },   // Maine: Berserk
   ruins:    { top: "#1a1a1e", bot: "#6a6a70", floor: "#222226", floor2: "#9aa3ad", pat: 5, part: "ash", pc: "#c8c8d0", n: 500, fog: "#3a3a40" },
 };
 export const DOMAIN_OF = {
@@ -42,7 +45,7 @@ export const DOMAIN_OF = {
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",
   shrine: "shrine", titan: "steam", colossal: "steam", thorns: "forest",
-  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins", quake: "quake", rumbling: "paths", quickhack: "cyber", berserk: "cyber",
+  hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", compass: "compass", decay: "ruins", quake: "quake", rumbling: "paths", quickhack: "netspace", berserk: "rage",
 };
 
 // ---- particle sprites (canvas)
@@ -61,6 +64,7 @@ function sprite(kind) {
     if (kind === "leaves") { g.rotate(0.6); g.beginPath(); g.ellipse(0, 0, 26, 11, 0, 0, 7); g.fill(); }
     else { for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 13, -6, 13, 16, s * 0.4, 0, 7); g.fill(); g.beginPath(); g.ellipse(s * 9, 12, 8, 10, s * 0.3, 0, 7); g.fill(); } }
   } else if (kind === "steam") glow(30);
+  else if (kind === "bits") { glow(8); g.fillStyle = "#fff"; g.fillRect(-9, -9, 18, 18); g.clearRect(-5, -5, 10, 10); }
   else glow(kind === "embers" || kind === "sparks" ? 14 : 18);
   return (sprites[kind] = new THREE.CanvasTexture(c));
 }
@@ -68,9 +72,9 @@ function sprite(kind) {
 const MOVE = {
   stars: [0, 0, 0, 0.15], snow: [0.3, -1.2, 0, 0.6], slashes: [3, -6, 1, 0], streaks: [9, 0, 2, 0.2], cards: [0.2, -0.5, 0, 1],
   bubbles: [0, 1, 0, 0.5], leaves: [0.8, -0.9, 0.3, 1.2], butterflies: [0.5, 0.2, 0.3, 1.5], embers: [0, 2, 0, 0.8], sparks: [0, 0, 0, 3],
-  ash: [0.2, -0.4, 0.1, 0.4], steam: [0, 1.4, 0, 0.6], motes: [0, 0.3, 0, 0.5],
+  ash: [0.2, -0.4, 0.1, 0.4], bits: [0, 0.9, 0, 0.3], steam: [0, 1.4, 0, 0.6], motes: [0, 0.3, 0, 0.5],
 };
-const SIZE = { stars: 0.6, snow: 0.35, slashes: 1.8, streaks: 2.2, cards: 0.7, bubbles: 0.5, leaves: 0.5, butterflies: 0.6, embers: 0.3, sparks: 0.25, ash: 0.25, steam: 3, motes: 0.3 };
+const SIZE = { stars: 0.6, snow: 0.35, slashes: 1.8, streaks: 2.2, cards: 0.7, bubbles: 0.5, leaves: 0.5, butterflies: 0.6, embers: 0.3, sparks: 0.25, ash: 0.25, steam: 3, motes: 0.3, bits: 0.35 };
 
 const SKY_VS = `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 // keep / seam: domain clash split. keep = 0 whole dome; +1 / -1 = only the side where world x is above / below seam (m)

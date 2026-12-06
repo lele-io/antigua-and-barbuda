@@ -684,7 +684,7 @@ export function openSim(host, play, onChange, start) {
     return { desc: `Every ${CAMP.one} spins the wheel once, and a prize you win is greyed out. Land on the GRAND prize to win it plus everything left on the wheel, then move on to the next wheel (${WHEELS.length} in all). Resets with the next Rally Pass.`,
       extra, rows: [["Wheel", enc ? "Encore (all wheels cleared)" : `${Cm.w + 1}/${WHEELS.length}`], ["Prizes left on this wheel", enc ? "Endless" : String(8 - Cm.taken.length)]],
       rpTitle: enc ? "Encore wheel" : "Grand prize", rp: enc ? null : tilesOf(grand),
-      btn: pill(spinning ? "Spinning…" : Cm.stamps ? `Spin the wheel (1 ${CAMP.one})` : `No ${CAMP.cur}: finish a task`, () => spin(), "", spinning || Cm.stamps < 1) };
+      btn: null };   // the Spin button sits under the wheel (owner: it was off-screen at the bottom of this column)
   };
 
   // ---- Stamp Campaign wheel (Lollo style: prize ring around a dark lens, pointer on the right; won prizes greyed out)
@@ -710,7 +710,8 @@ export function openSim(host, play, onChange, start) {
     return h("div", { class: "wu-center" }, h("div", { class: "wl-wheel" + (enc ? " enc" : "") }, h("div", { class: "wl-frame" }), disc, wedge(seg),
       h("div", { class: "wl-lens" }, gEl("stamp", 58), h("b", {}, String(Cm.stamps)), h("small", {}, CAMP.cur)),
       h("div", { class: "wl-ptr" }, h("i"), h("i"))),
-      enc ? null : h("div", { class: "wl-steps" }, ...WHEELS.map((_, k) => h("i", { class: k < Cm.w ? "done" : k === Cm.w ? "on" : "" }))), msgEl);
+      enc ? null : h("div", { class: "wl-steps" }, ...WHEELS.map((_, k) => h("i", { class: k < Cm.w ? "done" : k === Cm.w ? "on" : "" }))), msgEl,
+      h("div", { class: "wl-spin" }, pill(spinning ? "Spinning…" : Cm.stamps ? `Spin the wheel (1 ${CAMP.one})` : `No ${CAMP.cur}: finish a task`, () => spin(), "", spinning || Cm.stamps < 1)));
   };
   const spin = () => {
     if (spinning) return;

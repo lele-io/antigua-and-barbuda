@@ -469,3 +469,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Finished events say so (owner): Simulation tab label "✓ Completed" + check, info column `.wu-donebar` "Event completed" (`doneAll` in
   modes.js draw: tower / moon / end = every reward row got; simu / holo / gate / rush own rules); Events page tabs `.ev-done` (check-in day 7,
   all trial stars + milestones, operation finale + steps).
+- Edgerunners domains are separate (owner): overclock = "cyber" (green neon city), quickhack = "netspace" (Lucy: cyberspace grid, wireframe
+  moon, data cubes, hex ICE walls, `bits` particles), berserk = "rage" (Maine: red wrecked block, crushed cars, burning barrels, HUD rings).
+- Stamp Campaign: the Spin button sits under the wheel (`.wl-spin`), not at the bottom of the info column (was off-screen).
