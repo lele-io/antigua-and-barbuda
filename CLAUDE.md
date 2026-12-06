@@ -427,7 +427,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Transformation weapons: `aww_<technique>` models (boss_prep `bm_weapon`: pommel at origin, blade +Y, real metres) replace the racket's
   look while transformed (`attachForm(player, id, weaponId)`; racket hidden, kept for hit maths). Flag `awforms` (dev.html → Game
   switches → Awakening transformations, `FLAGS.awforms` in flags.js, on unless set false) turns transformations off.
-  Files in local-bosses/: aw_{rubber,thunder,domain,spark,odm,titan,colossal,haki,frost,blink,splitter,demon,anti,overclock}.glb +
+  Files in local-bosses/: aw_{rubber,thunder,domain,spark,odm,titan,colossal,haki,frost,blink,splitter,demon,anti,overclock,quickhack,berserk,zephyr,flow,phantom}.glb +
   aww_{blink,splitter,demon,anti,thunder,odm,haki,frost}.glb (owner uploads them on dev.html → Boss models; never commit).
   boss_prep: `bm_prenorm` / `bm_est_joints` (unrigged models), `bm_fill_unweighted`, `ref=` meshes for height, a missing arm mirrors.
   The MCP add-on's Sketchfab switch is per scene: `bm_scene` copies it to the scratch scenes.
@@ -472,3 +472,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Edgerunners domains are separate (owner): overclock = "cyber" (green neon city), quickhack = "netspace" (Lucy: cyberspace grid, wireframe
   moon, data cubes, hex ICE walls, `bits` particles), berserk = "rage" (Maine: red wrecked block, crushed cars, burning barrels, HUD rings).
 - Stamp Campaign: the Spin button sits under the wheel (`.wl-spin`), not at the bottom of the info column (was off-screen).
+- Transformations added 2026-12-06: quickhack = Lucy (WuWa collab model, gun / tablet dropped), berserk = Maine (low poly, outline hulls
+  dropped), zephyr = Yuno (untextured source: flat colors painted in Blender, the one wing mirrored, spirit bird + floor grimoire dropped),
+  flow = Isagi, phantom = Kuroko (unrigged FBX: prenorm + est_joints + prox weights). Rigged sources: joints taken from the source bones'
+  posed heads (weight boundaries failed on Lucy). Rejected downloads: aotwa Armored Titan (rip is mangled at the neck in every pose),
+  killua.glb (static jump-pose sculpt), the chibi "Gouenji" (fused figurine on a base).
