@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { bossModelClone, hasBossModel } from "./bossmodel.js";
 import { toonRamp } from "./assets.js";
+import { COURT } from "./shuttle.js";
 
 const PINK = "#ff9ad5";
 let tex = null;
@@ -74,6 +75,18 @@ function ghostHead(mats, mini) {
 }
 // size ≈ overall height in metres
 function sprite(size, mini = size < 0.8) {
+  // Perona's own ghost (her pack's ghost model, posed in Blender like the anime: round head, curled tail, two long arms;
+  // the file is 1 m across, centred). See-through like the anime.
+  const full = bossModelClone("perona_ghost");
+  if (full) {
+    const inner = full.children[0]; inner.position.set(0, 0, 0); inner.scale.setScalar(1);   // undo prepare(): keep the file's size / centre
+    const mats = []; full.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6; o.material.depthWrite = false; o.material.side = THREE.DoubleSide; mats.push(o.material); } });
+    const g = new THREE.Group(), body = new THREE.Group(); body.add(full); g.add(body);
+    g.scale.setScalar(size * 1.5); g.renderOrder = 5;
+    Object.assign(g.userData, { model: true, headModel: true, body, mini });
+    g.material = { set opacity(v) { for (const x of mats) x.opacity = v * 0.68; }, get opacity() { return (mats[0]?.opacity ?? 0.6) / 0.68; }, rotation: 0, dispose() { for (const x of mats) x.dispose(); } };
+    return g;
+  }
   const g = new THREE.Group(), body = new THREE.Group(), mats = [];
   const head = ghostHead(mats, mini);
   body.add(head.obj);
@@ -125,22 +138,33 @@ export class Hollows {
       const on = p.skill === "hollow" && (p.kind === "remote" ? (p.remoteBuffs || []).includes("awaken") : p.buffs.awaken > 0);
       let set = this.minis.get(p);
       if (on && !set) {
-        set = [0, 1, 2].map((i) => { const s = sprite(0.55); m.scene.add(s); s.position.copy(p.pos); return { s, a: (i / 3) * Math.PI * 2, dart: null }; });
+        set = [0, 1, 2, 3].map((i) => { const s = sprite(0.6); m.scene.add(s); s.position.copy(p.pos).setY(2); return { s, a: (i / 4) * Math.PI * 2, dart: null, goal: null, wait: 0 }; });
         this.minis.set(p, set);
-      } else if (!on && set) { for (const g of set) this.drop(g.s); this.minis.delete(p); set = null; }
+        this.kumaOn(p);
+      } else if (!on && set) { for (const g of set) this.drop(g.s); this.minis.delete(p); set = null; this.kumaOff(p); }
       if (!set) continue;
+      this.kumaTick(p, dt);
       for (const [i, g] of set.entries()) {
         // her ghost model loads per match (bossmodel needForMatch): a mini still drawn as the sprite swaps once it is in
         if (!g.s.userData.headModel && hasBossModel("perona_ghost")) { const n = sprite(0.55); n.position.copy(g.s.position); this.drop(g.s); m.scene.add(n); g.s = n; }
-        g.a += dt * 1.6;
-        const home = p.pos.clone().add(new THREE.Vector3(Math.cos(g.a) * 1.1, 1.7 + Math.sin(m.time * 3 + i * 2) * 0.25, Math.sin(g.a) * 1.1));
+        // (owner: "fly around the court more, not just circle Perona"): each one drifts between random spots over her half
+        g.wait -= dt;
+        if (!g.goal || g.wait <= 0 || g.s.position.distanceTo(g.goal) < 0.4) {
+          g.goal = new THREE.Vector3(p.side * (1 + Math.random() * (COURT.halfL - 1.5)), 1.2 + Math.random() * 2.6, (Math.random() * 2 - 1) * (COURT.halfW + 0.5));
+          if (Math.random() < 0.2) g.goal.set(p.pos.x + (Math.random() - 0.5) * 2, 2 + Math.random(), p.pos.z + (Math.random() - 0.5) * 2);   // now and then back to her
+          g.wait = 1.5 + Math.random() * 2.5;
+        }
+        const home = g.goal.clone().add(new THREE.Vector3(Math.sin(m.time * 1.7 + i) * 0.4, Math.sin(m.time * 3 + i * 2) * 0.25, Math.cos(m.time * 1.3 + i) * 0.4));
         if (g.dart) {
           g.dart.t += dt;
           const k = g.dart.t / 0.22;
           if (k < 1) g.s.position.lerp(g.dart.at, Math.min(1, k * 1.4));
           else { g.s.position.lerp(home, Math.min(1, dt * 6)); if (g.dart.t > 0.9) g.dart = null; }
-        } else g.s.position.lerp(home, Math.min(1, dt * 8));
-        face(g.s, m.camera); const bd = g.s.userData.body; if (bd) { bd.rotation.z = Math.sin(m.time * 4 + i) * 0.2; bd.position.y = Math.sin(m.time * 7 + i) * 0.03; }
+        } else g.s.position.lerp(home, Math.min(1, dt * 1.6));
+        // face where it flies (tail trailing), else the camera
+        const mv = g.s.position.clone().sub(g.last || g.s.position); g.last = g.s.position.clone();
+        if (mv.lengthSq() > 1e-5) g.s.lookAt(g.s.position.clone().add(mv)); else face(g.s, m.camera);
+        const bd = g.s.userData.body; if (bd) { bd.rotation.z = Math.sin(m.time * 4 + i) * 0.2; bd.position.y = Math.sin(m.time * 7 + i) * 0.03; }
       }
     }
     for (const f of this.fliers) {
@@ -158,6 +182,38 @@ export class Hollows {
     }
     this.fliers = this.fliers.filter((f) => { if (f.t < f.dur) return true; this.drop(f.s); return false; });
   }
+  // Kumacy (Perona's zombie bear, model "kumacy" from her pack): walks around her half of the court while she is awakened and
+  // swats back shots that come down near him (match.kumaSave, host / offline; the hit carries `km`)
+  kumaOn(p) {
+    if (this.kuma?.get(p)) return;
+    const k = bossModelClone("kumacy"); if (!k) return;
+    (this.kuma ||= new Map());
+    k.scale.setScalar(0.62);   // a small plush bear (1 m)
+    k.position.set(p.side * 4, 0, 0); this.m.scene.add(k);
+    this.kuma.set(p, { obj: k, goal: null, wait: 0, swat: 0, legs: ["LegL", "LegR", "ArmL", "ArmR"].map((n) => k.getObjectByName(n)) });
+    this.m.fx.emit(k.position.clone().setY(0.5), PINK, 30, 3, 0.5, 0.5, 0);
+  }
+  kumaOff(p) { const K = this.kuma?.get(p); if (!K) return; this.m.scene.remove(K.obj); this.kuma.delete(p); }
+  kumaPos(p) { return this.kuma?.get(p)?.obj.position || null; }
+  kumaHit(p, at) { const K = this.kuma?.get(p); if (!K) return; K.swat = 0.35; K.obj.lookAt(at.x, 0, at.z); this.m.fx.emit(at, "#ffb070", 22, 3, 0.4, 0.5, 0); this.m.ui?.popGlowC?.("KUMACY!", PINK); }
+  kumaTick(p, dt) {
+    const K = this.kuma?.get(p); if (!K) { this.kumaOn(p); return; }
+    const o = K.obj, m = this.m; K.wait -= dt; K.swat = Math.max(0, K.swat - dt);
+    if (!K.goal || K.wait <= 0 || o.position.distanceTo(K.goal) < 0.3) {
+      // wander, but drift toward where the shuttle will come down on her side so he gets the chance to swat it
+      const L = m.landing && m.landing.x * p.side > 0 ? m.landing : null;
+      K.goal = L && Math.random() < 0.5 ? new THREE.Vector3(L.x, 0, L.z) : new THREE.Vector3(p.side * (1.5 + Math.random() * (COURT.halfL - 2.5)), 0, (Math.random() * 2 - 1) * (COURT.halfW - 1));
+      K.wait = 2 + Math.random() * 2;
+    }
+    if (K.swat <= 0) {
+      const d = K.goal.clone().sub(o.position); d.y = 0; const len = d.length();
+      if (len > 0.05) { o.position.addScaledVector(d, Math.min(1, (2.2 * dt) / len)); o.rotation.y = Math.atan2(d.x, d.z); }
+    }
+    const w = Math.sin(m.time * 10) * (K.swat > 0 ? 0 : 0.5);   // waddle
+    o.position.y = Math.abs(Math.sin(m.time * 10)) * 0.04;
+    if (K.legs[0]) K.legs[0].rotation.x = w; if (K.legs[1]) K.legs[1].rotation.x = -w;
+    if (K.legs[3]) K.legs[3].rotation.x = K.swat > 0 ? -2.2 : -w * 0.6;
+  }
   drop(s) { this.m.scene.remove(s); s.material.dispose(); s.traverse?.((o) => { if (o.isMesh && o.geometry?.type === "TubeGeometry") o.geometry.dispose(); }); }
-  dispose() { for (const set of this.minis.values()) for (const g of set) this.drop(g.s); for (const f of this.fliers) this.drop(f.s); this.minis.clear(); this.fliers = []; }
+  dispose() { for (const K of this.kuma?.values() || []) this.m.scene.remove(K.obj); this.kuma?.clear(); for (const set of this.minis.values()) for (const g of set) this.drop(g.s); for (const f of this.fliers) this.drop(f.s); this.minis.clear(); this.fliers = []; }
 }
