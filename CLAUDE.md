@@ -496,7 +496,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   event steps 120, Simulation XP rewards ~35% (numbers in modes.js tables). `XP_PER_TIER` 400 and saved `p.pass.xp` untouched (no progress lost).
 - 2026-12-06 batch 2: Rally Pass redo (`redoPass`, `REDO_TOK` 1000 tokens at tier 50: pays unclaimed, resets tiers, keeps Gold); match XP
   `PASS_XP_K` 0.6, daily 100 / weekly 380 / event steps 220. Thousand Gates: floor bots ramp (0.4 → 0.85 → 1), bosses ×1.06 except
-  ironclad (owner never asked to weaken them). Perona `GHOST_CD` 0 (always); Mini Hollows = model `perona_ghost` (her pack's ghost head + a
+  ironclad (owner never asked to weaken them). Perona `GHOST_CD` 1 s; Mini Hollows = model `perona_ghost` (her pack's ghost head + a
   tail, local-bosses, upload it) with a sprite fallback. Colossal awakening grows to 2.4×. Endless mode (`endless.js` `EndlessAdapter`,
   Play → Casual next to The Wall, `cfg.endless`): never ends (Menu ends it with results, `stats.endlessBest`), the bot steps level/stats
   per point toward even (step grows with the score gap; stats climb from a 3-point lead, move ≤1.5 reach ≤1.4 shot ≤1.35) and fits your style (smash defence, net cover, home depth / side via `B.homeX`/`homeZ`). Serve: `.sv-tag` pill +
@@ -535,6 +535,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Endless catch-up: `q.saveK` (endless.apply, 15% per point of your lead past 3, max 85%) lets Mahoraga dive like The Wall
   (`match.wallSave`, rolled once per flight, only shots landing in the court).
 - Mahoraga's domain (Endless): his technique `wheel` (Dharma Wheel, `boss: "mahoraga"` = never summoned), awakening "Divine General
-  Mahoraga" unlocks after 4 adapts (endless.js `nAdapt`, `noAwaken` until then). While awake `match.wheelTurn` (applyHit) turns the
+  Mahoraga" unlocks after 8 adapts (one full wheel turn) (endless.js `nAdapt`, `noAwaken` until then). While awake `match.wheelTurn` (applyHit) turns the
   wheel one notch per shot (head wheel + domain `DomWheel`/`spin`), `mahoN(p)`: 1 no swerves, 2 smashes ×0.82, 3 technique sealed,
   8 = returns every in-court shot (wallSave). Domain theme "mahoraga" (domainprops `dharmaWheel`: giant wheel, shadow pools, stone teeth).

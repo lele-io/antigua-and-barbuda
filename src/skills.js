@@ -150,7 +150,7 @@ export const AWAKEN = {
   valkyrie: { name: "Saint Valkyrie", dur: 10, m: { shot: 1.08 }, text: "Valkyrie Armor the whole time, and 8% harder shots." },
   wheel: { name: "Divine General Mahoraga", dur: 14, m: { reach: 1.1 }, text: "Domain: the wheel turns on every shot. 1 turn: your shots can't swerve. 2: your smashes slow down. 3: your technique is sealed. 8 (a full turn): he returns everything until it ends." },
   asura: { name: "King of Hell: Three Thousand Worlds", dur: 12, m: { reach: 1.15, shot: 1.08, move: 1.1 }, text: "Asura the whole time, with even more reach, speed and cutting power." },
-  hollow: { name: "Ghost Princess", dur: 12, m: { reach: 1.15 }, text: "Negative Hollow recharges every 3 s, +15% reach, and four Mini Hollows fly around your court: every shot that gets past you, one of them flies out and hits it back for you, and Kumacy swats some too." },
+  hollow: { name: "Ghost Princess", dur: 12, m: { reach: 1.15 }, text: "Negative Hollow recharges every 3 s, +15% reach, and four Mini Hollows fly around your court: a shot that gets past you is hit back by one of them (at most once a second), and Kumacy swats some too." },
   thorns: { name: "Spirit of Gaia", dur: 12, m: { reach: 1.15, move: 1.1 }, debuff: "rooted", text: "The other team stays rooted while it lasts; +15% reach, 10% faster." },
   // boss techniques: `debuff` = put on the other team when the awakening starts
   verdict: { name: "Death Penalty", ref: 1.2, dur: 12, m: { shot: 1.12, reach: 1.15 }, debuff: "confiscated", text: "Every hit is the Executioner's Sword; the other team stays confiscated while it lasts." },
