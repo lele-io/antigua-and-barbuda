@@ -536,8 +536,10 @@ export function openSim(host, play, onChange, start) {
         h("div", { class: "wu-rp" }, info.rpTitle || "Rewards Preview"), info.rp || tilesOf(PREVIEW[sel]),
         info.btn);
       page.append(keyArt(sel), top("featured", "Simulation", `Rally Pass season: ${remain} left`, [sel === "camp" ? h("div", { class: "wu-cap" }, gEl("stamp", 26), h("b", {}, String(S.camp.stamps)), h("small", {}, CAMP.cur)) : null, iBtn, xBtn]),
-        tabs, sel === "camp" ? campWheel(S, redraw) : null, right);
+        tabs, sel === "camp" ? campWheel(S, redraw) : centerOf(sel, S), right);
+      page.classList.toggle("cw", sel !== "camp");
     } else {
+      page.classList.remove("cw");
       // ---------------- the mode's own screen
       page.append(keyArt(sel, true));
       const st = stageOf(sel, S, p, redraw, groups);
@@ -629,6 +631,69 @@ export function openSim(host, play, onChange, start) {
       spinMsg = "You won " + rwText(res.got[0]) + "!"; sfx.summon(3); if (page.isConnected) { onChange?.(); draw(); }
     }, 4400);
   };
+
+  // ---- centre pieces (owner: something to look at / play with instead of only key art, like the Stamp Campaign wheel)
+  const open = (fn) => (e) => { e?.stopPropagation?.(); sfx.ui(); fn && fn(); stage = true; draw(); };
+  const centerOf = (id, S) => {
+    const box = (cls, ...kids) => h("div", { class: "wu-center cw-" + cls }, ...kids);
+    if (id === "rush") {   // a stopwatch: reward marks around the dial, the needle at your season best
+      const MAX = RUSH_RW[RUSH_RW.length - 1][0], ang = (v) => -135 + 270 * Math.min(1, v / MAX), best = S.rush.best;
+      const dial = h("div", { class: "rd-dial" }, h("i", { class: "rd-crown" }), h("i", { class: "rd-arc", style: `--a:${(ang(best) + 135) / 270}` }),
+        ...RUSH_RW.map(([need, g], i) => h("div", { class: "rd-mark" + (S.rush.got.includes(i) ? " got" : best >= need ? " got" : ""), style: `transform:rotate(${ang(need)}deg)`, title: `${need.toLocaleString()} pts: ${rwText(g)}` },
+          h("div", { class: "rd-tip", style: `transform:rotate(${-ang(need)}deg)` }, splitRw(g).slice(0, 1).map((x) => itemTile(x, S.rush.got.includes(i)))[0], h("small", {}, need >= 1000 ? need / 1000 + "k" : need)))),
+        h("i", { class: "rd-needle", style: `transform:rotate(${ang(best)}deg)` }),
+        h("div", { class: "rd-face" }, h("b", {}, best.toLocaleString()), h("small", {}, "season best"), h("em", {}, `${RUSH_T / 60}:00`)));
+      return box("rush", dial, h("div", { class: "wl-msg" }, best ? `Next: ${(RUSH_RW.find(([n]) => n > best)?.[0] || MAX).toLocaleString()} pts` : "Set a score to start the clock"));
+    }
+    if (id === "simu") {   // six objective cards that flip face up when cleared, a bonus card in the middle
+      const list = simuWeek(), done = list.filter((o) => S.simu.done[o.id]).length;
+      const card = (o, i) => h("button", { class: "fc" + (S.simu.done[o.id] ? " up" : ""), style: `--d:${i * 0.06}s`, onclick: open() },
+        h("div", { class: "fc-in" }, h("div", { class: "fc-back" }, h("b", {}, String(i + 1)), h("small", {}, o.text)), h("div", { class: "fc-front" }, gEl("check", 40), h("small", {}, o.text))));
+      return box("simu", h("div", { class: "fc-grid" }, ...list.slice(0, 3).map(card), h("div", { class: "fc-bonus" + (done >= list.length ? " up" : "") }, gEl("rewards", 36), h("b", {}, `${done}/${list.length}`), h("small", {}, S.simu.all ? "Bonus claimed" : "All six: bonus")), ...list.slice(3).map((o, i) => card(o, i + 3))),
+        h("div", { class: "wl-msg" }, `${done} of ${list.length} cleared`));
+    }
+    if (id === "end") {   // the season's bosses × rounds: beaten ones stamped, the current fight pulsing
+      const bs = matrixWeek(), n = bs.length, run = S.end.run, cur = run ? (run.round - 1) * n + run.idx : -1;
+      const rows = Array.from({ length: MATRIX_ROUNDS }, (_, r) => h("div", { class: "mx-row" }, h("span", { class: "mx-r" }, `R${r + 1}`, h("small", {}, `×${matK(r + 1).toFixed(2)}`)),
+        ...bs.map((b, i) => { const k = r * n + i; return h("div", { class: "mx-cell" + (k < S.end.best ? " beat" : "") + (k === cur ? " cur" : ""), title: `${BOSSES[b].name} · round ${r + 1}` }, bossPic(b, 34), k < S.end.best ? h("i", { class: "mx-stamp" }, "✕") : null); })));
+      return box("end", h("div", { class: "mx-board", onclick: open() }, ...rows), h("div", { class: "wl-msg" }, run ? `Run in progress: round ${run.round}, boss ${run.idx + 1}` : `Best run: ${S.end.best} bosses`));
+    }
+    if (id === "gate") {   // a winding path of 15 doors; cleared ones stand open, a boss guards every fifth
+      const run = S.gate.run, best = S.gate.best;
+      const doors = Array.from({ length: GATE_FLOORS }, (_, k) => { const f = k + 1, sig = run && run.bless[k - 1];
+        return h("div", { class: "gt-door" + (f <= best ? " open" : "") + (run && run.floor === f ? " cur" : "") + (f % 5 === 0 ? " boss" : ""), style: `--x:${k % 5};--y:${Math.floor(k / 5)}` },
+          h("i", { class: "gt-arch" }), h("b", {}, f % 5 === 0 ? "☠" : String(f)), sig ? h("span", { class: "gt-sig", title: BL[sig]?.name }, gEl(SIGIL_ART[sig], 16)) : null); });
+      return box("gate", h("div", { class: "gt-path", onclick: open() }, ...doors), h("div", { class: "wl-msg" }, run ? `Gate ${run.floor} · ${run.lives} ${run.lives === 1 ? "life" : "lives"} left` : `Best: gate ${best} of ${GATE_FLOORS}`));
+    }
+    if (id === "holo") {   // a turning ring of boss holograms, I-VI pips under each; the front one opens its levels
+      const ids = liveBosses(); holoSpin = ((holoSpin % ids.length) + ids.length) % ids.length;
+      const step = 360 / ids.length;
+      const ring = h("div", { class: "hr-ring", style: `--rot:${-holoSpin * step}deg` }, ...ids.map((b, i) => { const lv = (S.holo[b] ?? -1) + 1;
+        return h("div", { class: "hr-item" + (i === holoSpin ? " front" : ""), style: `--a:${i * step}deg`, onclick: (e) => { e.stopPropagation(); if (i === holoSpin) open(() => { holoBoss = b; })(); else { holoSpin = i; sfx.ui(); draw(); } } },
+          h("div", { class: "hr-holo" }, bossPic(b, 64)), h("div", { class: "hr-pips" }, ...HOLO.map((_, k) => h("i", { class: k < lv ? "on" : "" }))), h("small", {}, BOSSES[b].name)); }));
+      const arrow = (d, t) => h("button", { class: "hr-arr", onclick: () => { holoSpin += d; sfx.ui(); draw(); } }, t);
+      return box("holo", h("div", { class: "hr-stage" }, ring), h("div", { class: "hr-ctl" }, arrow(-1, "‹"), h("b", {}, BOSSES[ids[holoSpin]].name), arrow(1, "›")),
+        h("div", { class: "wl-msg" }, "Click the front hologram to pick a level"));
+    }
+    if (id === "crisis") {   // a slot machine: each reel is a modifier; pull for a random mix, lock reels you want to keep
+      const hard = MODS.filter((m) => m.k > 0);
+      if (!slot.reels.every((m) => MOD[m])) slot.reels = [...hard].sort(() => Math.random() - 0.5).slice(0, 3).map((m) => m.id);   // three different modifiers
+      const reel = (m, i) => h("button", { class: "sl-reel" + (slot.lock[i] ? " lock" : ""), onclick: () => { slot.lock[i] = !slot.lock[i]; sfx.ui(); draw(); }, title: "Lock / unlock this reel" },
+        h("div", { class: "sl-win" + (slot.spun === i ? "" : "") }, h("b", {}, MOD[m].name), h("small", {}, MOD[m].text), h("em", {}, `+${Math.round(MOD[m].k * 100)}%`)), h("i", {}, slot.lock[i] ? "LOCKED" : "lock"));
+      const pull = () => {
+        const used = new Set(slot.reels.filter((_, i) => slot.lock[i]));
+        slot.reels = slot.reels.map((m, i) => { if (slot.lock[i]) return m; const pool = hard.filter((x) => !used.has(x.id)); const pick = pool[Math.floor(Math.random() * pool.length)].id; used.add(pick); return pick; });
+        slot.anim = true; sfx.ui(); draw(); setTimeout(() => { slot.anim = false; page.querySelectorAll(".sl-reels.spin").forEach((e) => e.classList.remove("spin")); sfx.summon(1); }, 900);
+      };
+      const k = crisisK(slot.reels);
+      return box("crisis", h("div", { class: "sl-machine" }, h("div", { class: "sl-top" }, "CRISIS ROLL", h("small", {}, `rewards ×${k.toFixed(2)}`)),
+          h("div", { class: "sl-reels" + (slot.anim ? " spin" : "") }, ...slot.reels.map(reel)),
+          h("div", { class: "sl-btns" }, darkPill("Pull", pull), pill("Use this mix", open(() => { crisis.mods = [...new Set(slot.reels)]; })))),
+        h("div", { class: "wl-msg" }, "Click a reel to lock it, then pull again"));
+    }
+    return null;
+  };
+  let holoSpin = 0; const slot = { reels: ["", "", ""], lock: [false, false, false], anim: false };
 
   // ---- reward lists (WuWa "Stage Rewards": category cards left, "Reach N ..." rows right)
   const rewardGroups = (S) => {
