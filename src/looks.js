@@ -1,8 +1,15 @@
 // Character customization: options, defaults, random looks for bots.
 // Parts live in public/models/avatar_parts.glb as root nodes named <slot>_<id> (built by blender/avatar.py).
-export const HAIR = [["spiky", "Spiky"], ["messy", "Messy"], ["middle", "Middle Part"], ["crew", "Crew Cut"], ["long", "Long"], ["bob", "Bob"], ["ponytail", "Ponytail"], ["buns", "Buns"]];
+export const HAIR = [["spiky", "Spiky"], ["messy", "Messy"], ["middle", "Middle Part"], ["crew", "Crew Cut"], ["long", "Long"], ["bob", "Bob"], ["ponytail", "Ponytail"], ["buns", "Buns"],
+  ["twintails", "Twin Tails"], ["longsoft", "Long Waves"]];   // last two: cut from CC BY Sketchfab characters (blender/avatar_sk.py)
 export const OUTFIT = [["tee", "T-Shirt & Shorts"], ["polo", "Polo & Shorts"], ["tank", "Tank Top"], ["hoodie", "Hoodie & Joggers"], ["dress", "Tennis Dress"],
-  ["jacket", "Track Jacket"], ["cloak", "Wanderer Cloak"], ["gown", "Gown"]];
+  ["jacket", "Track Jacket"], ["cloak", "Wanderer Cloak"], ["gown", "Gown"],
+  ["croptank", "Crop Tank & Shorts"], ["offtee", "Off-shoulder Tee"]];   // matching sets with Twin Tails / Long Waves
+// matching hair + outfit sets (owner's ask), Customize -> Sets applies the whole set incl. colors
+export const SETS = [
+  { id: "sporty", name: "Twin Tails Sporty", look: { hair: "twintails", hairColor: "#8cc8f5", outfit: "croptank", c1: "#1f1b24", c2: "#f2f0ec" } },
+  { id: "casual", name: "Long Waves Casual", look: { hair: "longsoft", hairColor: "#8a5a3a", outfit: "offtee", c1: "#f2f0ec", c2: "#1f1b24" } },
+];
 export const EYES = [["sharp", "Sharp"], ["round", "Round"], ["narrow", "Calm"], ["fierce", "Fierce"]];
 export const BROWS = [["thick", "Thick"], ["soft", "Soft"], ["angry", "Angry"], ["raised", "Raised"]];
 export const MOUTH = [["smile", "Smile"], ["grin", "Grin"], ["neutral", "Neutral"], ["smirk", "Smirk"]];
@@ -21,6 +28,7 @@ export const OUTFIT_FIT = {
   tee: { sleeve: "short", legs: "skin" }, polo: { sleeve: "short", legs: "skin" }, tank: { sleeve: "none", legs: "skin" },
   hoodie: { sleeve: "long", legs: "c2", cuff: true }, dress: { sleeve: "none", legs: "skin" }, jacket: { sleeve: "long", legs: "c2", cuff: true },
   cloak: { sleeve: "long", legs: "#2b2033", cuff: true }, gown: { sleeve: "long", legs: "c1", cuff: true },
+  croptank: { sleeve: "none", legs: "#1f1b24" }, offtee: { sleeve: "none", legs: "skin" },   // croptank: black thigh-highs like its source
 };
 
 export const SKIN_TONES = ["#ffe6d2", "#ffd9bd", "#f5c39d", "#e0a47a", "#c27f55", "#9a5e3b", "#6e4129"];
