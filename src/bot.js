@@ -15,7 +15,9 @@ export const TIERS = {
   hard:   { net: 0.65, netMiss: 0.08, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3, smashD: [0.4, 0.6] },
   expert: { net: 0.85, netMiss: 0.04, react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true },
   // Nightmare (1.0): instant reactions, and every shot is aimed at the spot that is hardest to reach from where you are (hardestAim)
-  nightmare: { net: 1, netMiss: 0.02, react: [0.13, 0], smash: 0.75, err: 0.1, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
+  // owner (2026-12-06): "11-2'd it". Nightmare now reads smashes (smashD, it had none), reacts faster, aims tighter and gets a
+  // stat boost on enemy bots (NIGHTMARE_MUL, main.botPlayers)
+  nightmare: { net: 1, netMiss: 0.01, react: [0.1, 0], smash: 0.8, err: 0.05, smashD: [0.3, 0.9], hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
 };
 export const tierOf = (level) => (level < 0.25 ? "easy" : level < 0.35 ? "normal" : level < 0.7 ? "hard" : level < 0.95 ? "expert" : "nightmare");
 export const tierFor = (level) => TIERS[tierOf(level)];
@@ -40,7 +42,7 @@ export class BotBrain {
     const m = this.m, p = this.p, sh = m.shuttle;
     const inp = { mx: 0, mz: 0, jump: false, dash: false, swing: false, aim: this.aim, assist: !!this.vsSmash };
     const home = m.homeFor(p);
-    let goal = { x: home[0], z: home[1] }, urgent = false;
+    let goal = { x: home[0] + (this.homeX || 0) * p.side, z: home[1] + (this.homeZ || 0) }, urgent = false;   // (Endless: homeX / homeZ fit your style)
 
     if (m.state === "serve") {
       if (m.server === p) {
@@ -221,3 +223,5 @@ export class BotBrain {
     this.aim = [best.x + ox * (Math.random() - 0.3) * e, best.z + (Math.random() - 0.5) * e];
   }
 }
+// enemy Nightmare bots play with these stat multipliers (main.botPlayers)
+export const NIGHTMARE_MUL = { move: 1.12, reach: 1.1, shot: 1.06, dashCd: 0.85 };

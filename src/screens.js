@@ -440,7 +440,9 @@ export function openPlay(host, start, extraTabs = []) {
     note,
     h("div", { class: "row", style: "justify-content:flex-start;margin-top:6px" },
       h("button", { class: "btn start", style: "font-size:20px;padding:14px 34px", onclick: () => start({ type: "casual", size, level }) }, "Start"),
-      h("button", { class: "btn", onclick: () => start({ type: "casual", size, level: 0.85, wall: true }) }, h("div", {}, "vs The Wall"), h("small", {}, `one rally · how long can you last? · best ${p.stats.wallBest || 0}`))));
+      h("button", { class: "btn", onclick: () => start({ type: "casual", size, level: 0.85, wall: true }) }, h("div", {}, "vs The Wall"), h("small", {}, `one rally · how long can you last? · best ${p.stats.wallBest || 0}`)),
+      h("button", { class: "btn", onclick: () => start({ type: "casual", size: 1, level: 0.4, points: 9999, endless: true }) }, h("div", {}, "Endless"),
+        h("small", {}, `never ends · the bot learns your style · Menu to stop · best ${p.stats.endlessBest || 0} pts`))));
   drawNote();
   // ---- Bosses: special bots with their own technique, entrance and awakening (bosses.js). Beat one once to get its technique.
   const beat = p.bossBeat || {}, own = p.skills || {};

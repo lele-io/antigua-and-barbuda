@@ -109,9 +109,12 @@ export class MatchHUD {
     const m = $(".meter.charge", this.root); m.dataset.tier = t; this.replay(m, "tierup");
   }
   flash() { this.replay($(".flash", this.root), "go"); }
-  serve(mine, name) {
+  // whose serve it is (owner: make it clearer): a big pill above the hint + a colored tag; match.js also floats an arrow over the server
+  serve(mine, name, color = "#fff") {
     const s = $(".servehint", this.root);
-    s.textContent = mine ? "Your serve · aim with the mouse and click" : mine === false && name ? `${name} to serve…` : "";
+    s.replaceChildren();
+    if (mine || name) s.append(h("b", { class: "sv-tag" + (mine ? " mine" : ""), style: `--sv:${color}` }, mine ? "YOUR SERVE" : `${name} SERVES`),
+      h("span", {}, mine ? "aim with the mouse and click" : "get ready to return"));
     s.style.opacity = mine || name ? 1 : 0;
   }
   hud(p, mt) {

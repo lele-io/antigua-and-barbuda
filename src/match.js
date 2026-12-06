@@ -25,6 +25,7 @@ import { ClashPanels } from "./clashpanels.js";
 import { buildMoonArena } from "./moonarena.js";
 import { Liberation } from "./liberation.js";
 import { Hollows } from "./hollow.js";
+import { EndlessAdapter } from "./endless.js";
 const BOSS_AWK = 0.65;
 const G0 = PHYS.g;   // normal shuttle gravity (Fly Me to the Moon lowers it for one match)   // owner: 1 was too often (2 by 2-4), 0.4 too rare; aim ~3-4 awakenings a game
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
@@ -46,7 +47,7 @@ const CINE = 2.6;        // s (real time): awakening cutscene; the whole world n
 const WARP = 0.3;        // Overclock: the world runs at 30% speed while the user runs (almost) in real time (3 sub-steps per tick)
 const BOSS_INTRO = 6.2;  // s: Ironclad's entrance cutscene
 const TITAN_SPEED = 0.7;  // and slower than a normal shot
-const GHOST_CD = 2.5;     // Perona's Mini Hollows (ghostSave): one save per this many seconds
+const GHOST_CD = 1.5;     // Perona's Mini Hollows (ghostSave): one save per this many seconds
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
@@ -139,7 +140,7 @@ export class Match {
     for (const o of [this.landRing, this.landFill]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 6; this.landMark.add(o); }
     this.landMark.position.y = 0.075; this.landMark.visible = false; s.add(this.landMark);
     this.fx = new FX(s);
-    this.vfx = new SkillVFX(s, this.fx); this.hollows = new Hollows(this);
+    this.vfx = new SkillVFX(s, this.fx); this.hollows = new Hollows(this); if (this.opts.endless) this.endless = new EndlessAdapter(this);
 
     this.players = this.opts.players.map((pd, i) => new Player(this, { ...pd, slot: i }));
     this.local = this.players.find((p) => p.id === this.opts.localId) || null;
@@ -255,8 +256,8 @@ export class Match {
 
   setState(st, data) {
     this.state = st; this.stateT = 0;
-    if (st === "serve") { this.resetPositions(); if (this.server) this.server.locked = true; this.ui?.serve(this.server === this.local, this.server?.name); }
-    if (st === "intro") this.ui?.banner("FIRST TO " + this.pointsToWin, "#fff", 1.4);
+    if (st === "serve") { this.resetPositions(); if (this.server) this.server.locked = true; this.ui?.serve(this.server === this.local, this.server?.name, this.server ? "#" + this.server.accent.getHexString() : "#fff"); }
+    if (st === "intro") this.ui?.banner(this.opts.endless ? "ENDLESS" : "FIRST TO " + this.pointsToWin, "#fff", 1.4);
     this.ui?.score(this.score, this.serveTeam);
   }
 
@@ -402,6 +403,7 @@ export class Match {
   awardPoint(team, reason, at) {
     if (this.state !== "rally") return;
     this.score[team]++;
+    this.endless?.onPoint(team);   // Endless: the bot adapts (endless.js)
     if (team !== this.serveTeam) { this.serveTeam = team; } else this.serveIdx[team]++;
     // the Founding Titan never serves (owner: his titans just walk; you keep trying to get past them)
     if (this.boss?.behind && this.serveTeam === this.boss.team) { this.serveTeam = 1 - this.boss.team; this.serveIdx[this.serveTeam]++; }
@@ -453,6 +455,7 @@ export class Match {
     const [a, b] = this.score, cap = this.pointsToWin + 4;
     if (this.timeUp) return a > b ? 0 : b > a ? 1 : 1 - (this.local?.team ?? 0);   // time's up: the leader wins (a tie goes against you)
     if (this.opts.oneRally && a + b > 0) return a > b ? 0 : 1;   // The Wall: one rally, the match ends with it
+    if (this.opts.endless) return this.endlessDone ? (a > b ? 0 : b > a ? 1 : 1 - (this.local?.team ?? 0)) : null;   // Endless: only when you leave
     if ((a >= this.pointsToWin && a - b >= 2) || a >= cap) return 0;
     if ((b >= this.pointsToWin && b - a >= 2) || b >= cap) return 1;
     return null;
@@ -1309,6 +1312,7 @@ export class Match {
     const seeAll = !!this.local?.buffs.vision;
     const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0, j: seeAll ? h.j || null : null, jt: 0 }, 6);
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
+    this.endless?.onHit(h, this.landing);
     // Awakening bar: every hit fills it, PERFECTs and smashes more
     if (h.kind !== "serve") this.gainAwk(p, 0.06 + (h.pf ? 0.04 : 0) + (h.kind === "smash" ? 0.03 : 0));
     if (this.state === "serve") { this.state = "rally"; this.stateT = 0; this.ui?.serve(false); if (this.server) this.server.locked = false; }
@@ -1530,6 +1534,25 @@ export class Match {
   render(dt, alpha) {
     for (const p of this.players) p.render(dt, alpha);
     this.renderSkills(dt);
+    // serve marker (owner: make it clear who serves): a bobbing arrow in the server's team color over their head while a serve waits
+    {
+      const S = this.state === "serve" && !this.cine ? this.server : null;
+      if (S && !this.serveMark) {
+        this.serveMark = new THREE.Group();
+        const mat = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, depthTest: false, transparent: true });
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4), mat); cone.rotation.x = Math.PI; cone.renderOrder = 999;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 6, 40), mat); ring.rotation.x = Math.PI / 2; ring.position.y = -2.25; ring.renderOrder = 999;
+        this.serveMark.add(cone, ring); this.serveMark.userData.mat = mat; this.scene.add(this.serveMark);
+      }
+      if (this.serveMark) {
+        this.serveMark.visible = !!S;
+        if (S) {
+          this.serveMark.userData.mat.color.copy(S.accent);
+          this.serveMark.position.set(S.pos.x, S.pos.y + 2.3 * (S.avatar?.scale.y || 1) + Math.sin(this.time * 5) * 0.12, S.pos.z);
+          this.serveMark.rotation.y += dt * 2;
+        }
+      }
+    }
     this.hollows.tick(dt);
     if (this.state === "boss") { this.renderBoss(dt); return; }
     const sh = this.shuttle;

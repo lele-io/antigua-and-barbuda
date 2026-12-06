@@ -338,7 +338,10 @@ export class Player {
     const sq = THREE.MathUtils.clamp(this.squash, -0.3, 0.35);
     // Attack Titan: grow to ~1.9x while the shift lasts (remote players: from their sent buff list)
     const tit = this.kind === "remote" ? (this.remoteBuffs || []).includes("titan") : !!this.buffs.titan;
-    const tk = this.titanK + ((tit ? 1.9 : 1) - this.titanK) * Math.min(1, dt * (tit ? 9 : 5));
+    // Colossal Titan (owner): its awakening transformation stands 2.4x tall (visual; the camera rises with titanK like the Attack Titan)
+    const awk = this.kind === "remote" ? (this.remoteBuffs || []).includes("awaken") : this.buffs.awaken > 0;
+    const goal = awk && this.skill === "colossal" ? 2.4 : tit ? 1.9 : 1;
+    const tk = this.titanK + (goal - this.titanK) * Math.min(1, dt * (goal > 1 ? 9 : 5));
     if (Math.abs(tk - this.titanK) > 1e-4 && this.avatarBase) { this.titanK = tk; this.avatar.scale.copy(this.avatarBase).multiplyScalar(tk); }
     this.root.scale.set(1 + sq * 0.55, 1 - sq, 1 + sq * 0.55);
     this.teamRing.position.y = 0.072 - p.y; // stays on the floor while jumping

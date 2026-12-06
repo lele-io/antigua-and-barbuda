@@ -24,8 +24,8 @@ export const tierPrice = (xp) => 100 + 8 * Math.min(TIERS + 2.5, Math.floor(xp /
 export const SEASON_THEME = { name: "Edgerunners", tag: "RALLY PASS // EDGERUNNERS" };
 // owner (2026-12-06): tiers 30 -> 50 in one day was far too fast. XP earned is cut to ~35% everywhere (matches, missions, event
 // steps, Simulation rewards via PASS_XP_K); tier size and saved XP stay the same so nobody loses progress.
-export const PASS_XP_K = 0.35;
-const DAILY = { n: 4, xp: 60, yen: 100 }, WEEKLY = { n: 5, xp: 220, yen: 300 };
+export const PASS_XP_K = 0.6;   // (then: "make it faster": 0.35 -> 0.6)
+const DAILY = { n: 4, xp: 100, yen: 100 }, WEEKLY = { n: 5, xp: 380, yen: 300 };
 
 // m = one finished match: { won, level (bots only), online, size, hits, smashes, longest, myPoints, margin, perfects, swerves, skills,
 // dashes, boss, rarity (tier of the racket you used) }. ev = progress from outside matches (questEvent: summon / fuse / scroll).
@@ -72,7 +72,7 @@ export const EVENTS = [
   { id: "arcana", name: "Arcana Week", color: "#b98cff", blurb: "The altar hums with old techniques. Summon, fuse, master.",
     steps: [["summon", 20], ["scroll", 3], ["skill", 25], ["fuse", 1], ["win", 5]], fin: { scrolls: 4, lucky: 1 } },
 ];
-export const STEP_RW = { xp: 120, yen: 250 }, STEP_TOK = 40, FIN_TOK = 120;   // tokens: the Events page shop (events.js)
+export const STEP_RW = { xp: 220, yen: 250 }, STEP_TOK = 40, FIN_TOK = 120;   // tokens: the Events page shop (events.js)
 
 // ---- dates (local time)
 const pad = (n) => String(n).padStart(2, "0");
@@ -324,6 +324,25 @@ export function buyTier() {
   });
   return ok;
 }
+// Redo the pass (owner's ask): at tier 50, pay REDO_TOK event tokens to start this season's pass over at tier 0 and earn every
+// reward again. Anything not claimed yet is paid first; Gold stays unlocked; the one-time repair flags are kept.
+export const REDO_TOK = 1000;
+export function redoPass() {
+  let ok = false;
+  update((q) => {
+    refresh(q);
+    const P = q.pass, tok = (q.event && q.event.tok) || 0;
+    if (tierOfXp(P.xp) < TIERS || tok < REDO_TOK) return;
+    q.event.tok = tok - REDO_TOK;
+    for (let t = 1; t <= TIERS; t++) {
+      if (!P.claimed.includes(t)) grant(q, tierReward(t));
+      if (P.gold && !P.claimedGold.includes(t)) grant(q, goldReward(t));
+    }
+    for (let k = (P.bonus || 0) + 1; k <= bonusOfXp(P.xp); k++) grant(q, bonusReward(k));
+    P.xp = 0; P.claimed = []; P.claimedGold = []; P.bonus = 0; P.redo = (P.redo || 0) + 1; ok = true;
+  });
+  return ok;
+}
 export function claimAll() { const o = openList(state()); o.ev = []; o.fin = false; if (o.count) showClaimed(claimSet(o)); return o.count; }
 export function eventClaimable() { return openList(state()).evCount; }
 
@@ -403,6 +422,9 @@ export function openPass(host, onChange) {
         h("button", { class: "btn hot pp-claimall", disabled: !open.count, onclick: () => { showClaimed(claimSet({ ...open, ev: [], fin: false })); redraw(); } }, open.count ? `Claim all (${open.count})` : "Nothing to claim"),
         h("button", { class: "btn pp-buytier", disabled: tok < tierPrice(xp), title: "Buy one tier with the weekly event's tokens (Events page)",
           onclick: () => { if (buyTier()) { sfx.summon(2); redraw(); } } }, h("div", {}, maxed ? "Buy bonus" : "Buy tier", " · ", h("span", { class: "tok sm" }), ` ${tierPrice(xp)}`), h("small", {}, `${tok} tokens`)),
+        maxed ? h("button", { class: "btn pp-buytier", disabled: tok < REDO_TOK, title: "Start the pass over at tier 0 and earn every reward again (unclaimed rewards are paid first, Gold stays unlocked)",
+          onclick: () => { if (confirm(`Redo the Rally Pass for ${REDO_TOK} tokens? You go back to tier 0 and can earn every reward again.`) && redoPass()) { sfx.summon(3); redraw(); } } },
+          h("div", {}, "Redo pass · ", h("span", { class: "tok sm" }), ` ${REDO_TOK}`), h("small", {}, (state().pass.redo ? `done ${state().pass.redo}× · ` : "") + `${tok} tokens`)) : null,
         h("div", { class: "pp-badge" }, h("b", {}, String(tier))),
         h("div", { class: "pp-xp" },
           h("div", { class: "pp-xpt" }, h("span", {}, maxed ? `Bonus ${bonus + 1}` : "Tier"), h("span", {}, `${xp % XP_PER_TIER} / ${XP_PER_TIER} XP`)),
