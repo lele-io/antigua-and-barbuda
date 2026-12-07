@@ -53,6 +53,7 @@ const KUMA_CD = 2.5;      // Kumacy (Perona's awakening) swats at most one shot 
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
+const NET_RULE_CHANCE = 0.5;  // owner: anti-net rules at 50% strength so the shuttle can actually go down near the net
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
@@ -1199,7 +1200,7 @@ export class Match {
     // near the net (owner: "hits near the net never smash and always go up slower and farther back"): inside CAMP_DIST a hit
     // is never a smash and becomes a slow, high lob to the back of the court (`netLob` below). Bosses keep their own rules.
     // (owner: back to this first version of the rule: only where the player stands counts, not the contact point)
-    const camping = !serving && !boss && !p.boss && Math.abs(p.pos.x) < CAMP_DIST;
+    const camping = !serving && !boss && !p.boss && Math.abs(p.pos.x) < CAMP_DIST && Math.random() < NET_RULE_CHANCE;
     if (smash && camping) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (p.wall) smash = false;   // The Wall never smashes
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
@@ -1217,7 +1218,7 @@ export class Match {
       : 0.03 + 0.12 * closeness * closeness + (p.dashT > 0 ? 0.06 : 0) + (smash ? 0.04 : 0);
     const a = Math.random() * Math.PI * 2, r = Math.random() * err;
     tx += Math.cos(a) * r; tz += Math.sin(a) * r;
-    const drop = c === 0 && Math.abs(tx) < 3.2 && !(Math.abs(p.pos.x) < CAMP_DIST && !serving && !boss && !p.boss);
+    const drop = c === 0 && Math.abs(tx) < 3.2 && !camping;
     // overall pace is ~10% slower than before, and a full smash tops out near 30 m/s (was ~40) so it can be returned
     let speed = 0.9 * p.d.shot * (1 + 0.62 * c) * (smash ? 1.06 : 1) * (drop ? 0.72 : 1) * (serving ? 0.9 : 1);
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
@@ -1307,7 +1308,7 @@ export class Match {
     // If an opponent stands within CAMP_DIST of the net, a normal shot instead crosses above their standing reach
     // and drops deep behind them (they have to turn and run, or time a jump). Falls back to the normal shot if no
     // such arc exists (MAX_APEX). Smashes and serves are unchanged.
-    if (!smash && !serving && !grav && !feather && !netLob) {
+    if (!smash && !serving && !grav && !feather && !netLob && Math.random() < NET_RULE_CHANCE) {
       let top2 = 0;
       for (const q of this.players) if (q.team !== p.team && Math.abs(q.pos.x) < CAMP_DIST && q.pos.x * ox > 0) top2 = Math.max(top2, 1.25 + q.d.reach);
       if (top2) {

@@ -540,3 +540,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   8 = returns every in-court shot (wallSave). Domain theme "mahoraga" (domainprops `dharmaWheel`: giant wheel, shadow pools, stone teeth).
 - Mahoraga in domain clashes (match.tickClash, `q.skill === "wheel"`): mashes 0.8-0.86x or 1.14-1.2x (coin flip per clash, `c.mahoK`; closer = tie) the other team's humans' average cps (cap `MAHO_CPS` 11; 1.12x was unbeatable) (from 0.6 s in),
   steadier bursts, starts from `endless.clashCps` (learned per clash, `learnCps` in endClash, saved in profile.endless.cps); "ADAPTED · your mashing".
+- Net rules at 50% (owner, 2026-12-07: "the birdie never goes down"): `NET_RULE_CHANCE` 0.5 (match.js) = each shot rolls whether the
+  near-net rule (no smash + slow deep lob inside CAMP_DIST) applies, and separately whether shots get lofted over a net camper.
