@@ -546,3 +546,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   forced high arc, half the clearance over the camper's reach and half the required depth behind them.
   Smashing near the net: when the rule applies, the smash is still blocked only `NET_RULE_K` (50%) of the time; a smash that gets
   through is a normal smash (no lob, no slow-down). Net: ~75% of near-net smashes go through.
+- Sandevistan awakening fix (owner, 2026-12-07: "sometimes the speediness doesn't take effect anymore"): the warp counts real time but the
+  awakening counts game time (×WARP), so the slow-down ended ~6.5 game-s (~20 real s) before the awakening. Now when an awakened warp runs
+  out, the owner client ends the awakening too (match.update).

@@ -276,7 +276,16 @@ export class Match {
     if (this.cine) { this.cine.t += dt; this.game.input.endTick(); if (this.cine.t >= this.cine.dur) this.endCine(); }   // (paused: clicks during it don't queue up)
     // (an awakening Sandevistan's slow-down waits through the cutscene, serves and points like the awakening itself)
     const awPause = this.warp?.aw && (this.cine || this.clash || this.state !== "rally");
-    if (this.warp && !awPause) { this.warp.t -= dt; if (this.warp.t <= 0 || !this.warp.aw && this.state !== "rally" && this.state !== "serve") this.endWarp(); }
+    if (this.warp && !awPause) {
+      this.warp.t -= dt;
+      if (this.warp.t <= 0 || !this.warp.aw && this.state !== "rally" && this.state !== "serve") {
+        // an awakened Sandevistan: the slow-down (real time) and the awakening (game time, so ×WARP slower) used to end apart,
+        // leaving ~20 s of "awakened" with no slow-down (owner: "the speediness doesn't take effect anymore"); end them together
+        const q = this.warp.aw && this.warp.p;
+        this.endWarp();
+        if (q && q.buffs.awaken && (q === this.local || q.kind === "bot")) { q.buffs.awaken = 0; q.refreshD(); }
+      }
+    }
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
     if (this.clash) this.tickClash(dt);
