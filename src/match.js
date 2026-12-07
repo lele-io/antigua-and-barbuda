@@ -275,16 +275,16 @@ export class Match {
     // awakening cutscene: real-time clock; the world crawls while it plays
     if (this.cine) { this.cine.t += dt; this.game.input.endTick(); if (this.cine.t >= this.cine.dur) this.endCine(); }   // (paused: clicks during it don't queue up)
     // (an awakening Sandevistan's slow-down waits through the cutscene, serves and points like the awakening itself)
-    const awPause = this.warp?.aw && (this.cine || this.clash || this.state !== "rally");
+    const awPause = this.warpPaused();
     if (this.warp && !awPause) {
-      this.warp.t -= dt;
-      if (this.warp.t <= 0 || !this.warp.aw && this.state !== "rally" && this.state !== "serve") {
-        // an awakened Sandevistan: the slow-down (real time) and the awakening (game time, so ×WARP slower) used to end apart,
-        // leaving ~20 s of "awakened" with no slow-down (owner: "the speediness doesn't take effect anymore"); end them together
-        const q = this.warp.aw && this.warp.p;
-        this.endWarp();
-        if (q && q.buffs.awaken && (q === this.local || q.kind === "bot")) { q.buffs.awaken = 0; q.refreshD(); }
-      }
+      this.warp.t -= dt; this.warp.age = (this.warp.age || 0) + dt;
+      // an awakened Sandevistan's slow-down lasts exactly as long as the awakening (owner: it used to run out ~20 s early, because the
+      // warp counted real time and the awakening slowed game time); it pauses whenever the awakening's clock pauses (serves, points, cutscenes)
+      const q = this.warp.p;
+      const over = this.warp.aw
+        ? (q.kind === "remote" ? !(q.remoteBuffs || []).includes("awaken") && this.warp.age > 4 : !(q.buffs.awaken > 0))
+        : this.warp.t <= 0 || this.state !== "rally" && this.state !== "serve";
+      if (over) this.endWarp();
     }
     // hitstop: freeze the simulation for a few frames on contact so a hit "lands" (offline only, keeps online in sync)
     const stop = this.hitstop > 0; this.hitstop = Math.max(0, this.hitstop - dt);
@@ -325,7 +325,7 @@ export class Match {
       let inp = null;
       if (p === this.local) inp = this.localInput(input);
       else if (p.kind === "bot") inp = this.brains.get(p).think(dt);
-      else if (p.kind === "remote") { p.tickRemote(dt); if (this.warp?.p === p) { p.tickRemote(dt); p.tickRemote(dt); } }   // (their Overclock: real-time motion)
+      else if (p.kind === "remote") { p.tickRemote(dt); if (this.warp?.p === p && !this.warpPaused()) { p.tickRemote(dt); p.tickRemote(dt); } }   // (their Overclock: real-time motion)
       // the awakening clock only runs during rallies (stalling a serve can't burn your opponent's awakening)
       const awLeft = p.buffs.awaken;
       p.tickBuffs(dt);
@@ -334,7 +334,7 @@ export class Match {
       if (inp && inp.awaken) this.awaken(p);
       if (inp && inp.skill) this.useSkill(p);
       if (!inp) continue;
-      if (this.warp && this.warp.p === p) {
+      if (this.warp && this.warp.p === p && !this.warpPaused()) {
         // Overclock: this player gets 3 sub-steps per (slowed) tick, so they move at ~real speed while everything else crawls
         const quiet = { ...inp, jump: false, dash: false, tap: false, skill: false };
         for (let k = 0; k < 3; k++) { p.update(dt, k ? quiet : inp); if (k < 2) this.world.step(); }
@@ -962,6 +962,8 @@ export class Match {
     root.append(el); setTimeout(() => el.remove(), mine ? 1300 : 1700);
     if (mine) { const f = h("div", { class: "skflash", style: `--sk:${S.color}` }); root.append(f); setTimeout(() => f.remove(), 600); }
   }
+  // an awakened Sandevistan waits (no slow-down, no extra speed) while the awakening's clock is paused
+  warpPaused() { return !!(this.warp?.aw && (this.cine || this.clash || this.state !== "rally")); }
   endWarp() {
     const p = this.warp?.p; this.warp = null;
     if (p) { delete p.buffs.overclock; p.refreshD(); }
@@ -1482,7 +1484,7 @@ export class Match {
       const before = this.shuttleObj.position.clone();
       this.applyHit(m);
       // catch up on the time the message spent in flight
-      const ff = this.net.lagFrom(m.rt) * (this.warp ? WARP : 1) + 1 / 60;   // (inside an Overclock the world runs slower)
+      const ff = this.net.lagFrom(m.rt) * (this.warp && !this.warpPaused() ? WARP : 1) + 1 / 60;   // (inside an Overclock the world runs slower)
       for (let t = 0; t < ff; t += PHYS.dt) this.stepShuttle(PHYS.dt);
       this.flightT += ff;
       // ease the catch-up jump instead of teleporting (visual only)

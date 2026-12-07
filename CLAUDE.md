@@ -546,6 +546,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   forced high arc, half the clearance over the camper's reach and half the required depth behind them.
   Smashing near the net: when the rule applies, the smash is still blocked only `NET_RULE_K` (50%) of the time; a smash that gets
   through is a normal smash (no lob, no slow-down). Net: ~75% of near-net smashes go through.
-- Sandevistan awakening fix (owner, 2026-12-07: "sometimes the speediness doesn't take effect anymore"): the warp counts real time but the
-  awakening counts game time (×WARP), so the slow-down ended ~6.5 game-s (~20 real s) before the awakening. Now when an awakened warp runs
-  out, the owner client ends the awakening too (match.update).
+- Sandevistan awakening (owner, 2026-12-07: "the speediness doesn't take effect anymore"): the warp counted real time but the awakening
+  counts slowed game time, so the slow-down ran out ~20 s early. Now an awakened warp (`warp.aw`) has no timer: it ends when the awakening
+  ends (remote owner: `remoteBuffs` loses "awaken", after 4 s grace) and `warpPaused()` (cutscene / clash / not rally) pauses BOTH the
+  slow-down and the 3 sub-steps, exactly when the awakening clock pauses. ~30 real s of slow-down per awakening. Don't shorten the awakening.
