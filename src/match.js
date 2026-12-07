@@ -53,7 +53,8 @@ const KUMA_CD = 2.5;      // Kumacy (Perona's awakening) swats at most one shot 
 const TITAN_POWER = 0.3;  // wall titans' returns (titanSave): soft swats
 const HEAT_R = 2.2;       // m: wall titan heat burst radius (tickHeat)
 const CAMP_SPEED = 0.72;  // shot speed from inside CAMP_DIST
-const NET_RULE_CHANCE = 0.5;  // owner: anti-net rules at 50% strength so the shuttle can actually go down near the net
+const NET_RULE_CHANCE = 0.5;  // owner: anti-net rules only apply on half the shots so the shuttle can actually go down near the net
+const NET_RULE_K = 0.5;       // owner: ...and when they apply they are 50% weaker (slow-down, lob depth / height, clearance over a camper)
 const CAMP_DIST = 2.2;  // m: an opponent closer than this to the net gets shots lofted over their reach (see computeShot)
 const CROSSHAIR_Y = 0.18; // NDC height of the crosshair (CSS .crosshair top = 41%)
 const SHUTTLE_SCALE = 3.75; // a bit larger than life so it reads at a distance
@@ -1223,7 +1224,7 @@ export class Match {
     let speed = 0.9 * p.d.shot * (1 + 0.62 * c) * (smash ? 1.06 : 1) * (drop ? 0.72 : 1) * (serving ? 0.9 : 1);
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
-    if (camping) speed *= CAMP_SPEED;
+    if (camping) speed *= 1 - (1 - CAMP_SPEED) * NET_RULE_K;
     if (p.behind && !serving) speed *= TITAN_SPEED;   // wall titans' swats (titanSave)
     if (p.wall) speed *= Math.min(1.15, 0.75 + this.stats.rally * 0.007);   // The Wall starts gentle and speeds up as the rally grows (owner: a bit easier)
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
@@ -1284,7 +1285,11 @@ export class Match {
     // Gravity Well: aimed just past the net, crawls over the tape, then dives
     // net lob: a slower, high arc that lands deep (the next-shot drop techniques stay armed for a later shot)
     const netLob = camping;
-    if (netLob) { tx = ox * (COURT.halfL - 0.9 - Math.random() * 1.1); speed *= 0.8; preferHigh = true; }
+    if (netLob) {
+      const deepX = COURT.halfL - 0.9 - Math.random() * 1.1;
+      tx = ox * (Math.abs(tx) + Math.max(0, deepX - Math.abs(tx)) * NET_RULE_K);   // only half of the push toward the back
+      speed *= 1 - 0.2 * NET_RULE_K;   // was × 0.8; no forced high arc any more
+    }
     const grav = !netLob && !serving && !smash && A.gravity;
     if (grav) { tx = ox * 1.5; sk = "gravity"; delete A.gravity; }
     // Feather Touch: a soft floater that drops just past the net
@@ -1312,14 +1317,14 @@ export class Match {
       let top2 = 0;
       for (const q of this.players) if (q.team !== p.team && Math.abs(q.pos.x) < CAMP_DIST && q.pos.x * ox > 0) top2 = Math.max(top2, 1.25 + q.d.reach);
       if (top2) {
-        const deep = ox * Math.max(Math.abs(tx), COURT.halfL - 1.4);
+        const deep = ox * (Math.abs(tx) + Math.max(0, COURT.halfL - 1.4 - Math.abs(tx)) * NET_RULE_K);
         // the 5 m apex cap makes exact deep lobs impossible from some spots: any arc that lands in the court well
         // behind the camper will do; try the shot's own pace first, then a bit harder
         for (const k of [1, 1.2, 1.4]) {
-          const lob = solveShot(from, [deep, tz], speed * k, spin, 0, { clear: Math.max(0.3, top2 - COURT.netH) });
+          const lob = solveShot(from, [deep, tz], speed * k, spin, 0, { clear: Math.max(0.3, (top2 - COURT.netH) * NET_RULE_K) });
           if (lob.err > 50) continue;
           const L = simulate({ p: [...from], v: lob.v, s: spin * Math.sqrt(lob.speedFrac || 1), t: 0, dv: 0 }).land;
-          if (L[0] * ox >= CAMP_DIST + 2.3 && Math.abs(L[0]) <= COURT.halfL - 0.1 && Math.abs(L[1]) <= COURT.halfW - 0.2) { sol = lob; tx = L[0]; break; }
+          if (L[0] * ox >= CAMP_DIST + 2.3 * NET_RULE_K && Math.abs(L[0]) <= COURT.halfL - 0.1 && Math.abs(L[1]) <= COURT.halfW - 0.2) { sol = lob; tx = L[0]; break; }
         }
       }
     }

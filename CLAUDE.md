@@ -542,3 +542,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   steadier bursts, starts from `endless.clashCps` (learned per clash, `learnCps` in endClash, saved in profile.endless.cps); "ADAPTED · your mashing".
 - Net rules at 50% (owner, 2026-12-07: "the birdie never goes down"): `NET_RULE_CHANCE` 0.5 (match.js) = each shot rolls whether the
   near-net rule (no smash + slow deep lob inside CAMP_DIST) applies, and separately whether shots get lofted over a net camper.
+  When they apply they are 50% weaker (`NET_RULE_K` 0.5): half the slow-down (×0.86, lob ×0.9), lob pushed only halfway to the back with no
+  forced high arc, half the clearance over the camper's reach and half the required depth behind them.
