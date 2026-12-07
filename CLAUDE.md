@@ -544,3 +544,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   near-net rule (no smash + slow deep lob inside CAMP_DIST) applies, and separately whether shots get lofted over a net camper.
   When they apply they are 50% weaker (`NET_RULE_K` 0.5): half the slow-down (×0.86, lob ×0.9), lob pushed only halfway to the back with no
   forced high arc, half the clearance over the camper's reach and half the required depth behind them.
+  Smashing near the net: when the rule applies, the smash is still blocked only `NET_RULE_K` (50%) of the time; a smash that gets
+  through is a normal smash (no lob, no slow-down). Net: ~75% of near-net smashes go through.

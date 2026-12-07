@@ -1202,7 +1202,7 @@ export class Match {
     // is never a smash and becomes a slow, high lob to the back of the court (`netLob` below). Bosses keep their own rules.
     // (owner: back to this first version of the rule: only where the player stands counts, not the contact point)
     const camping = !serving && !boss && !p.boss && Math.abs(p.pos.x) < CAMP_DIST && Math.random() < NET_RULE_CHANCE;
-    if (smash && camping) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
+    if (smash && camping && Math.random() < NET_RULE_K) { smash = false; if (p === this.local) this.ui?.pop("Too close to the net!", "#ffd23d", true); }
     if (p.wall) smash = false;   // The Wall never smashes
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
     const spark = !serving && A.spark;   // Black Spark: a perfect hit, 30% faster
@@ -1224,7 +1224,7 @@ export class Match {
     let speed = 0.9 * p.d.shot * (1 + 0.62 * c) * (smash ? 1.06 : 1) * (drop ? 0.72 : 1) * (serving ? 0.9 : 1);
     // bot smashes are a touch slower than a player's (Easy 0.86, Normal 0.91, Hard 0.96) so they stay returnable
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
-    if (camping) speed *= 1 - (1 - CAMP_SPEED) * NET_RULE_K;
+    if (camping && !smash) speed *= 1 - (1 - CAMP_SPEED) * NET_RULE_K;
     if (p.behind && !serving) speed *= TITAN_SPEED;   // wall titans' swats (titanSave)
     if (p.wall) speed *= Math.min(1.15, 0.75 + this.stats.rally * 0.007);   // The Wall starts gentle and speeds up as the rally grows (owner: a bit easier)
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
@@ -1284,7 +1284,7 @@ export class Match {
     }
     // Gravity Well: aimed just past the net, crawls over the tape, then dives
     // net lob: a slower, high arc that lands deep (the next-shot drop techniques stay armed for a later shot)
-    const netLob = camping;
+    const netLob = camping && !smash;   // a smash that got through the net rule stays a smash
     if (netLob) {
       const deepX = COURT.halfL - 0.9 - Math.random() * 1.1;
       tx = ox * (Math.abs(tx) + Math.max(0, deepX - Math.abs(tx)) * NET_RULE_K);   // only half of the push toward the back
