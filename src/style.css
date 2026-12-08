@@ -78,6 +78,10 @@ html:not(.skin-toy) .bottombar > .sbtn .tl, html:not(.skin-toy) .bottombar > .po
 html:not(.skin-toy) .bottombar > .sbtn .ico, html:not(.skin-toy) .bottombar > .popwrap > .sbtn .ico { font-size: 40px; color: #f1e8d6; }
 html:not(.skin-toy) .bottombar > .sbtn:hover, html:not(.skin-toy) .bottombar > .popwrap > .sbtn:hover { background: var(--raised); transform: translateY(-3px); }
 html:not(.skin-toy) .bottombar .sbtn .badge { top: -6px; right: -6px; }
+/* Settings → Button labels: the name under the icon (classic skin; the toy skin always shows it) */
+html.bar-labels:not(.skin-toy) .bottombar > .sbtn .tin, html.bar-labels:not(.skin-toy) .bottombar > .popwrap > .sbtn .tin { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+html.bar-labels:not(.skin-toy) .bottombar > .sbtn .tl, html.bar-labels:not(.skin-toy) .bottombar > .popwrap > .sbtn .tl { display: block; font: 12px 'RR Display'; letter-spacing: .02em; color: #f1e8d6; line-height: 1; }
+html.bar-labels:not(.skin-toy) .bottombar > .sbtn .ico, html.bar-labels:not(.skin-toy) .bottombar > .popwrap > .sbtn .ico { font-size: 32px; }
 .title, .bottombar, .topbar { transition: opacity .25s var(--ease), transform .25s var(--ease); }
 #ui.panel-open .title, #ui.panel-open .bottombar, #ui.cine .title, #ui.cine .bottombar { opacity: 0; pointer-events: none; transform: translateX(-24px); }
 #ui.cine .topbar { opacity: 0; pointer-events: none; }

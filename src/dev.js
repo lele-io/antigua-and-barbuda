@@ -6,6 +6,7 @@ import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
 import { POLL } from "./poll.js";
+import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
 import "./dev.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
@@ -387,11 +388,51 @@ function ipCard() {
       h("td", { style: "text-align:right" }, h("button", { class: "good", onclick: () => act({ act: "unban", ip: b.ip }) }, "Unban")))))));
 }
 
+// give rackets (relay /grant): picks go straight into that account's save; their game takes it on its next load / tab switch
+function giveCard() {
+  const G = S.give || (S.give = { u: "", pick: {}, rank: 4, note: "" });
+  const list = RACKETS.slice().sort((a, b) => RARITY[b.rarity].tier - RARITY[a.rarity].tier);
+  const u = h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: G.u, autocomplete: "off", spellcheck: "false", oninput: (e) => { G.u = e.target.value; } });
+  const rank = h("select", { onchange: (e) => { G.rank = +e.target.value; } }, ...[0, 1, 2, 3, 4].map((n) => h("option", { value: n, selected: G.rank === n }, "R" + (n + 1))));
+  const pickAll = (f) => { G.pick = {}; for (const r of list) if (f(r)) G.pick[r.id] = true; render(); };
+  const n = Object.keys(G.pick).filter((k) => G.pick[k]).length;
+  const go = async () => {
+    const name = G.u.trim(), ids = Object.keys(G.pick).filter((k) => G.pick[k]);
+    if (name.length < 2) { G.note = "Type a username."; return render(); }
+    if (!ids.length) { G.note = "Pick at least one racket."; return render(); }
+    if (!confirm(`Give ${ids.length} racket${ids.length > 1 ? "s" : ""} at R${G.rank + 1} to ${name}?`)) return;
+    G.note = "Giving…"; render();
+    try {
+      const m = await devSign({ t: "grant", at: Date.now(), u: name, rk: Object.fromEntries(ids.map((id) => [id, G.rank])) });
+      const r = await fetch(RELAY + "/grant", { method: "POST", body: JSON.stringify(m) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(r.status === 404 && !j.error ? "The relay doesn't have /grant yet — redeploy it." : j.error || "relay said " + r.status);
+      G.note = `Gave ${j.given.length} racket${j.given.length > 1 ? "s" : ""} at R${G.rank + 1} to ${j.name} (profile id ${j.id || "?"}). They get them the next time the game loads or they switch back to its tab.`;
+    } catch (e) { G.note = e.message === "nokey" ? "No dev key on this device." : "Couldn't give: " + (e.message || e); }
+    render();
+  };
+  const tag = (r) => (isBossWeapon(r) ? " · boss" : r.exclusive === "pass" ? " · pass" : "");
+  return h("div", { class: "card" }, h("h2", {}, "Give rackets"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Puts rackets into a player's account save (1 copy if they don't own it, fuse rank raised to the rank you pick; never lowered)."),
+    h("div", { class: "row" }, u, h("b", {}, "Rank"), rank),
+    h("div", { class: "row", style: "flex-wrap:wrap;gap:6px;margin:8px 0" },
+      h("button", { onclick: () => pickAll((r) => !isBossWeapon(r)) }, "All except boss weapons"),
+      h("button", { onclick: () => pickAll(() => true) }, "Everything"),
+      h("button", { onclick: () => pickAll(() => false) }, "None"),
+      h("span", { class: "sub" }, n + " picked")),
+    h("div", { style: "display:grid;gap:4px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))" },
+      ...list.map((r) => h("label", { class: "cb" },
+        h("input", { type: "checkbox", checked: !!G.pick[r.id], onchange: (e) => { G.pick[r.id] = e.target.checked; render(); } }),
+        h("span", { style: "color:" + RARITY[r.rarity].color }, r.name), h("span", { class: "sub" }, RARITY[r.rarity].name + tag(r))))),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "hot", disabled: !n, onclick: go }, "Give")),
+    h("div", { class: "sub" }, G.note || ""));
+}
+
 // categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered
 const CATS = [
   ["game", "Game", "Switches and the community poll", () => [flagsCard(), pollCard()]],
   ["replays", "Replays", "Every saved match replay", () => [clipsCard()]],
-  ["players", "Players", "Usernames, devices and bans", () => (S.data ? [namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
+  ["players", "Players", "Give rackets, usernames, devices and bans", () => (S.data ? [giveCard(), namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
   ["access", "Access", "Which devices may open the game", () => [approvedCard()]],
   ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],
   ["key", "Dev key", "This device's developer key", () => [keyCard()]],

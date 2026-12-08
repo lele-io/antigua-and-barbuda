@@ -510,6 +510,10 @@ function gpuBlocked() {
   setTimeout(() => location.reload(), 20000);
 }
 
+// bottom-left title buttons: icon only (default) or icon + name (Settings → Button labels)
+function applyBarLabels() { document.documentElement.classList.toggle("bar-labels", !!profile().settings.barLabels); }
+applyBarLabels();
+
 // game settings (saved in profile.settings): camera view
 function settings() {
   const box = h("div", { class: "col", style: "gap:8px" });
@@ -526,6 +530,10 @@ function settings() {
     box.append(h("div", { class: "lbl" }, "Camera"), seg,
       h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms)."),
       toggle("lowFx", g.low, "Low graphics & VFX", "No glow (bloom) or shadows, about a third of the particles in hits, techniques, domains and the sky."),
+      h("div", { class: "lbl", style: "margin-top:10px" }, "Button labels"),
+      h("div", { class: "seg" }, ...[["Off", false], ["On", true]].map(([n, v]) => h("button", {
+        class: !!profile().settings.barLabels === v ? "on" : "", onclick: () => { update((q) => (q.settings.barLabels = v)); applyBarLabels(); sfx.ui(); draw(); } }, n))),
+      h("div", { class: "muted", style: "font-size:13px" }, "Shows the names (Pass, Events, Summon, Loadout, Social) under the icons on the bottom-left buttons of the title screen."),
       toggle("perf", g.perf, "Performance mode", "Renders at a lower resolution with no post-processing and no anti-aliasing (applies fully after a reload). Use it if the game stutters."),
       h("div", { class: "lbl", style: "margin-top:10px" }, "Technique icons"),
       h("div", { class: "seg" }, ...[["Illustrated", "art"], ["Classic", "line"]].map(([n, v]) => h("button", {
@@ -614,13 +622,14 @@ function howTo() {
 // then, with an account, the newest save from the relay (another device may have saved since this one last ran)
 loadFlags();
 gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
+  applyBarLabels();   // the pulled save may carry a different setting
   const g = new Game();
   // boss models (shipped + uploaded); boss portraits (portrait.js) are drawn only once they are in
   setFormIds(Object.keys(AWAKEN_FORMS));   // awakening transformations (aw_<technique>.glb in local-bosses/ while developing)
   // (started once the title is up so they don't compete with the core models; forms / weapons load per match: needForMatch)
   g.ready.then(() => preloadBossModel()).catch(() => {}).finally(() => setPortraitRenderer(g.renderer));
   // a save from another device replaced this one mid-session: show it (in a match: after it ends)
-  onRemoteProfile(() => { g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
+  onRemoteProfile(() => { applyBarLabels(); g.toast("Loaded newer progress saved on another device."); if (g.lobby) g.goTitle(); });
   g.start();
   docNote(g);   // one-time "put requests on the doc" notice (docnote.js)
 });

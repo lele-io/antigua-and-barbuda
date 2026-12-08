@@ -21,6 +21,7 @@
 //                          {o, by, names, score, dur, mode}) saves one (unposted, 30 per owner);  POST /clips/<id> {o, act: post|unpost|del}
 //                          changes your own; dev-signed {p, sig} with {t:"clipdel", at, id} deletes anyone's (dev.html)
 //   GET  /flags            game switches set on dev.html, e.g. {founder: false}; POST /flags {p, sig}: dev-signed {t:"flags", at, flags}
+//   POST /grant            dev-signed {t:"grant", at, u, rk: {racket id: rank 0..4}}: gives rackets to an account (dev.html)
 //   GET  /trades?u=<name>  trade offers to or from that username (open ones + finished ones from the last 7 days)
 //   POST /trades           {act:"new", from, fk, to, give:{rk:[],sk:[]}, want:{rk:[],sk:[]}} -> {id}; the sender's client already
 //                          took the `give` items out of its save (escrow). POST /trades/<id> {act, by, k}: accept / decline (the
@@ -164,6 +165,35 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
     if (p.t !== "gate" || typeof p.at !== "number") return json({ error: "bad payload" }, 400);
     return json(await gate.approvedSet({ p: j.p, sig: j.sig, at: p.at }));
+  }
+  // dev.html "Give rackets": dev-signed {t:"grant", at, u, rk: {id: rank 0..4}} puts rackets straight into that account's stored save
+  // (1 copy if they don't own it, fuse rank raised to at least `rank`). The player's game picks it up on its next pull.
+  if (parts[0] === "grant" && req.method === "POST") {
+    const body = await req.text(); if (body.length > 8000) return json({ error: "too large" }, 413);
+    let j; try { j = JSON.parse(body); } catch (e) { return json({ error: "bad json" }, 400); }
+    if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
+    let q; try { q = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
+    if (q.t !== "grant" || typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3 || !q.rk || typeof q.rk !== "object") return json({ error: "bad payload" }, 400);
+    const key = String(q.u || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16);
+    if (key.length < 2) return json({ error: "no username" }, 400);
+    const acct = env.STORE.get(env.STORE.idFromName("__acct__" + key));
+    if (!(await acct.acctExists())) return json({ error: "No account called " + q.u + "." }, 404);
+    const raw = await acct.acctGet(); if (!raw) return json({ error: "That account has no save yet." }, 404);
+    let save; try { save = JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).text()); } catch (e) { return json({ error: "Couldn't read that save." }, 500); }
+    if (!save || !save.p) return json({ error: "That save looks broken." }, 500);
+    const p = save.p; p.inv = p.inv || {}; p.ranks = p.ranks || {};
+    const given = [];
+    for (const [id, r] of Object.entries(q.rk).slice(0, 80)) {
+      if (!/^[a-z0-9_-]{2,24}$/.test(id)) continue;
+      const rank = Math.max(0, Math.min(4, Math.floor(+r || 0)));
+      if (!p.inv[id]) p.inv[id] = 1;
+      p.ranks[id] = Math.max(p.ranks[id] || 0, rank);
+      given.push(id);
+    }
+    save.at = Date.now();
+    const buf = new Uint8Array(await new Response(new Blob([JSON.stringify(save)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+    const at = await acct.acctPut(buf);
+    return json({ ok: true, given, id: p.id || "", name: p.name || q.u, at });
   }
   if (parts[0] === "acct") {
     const op = parts[1] || "";
