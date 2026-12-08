@@ -26,7 +26,7 @@ const stub = (env) => env.GATE.get(env.GATE.idFromName("__gate__"));
 // for the WebSocket routes: is this device allowed in? (unlocked with the current password and not banned)
 export async function gateAdmit(env, req, d, t) {
   if (!DEV_RE.test(d || "")) return false;
-  try { return await stub(env).admit(d, t || "", ipOf(req)); } catch (e) { return true; }   // gate broken: don't take the game down
+  try { return await stub(env).admit(d, t || "", ipOf(req)); } catch (e) { return false; }   // gate error: fail CLOSED (keep intruders out; the client retries)
 }
 
 export async function gateRoute(req, env, parts, json) {

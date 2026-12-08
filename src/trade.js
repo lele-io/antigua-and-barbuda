@@ -9,6 +9,7 @@ import { RELAY_URL } from "./net.js";
 import { RACKET, RACKETS, RARITY } from "./rackets.js";
 import { SKILL, SKILLS, skillGlyph } from "./skills.js";
 import { racketIcon, panel } from "./screens.js";
+import { acct } from "./account.js";
 
 const MAX_SIDE = 4;   // items per side
 async function fkey() {
@@ -16,7 +17,9 @@ async function fkey() {
   return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function api(path, body) {
-  const r = await fetch(`${RELAY_URL}/trades${path}`, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  const a = acct();   // sign trade actions with the account key so the relay can check who is acting
+  const headers = { "content-type": "application/json", ...(a ? { "x-acct-u": encodeURIComponent(a.u), "x-acct-k": a.k } : {}) };
+  const r = await fetch(`${RELAY_URL}/trades${path}`, body ? { method: "POST", headers, body: JSON.stringify(body) } : { cache: "no-store" });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.ok === false) throw new Error(j.error || "The trade server didn't answer. Try again.");
   return j;

@@ -130,7 +130,7 @@ export function accountGate(done, why) {
       if (working) return;
       const name = u.value.trim().slice(0, 16), pw = p.value;
       if (norm(name).length < 2) return bad("Username needs at least 2 letters.");
-      if (mk) { if (pw.length < 6) return bad("Use at least 6 characters for the password."); if (pw !== p2.value) return bad("The two passwords don't match."); }
+      if (mk) { if (pw.length < 8) return bad("Use at least 8 characters for the password."); if (pw !== p2.value) return bad("The two passwords don't match."); }
       else if (!pw) return bad("Type your password.");
       working = true; go.disabled = true; msg.textContent = mk ? "Creating…" : "Logging in…";
       try {
@@ -162,7 +162,7 @@ export function accountGate(done, why) {
 // settings helpers (title screen): save now / change password / log out
 export async function changePassword(oldPw, newPw) {
   const a = acct(); if (!a) throw new Error("no account");
-  if (newPw.length < 6) throw new Error("Use at least 6 characters.");
+  if (newPw.length < 8) throw new Error("Use at least 8 characters.");
   const ok = await stretch(a.u, oldPw); if (ok !== a.k) throw new Error("current password is wrong");
   const nk = await stretch(a.u, newPw), r = await fetch(RELAY_URL + "/acct/pw", { method: "POST", headers: hdr(a.u, ok, { "x-acct-nk": nk }) });
   if (!r.ok) throw await err(r);

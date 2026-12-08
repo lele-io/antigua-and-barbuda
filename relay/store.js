@@ -69,6 +69,8 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     }
     if (req.method !== "POST") return json({ error: "method" }, 405);
     if (!id) {
+      const ip = req.headers.get("cf-connecting-ip") || "?";
+      if (!(await env.STORE.get(env.STORE.idFromName("__rate__")).clipRate(ip))) return json({ error: "too many uploads, try again later" }, 429);
       const meta = cleanClip(req.headers.get("x-clip")); if (!meta) return json({ error: "bad clip" }, 400);
       const buf = new Uint8Array(await req.arrayBuffer());
       if (!buf.length || buf.length > 6e6) return json({ error: "That replay is too big to save." }, 413);
@@ -89,11 +91,18 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     const b = env.STORE.get(env.STORE.idFromName("__trades__")), id = parts[1] || "";
     if (req.method === "GET") return new Response(JSON.stringify({ trades: await b.tradeList(String(url.searchParams.get("u") || "").slice(0, 24)) }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
     if (req.method !== "POST") return json({ error: "method" }, 405);
+    // the actor must be signed in to the account they claim, so trades can't be forged/hijacked by username alone
+    let au = ""; try { au = decodeURIComponent(req.headers.get("x-acct-u") || ""); } catch (e) {}
+    const akey = au.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16), ak = req.headers.get("x-acct-k") || "";
+    if (akey.length < 2 || !/^[0-9a-f]{64}$/.test(ak)) return json({ error: "sign in to trade" }, 401);
+    const who = await env.STORE.get(env.STORE.idFromName("__acct__" + akey)).acctAuth(ak);
+    if (!who.ok) return json({ error: who.locked ? "too many tries, wait 15 minutes" : "sign in to trade" }, who.locked ? 429 : 401);
+    const meName = au.trim();
     let j; try { j = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
     if (!j || typeof j !== "object") return json({ error: "bad" }, 400);
-    if (!id) return json(await b.tradeNew(j));
+    if (!id) return json(await b.tradeNew(j, meName));
     if (!/^[a-z0-9]{6,24}$/.test(id)) return json({ error: "bad id" }, 400);
-    return json(await b.tradeAct(id, j));
+    return json(await b.tradeAct(id, j, meName));
   }
   if (parts[0] === "board" && req.method === "GET") {
     const b = env.STORE.get(env.STORE.idFromName("__board__"));
@@ -283,10 +292,10 @@ export class Store extends DurableObject {
     return all.filter((t) => (t.from.toLowerCase() === lc || t.to.toLowerCase() === lc) && (t.st === "open" || t.st === "accepted" || t.st === "declined" || t.st === "cancelled" || t.at > week))
       .map(({ fk, ...t }) => t).sort((a, b) => b.at - a.at);
   }
-  async tradeNew(j) {
+  async tradeNew(j, meName) {
     const ids = (a) => (Array.isArray(a) ? a.slice(0, 8).map((x) => String(x).replace(/[^a-z0-9_-]/gi, "").slice(0, 24)).filter(Boolean) : []);
     const side = (o) => ({ rk: ids(o?.rk), sk: ids(o?.sk) });
-    const from = String(j.from || "").slice(0, 24), to = String(j.to || "").slice(0, 24), fk = String(j.fk || "").slice(0, 80);
+    const from = String(meName || "").slice(0, 24), to = String(j.to || "").slice(0, 24), fk = String(j.fk || "").slice(0, 80);
     if (!from || !to || !fk || from.toLowerCase() === to.toLowerCase()) return { ok: false, error: "Pick another player to trade with." };
     const give = side(j.give), want = side(j.want);
     if (!give.rk.length && !give.sk.length) return { ok: false, error: "Offer at least one item." };
@@ -296,10 +305,10 @@ export class Store extends DurableObject {
     await this.ctx.storage.put("t:" + t.id, t);
     return { ok: true, id: t.id };
   }
-  async tradeAct(id, j) {
+  async tradeAct(id, j, meName) {
     const t = await this.ctx.storage.get("t:" + id); if (!t) return { ok: false, error: "That offer is gone." };
-    const by = String(j.by || ""), act = j.act, sender = String(j.k || "") === t.fk;
-    if ((act === "accept" || act === "decline") && t.st === "open" && by.toLowerCase() === t.to.toLowerCase()) t.st = act === "accept" ? "accepted" : "declined";
+    const me = String(meName || "").toLowerCase(), act = j.act, sender = me === t.from.toLowerCase();
+    if ((act === "accept" || act === "decline") && t.st === "open" && me === t.to.toLowerCase()) t.st = act === "accept" ? "accepted" : "declined";
     else if (act === "cancel" && t.st === "open" && sender) t.st = "cancelled";
     else if (act === "collect" && sender && ["accepted", "declined", "cancelled"].includes(t.st)) { t.got = t.st; t.st = "done"; }
     else return { ok: false, error: t.st === "open" || (act === "collect" && !sender) ? "Not allowed." : "That offer was already " + (t.st === "done" ? "finished" : t.st) + "." };
@@ -366,6 +375,11 @@ export class Store extends DurableObject {
     const a = await this.ctx.storage.get("a"); await this.ctx.storage.put("a", { ...a, s: salt, h: await this.acctHash(salt, k) });
   }
   async acctDelete() { await this.ctx.storage.deleteAll(); }
+  async clipRate(ip) {   // at most 20 clip uploads per hour per network (stops owner-id spoofing from flooding storage)
+    const hour = Math.floor(Date.now() / 36e5), r = (await this.ctx.storage.get("cr")) || {};
+    for (const k in r) if (!k.startsWith(hour + ":")) delete r[k];
+    const k = hour + ":" + ip; if ((r[k] || 0) >= 20) return false; r[k] = (r[k] || 0) + 1; await this.ctx.storage.put("cr", r); return true;
+  }
   async rate(ip) {
     const hour = Math.floor(Date.now() / 36e5), r = (await this.ctx.storage.get("r")) || {};
     for (const k in r) if (!k.startsWith(hour + ":")) delete r[k];

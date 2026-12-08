@@ -337,7 +337,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - Trading (`trade.js`, relay `/trades` in store.js, DO "__trades__"): offer up to 4 rackets / techniques for up to 4 of theirs (or a gift).
   Offered items leave the sender's save at once (escrow); the receiver accepts / declines by username; the sender collects (what they asked
   for, or their items back) with `fk` = sha256 of their profile id. The relay only tracks state: items move in the clients' saves.
-  Weak spot: accept is by username only (no account check), fine for a friends-only game.
+  Trade actions (new/accept/decline/cancel/collect) require the actor's account auth (x-acct-u + x-acct-k, verified relay-side); `from`
+  is forced to the authed username, so trades can't be forged or hijacked by username alone.
 
 ## Gotchas
 - `Element.append(null)` inserts the text "null" — only `h()` filters nulls.
