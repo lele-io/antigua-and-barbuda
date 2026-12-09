@@ -551,3 +551,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   counts slowed game time, so the slow-down ran out ~20 s early. Now an awakened warp (`warp.aw`) has no timer: it ends when the awakening
   ends (remote owner: `remoteBuffs` loses "awaken", after 4 s grace) and `warpPaused()` (cutscene / clash / not rally) pauses BOTH the
   slow-down and the 3 sub-steps, exactly when the awakening clock pauses. ~30 real s of slow-down per awakening. Don't shorten the awakening.
+- Domain clash = KEY PROMPTS, not mashing (owner, after AOTR's Female Titan tunnel QTE): `match.clashKeys` shows one prompt at a time
+  (`.cl-key`: key letter from `CL_KEYS` W A S D Q E F in a square, a bigger box shrinks onto it over `clShrink` 0.8 -> 0.55 s);
+  PERFECT (±`CL_PERFECT` 0.09 s) 3 points + green flash `.clash.pf`, GOOD (±0.22) 1.5, a miss / wrong key = 0 (owner: no push back).
+  `CLASH` 6.5 s (~5 prompts). Bots roll per prompt at the same pace (`clBotRoll`: PERFECT 25% + 50%·level). Tie band 2%.
+  Online `clm` carries points `n` + prompts done `d`. Mahoraga matches your points per prompt ±15% (`endless.clashAcc`, saved `profile.endless.acc`).
+

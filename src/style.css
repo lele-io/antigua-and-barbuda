@@ -654,6 +654,25 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 @keyframes clhit { 50% { transform: skew(-14deg) scale(1.03, 1.25); } }
 .cl-time { position: relative; z-index: 1; width: min(300px, 50vw); height: 5px; margin-top: 10px; background: rgba(255, 255, 255, .2); }
 .cl-time i { display: block; height: 100%; width: calc(var(--t) * 100%); background: #fff; }
+/* domain clash key prompts (match.clashKeys; owner's ref = AOTR's tunnel QTE): key square + a bigger box closing onto it */
+.cl-key { position: absolute; z-index: 2; width: 64px; height: 64px; transform: translate(-50%, -50%); animation: clkin .12s ease-out both; }
+@keyframes clkin { from { opacity: 0; } }
+.cl-key b { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; background: rgba(20, 20, 24, .82); border: 2px solid rgba(255, 255, 255, .85);
+  font: 30px/1 'RR Display'; color: #fff; text-shadow: 0 2px 0 #000; }
+.cl-key .cl-box { position: absolute; inset: -6px; border-radius: 16px; background: rgba(255, 255, 255, .16); border: 3px solid rgba(255, 255, 255, .9);
+  box-shadow: 0 0 14px rgba(255, 255, 255, .5); transform: scale(calc(1 + 1.9 * var(--s))); }
+.cl-key.perfect .cl-box { border-color: #5dff7a; box-shadow: 0 0 26px #5dff7a; }
+.cl-key.good .cl-box { border-color: #ffe066; box-shadow: 0 0 18px #ffe066; }
+.cl-key.miss { filter: grayscale(1); opacity: .55; }
+.cl-key.perfect, .cl-key.good, .cl-key.miss { animation: clkout .45s ease-out both; }
+@keyframes clkout { to { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
+.cl-res { position: absolute; left: 50%; top: -34px; transform: translateX(-50%); white-space: nowrap; font: 22px/1 'RR Display'; text-shadow: 0 3px 0 #000; }
+.cl-key.perfect .cl-res { color: #5dff7a; } .cl-key.good .cl-res { color: #ffe066; } .cl-key.miss .cl-res { color: #ff6b6b; }
+.cl-glow { position: absolute; inset: 0; z-index: 1; opacity: 0; pointer-events: none; }
+.clash.pf .cl-glow { background: rgba(70, 255, 100, .38); animation: clglow .35s ease-out both; }
+.clash.gd .cl-glow { background: rgba(255, 224, 102, .2); animation: clglow .3s ease-out both; }
+@keyframes clglow { from { opacity: 1; } to { opacity: 0; } }
+.clash.ready .cl-key, .clash.ready .cl-glow { visibility: hidden; }
 /* the in-game chat log hides under a domain clash title */
 body:has(.clash) .chg-log, body:has(.clash) .chg-in, body:has(.clash) .chg-hint, body:has(.clash) .lockbadge { visibility: hidden !important; }
 /* Whitebeard's air crack: the screen itself cracks from the contact point (match.quakeCrack) */
