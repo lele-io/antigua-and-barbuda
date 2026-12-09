@@ -50,17 +50,9 @@ async function fetchList() {
 // The blocked pages (this one and the ban page in ban.js) show a full-screen image instead of the text when there is one:
 // first the image uploaded on the dev page (relay GET /bimg), else public/blocked.png. The device code stays on top.
 // (index.html puts up the same page before any JS loads when this device isn't on the cached allow-list.)
-// the device code pill (selectable + Copy button) at the bottom of a blocked page
-export const codePill = (code) => `<div class="wfid"><span class="wfcode">${esc(code)}</span><button class="wfcopy" type="button">Copy</button></div>`;
-function wireCopy(el) {
-  if (el.dataset.copy) return; el.dataset.copy = "1";
-  el.addEventListener("click", (e) => {
-    const b = e.target.closest?.(".wfcopy"); if (!b) return;
-    navigator.clipboard?.writeText(el.querySelector(".wfcode")?.textContent || "").then(() => { b.textContent = "Copied!"; setTimeout(() => (b.textContent = "Copy"), 1500); }, () => {});
-  });
-}
+// the device code at the bottom of a blocked page
+export const codePill = (code) => `<div class="wfid">${esc(code)}</div>`;
 export function blockedImage(el) {
-  wireCopy(el);
   const img = new Image();
   img.onload = () => { img.className = "bimg"; el.prepend(img); el.classList.add("hasimg"); };
   img.onerror = () => { if (img.dataset.tried) return; img.dataset.tried = "1"; img.src = import.meta.env.BASE_URL + "blocked.png"; };
