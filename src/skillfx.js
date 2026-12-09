@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { toonRamp } from "./assets.js";
+import { BFX } from "./bfx.js";
+import { upd } from "./flags.js";
 
 const GHOST_COLORS = ["#3dff8a", "#d8ff3d", "#ff3df2", "#3dfcff", "#ffe23d", "#7a3dff"];
 const POOL = 9, EVERY = 0.055, LIFE = 0.55;
@@ -150,7 +152,9 @@ const glowTex = () => canvasTex("glow", 128, 128, (x, w) => {
   g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(255,255,255,.65)"); g.addColorStop(0.6, "rgba(255,255,255,.15)"); g.addColorStop(1, "rgba(255,255,255,0)");
   x.fillStyle = g; x.fillRect(0, 0, w, w);
 });
-const addMat = (color, map, extra = {}) => new THREE.MeshBasicMaterial({ color, map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, ...extra });
+// (dark colors - Haki's black lightning - vanish when added: those are drawn normally)
+const dark = (c) => { if (!upd("vfx")) return false; const k = new THREE.Color(c); return k.r * 0.3 + k.g * 0.59 + k.b * 0.11 < 0.12; };
+const addMat = (color, map, extra = {}) => new THREE.MeshBasicMaterial({ color, map, transparent: true, depthWrite: false, blending: dark(color) ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, ...extra });
 const easeOut = (t) => 1 - Math.pow(1 - Math.min(1, t), 3);
 
 export class SkillVFX {
@@ -158,6 +162,7 @@ export class SkillVFX {
     this.scene = scene; this.fx = fx; this.items = []; this.auras = new Map();
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: "#fff", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.halo.visible = false; this.halo.renderOrder = 4; scene.add(this.halo);
+    this.bfx = new BFX(this); this.bx = upd("vfx");   // Blox Fruits-style layers on top (dev.html → Updates → VFX)
   }
   add(obj, life, upd) { this.scene.add(obj); this.items.push({ obj, t: 0, life, upd }); return obj; }
 
@@ -186,10 +191,10 @@ export class SkillVFX {
       pts.push(p);
     }
     const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.1);
-    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.05, 5), addMat("#ffffff"));
+    const core = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.05, 5), addMat(dark(color) ? "#ff1f3d" : "#ffffff"));   // (black lightning keeps a red core)
     const glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.22, 6), addMat(color, null, { opacity: 0.6 }));
     const g = new THREE.Group(); g.add(glow, core);
-    this.fx.emit(b, color, 30, 6, 0.5, 2, 4);
+    this.fx.emit(b, dark(color) ? "#ff1f3d" : color, 30, 6, 0.5, 2, 4);
     return this.add(g, life, (k) => { const f = k < 0.15 || (k > 0.35 && k < 0.5) ? 1 : 0.35 * (1 - k); core.material.opacity = f; glow.material.opacity = 0.6 * f; });
   }
   // a straight thin energy beam a -> b (Frieza's finger beam): white core, colored glow, flicker out
@@ -224,6 +229,9 @@ export class SkillVFX {
     if (S.fx === "bolt") for (let i = 0; i < 3; i++) setTimeout(() => this.bolt(chest.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 13 + Math.random() * 3, (Math.random() - 0.5) * 6)), chest.clone().setY(0.6 + Math.random()), col), i * 70);
     if (S.fx === "fire") { this.fx.emit(base, "#ff7a3d", 120, 7, 1.1, 7, -2); this.fx.emit(base, "#ffd23d", 60, 5, 0.8, 5, -1); }
     if (S.fx === "frost") { this.fx.emit(chest, "#e8ffff", 90, 9, 1.0, 0, 6); this.sigil(base, "#e8ffff", 6, 1.2, 0.6); }
+    if (this.bx) {   // recent-fruit style: layered energy burst (dark under-tone, saturated, white core), shockwave shell, ground glow, glints
+      const B = this.bfx; B.burst(chest, col, 2, 0.7); B.shell(chest, col, 4.5, 0.45); B.groundRing(base, col, 6, 0.7);
+    }
     this.fx.shake(mine ? 0.6 : 0.25);
   }
   // a debuff technique (Frost Lock, King's Pressure, Domain, Anti-Magic) lands on someone
@@ -231,6 +239,7 @@ export class SkillVFX {
     const at = q.pos.clone().setY(0.05);
     this.sigil(at, col, 2.2, 1.0, 2.5); this.pillar(at, col, 0.5, 4, 0.6);
     this.fx.emit(q.pos.clone().setY(1.1), "#ffffff", 40, 5, 0.9, 0, 5); this.fx.emit(q.pos.clone().setY(1.1), col, 40, 5, 0.9, 0, 3); this.fx.ring(at, col, 3, 0.5);
+    if (this.bx) { this.bfx.burst(q.pos.clone().setY(1.1), col, 1.3, 0.5); this.bfx.groundRing(at, col, 3, 0.5); }
   }
   frostHit(q) { this.hitOn(q, "#9ff3ff"); }
   // a skill shot leaves the racket
@@ -239,6 +248,7 @@ export class SkillVFX {
     this.fx.ring(at, S.color, 4.5, 0.5, false); this.fx.ring(at, "#ffffff", 2.4, 0.3, false);
     this.sigil(at.clone(), S.color, 2.2, 0.6, 5).rotation.set(0, Math.PI / 2, 0);
     if (S.fx === "bolt") this.bolt(at.clone().add(new THREE.Vector3(0, 12, 0)), at, S.color);
+    if (this.bx) { this.bfx.burst(at, S.color, 1.5, 0.5); this.bfx.crescent(at, new THREE.Vector3(1, 0, 0), S.color, 3, 0.3, (Math.random() - 0.5) * 1.2); }
     this.fx.shake(0.45);
   }
   // where a skill shot comes down
@@ -248,6 +258,7 @@ export class SkillVFX {
     this.fx.emit(g, S.color, 130, 9, 0.9, 5, 6); this.fx.emit(g, "#ffffff", 40, 6, 0.5, 3, 4);
     this.fx.ring(g, S.color, 6, 0.6); this.fx.ring(g, "#ffffff", 3.4, 0.4);
     if (S.fx === "bolt") this.bolt(g.clone().setY(14), g, S.color);
+    if (this.bx) { this.bfx.burst(g.clone().setY(0.6), S.color, 2.6, 0.8); this.bfx.shell(g.clone().setY(0.3), S.color, 5, 0.5); this.bfx.groundRing(g, S.color, 7, 0.8); }
     this.fx.shake(0.5);
   }
 
@@ -255,7 +266,13 @@ export class SkillVFX {
   update(dt, players, buffsOf, armOf, colorOf, shot) {
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i]; it.t += dt; const k = it.t / it.life;
-      if (k >= 1) { this.scene.remove(it.obj); it.obj.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.items.splice(i, 1); continue; }
+      if (k >= 1) {
+        this.scene.remove(it.obj);
+        // (copies of a skinned avatar share its geometry: `shared` keeps it; owned texture clones are freed with their material)
+        const shared = it.obj.userData.shared;
+        it.obj.traverse((o) => { if (o.isMesh || o.isSprite) { if (o.isMesh && !shared) o.geometry.dispose(); if (o.material.map?.userData.own) o.material.map.dispose(); o.material.dispose(); } });
+        this.items.splice(i, 1); continue;
+      }
       it.upd?.(k, it.t, dt);
     }
     for (const p of players) {

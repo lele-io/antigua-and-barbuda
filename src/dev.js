@@ -7,6 +7,7 @@ import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
 import { POLLS, PAST_POLLS } from "./poll.js";
 import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
+import { UPDATES } from "./flags.js";
 import "./dev.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
@@ -187,12 +188,13 @@ function clipsCard() {
 }
 
 // game switches (relay /flags): switches that apply to everyone (UI style)
-function flagsCard() {
+function loadFlagsOnce() {
   if (!S.flags) {
     S.flags = {};
     fetch(RELAY + "/flags", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((f) => { S.flags = f || {}; render(); }).catch(() => { S.flagNote = "Couldn't read the switches (relay down or not redeployed yet)."; render(); });
   }
-  const set = async (k, v) => {
+}
+async function setFlag(k, v) {
     S.flagNote = "Saving…"; render();
     try {
       const m = await devSign({ t: "flags", at: Date.now(), flags: { [k]: v } });
@@ -202,7 +204,9 @@ function flagsCard() {
       S.flags = j.flags; S.flagNote = "Saved. Players get it the next time they load the game.";
     } catch (e) { S.flagNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't save: " + (e.message || e); }
     render();
-  };
+}
+function flagsCard() {
+  loadFlagsOnce(); const set = setFlag;
   // (the Founding Titan switch was removed at the owner's ask; he stays off)
   const toy = !!S.flags.toyui, forms = S.flags.awforms !== false, art = S.flags.simart !== false;
   return h("div", { class: "card" }, h("h2", {}, "Game switches"),
@@ -216,6 +220,20 @@ function flagsCard() {
       h("button", { class: "", disabled: !art, onclick: () => set("simart", false) }, "Off"),
       h("button", { class: "hot", disabled: art, onclick: () => set("simart", true) }, "On")),
     h("div", { class: "sub" }, S.flagNote || ""));
+}
+
+// Updates (owner): one switch per big update + sub-switches; off = the game as it was right before that update (flags.js UPDATES)
+function updatesCard() {
+  loadFlagsOnce();
+  const on = (k) => S.flags[k] !== false;
+  const sw = (k, label, sub, big) => h("div", { class: "row" }, h(big ? "b" : "span", { style: big ? "" : "font-weight:700;padding-left:18px" }, label),
+    h("span", { class: "sub" }, (on(k) ? "ON: " : "OFF: ") + sub),
+    h("button", { class: "", disabled: !on(k), onclick: () => setFlag(k, false) }, "Off"),
+    h("button", { class: "hot", disabled: on(k), onclick: () => setFlag(k, true) }, "On"));
+  return UPDATES.map((U) => h("div", { class: "card" }, h("h2", {}, U.name),
+    sw(U.id, "Whole update", "everything in this update (turning it off brings back the previous version)", true),
+    ...U.subs.map(([k, label, sub]) => sw(k, label, sub + (on(U.id) ? "" : " (the whole update is off)"))),
+    h("div", { class: "sub" }, S.flagNote || "")));
 }
 
 function imageCard() {
@@ -435,6 +453,7 @@ function giveCard() {
 // categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered
 const CATS = [
   ["game", "Game", "Switches and the community poll", () => [flagsCard(), ...pollCards()]],
+  ["updates", "Updates", "Turn recent updates (or parts of them) on / off", () => updatesCard()],
   ["replays", "Replays", "Every saved match replay", () => [clipsCard()]],
   ["players", "Players", "Give rackets, usernames, devices and bans", () => (S.data ? [giveCard(), namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
   ["access", "Access", "Which devices may open the game", () => [approvedCard()]],

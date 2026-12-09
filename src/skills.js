@@ -106,6 +106,13 @@ export const DEBUFF = {
   negative: { name: "Negative", color: "#ff9ad5", dur: 3, fx: "collapse in despair (1.3 s: can't move), then 60% slower, no jump or dash" },   // Perona: Negative Hollow
   hacked: { name: "Short Circuit", color: "#00f0ff", dur: 3, fx: "30% slower, 15% less reach, glitched view" },   // Quickhack (Rally Pass)
   cleaved: { name: "Cleaved", color: "#c8102e", dur: 4, fx: "20% slower, 20% less reach" },          // Sukuna
+  // awakening abilities (awabil.js, 2026-12-09 update): court zones and awakening effects
+  zslow: { name: "Bogged Down", color: "#b08a5a", dur: 0.2, fx: "40% slower (standing in a crater / tornado / decay)" },
+  zcut: { name: "Slashed", color: "#ff1a3a", dur: 0.2, fx: "20% weaker shots, 15% slower (standing on a slash line)" },
+  cracked: { name: "Cracked Racket", color: "#b0102a", dur: 10, fx: "10% weaker shots" },
+  fainted: { name: "Fainted", color: "#ff1f3d", dur: 1.8, fx: "out cold: can't move" },
+  iced: { name: "Ice Rink", color: "#bfefff", dur: 10, fx: "slippery floor: slow to start and stop" },
+  rubbered: { name: "Rubber Court", color: "#ffffff", dur: 10, fx: "you bounce when you land" },
 };
 // which technique puts which debuff on the other team
 export const DEBUFF_BY = { hollow: "negative", frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", rumbling: "trampled", quickhack: "hacked" };

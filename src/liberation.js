@@ -9,6 +9,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { skillGlyph } from "./skills.js";
 import { bossModelClone } from "./bossmodel.js";
 import { sfx } from "./sfx.js";
+import { upd } from "./flags.js";
 
 export const LIB_OF = {
   splitter: "slam", demon: "slam", meteor: "slam", quake: "slam", verdict: "slam", anti: "slam", gravity: "slam",
@@ -396,6 +397,105 @@ export class Liberation {
         this.floor.material.opacity = sm(t / 0.8);
         if (Math.random() < 0.6) fx.emit(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 7, 0.1 + Math.random(), (Math.random() - 0.5) * 7)), "#e8fbff", 1, 0.3, 1.5, 0.3, 0);
         if (this.once("snap", t, 2.4)) { fx.shake(0.8); sfx.boom(); fx.emit(this.handPos(), col, 120, 9, 1.0, 0, 1); this.ringAt(up(1.2), col, 9, 0.8); }
+        break;
+      }
+    }
+    if (upd("dom")) this.extra(t, dt);
+  }
+
+  // per-technique set pieces on top of the choreography (2026-12-09 update, upd("dom")): what the awakening brings in shows up
+  // in its cutscene (the lion, the illusions, the vines, the wall, Mikasa, the meteor, the portals...)
+  extra(t, dt) {
+    const m = this.m, fx = m.fx, s = this.sc, C = this.C0, R = this.rootPos(t), id = this.S.id, col = this.col, B = m.vfx.bfx;
+    const behind = (d, y = 0) => C.clone().addScaledVector(this.fwd, -d * s).setY(y * s);
+    const side = (d, f = 0, y = 0) => C.clone().addScaledVector(this.right, d * s).addScaledVector(this.fwd, f * s).setY(y * s);
+    switch (id) {
+      case "flame": {   // Salamander: a giant fire spirit of the awakener bounds past behind
+        if (this.once("lion", t, 0.6)) { this.lion = this.ghost(0.0, 1.6, new THREE.Color("#ff7a2d")); this.lion.rotation.y += Math.PI / 2; }
+        if (this.lion) { const k = Math.min(1, (t - 0.6) / 1.2); this.lion.position.copy(side(-6 + 8 * k, -2.5, Math.sin(k * Math.PI) * 1.2)); this.lion.traverse((o) => { if (o.isMesh) o.material.opacity = 0.45 * Math.min(1, (t - 0.6) / 0.3) * (1 - Math.max(0, t - this.dur + 0.4) / 0.4); });
+          if (Math.random() < 0.9) fx.emit(this.lion.position.clone().setY(1 * s), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 3, 2, 0.6, -2, 0); }
+        break;
+      }
+      case "asura": {   // three Zoros: two illusions flank the real one, then all three cut
+        if (this.once("ill", t, 0.4)) { this.ill = [-1, 1].map((k) => ({ g: this.ghost(0.35, 1, new THREE.Color("#7affb0")), k })); }
+        for (const I of this.ill || []) { const p0 = this.rootPos(t); I.g.position.copy(p0).addScaledVector(this.right, I.k * 1.4 * s); }
+        if (this.once("cut3", t, 1.65) && B) for (let k = -1; k <= 1; k++) B.crescent(R.clone().addScaledVector(this.right, k * 1.4 * s).setY(1.2 * s), this.fwd, "#7affb0", 3.5 * s, 0.4, k * 0.5);
+        break;
+      }
+      case "thorns": {  // vines burst out of the floor in a ring
+        if (!this.vines) { this.vines = []; const mt = new THREE.MeshLambertMaterial({ color: "#3f9a49" }); this.disp.push(mt);
+          for (let k = 0; k < 14; k++) { const hgt = (1.5 + Math.random() * 2.5) * s, g = new THREE.ConeGeometry(0.12 * s, hgt, 5); g.translate(0, hgt / 2, 0); const o = this.add(new THREE.Mesh(g, mt), g), a = k / 14 * Math.PI * 2, r = (2 + Math.random()) * s;
+            o.position.copy(C).add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); o.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4); o.scale.setScalar(0.001); this.vines.push({ o, at: 0.5 + Math.random() * 0.8 }); } }
+        for (const v of this.vines) v.o.scale.setScalar(Math.max(0.001, sm((t - v.at) / 0.3)));
+        break;
+      }
+      case "wall": {    // Read Block: a wall of light slams up in front
+        if (!this.wallM) { const g = new THREE.PlaneGeometry(6 * s, 3 * s); this.wallM = this.add(new THREE.Mesh(g, this.glow(new THREE.Color("#ffcf6b"), 0)), g); this.wallM.position.copy(C).addScaledVector(this.fwd, 2.2 * s); this.wallM.lookAt(C.clone().setY(this.wallM.position.y)); }
+        const k = sm((t - 0.9) / 0.25); this.wallM.position.y = (-1.5 + 3 * k) * s; this.wallM.material.opacity = 0.4 * k * (1 - sm((t - this.dur + 0.3) / 0.3));
+        if (this.once("slam", t, 1.15)) { fx.shake(0.8); sfx.boom(); B?.groundRing(this.wallM.position.clone().setY(0.05), "#ffcf6b", 6, 0.6); }
+        break;
+      }
+      case "valkyrie": {   // a water dragon coils around her
+        const n = 30; if (t > 0.5) for (let i = 0; i < 2; i++) { const u = (t * 0.8 + i / 2) % 1, a = u * Math.PI * 4; fx.emit(R.clone().add(new THREE.Vector3(Math.cos(a) * 2.2 * s, (0.3 + u * 3) * s, Math.sin(a) * 2.2 * s)), i ? "#ffffff" : "#5fc8ff", 3, 0.6, 0.6, 0, 0); }
+        if (this.once("splash", t, 2.2)) { B?.shell(C.clone().setY(1.2 * s), "#5fc8ff", 6, 0.6); fx.emit(C.clone().setY(1 * s), "#5fc8ff", 160, 10, 1, 5, 6); void n; }
+        break;
+      }
+      case "haki": {    // Conqueror's Haki: red-black lightning crackles off him, the sky flashes red
+        if (t > 0.88 && t < 2.4 && Math.random() < 0.35) { const a = Math.random() * Math.PI * 2; m.vfx.bolt(R.clone().setY(1.2 * s), R.clone().add(new THREE.Vector3(Math.cos(a) * 6 * s, (Math.random() * 3 - 0.5) * s, Math.sin(a) * 6 * s)), Math.random() < 0.6 ? "#ff1f3d" : "#14060a", 0.3); }
+        if (this.once("hflash", t, 0.88) && B) { B.flash("#b0102a", 0.5, 0.5); B.shell(R.clone().setY(1.2 * s), "#14060a", 10, 0.6); }
+        break;
+      }
+      case "domain": case "infinity": {   // Unlimited Void: a sphere of stars opens around the frame
+        if (t > 1.5 && Math.random() < 0.9) for (let i = 0; i < 3; i++) { const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).setLength((6 + Math.random() * 6) * s); fx.emit(C.clone().add(v), Math.random() < 0.7 ? "#ffffff" : "#b9a8ff", 1, 0.1, 1.4, 0, 0); }
+        break;
+      }
+      case "titan": {   // Mikasa swings past on her wires
+        if (this.once("mk", t, 1.9)) this.mk = this.ghost(0.5, 0.95, new THREE.Color("#e04a4a"));
+        if (this.mk) { const k = Math.min(1, (t - 1.9) / 0.7); this.mk.position.copy(side(-7 + 14 * k, -1.5, 3 - Math.sin(k * Math.PI) * 2)); if (Math.random() < 0.8) fx.emit(this.mk.position.clone().setY(this.mk.position.y + 1), "#d8e0ea", 2, 1, 0.4, 0, 0); }
+        break;
+      }
+      case "gravity": {  // Meteor: a burning rock falls out of the sky behind
+        if (!this.rock) { const g = new THREE.DodecahedronGeometry(1.4 * s); const mt = new THREE.MeshLambertMaterial({ color: "#5a3a2a", emissive: "#ff5a1f", emissiveIntensity: 0.5 }); this.rock = this.add(new THREE.Mesh(g, mt), g, mt); this.rockAt = behind(7); }
+        const k = Math.min(1, t / 1.6); this.rock.position.copy(this.rockAt).add(new THREE.Vector3(0, 30 * s * (1 - k), 0)).addScaledVector(this.right, 8 * s * (1 - k)); this.rock.visible = k < 1;
+        if (k < 1) fx.emit(this.rock.position, Math.random() < 0.5 ? "#ff7a2d" : "#ffd23d", 4, 2, 0.6, 0, 0);
+        if (this.once("boom", t, 1.6)) { fx.shake(1.2); sfx.boom(); this.crack(this.rockAt, 4 * s); B?.burst(this.rockAt.clone().setY(1), "#ff7a2d", 4, 1); B?.shell(this.rockAt.clone().setY(0.5), "#ff7a2d", 8, 0.6); }
+        break;
+      }
+      case "meteor": {   // Explosion Storm: a fire tornado climbs behind
+        if (!this.torn) { const g = new THREE.CylinderGeometry(2.4 * s, 0.6 * s, 9 * s, 24, 1, true); g.translate(0, 4.5 * s, 0); this.torn = this.add(new THREE.Mesh(g, this.glow(new THREE.Color("#ff7a2d"), 0)), g); this.torn.position.copy(behind(4)); }
+        this.torn.rotation.y += dt * 8; this.torn.scale.y = sm((t - 0.3) / 1.2); this.torn.material.opacity = 0.4 * sm((t - 0.3) / 0.4) * (1 - sm((t - this.dur + 0.3) / 0.3));
+        if (Math.random() < 0.8) fx.emit(this.torn.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3 * s, Math.random() * 8 * s, (Math.random() - 0.5) * 3 * s)), Math.random() < 0.4 ? "#ffd23d" : "#ff5a1f", 2, 2, 0.6, -2, 0);
+        break;
+      }
+      case "portal": {   // portals tear open on both sides
+        if (this.once("pt", t, 0.5)) for (const k of [-1, 1]) { const o = m.vfx.sigil(side(k * 2.6, 0.5, 1.4), col, 2.4, this.dur, 1.5 * k); o.rotation.set(0, Math.atan2(this.right.x, this.right.z), 0); }
+        break;
+      }
+      case "splitter": {   // Mugetsu: one enormous black-red crescent splits the frame
+        if (this.once("mg", t, 1.6) && B) { B.crescent(C.clone().addScaledVector(this.fwd, 3 * s).setY(2 * s), this.fwd, "#ff1a3a", 12 * s, 0.6, 0.3); B.crescent(C.clone().addScaledVector(this.fwd, 3 * s).setY(2 * s), this.fwd, "#140006", 10 * s, 0.7, 0.3); B.flash("#2a0008", 0.4, 0.6); }
+        break;
+      }
+      case "spark": {   // The Zone: black lightning crackles along the arm
+        if (t > 0.6 && Math.random() < 0.3) { const hp = this.handPos(); m.vfx.bolt(hp, hp.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2)), Math.random() < 0.5 ? "#ff1a3a" : "#0a0008", 0.2); }
+        break;
+      }
+      case "zawarudo": {   // The World: the world greys out in an expanding sphere
+        if (this.once("tw", t, 1.55) && B) { B.shell(R.clone().setY(1.2 * s), "#ffd23d", 14, 1.0); B.shell(R.clone().setY(1.2 * s), "#5a5aff", 10, 1.2); B.flash("#ffe9a0", 0.6, 0.35); }
+        break;
+      }
+      case "blink": case "thunder": case "compass": {   // flash steps: afterimages along the cut, lightning for Zenitsu
+        if (t > 0.98 && t < 1.12 && !this.fired["ai" + Math.floor(t * 40)]) { this.fired["ai" + Math.floor(t * 40)] = true; (this.ais ||= []).push({ o: this.ghost(0.35, 1, col), t }); }
+        for (const g of this.ais || []) g.o.traverse((o) => { if (o.isMesh) o.material.opacity = 0.35 * (1 - sm((t - g.t) / 0.9)); });
+        if (id === "thunder" && this.once("th", t, 1.05)) m.vfx.bolt(R.clone().setY(16 * s), R.clone().setY(0.2), "#ffe14d", 0.4);
+        break;
+      }
+      case "decay": case "shrine": {   // the floor crumbles to dust / is carved by slashes
+        if (this.once("dc", t, 1.2)) { if (id === "decay") { this.crack(C, 6 * s); fx.emit(C.clone().setY(0.3), "#9aa3ad", 160, 8, 1.4, 3, 2); } else if (B) for (let k = 0; k < 6; k++) setTimeout(() => B.crescent(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 1 + Math.random() * 2, (Math.random() - 0.5) * 6).multiplyScalar(s)), new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5), "#ff1a3a", 4 * s, 0.3, Math.random() * 3), k * 70); }
+        break;
+      }
+      case "demon": {   // Union Mode: Liebe's shadow rises behind
+        if (this.once("lb", t, 0.8)) this.lb = this.ghost(0, 2.2, new THREE.Color("#2a0010"));
+        if (this.lb) { this.lb.position.copy(behind(2.5)); this.lb.traverse((o) => { if (o.isMesh) { o.material.blending = THREE.NormalBlending; o.material.opacity = 0.55 * sm((t - 0.8) / 0.6) * (1 - sm((t - this.dur + 0.3) / 0.3)); } }); }
         break;
       }
     }

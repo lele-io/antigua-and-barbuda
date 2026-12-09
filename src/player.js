@@ -7,6 +7,8 @@ import { attachBossModel, attachStand, attachForm, attachSwords, formId, formFor
 import { AWAKEN, SKILL } from "./skills.js";
 import { bossDef } from "./bosses.js";
 import { FLAGS } from "./flags.js";
+import { upd } from "./flags.js";
+import { XM } from "./awabil.js";
 
 const GRAV = 24;            // player gravity (snappier than the shuttle)
 const CAP_HALF = 0.5, CAP_R = 0.32, CAP_Y = CAP_HALF + CAP_R; // capsule centre height above feet
@@ -193,8 +195,14 @@ export class Player {
     if (b.negative > NEG_SLUMP_END) { d.move *= 0.05; d.jump = 0; d.dashCd *= 20; d.reach *= 0.5; d.chargeTime *= 3; }
     else if (b.negative) { d.move *= 0.4; d.jump *= 0.25; d.dashCd *= 8; d.chargeTime *= 2; }
     if (b.berserk) { d.shot *= 1.15; d.reach *= 1.1; d.jump *= 1.12; }  // Berserk implant (Rally Pass)
+    // awakening abilities (awabil.js): zones and awakening effects
+    if (b.zslow) d.move *= 0.6;
+    if (b.zcut) { d.shot *= 0.8; d.move *= 0.85; }
+    if (b.cracked) d.shot *= 0.9;
+    if (b.fainted) { d.move *= 0.05; d.jump = 0; d.reach *= 0.4; d.dashCd *= 20; }
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
     if (aw) for (const k in aw.m) d[k] *= aw.m[k];
+    const xm = b.awaken && upd("dom") && XM[this.skill]; if (xm) for (const k in xm) d[k] *= xm[k];
     if (this.mul) for (const k in this.mul) if (k in d) d[k] *= this.mul[k];
     this.d = d;
   }
@@ -262,7 +270,7 @@ export class Player {
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     if (this.locked) { mx = 0; mz = 0; }
     const sp = d.move * (sw.st === "charge" ? 0.72 : 1);
-    const acc = this.onGround ? 70 : 22;
+    const acc = this.onGround ? (this.buffs.iced ? 11 : 70) : 22;   // (Ice World awakening: their court is a rink)
     this.vel.x += THREE.MathUtils.clamp(mx * sp - this.vel.x, -acc * dt, acc * dt);
     this.vel.z += THREE.MathUtils.clamp(mz * sp - this.vel.z, -acc * dt, acc * dt);
 
@@ -284,6 +292,8 @@ export class Player {
     this.vel.y -= GRAV * (this.dashT > 0 && this.airDash ? 0.5 : 1) * dt;
 
     const mv = { x: (this.vel.x + this.dashVel.x) * dt, y: this.vel.y * dt, z: (this.vel.z + this.dashVel.z) * dt };
+    if (this.pullT > 0) { this.pullT -= dt; mv.x += this.pullV[0] * dt; mv.z += this.pullV[1] * dt; }   // Explosion Storm tornado
+    const fallV = this.vel.y, wasG = this.onGround;
     this.cc.computeColliderMovement(this.collider, mv);
     const c = this.cc.computedMovement();
     const t = this.body.translation();
@@ -291,6 +301,8 @@ export class Player {
     this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
     this.onGround = this.cc.computedGrounded() || ny <= CAP_Y + 1e-3;
     if (this.onGround && this.vel.y < 0) this.vel.y = 0;
+    // Gear 5 awakening: a rubber court bounces a hard landing back up
+    if (this.buffs.rubbered && !wasG && this.onGround && fallV < -3) { this.vel.y = Math.min(6, -fallV * 0.6); this.onGround = false; this.kick(0.25); }
     this.pos.set(nx, ny - CAP_Y, nz);
 
     // --- facing: toward the net, turned partly toward the shuttle

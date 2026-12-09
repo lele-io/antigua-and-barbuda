@@ -26,6 +26,8 @@ import { buildMoonArena } from "./moonarena.js";
 import { Liberation } from "./liberation.js";
 import { Hollows } from "./hollow.js";
 import { EndlessAdapter } from "./endless.js";
+import { AwAbil, LN } from "./awabil.js";
+import { upd } from "./flags.js";
 const BOSS_AWK = 0.65;
 const G0 = PHYS.g;   // normal shuttle gravity (Fly Me to the Moon lowers it for one match)   // owner: 1 was too often (2 by 2-4), 0.4 too rare; aim ~3-4 awakenings a game
 const SWERVE_COLOR = "#fff0a8", SWERVE_TRAIL = "#ffc09a";   // pastel yellow puff, peach trail (text: yellow->peach gradient)
@@ -149,7 +151,7 @@ export class Match {
     for (const o of [this.landRing, this.landFill]) { o.rotation.x = -Math.PI / 2; o.renderOrder = 6; this.landMark.add(o); }
     this.landMark.position.y = 0.075; this.landMark.visible = false; s.add(this.landMark);
     this.fx = new FX(s);
-    this.vfx = new SkillVFX(s, this.fx); this.hollows = new Hollows(this); if (this.opts.endless) this.endless = new EndlessAdapter(this);
+    this.phShadow = upd("oth"); this.vfx = new SkillVFX(s, this.fx); this.hollows = new Hollows(this); this.ab = new AwAbil(this); if (this.opts.endless) this.endless = new EndlessAdapter(this);
 
     this.players = this.opts.players.map((pd, i) => new Player(this, { ...pd, slot: i }));
     this.local = this.players.find((p) => p.id === this.opts.localId) || null;
@@ -349,6 +351,7 @@ export class Match {
     this.watchdog(dt);
     input.endTick();
     this.tickOdm(dt);
+    this.ab.tick(dt);   // awakening abilities (awabil.js): zones, owner timers, decoys
     this.world.step();
 
     // shuttle: hovering in the server's hand, or flying
@@ -388,16 +391,17 @@ export class Match {
 
   stepShuttle(dt) {
     const sh = this.shuttle, px = sh.p[0], jt0 = sh.jt || 0;
+    if (this.ab.flight(sh, dt)) return;   // The World hold / portal + freeze jumps (awabil.js)
     step(sh, dt);
     if (sh.j && jt0 <= sh.j.at && sh.jt > sh.j.at) this.onJuke();
     // net: tape catches anything crossing low
-    if (!sh.netted && Math.sign(sh.p[0]) !== Math.sign(px) && sh.p[1] < COURT.netH && Math.abs(sh.p[2]) < COURT.halfW + 0.4) {
+    if (!sh.netted && Math.sign(sh.p[0]) !== Math.sign(px) && sh.p[1] < this.ab.netH(sh) && Math.abs(sh.p[2]) < COURT.halfW + 0.4) {
       sh.netted = true; sh.p[0] = px > 0 ? 0.08 : -0.08;
       sh.v = [-sh.v[0] * 0.15, Math.min(0, sh.v[1]) * 0.2, sh.v[2] * 0.2]; sh.s = 0; sh.t = 0; sh.dv = 0; sh.j = null;
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
-    if (this.wallSave() || this.titanSave() || this.kumaSave() || this.ghostSave()) return;
+    if (this.wallSave() || this.titanSave() || this.kumaSave() || this.ghostSave() || this.ab.save()) return;
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
     if (this.state !== "rally" || !this.authority) {
       // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
@@ -530,6 +534,12 @@ export class Match {
 
   // ---------------------------------------------------------------- skills (skills.js)
   useSkill(p) {
+    // awakening abilities (awabil.js): System Reset reroutes your shot in mid-air; Black Divider fires a stolen technique once
+    if (this.ab.reroute(p)) return;
+    if (p.stolen && this.ab.on && SKILL[p.stolen] && (this.state === "rally" || this.state === "serve")) {
+      const own = p.skill, cd = p.skillCd; p.skill = p.stolen; p.stolen = null; p.skillCd = 0;
+      this.useSkill(p); p.skill = own; p.skillCd = cd; return;
+    }
     const S = SKILL[p.skill];
     if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
     if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }   // Deadly Sentencing
@@ -938,7 +948,8 @@ export class Match {
   // what everyone sees / feels when a technique goes off (also run for other clients' players on the "sk" message)
   skillGoes(p, S) {
     const mine = p === this.local;
-    if (!this.quietVfx) this.vfx.activate(p, S, mine);
+    const redHaki = S.id === "haki" && upd("oth");   // (its burst is red-black instead of the gold pillar: see hakiStorm)
+    if (!this.quietVfx) this.vfx.activate(p, redHaki ? { ...S, color: "#e0102e" } : S, mine);
     sfx.skill(S.id); this.cutIn(p, S);
     if (mine) this.fovKick = Math.max(this.fovKick, S.id === "overclock" ? 14 : 7);
     // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
@@ -947,6 +958,9 @@ export class Match {
     if (S.id === "rumbling") { this.fx.shake(1.2); sfx.boom(); this.ui?.popGlowC?.("THE RUMBLING", S.color); }
     if (S.id === "hollow") { this.hollows.launch(p); if (this.local && this.local.team !== p.team) setTimeout(() => this.ui?.popGlowC?.("I'm so sorry I was even born…", "#ff9ad5"), 420); }
     if (S.id === "quake") { this.fx.shake(0.5); this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 5, 0.6); }
+    // Conqueror's Haki (owner: the red-black lightning from Shanks' clip, no cutscene, but impossible to miss - like the quake's air
+    // crack): black-red bolts crackle out across both courts, a dark shockwave, a red frame flash and a brief slow-motion beat
+    if (S.id === "haki" && upd("oth") && !this.quietVfx) this.hakiStorm(p);
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
     if (db && !p.behind) this.debuffFoes(p, db, DEBUFF[db].dur * techK(p, S.boss));
@@ -972,6 +986,15 @@ export class Match {
       }
       if (this.local && this.local.team !== p.team) this.ui?.popGlowC?.("CANCELLED!", "#ffffff");
     }
+  }
+  hakiStorm(p) {
+    const B = this.vfx.bfx, at = p.pos.clone().setY(1.3);
+    B.hakiStorm(at, 16, 13, 0.55);
+    for (const q of this.players) if (q.team !== p.team) setTimeout(() => { this.vfx.bolt(at, q.pos.clone().setY(1.2), "#ff1f3d", 0.35); this.vfx.bolt(at, q.pos.clone().setY(1.2), "#14060a", 0.3); }, 120);
+    B.shell(at, "#3a0010", 9, 0.6); B.shell(at, "#ff1f3d", 6, 0.45); B.groundRing(p.pos.clone(), "#ff1f3d", 10, 0.7); B.groundRing(p.pos.clone(), "#14060a", 7, 0.9);
+    B.flash("#b0102a", 0.5, 0.5);
+    this.fx.shake(1.1); sfx.boom?.();
+    if (!this.replay) this.quakeStop = Math.max(this.quakeStop || 0, 0.35);   // (every client gets the "sk" message: same slow beat everywhere)
   }
   // put debuff `db` (skills.js DEBUFF) on p's opponents: each client applies it to its own player / the host's bots
   debuffFoes(p, db, dur = DEBUFF[db].dur) {
@@ -1232,7 +1255,13 @@ export class Match {
     return c.at[0] * p.side > 0 && c.d <= this.reachFor(p) * 0.95;
   }
 
+  // the shot + awakening abilities (awabil.js): Mugetsu solves it under a lower net, others reshape the hit
   computeShot(p, aim, serving, closeness) {
+    const ln = !serving && this.ab.netCut(p), nh = COURT.netH;
+    if (ln) COURT.netH = nh * LN;
+    try { return this.ab.shot(p, this.computeShot0(p, aim, serving, closeness), serving); } finally { COURT.netH = nh; }
+  }
+  computeShot0(p, aim, serving, closeness) {
     const sh = this.shuttle, from = [...sh.p];
     const boss = !!p.boss && !!bossDef(p.boss).smashOnly && !serving, A = p.arm, flow = !!p.buffs.flow || !!p.buffs.infinity || !!p.buffs.asura;
     const c = serving ? 0 : boss ? 1 : p.swing.power;
@@ -1301,6 +1330,7 @@ export class Match {
     }
     // Easy matches run at a slower pace for everyone (opts.pace), and Easy / Normal bots hit softer, higher, more central shots
     speed *= this.opts.pace ?? 1;
+    if (!serving) speed *= this.ab.speedK(p);   // pierced by a Death Beam / Black Flash chain (awabil.js)
     let preferHigh = false;
     if (p.kind === "bot" && !smash && !serving) {
       const T = tierFor(this.brains.get(p)?.level ?? 0.5);
@@ -1394,7 +1424,7 @@ export class Match {
     const J = p.juke;
     const bungee = !serving && A.bungee;   // Bungee Gum: a forced swerve that snaps back across the court (+ a gum tether, render)
     if (bungee) { delete A.bungee; sk = sk || "bungee"; }
-    const mirage = (!serving && A.mirage) || bungee || hyp;
+    const mirage = (!serving && A.mirage) || bungee || hyp || this.ab.gust(p, serving);   // (Spirit Dive: a wind gust every other shot)
     if (A.mirage && !serving) { delete A.mirage; sk = sk || "mirage"; }
     if (!serving && J && sol.err < 50 && sol.time > 0.35 && !(this.mahoN(p) >= 1) && (p.swerveDue || mirage || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
@@ -1447,6 +1477,7 @@ export class Match {
     const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0, j: seeAll ? h.j || null : null, jt: 0 }, 6);
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
     this.endless?.onHit(h, this.landing);
+    this.ab.onHit(h, p);   // awakening abilities: helper returns, decoys, zones, teleports (awabil.js)
     // Awakening bar: every hit fills it, PERFECTs and smashes more
     if (h.kind !== "serve") this.gainAwk(p, 0.06 + (h.pf ? 0.04 : 0) + (h.kind === "smash" ? 0.03 : 0));
     if (this.state === "serve") { this.state = "rally"; this.stateT = 0; this.ui?.serve(false); if (this.server) this.server.locked = false; }
@@ -1476,6 +1507,7 @@ export class Match {
       this.fx.setTrail(h.sk === "meteor" ? "#ff7a3d" : col, h.sk === "meteor" ? 2 : 1.2); sfx.smash(); sfx.hit(1, tier);
       this.ui?.pop(p?.boss === "ironclad" ? "IRON SMASH!" : h.sk === "verdict" ? "EXECUTION!" : "SMASH!", p?.boss ? bossDef(p.boss).color : col);
       if (mine) this.ui?.flash();
+      if (this.vfx.bx) { const B = this.vfx.bfx; B.crescent(at, new THREE.Vector3(...h.v), col, 3.2, 0.3, (Math.random() - 0.5) * 0.8); B.glints(at, col, 4, 1.4, 0.4); B.shell(at, tcol, 2.2, 0.3); }
     } else {
       const pw = h.kind === "power" ? 1 : 0;
       this.fx.emit(at, col, 22 + pw * 30, 4 + pw * 4, 0.45);
@@ -1520,6 +1552,8 @@ export class Match {
       if (this.clash) this.endClash(m.w);
     } else if (m.k === "gh") {
       this.onGhost(m);
+    } else if (m.k === "ab") {
+      if (this.state === "rally" || this.state === "serve") this.ab.onNet(m);
     } else if (m.k === "hit") {
       if (this.state === "over" || this.state === "point") return;
       // two teammates can hit the same flight at once: everyone keeps the hit from the lower id
@@ -1687,7 +1721,7 @@ export class Match {
         }
       }
     }
-    this.endless?.tick(dt); this.hollows.tick(dt);
+    this.endless?.tick(dt); this.hollows.tick(dt); this.ab.render(dt);
     if (this.state === "boss") { this.renderBoss(dt); return; }
     const sh = this.shuttle;
     const sp = this.prevShuttle.clone().lerp(new THREE.Vector3(...sh.p), alpha).add(this.shErr);
@@ -1710,7 +1744,8 @@ export class Match {
     this.shHalo.position.copy(sp); this.shHalo.visible = !hidden && this.state !== "boss";
     hm.opacity += (hk - hm.opacity) * Math.min(1, dt * 6); this.shHalo.scale.setScalar(bright ? 0.75 : 0.6);
     this.blob.position.set(sp.x, 0.07, sp.z);
-    this.blob.visible = (sh.flying || this.state === "serve") && !hidden && !this.opts.noMarker;
+    // (owner: Phantom Shot was too strong with nothing to read; with the update on, its shadow stays on the floor)
+    this.blob.visible = (sh.flying || this.state === "serve") && (!hidden || this.phShadow) && !this.opts.noMarker;
     this.blob.scale.setScalar(1 + Math.min(sp.y, 8) * 0.05);
     this.fx.update(dt, sp, sh.flying && !hidden);
     const sks = this.skShot, me = this.local, fp = this.firstPerson;
@@ -1890,7 +1925,7 @@ export class Match {
     if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
     this.bossEl?.remove(); this.game.setWarp?.(0);
     for (const g of this.afterimg.values()) g.dispose();
-    this.vfx.dispose(); this.hollows.dispose();
+    this.vfx.dispose(); this.hollows.dispose(); this.ab.dispose();
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose(); this.rumbling?.dispose();

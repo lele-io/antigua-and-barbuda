@@ -556,4 +556,20 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   PERFECT (±`CL_PERFECT` 0.09 s) 3 points + green flash `.clash.pf`, GOOD (±0.22) 1.5, a miss / wrong key = 0 (owner: no push back).
   `CLASH` 6.5 s (~5 prompts). Bots roll per prompt at the same pace (`clBotRoll`: PERFECT 25% + 50%·level). Tie band 2%.
   Online `clm` carries points `n` + prompts done `d`. Mahoraga matches your points per prompt ±15% (`endless.clashAcc`, saved `profile.endless.acc`).
-
+- Awakening abilities update (2026-12-09, owner: "techniques should do more than +10%", awakenings only, compromises): `awabil.js` `AwAbil`
+  (`match.ab`). Savers (host / offline, hit tag `as` + `ax`, `SAVE` table cd/reach): blink afterimages, wall Read Block (stuffs low shots at the
+  net), thunder flash-step power shot, bolt yo-yo, titan Mikasa, armored, flame lion, asura 3 illusions, thorns vine patches, demon Liebe
+  (smashes / technique shots), susanoo. Shot tricks inside the hit (deterministic): portal / zawarudo `tp` {at, p, v, hold} (`ab.flight` in
+  stepShuttle; `aimSameSide` solves same-side flights), splitter `ln` (net × `LN` 0.62 for that flight, computeShot solves under it), cyclone
+  skimmer every 2nd shot, deathbeam `pc` (next return ×0.68), spark Black Flash chain (+4%/link, 3 max), mirage decoy `dc`, zephyr forced swerve
+  every 2nd shot, quickhack Q reroute (`qh`, once per flight). Zones (`ab.zones`, sim clock; debuffs zslow / zcut in DEBUFF): gravity craters,
+  meteor smash tornado (pull `pullV`), decay patches, shrine slash lines. Owner events `{k:"ab", id, a, d}`: valkyrie wave (5 s), berserk
+  shoulder check (dash near the net), anti steal (`p.stolen` fires once via useSkill, victim cd 7 s). Whole-awakening effects (`KEEP` top-ups):
+  frost `iced` (player acc 11), rubber `rubbered` (bounce on hard landings) + `XM` dashSpeed, haki `cracked` (+ weak bots `fainted`),
+  domain / infinity `voidFlood` (star overlay, HUD hidden 3.6 s), flow path preview for the owner. Cutscene set pieces: `Liberation.extra`.
+- Blox Fruits / Race V4 VFX (`bfx.js` `BFX` = `vfx.bfx`): layered bursts (dark under-tone normal-blended), crescents, shockwave shells,
+  ground rings, glints, `flash`, `hakiStorm`, `v4` (white flash -> outline shell + ribbons + ring, driven by `ab.renderV4`) + `.v4vig`.
+  Dark colors are drawn with normal blending in skillfx/bfx (additive black is invisible). Conqueror's Haki Q (`match.hakiStorm`): red
+  activation, red-black bolts to every foe, shells, red flash, `quakeStop` 0.35 s. Phantom Shot: shadow stays visible (`phShadow`).
+- Update switches (`flags.js` `upd(k)`, `UPDATES`; relay flag keys are [a-z_] only): `upd_aw` + `upd_aw_vfx` / `upd_aw_dom` / `upd_aw_oth`,
+  dev.html → Updates tab. Off = the game before this update (every new code path checks its switch).
