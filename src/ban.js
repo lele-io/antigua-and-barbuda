@@ -4,7 +4,7 @@
 // The relay returns a token on unlock; game sockets and name claims carry it (gateQuery / gateToken) and are refused
 // without it. If the relay can't be reached at all the game still starts (the online parts just won't connect).
 import { profile } from "./save.js";
-import { blockedImage } from "./gate.js";
+import { blockedImage, codePill } from "./gate.js";
 import "./gate.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
@@ -43,7 +43,7 @@ function blockScreen(code, again) {
     <h1>This page isn\u2019t available</h1>
     <p>${line} <span class="nxurl">${esc(url || location.host || "this site")}</span></p>
     <p>${help}</p>
-    <p class="nxcode">${code}</p></div><div class="wfid">${esc(devCode())}</div>`;
+    <p class="nxcode">${code}</p></div>${codePill(devCode())}`;
   document.body.classList.add("gated"); document.body.append(d); blockedImage(d);
   void again;
   try { window.__game?.renderer?.setAnimationLoop(null); } catch (e) {}
