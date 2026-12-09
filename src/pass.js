@@ -177,7 +177,8 @@ function refresh(p) {
   if (q.week !== week) { q.week = week; q.weekly = pick("w" + week, "w", WEEKLY.n); }
   if (!p.event || p.event.week !== week) {
     const ev = EVENTS[((weekNo() % EVENTS.length) + EVENTS.length) % EVENTS.length];
-    p.event = { week, id: ev.id, n: ev.steps.map(() => 0), got: ev.steps.map(() => false), fin: false };
+    // tokens carry over to the next week (owner 2026-12-09: 940 saved for the pass redo were wiped); only the shop stock resets
+    p.event = { week, id: ev.id, n: ev.steps.map(() => 0), got: ev.steps.map(() => false), fin: false, tok: (p.event && p.event.tok) || 0 };
   }
   // the old monthly season key ("2026-12") becomes the current two-week season: progress carries over (owner: don't reset)
   if (p.pass && /^\d{4}-\d{2}$/.test(p.pass.season || "")) p.pass.season = season;

@@ -4,7 +4,7 @@
 //   Court Trials  monthly challenge stages you play from here (special match setups and bosses), 1-3 stars each, star milestones
 //   Weekly event  the rotating operation from pass.js (steps pay XP + Yen + tokens) + its token shop (weekly stock)
 // State (profile): p.checkin = { week, n, last }   p.trials = { season, stars: {id: best}, got: [milestone idx] }
-//                  p.event.tok / p.event.shop = { item id: bought } (reset with the weekly event, pass.js refresh)
+//                  p.event.tok (kept across weeks) / p.event.shop = { item id: bought } (stock resets with the weekly event, pass.js refresh)
 import { h } from "./ui.js";
 import "./events.css";
 import { profile, update } from "./save.js";
@@ -202,7 +202,7 @@ export function openEvents(host, play, onChange, start) {
       main = h("div", { class: "ev-body", style: "--ec:#ffcf5c" },
         h("div", { class: "ev-hero row2" },
           h("div", {}, h("div", { class: "ev-tag" }, "Event shop"), h("div", { class: "ev-name" }, "Token Exchange"),
-            h("div", { class: "muted" }, "Spend the tokens from the weekly operation and Court Trial stars. Stock and tokens reset with the weekly event.")),
+            h("div", { class: "muted" }, "Spend the tokens from the weekly operation and Court Trial stars. Stock restocks with the weekly event; tokens are kept.")),
           h("div", { class: "tok-have" }, h("span", { class: "tok" }), h("b", {}, String(tok)), h("small", {}, "tokens"))),
         // Rally Pass items (owner: "add the pass token stuff in the token exchange page"): the same buyTier / redoPass as the Pass page
         (() => {
