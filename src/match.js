@@ -603,7 +603,7 @@ export class Match {
   awakenGoes(p) {
     const A = AWAKEN[p.skill], S = SKILL[p.skill]; if (!A || !S) return;
     const mine = p === this.local, base = p.pos.clone().setY(0.05);
-    if (S.id === "wheel") p.wheelN = 0;
+    if (S.id === "wheel") { p.wheelN = 0; if (this.endless) { p.noAwaken = true; this.endless.nAdapt = 0; } }   // next domain needs 8 new adaptations
     this.rec?.event("aw", p.id, p.skill);          // replays: domains, clashes and cutscenes play back from this
     // the light pillar / sigil burst: on the cutscene's wide shot (up close it whited out the frame), at once in a clash
     const burst = () => { this.vfx.activate(p, S, mine); this.vfx.sigil(base, AWAKEN_COLOR, 6, 1.6, 2); this.vfx.pillar(base, AWAKEN_COLOR, 1.2, 14, 1.2);

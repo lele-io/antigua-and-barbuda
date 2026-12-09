@@ -48,8 +48,13 @@ export class EndlessAdapter {
       this.adapt(this.adaptText());
       // his domain (awakening "Divine General Mahoraga") is earned: it unlocks after 8 adaptations (one full turn of the wheel,
       // owner's ask), with a full bar the first time
-      this.nAdapt = (this.nAdapt || 0) + 1;
-      if (this.nAdapt === 8) for (const q of this.bots()) if (q.skill === "wheel") { q.noAwaken = false; q.awk = 1; this.m.ui?.popGlowC?.("THE WHEEL IS READY", "#f2d27a"); }
+      // owner (2026-12-09): every domain needs 8 NEW adaptations; points won while his domain is up don't count, and the count
+      // starts over after each domain (match.awakenGoes re-locks him: noAwaken + nAdapt = 0)
+      const wheel = this.bots().filter((q) => q.skill === "wheel");
+      if (!wheel.some((q) => q.buffs.awaken > 0)) {
+        this.nAdapt = (this.nAdapt || 0) + 1;
+        if (this.nAdapt === 8) for (const q of wheel) { q.noAwaken = false; q.awk = 1; this.m.ui?.popGlowC?.("THE WHEEL IS READY", "#f2d27a"); }
+      }
     }
   }
   // what it just adapted to (shown with the wheel turn)
@@ -79,7 +84,7 @@ export class EndlessAdapter {
   apply(lv, fit) {
     for (const q of this.bots()) {
       const B = this.m.brains.get(q); if (!B) continue;
-      B.level = lv; const T = { ...tierFor(lv) }; B.react = T.react[0] - T.react[1] * lv; B.speedMul = Math.min(1, 0.72 + 0.4 * lv);
+      B.level = lv; const T = { ...tierFor(lv), smashMiss: 0 };   // owner: Mahoraga has no smash-return cap B.react = T.react[0] - T.react[1] * lv; B.speedMul = Math.min(1, 0.72 + 0.4 * lv);
       B.smashChance = T.smash ?? Math.min(0.92, lv * 1.05); B.dashes = lv >= 0.3;
       const S = this.seen, n = Math.max(1, S.shots), r = (x) => x / n;
       if (fit && S.shots >= 6) {
