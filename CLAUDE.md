@@ -450,7 +450,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Simulation centre pieces (`centerOf` in modes.js, styles at the end of simwu.css, page class `.cw` dims the key art): Rush stopwatch
   (reward marks around the dial, needle = season best), Simulacra flip cards (+ bonus card), Matrix boss × round grid (beaten stamped,
   current pulses), Gates 15-door winding path (boss every 5th, sigils on doors), Holograms 3D turning ring (`holoSpin`, front one opens
-  its levels), Crisis slot machine (`slot`: 3 reels of hard modifiers, click to lock, Pull, "Use this mix" sets `crisis.mods`).
+  its levels), Crisis Threat Gauge (dial of the current mix's Crisis score, zones Calm / Alert / Danger / Catastrophe, gold tick = season best; replaced the Crisis Roll slot machine at the owner's ask).
 - Edgerunners pass events (modes.js, top of the Simulation list, NAV `pass: true`, state `S.tower` / `S.moon`, reset with the pass):
   Arasaka Tower (`TOWER` 8 floors on the cyber arena, Adam Smasher on 8F; before each floor pick 1 of 3 `CHROME` implants = stat
   multipliers costing Humanity; 0 Humanity = cyberpsycho +15% but the run ends after that floor; 1 life, Trauma Team card +1;

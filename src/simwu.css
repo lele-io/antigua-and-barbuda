@@ -509,3 +509,19 @@
 /* Stamp Campaign: Spin button right under the wheel so it is always on screen */
 .wl-spin { margin-top: 10px; display: flex; justify-content: center; }
 .wl-spin > * { min-width: 300px; }
+/* Virtual Crisis centre piece: Threat Gauge (modes.js, replaced the Crisis Roll slot machine) */
+.tg-wrap { position: relative; width: min(460px, 100%); cursor: pointer; padding: 16px 18px 10px; border-radius: 22px; background: linear-gradient(#2a0f17, #12070b);
+  border: 3px solid #ff4d6d; box-shadow: 0 0 40px rgba(255, 77, 109, .3), inset 0 0 30px #000; }
+.tg-wrap:hover { box-shadow: 0 0 56px rgba(255, 77, 109, .5), inset 0 0 30px #000; }
+.tg-dial { display: block; width: 100%; height: auto; }
+.tg-needle { transform-origin: 100px 100px; transition: transform .6s cubic-bezier(.3, 1.6, .5, 1); }
+.tg-read { display: grid; justify-items: center; margin-top: -6px; }
+.tg-read b { font: 900 44px/1 'RR Display'; color: #fff; text-shadow: 0 0 14px var(--zc); }
+.tg-read span { font: 900 16px 'RR Display'; letter-spacing: .14em; color: var(--zc); }
+.tg-read small { font: 700 13px 'RR Body'; color: #fff; opacity: .75; }
+.tg-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min(460px, 100%); margin-top: 10px; }
+.tg-chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 999px; background: rgba(255, 77, 109, .18); border: 1px solid #ff4d6d; font: 800 13px 'RR Body'; color: #fff; }
+.tg-chip em { font-style: normal; color: #ff8aa0; }
+.tg-chip.easy { background: rgba(95, 208, 138, .15); border-color: #5fd08a; } .tg-chip.easy em { color: #8ce8ad; }
+.tg-none { font: 700 13px 'RR Body'; color: #fff; opacity: .6; }
+

@@ -879,25 +879,27 @@ export function openSim(host, play, onChange, start) {
       return box("holo", h("div", { class: "hr-stage" }, ring), h("div", { class: "hr-ctl" }, arrow(-1, "‹"), h("b", {}, BOSSES[ids[holoSpin]].name), arrow(1, "›")),
         h("div", { class: "wl-msg" }, "Click the front hologram to pick a level"));
     }
-    if (id === "crisis") {   // a slot machine: each reel is a modifier; pull for a random mix, lock reels you want to keep
-      const hard = MODS.filter((m) => m.k > 0);
-      if (!slot.reels.every((m) => MOD[m])) slot.reels = [...hard].sort(() => Math.random() - 0.5).slice(0, 3).map((m) => m.id);   // three different modifiers
-      const reel = (m, i) => h("button", { class: "sl-reel" + (slot.lock[i] ? " lock" : ""), onclick: () => { slot.lock[i] = !slot.lock[i]; sfx.ui(); draw(); }, title: "Lock / unlock this reel" },
-        h("div", { class: "sl-win" + (slot.spun === i ? "" : "") }, h("b", {}, MOD[m].name), h("small", {}, MOD[m].text), h("em", {}, `+${Math.round(MOD[m].k * 100)}%`)), h("i", {}, slot.lock[i] ? "LOCKED" : "lock"));
-      const pull = () => {
-        const used = new Set(slot.reels.filter((_, i) => slot.lock[i]));
-        slot.reels = slot.reels.map((m, i) => { if (slot.lock[i]) return m; const pool = hard.filter((x) => !used.has(x.id)); const pick = pool[Math.floor(Math.random() * pool.length)].id; used.add(pick); return pick; });
-        slot.anim = true; sfx.ui(); draw(); setTimeout(() => { slot.anim = false; page.querySelectorAll(".sl-reels.spin").forEach((e) => e.classList.remove("spin")); sfx.summon(1); }, 900);
-      };
-      const k = crisisK(slot.reels);
-      return box("crisis", h("div", { class: "sl-machine" }, h("div", { class: "sl-top" }, "CRISIS ROLL", h("small", {}, `rewards ×${k.toFixed(2)}`)),
-          h("div", { class: "sl-reels" + (slot.anim ? " spin" : "") }, ...slot.reels.map(reel)),
-          h("div", { class: "sl-btns" }, darkPill("Pull", pull), pill("Use this mix", open(() => { crisis.mods = [...new Set(slot.reels)]; })))),
-        h("div", { class: "wl-msg" }, "Click a reel to lock it, then pull again"));
+    if (id === "crisis") {   // Threat Gauge (owner: the Crisis Roll slot machine is gone): your current mix's Crisis score on a dial,
+      // danger zones, a gold tick at the season best, the active modifiers underneath; click to set it up
+      const MAX = 450, sc = crisisScore(crisis.mods, crisis.foe), best = S.crisis.best;
+      const ZONES = [[0, 60, "CALM", "#5fd08a"], [60, 150, "ALERT", "#ffd23d"], [150, 280, "DANGER", "#ff8a3d"], [280, MAX, "CATASTROPHE", "#ff2d55"]];
+      const ang = (v) => -90 + Math.min(1, v / MAX) * 180, pt = (v, r) => { const a = (ang(v) - 90) * Math.PI / 180; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; };
+      const arc = (a, b, r) => { const [x0, y0] = pt(a, r), [x1, y1] = pt(b, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+      const zone = ZONES.find(([a, b]) => sc >= a && sc < b) || ZONES[ZONES.length - 1];
+      const [bx0, by0] = pt(best, 70), [bx1, by1] = pt(best, 96);
+      const svg = `<svg viewBox="0 0 200 112" class="tg-dial">${ZONES.map(([a, b, , c]) => `<path d="${arc(a, b, 84)}" stroke="${c}" stroke-width="20" fill="none" opacity="${c === zone[3] ? 1 : .35}"/>`).join("")}
+        ${best ? `<line x1="${bx0.toFixed(1)}" y1="${by0.toFixed(1)}" x2="${bx1.toFixed(1)}" y2="${by1.toFixed(1)}" stroke="#ffd86b" stroke-width="4"/>` : ""}
+        <g class="tg-needle" style="transform:rotate(${ang(sc).toFixed(1)}deg)"><path d="M97 100L100 26L103 100Z" fill="#fff"/></g><circle cx="100" cy="100" r="9" fill="#fff"/></svg>`;
+      const dial = h("div", { class: "tg-wrap", onclick: open(), title: "Set up Virtual Crisis" });
+      dial.innerHTML = svg;
+      dial.append(h("div", { class: "tg-read", style: `--zc:${zone[3]}` }, h("b", {}, String(sc)), h("span", {}, zone[2]), h("small", {}, `rewards ×${crisisK(crisis.mods).toFixed(2)}${best ? ` · best ${best}` : ""}`)));
+      const chips = crisis.mods.length ? crisis.mods.filter((m) => MOD[m]).map((m) => h("span", { class: "tg-chip" + (MOD[m].k < 0 ? " easy" : "") }, MOD[m].name, h("em", {}, `${MOD[m].k > 0 ? "+" : ""}${Math.round(MOD[m].k * 100)}%`)))
+        : [h("span", { class: "tg-none" }, "No modifiers yet")];
+      return box("crisis", dial, h("div", { class: "tg-chips" }, ...chips), h("div", { class: "wl-msg" }, "Stack harder modifiers to push the needle. Click the gauge to set up your run"));
     }
     return null;
   };
-  let holoSpin = 0; const slot = { reels: ["", "", ""], lock: [false, false, false], anim: false };
+  let holoSpin = 0;
 
   // ---- reward lists (WuWa "Stage Rewards": category cards left, "Reach N ..." rows right)
   const rewardGroups = (S) => {
