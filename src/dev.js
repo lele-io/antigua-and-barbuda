@@ -5,7 +5,7 @@ import { h } from "./ui.js";
 import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
-import { POLL } from "./poll.js";
+import { POLL, PAST_POLLS } from "./poll.js";
 import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
 import "./dev.css";
 
@@ -100,38 +100,41 @@ async function bimgPost(body, payload) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
 }
-// the title-screen poll: vote counts + the typed "Other" answers (relay POST /poll/<id>/answers, dev-signed)
-function pollCard() {
+// the title-screen poll + past polls: vote counts, who voted what, typed "Other" answers and ideas (relay POST /poll/<id>/answers, dev-signed)
+function pollCards() { return [POLL, ...PAST_POLLS].map((P0, i) => pollCard(P0, i === 0)); }
+function pollCard(POLL, live) {
+  S.polls ||= {}; const st = (S.polls[POLL.id] ||= {});
   const load = async () => {
-    S.pollNote = "Loading…"; render();
+    st.note = "Loading…"; render();
     try {
       const m = await devSign({ t: "pollread", at: Date.now(), id: POLL.id });
       const r = await fetch(RELAY + "/poll/" + POLL.id + "/answers", { method: "POST", body: JSON.stringify(m) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(r.status === 404 ? "The relay doesn't have poll answers yet — redeploy it." : j.error || "relay said " + r.status);
-      S.poll = j; S.pollNote = "";
-    } catch (e) { S.pollNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't load: " + (e.message || e); }
+      st.data = j; st.note = "";
+    } catch (e) { st.note = e.message === "nokey" ? "No dev key on this device." : "Couldn't load: " + (e.message || e); }
     render();
   };
-  if (!S.poll && !S.pollNote) load();
-  const P = S.poll, c = (P && P.counts) || {}, total = Object.values(c).reduce((a, b) => a + b, 0);
-  if (POLL.ideas) {   // idea board: every idea with its likes / dislikes; Delete removes one for everyone (dev-signed)
-    const del = async (id) => {
-      if (!confirm("Delete this idea for everyone?")) return;
-      try { const m = await devSign({ t: "pollread", at: Date.now(), id: POLL.id, del: id }); await fetch(RELAY + "/poll/" + POLL.id + "/answers", { method: "POST", body: JSON.stringify(m) }); } catch (e) { S.pollNote = "Couldn't delete: " + (e.message || e); }
-      load();
-    };
-    const list = ((P && P.ideas) || []).slice().sort((a, b) => (b.up - b.down) - (a.up - a.down) || b.at - a.at);
-    return h("div", { class: "card" }, h("h2", {}, "Poll answers"),
-      h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q + ` · ${list.length} idea${list.length === 1 ? "" : "s"}`),
-      h("div", { class: "row" }, h("button", { onclick: load }, "Refresh")),
-      list.length ? h("div", { class: "pans" }, ...list.map((x) => h("div", { class: "pan" },
-        h("b", {}, x.name || "anonymous"), h("span", { class: "sub" }, ` · ${new Date(x.at).toLocaleString()} · ▲ ${x.up}  ▼ ${x.down}`),
-        h("div", {}, x.text), h("button", { class: "bad", style: "margin-top:4px", onclick: () => del(x.id) }, "Delete"))))
-        : h("div", { class: "sub" }, "No ideas yet."),
-      h("div", { class: "sub" }, S.pollNote || ""));
-  }
-  return h("div", { class: "card" }, h("h2", {}, "Poll answers"),
+  if (!st.data && !st.note) load();
+  const P = st.data, c = (P && P.counts) || {}, total = Object.values(c).reduce((a, b) => a + b, 0);
+  const title = h("h2", {}, "Poll answers" + (live ? " · on the title screen" : " · past poll"));
+  // ideas (idea board, or the "Like what?" answers): every idea with its likes / dislikes; Delete removes one for everyone
+  const del = async (id) => {
+    if (!confirm("Delete this for everyone?")) return;
+    try { const m = await devSign({ t: "pollread", at: Date.now(), id: POLL.id, del: id }); await fetch(RELAY + "/poll/" + POLL.id + "/answers", { method: "POST", body: JSON.stringify(m) }); } catch (e) { st.note = "Couldn't delete: " + (e.message || e); }
+    load();
+  };
+  const ideaList = ((P && P.ideas) || []).slice().sort((a, b) => (b.up - b.down) - (a.up - a.down) || b.at - a.at);
+  const ideasEl = (label) => h("div", {}, h("div", { class: "sub", style: "margin:10px 0 4px" }, `${label} (${ideaList.length})`),
+    ideaList.length ? h("div", { class: "pans" }, ...ideaList.map((x) => h("div", { class: "pan" },
+      h("b", {}, x.name || "anonymous"), h("span", { class: "sub" }, ` · ${new Date(x.at).toLocaleString()} · ▲ ${x.up}  ▼ ${x.down}`),
+      h("div", {}, x.text), h("button", { class: "bad", style: "margin-top:4px", onclick: () => del(x.id) }, "Delete"))))
+      : h("div", { class: "sub" }, "None yet."));
+  if (POLL.ideas) return h("div", { class: "card" }, title,
+    h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q),
+    h("div", { class: "row" }, h("button", { onclick: load }, "Refresh")),
+    ideasEl("Ideas"), h("div", { class: "sub" }, st.note || ""));
+  return h("div", { class: "card" }, title,
     h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q),
     h("div", { class: "row" }, ...POLL.opts.map(([v, l]) => h("span", { class: "chip" }, `${l}: ${c[v] || 0}${total ? ` (${Math.round(((c[v] || 0) / total) * 100)}%)` : ""}`)),
       h("button", { onclick: load }, "Refresh")),
@@ -142,11 +145,12 @@ function pollCard() {
         who.length ? h("div", { class: "row", style: "flex-wrap:wrap;gap:6px" }, ...who.map((x) => h("span", { class: "chip", title: new Date(x.at).toLocaleString() }, x.name || "anonymous")))
           : h("div", { class: "sub" }, "Nobody yet."));
     }),
+    POLL.ideasOn ? ideasEl(`"${POLL.ideasQ}" answers`) : "",
     POLL.opts.some(([v]) => v === "other") ? h("div", {}, h("div", { class: "sub", style: "margin:10px 0 4px" }, `"Other" answers (${(P && P.answers ? P.answers.length : 0)})`),
     P && P.answers && P.answers.length
       ? h("div", { class: "pans" }, ...P.answers.map((a) => h("div", { class: "pan" }, h("b", {}, a.name || "anonymous"), h("span", { class: "sub" }, " · " + new Date(a.at).toLocaleString()), h("div", {}, a.text))))
       : h("div", { class: "sub" }, "None yet.")) : "",
-    h("div", { class: "sub" }, S.pollNote || ""));
+    h("div", { class: "sub" }, st.note || ""));
 }
 
 // every saved match replay (posted or not): watch (opens the game with ?replay=<id>) or delete (dev-signed {t:"clipdel"})
@@ -430,7 +434,7 @@ function giveCard() {
 
 // categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered
 const CATS = [
-  ["game", "Game", "Switches and the community poll", () => [flagsCard(), pollCard()]],
+  ["game", "Game", "Switches and the community poll", () => [flagsCard(), ...pollCards()]],
   ["replays", "Replays", "Every saved match replay", () => [clipsCard()]],
   ["players", "Players", "Give rackets, usernames, devices and bans", () => (S.data ? [giveCard(), namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
   ["access", "Access", "Which devices may open the game", () => [approvedCard()]],

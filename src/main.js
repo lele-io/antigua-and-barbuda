@@ -220,7 +220,7 @@ class Game {
           h("div", { class: "tbrow" },
             (this.simBtn = big("sim", "holo", "SIMULATION", "sim")),
             big("friends", "friends", "PARTY", "friends")))),
-      pollCard(),   // community poll (poll.js POLL; now the "ideas for character customization?" idea board)
+      pollCard(),   // community poll (poll.js POLL; now "Change domain clashing?" + optional "Like what?" ideas)
       h("div", { class: "bottombar" },
         (this.passBtn = small("pass", "w_pass", "Pass", "pass")),
         (this.eventsBtn = small("events", "w_events", "Events", "events")),

@@ -1,4 +1,4 @@
-// Community poll on the title screen. Votes live on the relay (Poll durable object), one per voter id; the id and this browser's
+// Community poll on the title screen (POLL). Votes live on the relay (Poll durable object), one per voter id; the id and this browser's
 // own choice are kept in localStorage so the card remembers you voted. "Other" opens a text box: the typed answer goes to the
 // relay too and only the developer reads it (dev.html → Poll answers, dev-signed POST /poll/<id>/answers).
 import { RELAY_URL } from "./net.js";
@@ -7,13 +7,19 @@ import { sfx } from "./sfx.js";
 import { profile } from "./save.js";
 
 // (owner) dev.html → Poll answers lists who picked what (the relay keeps each voter's name with the vote)
+// owner (2026-12-09): domain clash poll. Picking "yes" opens an optional "Like what?" box; those answers are ideas (relay "i:"
+// entries, same as the old idea board) that everyone who voted yes can like / dislike.
 export const POLL = {
-  id: "custom-ideas",
-  q: "Ideas for character customization?",
-  ideas: true,   // (owner) type an idea; every idea shows on the card for everyone to like / dislike (relay "i:" entries)
-  opts: [],
+  id: "domain-clash",
+  q: "Change domain clashing?",
+  opts: [["yes", "Yes, change the mashing"], ["no", "No, keep the mashing"]],
+  ideasOn: "yes", ideasQ: "Like what? (optional)",
 };
-// the previous poll (kept for dev.html history): { id: "awaken-char", q: "Make awakenings turn you into the character? ...", opts: [["yes", "Yes"], ["no", "No"]] }
+// earlier polls, off the title screen but still listed on dev.html → Poll answers
+export const PAST_POLLS = [
+  { id: "custom-ideas", q: "Ideas for character customization?", ideas: true, opts: [] },
+  { id: "awaken-char", q: "Make awakenings turn you into the character?", opts: [["yes", "Yes"], ["no", "No"]] },
+];
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -39,16 +45,17 @@ async function callIdeas(body) {
   if (!r.ok && !j.ideas) throw new Error(j.error || "poll " + r.status);
   return { ideas: j.ideas || [], error: r.ok ? "" : j.error || "" };
 }
-function ideasCard() {
+// idea list + input (likes / dislikes); used by the idea-board poll and by the "Like what?" box
+function ideasBlock(placeholder, tag) {
   const rk = "rallyriot.poll." + POLL.id + ".rated";
   let ideas = null, note = "", busy = false;
   const rated = (() => { try { return JSON.parse(store.get(rk) || "{}"); } catch (e) { return {}; } })();
-  const el = h("div", { class: "poll ideas" });
-  const inp = h("input", { class: "ptext", maxlength: 140, placeholder: "Type an idea… (Enter to send)" });
+  const el = h("div", { class: "pideas" });
+  const inp = h("input", { class: "ptext", maxlength: 140, placeholder });
   const send = async () => {
     const t = inp.value.trim(); if (!t || busy) return;
     busy = true; sfx.ui();
-    try { const r = await callIdeas({ voter: voterId(), idea: t, name: profile().name }); ideas = r.ideas; note = r.error || "Idea posted!"; if (!r.error) inp.value = ""; } catch (e) { note = "Couldn't reach the server"; }
+    try { const r = await callIdeas({ voter: voterId(), idea: t, name: profile().name }); ideas = r.ideas; note = r.error || "Sent!"; if (!r.error) inp.value = ""; } catch (e) { note = "Couldn't reach the server"; }
     busy = false; draw();
   };
   inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") send(); });
@@ -59,12 +66,12 @@ function ideasCard() {
     try { ideas = (await callIdeas({ voter: voterId(), rate: id, r: now })).ideas; } catch (e) { note = "Couldn't reach the server"; }
     busy = false; draw();
   };
-  const list = h("div", { class: "plist" });
+  const list = h("div", { class: "plist" }), foot = h("div", { class: "pfoot" });
   const draw = () => {
     list.innerHTML = "";
     const sorted = (ideas || []).slice().sort((a, b) => (b.up - b.down) - (a.up - a.down) || b.at - a.at);
-    if (!ideas) list.append(h("div", { class: "pfoot" }, "Loading ideas…"));
-    else if (!sorted.length) list.append(h("div", { class: "pfoot" }, "No ideas yet. Be the first!"));
+    if (!ideas) list.append(h("div", { class: "pfoot" }, "Loading…"));
+    else if (!sorted.length) list.append(h("div", { class: "pfoot" }, "Nothing yet. Be the first!"));
     for (const it of sorted) list.append(h("div", { class: "pidea" },
       h("div", { class: "pi-t" }, it.text, h("small", {}, it.name ? " · " + it.name : "")),
       h("div", { class: "pi-v" },
@@ -72,19 +79,22 @@ function ideasCard() {
         h("button", { class: "pv down" + (rated[it.id] === -1 ? " on" : ""), title: "Not for me", onclick: () => rate(it.id, -1) }, "▼ " + it.down))));
     foot.textContent = note;
   };
-  const foot = h("div", { class: "pfoot" });
-  el.append(h("div", { class: "ptag" }, "Community poll"), h("div", { class: "pq" }, POLL.q),
-    h("div", { class: "pother" }, inp, h("button", { class: "psend", onclick: send }, "Send")), list, foot);
+  if (tag) el.append(h("div", { class: "pq" }, tag));
+  el.append(h("div", { class: "pother" }, inp, h("button", { class: "psend", onclick: send }, "Send")), list, foot);
   draw();
   callIdeas().then((r) => { ideas = r.ideas; draw(); }).catch(() => { note = "Couldn't reach the server"; ideas = []; draw(); });
   return el;
+}
+function ideasCard() {
+  return h("div", { class: "poll ideas" }, h("div", { class: "ptag" }, "Community poll"), h("div", { class: "pq" }, POLL.q),
+    ideasBlock("Type an idea… (Enter to send)"));
 }
 
 export function pollCard() {
   if (POLL.ideas) return ideasCard();
   const key = "rallyriot.poll." + POLL.id;
-  let mine = store.get(key), counts = null, busy = false, failed = false, typing = false, sent = store.get(key + ".text") || "";
-  const el = h("div", { class: "poll" });
+  let mine = store.get(key), counts = null, busy = false, failed = false, typing = false, sent = store.get(key + ".text") || "", extra = null;
+  const el = h("div", { class: "poll" + (POLL.ideasOn ? " ideas" : "") });
   const draw = () => {
     el.innerHTML = "";
     const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
@@ -105,6 +115,8 @@ export function pollCard() {
       h("div", { class: "pq" }, POLL.q),
       h("div", { class: "popts" }, ...POLL.opts.map(opt)),
       box,
+      // "Like what?" (optional): only after picking POLL.ideasOn; built once so its list / typed text survive redraws
+      POLL.ideasOn && mine === POLL.ideasOn ? (extra ||= ideasBlock("Type it here… (Enter to send)", POLL.ideasQ)) : null,
       h("div", { class: "pfoot" }, failed ? "Couldn't reach the server" : mine === "other" && sent ? "Answer sent · tap Other to change it" : mine ? `${total} vote${total === 1 ? "" : "s"} · tap to change` : "Vote to see results")].filter(Boolean));   // (append(null) would print "null")
   };
   const vote = async (v, text = "") => {
