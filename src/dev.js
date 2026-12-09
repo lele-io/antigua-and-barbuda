@@ -5,7 +5,7 @@ import { h } from "./ui.js";
 import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
-import { POLL, PAST_POLLS } from "./poll.js";
+import { POLLS, PAST_POLLS } from "./poll.js";
 import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
 import "./dev.css";
 
@@ -101,7 +101,7 @@ async function bimgPost(body, payload) {
   if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
 }
 // the title-screen poll + past polls: vote counts, who voted what, typed "Other" answers and ideas (relay POST /poll/<id>/answers, dev-signed)
-function pollCards() { return [POLL, ...PAST_POLLS].map((P0, i) => pollCard(P0, i === 0)); }
+function pollCards() { return [...POLLS.map((P0) => pollCard(P0, true)), ...PAST_POLLS.map((P0) => pollCard(P0, false))]; }
 function pollCard(POLL, live) {
   S.polls ||= {}; const st = (S.polls[POLL.id] ||= {});
   const load = async () => {

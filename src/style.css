@@ -1040,3 +1040,10 @@ body.hacked #ui::after { content: ""; position: fixed; inset: 0; pointer-events:
 .poll .pv { font: 800 12px 'RR Body'; border: 1px solid var(--hair2); background: transparent; color: var(--text); border-radius: 8px; padding: 3px 7px; cursor: pointer; }
 .poll .pv.up.on { background: #3fae6a; border-color: #3fae6a; color: #fff; }
 .poll .pv.down.on { background: #c8475b; border-color: #c8475b; color: #fff; }
+
+/* several polls (poll.js POLLS) stacked on the right of the title screen; each shares the height and scrolls its own list */
+.polls { position: absolute; right: 24px; top: 200px; bottom: 130px; width: 320px; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
+.polls > .poll { position: relative; right: auto; top: auto; width: auto; max-height: none; min-height: 0; flex: 0 1 auto; display: flex; flex-direction: column; }
+.polls > .poll .pideas { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.polls > .poll .plist { overflow-y: auto; min-height: 0; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+#ui.panel-open .polls { opacity: 0; pointer-events: none; }

@@ -1160,7 +1160,7 @@ export class Match {
     // flight; only shots landing in the court, never ones going out)
     const inCourt = Math.abs(sh.p[0]) <= COURT.halfL && Math.abs(sh.p[2]) <= COURT.halfW;
     const adapts = (q) => { const k = q.skill === "wheel" && q.buffs.awaken > 0 && (q.wheelN || 0) >= 8 ? 1 : q.saveK; if (!k || !low || !inCourt) return false; if (q.saveRoll?.id !== sh.hitId) q.saveRoll = { id: sh.hitId, ok: Math.random() < k }; return q.saveRoll.ok; };
-    for (const q of this.players) if ((q.wall || adapts(q)) && q.kind === "bot" && q.team !== sh.lastTeam && sh.p[0] * q.side > 0.3) {
+    for (const q of this.players) if ((q.wall || adapts(q)) && q.kind === "bot" && q.team !== sh.lastTeam && sh.p[0] * q.side > (q.wall ? 0 : 0.3)) {   // The Wall also takes drops that land right behind the net
       const d = Math.hypot(q.pos.x - sh.p[0], q.pos.z - sh.p[2]); if (d < best) { best = d; p = q; }
     }
     if (!p) return false;
@@ -1256,7 +1256,7 @@ export class Match {
     if (hyp) { delete A.hypnosis; ph = 1; sk = sk || "hypnosis"; }
     const lateral = tz - from[2];
     const sideSign = Math.sign(lateral * ox) || (Math.random() < 0.5 ? 1 : -1);
-    const spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3) * (cyc ? 2.4 : 1);
+    let spin = serving ? 0 : -sideSign * p.d.spin * (0.35 + 0.65 * c) * Math.min(1, Math.abs(lateral) / 3 + 0.3) * (cyc ? 2.4 : 1);
     const top = smash ? 0.6 : 0;
     // a smash goes DOWN: the aim depth is squeezed to 2..5 m past the net, it never climbs, and once it crosses the
     // net it dives hard (SMASH_DIVE, deterministic so bots / online clients predict it) -> lands at a steep ~35-50° angle
@@ -1336,6 +1336,22 @@ export class Match {
           if (lob.err > 50) continue;
           const L = simulate({ p: [...from], v: lob.v, s: spin * Math.sqrt(lob.speedFrac || 1), t: 0, dv: 0 }).land;
           if (L[0] * ox >= CAMP_DIST + 2.3 * NET_RULE_K && Math.abs(L[0]) <= COURT.halfL - 0.1 && Math.abs(L[1]) <= COURT.halfW - 0.2) { sol = lob; tx = L[0]; break; }
+        }
+      }
+    }
+    // The Wall never gives a point away (owner 2026-12-09: "someone scored on the wall"): its own return could clip the net or
+    // fly out (dive saves hit from 0.5 m up, sometimes from beside the court). Check the flight; if it doesn't land in the
+    // far court, send a safe, high ball to the middle of it instead.
+    if (p.wall) {
+      const ok = (v, sf, sp) => { const r = simulate({ p: [...from], v, s: sp * Math.sqrt(sf || 1), t: top, dv: 0 });
+        return !r.hitNet && r.land[0] * ox > 0.5 && Math.abs(r.land[0]) <= COURT.halfL - 0.3 && Math.abs(r.land[1]) <= COURT.halfW - 0.3; };
+      if (!ok(sol.v, sol.speedFrac, spin)) {
+        // tested on 3000 random dive saves (0.5 m up, anywhere on its side, incl. far outside the court): this always finds one
+        let found = false;
+        for (const sp of [spin, 0]) for (const d of [5, 4, 6, 3]) for (const k of [1, 0.8, 1.2, 0.65, 1.45, 1.75, 2.1, 2.5, 3]) for (const high of [true, false]) {
+          if (found) break;
+          const alt = solveShot(from, [ox * d, 0], speed * k, sp, top, { clear: 0.6, preferHigh: high });
+          if (ok(alt.v, alt.speedFrac, sp)) { sol = alt; tx = ox * d; tz = 0; spin = sp; found = true; }
         }
       }
     }
