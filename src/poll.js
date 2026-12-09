@@ -15,10 +15,12 @@ export const POLL = {
   opts: [["yes", "Yes, change the mashing"], ["no", "No, keep the mashing"]],
   ideasOn: "yes", ideasQ: "Like what? (optional)",
 };
-// (owner 2026-12-09) a second card under it: an idea board like the old customization one
-export const POLLS = [POLL, { id: "pass-theme", q: "Next pass theme?", ideas: true, opts: [] }];
+// (owner 2026-12-09) idea board like the old customization one
+// (owner 2026-12-09) the domain clash poll is off the title screen; its answers stay on dev.html (PAST_POLLS)
+export const POLLS = [{ id: "pass-theme", q: "Next pass theme?", ideas: true, opts: [] }];
 // earlier polls, off the title screen but still listed on dev.html → Poll answers
 export const PAST_POLLS = [
+  POLL,
   { id: "custom-ideas", q: "Ideas for character customization?", ideas: true, opts: [] },
   { id: "awaken-char", q: "Make awakenings turn you into the character?", opts: [["yes", "Yes"], ["no", "No"]] },
 ];
