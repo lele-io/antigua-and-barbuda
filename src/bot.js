@@ -8,16 +8,17 @@ import { simulate, solveShot, COURT } from "./shuttle.js";
 //   shot / loft / pull: non-smash shot speed, chance of a lofted shot, pull of the aim toward the receiver
 //   smashSpeed / smashPull: smash speed factor, smash aim pull toward the receiver   pace: whole-match shuttle pace   rackets: max rarity tier
 //   net: 0..1 skill at shots that drop near the net (faster read, run, lower and closer pickup, less misjudging)
-//   smashD: [reaction factor, chance] smash defense on that share of incoming smashes: faster reaction + swing assist (Normal, Hard)
+//   smashD: [reaction factor, chance] smash defense on that share of incoming smashes: faster reaction + swing assist + dash to it
+//   (Normal..Nightmare; owner 2026-12-08: hardest bots couldn't return smashes, so Expert got it and every tier reads more of them)
 export const TIERS = {
   easy:   { net: 0, netMiss: 0.3, react: [0.42, 0.2], smash: 0.05, err: 1.1, hunt: 0.1, shot: 0.78, loft: 0.85, pull: 0.5, smashSpeed: 0.86, smashPull: 0.65, pace: 0.85, rackets: 1 },
-  normal: { net: 0.35, netMiss: 0.14, react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.45, 0.55] },
-  hard:   { net: 0.65, netMiss: 0.08, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3, smashD: [0.4, 0.6] },
-  expert: { net: 0.85, netMiss: 0.04, react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true },
+  normal: { net: 0.35, netMiss: 0.14, react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.4, 0.7] },
+  hard:   { net: 0.65, netMiss: 0.08, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3, smashD: [0.35, 0.8] },
+  expert: { net: 0.85, netMiss: 0.04, react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true, smashD: [0.3, 0.92] },
   // Nightmare (1.0): instant reactions, and every shot is aimed at the spot that is hardest to reach from where you are (hardestAim)
   // owner (2026-12-06): "11-2'd it". Nightmare now reads smashes (smashD, it had none), reacts faster, aims tighter and gets a
   // stat boost on enemy bots (NIGHTMARE_MUL, main.botPlayers)
-  nightmare: { net: 1, netMiss: 0.01, react: [0.1, 0], smash: 0.8, err: 0.05, smashD: [0.3, 0.9], hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
+  nightmare: { net: 1, netMiss: 0.01, react: [0.1, 0], smash: 0.8, err: 0.05, smashD: [0.2, 1], hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
 };
 export const tierOf = (level) => (level < 0.25 ? "easy" : level < 0.35 ? "normal" : level < 0.7 ? "hard" : level < 0.95 ? "expert" : "nightmare");
 export const tierFor = (level) => TIERS[tierOf(level)];
@@ -76,7 +77,7 @@ export class BotBrain {
         goal = { x: pl.x - f.x * 0.45 + f.z * 0.2, z: pl.z - f.z * 0.45 - f.x * 0.2 };
         const dist = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z), tLeft = pl.t - m.flightT;
         urgent = dist > p.d.move * Math.max(0.05, tLeft - 0.1);
-        if (urgent && dist > 2.2 && p.dashCd <= 0 && (this.dashes || Math.random() < 0.01)) inp.dash = true;
+        if (urgent && dist > (this.vsSmash ? 1.2 : 2.2) && p.dashCd <= 0 && (this.dashes || this.vsSmash || Math.random() < 0.01)) inp.dash = true;   // smash defense: dash for it
         // jump for high balls: take off so the apex lines up with contact
         const tUp = p.d.jump / 24;
         if (pl.y > 2.35 && p.onGround && tLeft < tUp + 0.05 && tLeft > tUp - 0.12 && dist < 1.6 && (this.smashRoll || this.level > 0.6)) inp.jump = true;
