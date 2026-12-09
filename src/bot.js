@@ -10,15 +10,16 @@ import { simulate, solveShot, COURT } from "./shuttle.js";
 //   net: 0..1 skill at shots that drop near the net (faster read, run, lower and closer pickup, less misjudging)
 //   smashD: [reaction factor, chance] smash defense on that share of incoming smashes: faster reaction + swing assist + dash to it
 //   (Normal..Nightmare; owner 2026-12-08: hardest bots couldn't return smashes, so Expert got it and every tier reads more of them)
+//   smashMiss: chance a smash simply beats the bot (late read), so returns stay below 1 - smashMiss (Nightmare ≤ 90%)
 export const TIERS = {
   easy:   { net: 0, netMiss: 0.3, react: [0.42, 0.2], smash: 0.05, err: 1.1, hunt: 0.1, shot: 0.78, loft: 0.85, pull: 0.5, smashSpeed: 0.86, smashPull: 0.65, pace: 0.85, rackets: 1 },
-  normal: { net: 0.35, netMiss: 0.14, react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.4, 0.7] },
-  hard:   { net: 0.65, netMiss: 0.08, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3, smashD: [0.35, 0.8] },
-  expert: { net: 0.85, netMiss: 0.04, react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true, smashD: [0.3, 0.92] },
+  normal: { net: 0.35, netMiss: 0.14, react: [0.42, 0.2], smash: 0.2, err: 0.8, hunt: 0.25, shot: 0.82, loft: 0.75, pull: 0.35, smashSpeed: 0.91, smashPull: 0.4, pace: 0.93, rackets: 3, smashD: [0.4, 0.7], smashMiss: 0.3 },
+  hard:   { net: 0.65, netMiss: 0.08, react: [0.42, 0.32], smash: 0.2, err: 0.5, hunt: null, shot: 0.86, loft: 0.6, pull: 0.2, smashSpeed: 0.91, smashPull: 0.4, pace: 1, rackets: 3, smashD: [0.35, 0.8], smashMiss: 0.2 },
+  expert: { net: 0.85, netMiss: 0.04, react: [0.42, 0.32], smash: null, err: 0.35, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 0.96, smashPull: 0, pace: 1, rackets: 5, steady: true, smashD: [0.3, 0.85], smashMiss: 0.15 },
   // Nightmare (1.0): instant reactions, and every shot is aimed at the spot that is hardest to reach from where you are (hardestAim)
   // owner (2026-12-06): "11-2'd it". Nightmare now reads smashes (smashD, it had none), reacts faster, aims tighter and gets a
   // stat boost on enemy bots (NIGHTMARE_MUL, main.botPlayers)
-  nightmare: { net: 1, netMiss: 0.01, react: [0.1, 0], smash: 0.8, err: 0.05, smashD: [0.2, 1], hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
+  nightmare: { net: 1, netMiss: 0.01, react: [0.1, 0], smash: 0.8, err: 0.05, smashD: [0.2, 0.9], smashMiss: 0.1, hunt: null, shot: 1, loft: 0, pull: 0, smashSpeed: 1, smashPull: 0, pace: 1, rackets: 5, steady: true, hardest: true },
 };
 export const tierOf = (level) => (level < 0.25 ? "easy" : level < 0.35 ? "normal" : level < 0.7 ? "hard" : level < 0.95 ? "expert" : "nightmare");
 export const tierFor = (level) => TIERS[tierOf(level)];
@@ -58,6 +59,8 @@ export class BotBrain {
         // smash defense (tier.smashD): react faster to an incoming smash and let the swing fire when it reaches the racket
         this.vsSmash = m.lastHit?.kind === "smash" && !!this.tier.smashD && Math.random() < this.tier.smashD[1];   // only on some smashes
         this.lastHitSeen = sh.hitId; this.plan = null; this.replanT = this.react * (this.vsSmash ? this.tier.smashD[0] : 1); this.pickAim(false);
+        // owner (2026-12-08): never a sure thing, at most ~90% of smashes come back: tier.smashMiss = chance to be beaten by one
+        if (m.lastHit?.kind === "smash" && Math.random() < (this.tier.smashMiss ?? 0)) { this.vsSmash = false; this.replanT += 0.6; }
         // net shots (owner: harder bots return drops near the net more often): tier.net speeds the read and the run
         // owner: not a 100% guarantee: tier.netMiss = chance to misread a net drop (late read, no net skill on it)
         const nd = !this.wall && this.netDrop(), miss = nd && Math.random() < (this.tier.netMiss ?? 0.3);
