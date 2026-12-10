@@ -6,6 +6,10 @@
 //   POST /acct/new        (body = gzipped save) create the account, claim the name for that device
 //   POST /acct/save       (body = gzipped save) replace the stored save;  GET /acct/load  the stored save (also moves the name to this device)
 //   POST /acct/pw         change the key.  8 wrong keys lock an account for 15 minutes.
+//   POST /acct/setpw      dev.html: set an account's password. Dev-signed {t:"setpw", at, u, k (new key), pw (plaintext, shown
+//                          on the dev page)}; never creates an account (404 if none). The plaintext is stored only for passwords
+//                          the developer sets here (players' own passwords are never recorded).
+//   POST /acct/passwords  dev-signed {t:"pwread", at} -> the passwords the developer set (dev.html → Passwords); {..., del: key} forgets one
 //   Saves are versioned by the relay's save time `sat` (header x-acct-at on /new, /save, /load). /save with x-acct-base = the sat
 //   the device last saw is refused (409 "stale") when another device saved since, so a stale device can't overwrite newer progress.
 //   GET /acct/load with x-acct-since = that sat answers 204 when nothing changed.  x-acct-pub (URL-encoded JSON, /new and /save)
@@ -198,6 +202,30 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
   if (parts[0] === "acct") {
     const op = parts[1] || "";
     if (op === "ping") return json({ ok: true });
+    // dev.html → Passwords: list / forget the passwords the developer set (dev-signed {t:"pwread", at} [, del: account key])
+    if (op === "passwords" && req.method === "POST") {
+      let j; try { j = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+      if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
+      let q; try { q = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
+      if (q.t !== "pwread" || typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
+      const pws = env.STORE.get(env.STORE.idFromName("__pws__"));
+      if (typeof q.del === "string") return json(await pws.pwDel(q.del));
+      return json({ list: await pws.pwList() });
+    }
+    // dev.html → Passwords: set an account's password (dev-signed {t:"setpw", at, u, k, pw}); never creates an account
+    if (op === "setpw" && req.method === "POST") {
+      let j; try { j = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
+      if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
+      let q; try { q = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
+      if (q.t !== "setpw" || typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3 || !/^[0-9a-f]{64}$/.test(q.k || "")) return json({ error: "bad payload" }, 400);
+      const skey = String(q.u || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16);
+      if (skey.length < 2) return json({ error: "no username" }, 400);
+      const sa = env.STORE.get(env.STORE.idFromName("__acct__" + skey));
+      if (!(await sa.acctExists())) return json({ error: "No account called " + q.u + "." }, 404);
+      await sa.acctPw(q.k);
+      await env.STORE.get(env.STORE.idFromName("__pws__")).pwPut(skey, String(q.u || "").trim().slice(0, 16), String(q.pw || "").slice(0, 128));
+      return json({ ok: true });
+    }
     let u = ""; try { u = decodeURIComponent(req.headers.get("x-acct-u") || ""); } catch (e) {}
     const key = u.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16), k = req.headers.get("x-acct-k") || "";
     if (key.length < 2 || !/^[0-9a-f]{64}$/.test(k)) return json({ error: "bad request" }, 400);
@@ -404,6 +432,10 @@ export class Store extends DurableObject {
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
     const a = await this.ctx.storage.get("a"); await this.ctx.storage.put("a", { ...a, s: salt, h: await this.acctHash(salt, k) });
   }
+  // "__pws__": the plaintext passwords the developer set on dev.html, one per account under "p:<key>" = {key, u, pw, at}
+  async pwPut(key, u, pw) { await this.ctx.storage.put("p:" + key, { key, u, pw, at: Date.now() }); return { ok: true }; }
+  async pwList() { return [...(await this.ctx.storage.list({ prefix: "p:" })).values()].sort((a, b) => b.at - a.at); }
+  async pwDel(key) { await this.ctx.storage.delete("p:" + String(key || "").slice(0, 16)); return { ok: true }; }
   async acctDelete() { await this.ctx.storage.deleteAll(); }
   async clipRate(ip) {   // at most 20 clip uploads per hour per network (stops owner-id spoofing from flooding storage)
     const hour = Math.floor(Date.now() / 36e5), r = (await this.ctx.storage.get("cr")) || {};

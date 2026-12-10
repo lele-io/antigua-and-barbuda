@@ -11,6 +11,12 @@ import { UPDATES } from "./flags.js";
 import "./dev.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
+// derive an account's key from its username + a password, exactly as account.js does (PBKDF2). MUST match account.js stretch().
+const acctKey = async (u, pw) => {
+  const te = new TextEncoder(), norm = String(u || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16);
+  const raw = await crypto.subtle.importKey("raw", te.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return Array.from(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", iterations: 200000, salt: te.encode("rallyriot-acct:" + norm) }, raw, 256)), (x) => x.toString(16).padStart(2, "0")).join("");
+};
 const myId = (() => { try { return JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}").id || ""; } catch (e) { return ""; } })();
 const S = { ap: null, apNote: "", data: null, filter: "all", q: "", nf: "today", busy: false, msg: "", err: false };
 const app = document.getElementById("app");
@@ -453,12 +459,71 @@ function giveCard() {
     h("div", { class: "sub" }, G.note || ""));
 }
 
+// Passwords (relay /acct/setpw + /acct/passwords): set a password for any existing account by username. The list shows only
+// the passwords set here (players' own passwords are never stored); setting one here replaces that account's password.
+function passwordsCard() {
+  const P = S.pw || (S.pw = { u: "", pw: "", note: "" });
+  const load = async () => {
+    S.pwNote = "Loading…"; render();
+    try {
+      const m = await devSign({ t: "pwread", at: Date.now() });
+      const r = await fetch(RELAY + "/acct/passwords", { method: "POST", body: JSON.stringify(m) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status === 404 ? "The relay doesn't have passwords yet — redeploy it (cd relay && npx wrangler deploy)." : j.error || "relay said " + r.status);
+      S.pws = j.list || []; S.pwNote = "";
+    } catch (e) { S.pwNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't load: " + (e.message || e); }
+    render();
+  };
+  if (!S.pws && !S.pwNote) load();
+  const u = h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: P.u, autocomplete: "off", spellcheck: "false", oninput: (e) => { P.u = e.target.value; } });
+  const pw = h("input", { placeholder: "new password", maxlength: 64, style: "flex:1", autocomplete: "off", spellcheck: "false", value: P.pw, oninput: (e) => { P.pw = e.target.value; } });
+  const set = async () => {
+    const name = P.u.trim(), pass = P.pw;
+    if (name.length < 2) { P.note = "Type a username."; return render(); }
+    if (pass.length < 8) { P.note = "Use at least 8 characters for the password."; return render(); }
+    if (!confirm(`Set ${name}'s password to "${pass}"? They'll need it to log in from now on.`)) return;
+    P.note = "Setting…"; render();
+    try {
+      const k = await acctKey(name, pass);
+      const m = await devSign({ t: "setpw", at: Date.now(), u: name, k, pw: pass });
+      const r = await fetch(RELAY + "/acct/setpw", { method: "POST", body: JSON.stringify(m) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(r.status === 404 && !j.error ? "The relay doesn't have /acct/setpw yet — redeploy it." : j.error || "relay said " + r.status);
+      P.note = `Set ${name}'s password. They'll need it the next time they log in.`; P.pw = "";
+    } catch (e) { P.note = e.message === "nokey" ? "No dev key on this device." : "Couldn't set it: " + (e.message || e); }
+    load();
+  };
+  u.onkeydown = pw.onkeydown = (e) => { if (e.key === "Enter") set(); };
+  const forget = async (x) => {
+    if (!confirm(`Forget the saved password for ${x.u}? (Their account password isn't changed — this only removes it from this list.)`)) return;
+    try { const m = await devSign({ t: "pwread", at: Date.now(), del: x.key }); await fetch(RELAY + "/acct/passwords", { method: "POST", body: JSON.stringify(m) }); } catch (e) { S.pwNote = "Couldn't forget: " + (e.message || e); }
+    load();
+  };
+  const L = S.pws || [];
+  return h("div", { class: "card" }, h("h2", {}, "Set a password"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Set the password for an existing account by username (it won't create a new one). The player needs the new password the next time they log in on any device."),
+    h("div", { class: "row" }, u, pw, h("button", { class: "hot", onclick: set }, "Set password")),
+    h("div", { class: "sub" }, P.note || ""),
+    h("div", { class: "row", style: "justify-content:space-between;margin:14px 0 6px" }, h("h2", { style: "margin:0" }, `Passwords you set (${L.length})`), h("button", { onclick: load }, "Refresh")),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Only passwords set here are shown — players' own passwords are never stored."),
+    L.length ? h("div", { class: "scroll" }, h("table", { class: "tbl" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Username"), h("th", {}, "Password"), h("th", {}, "Set"), h("th", {}, ""))),
+      h("tbody", {}, ...L.map((x) => h("tr", {},
+        h("td", {}, h("b", {}, x.u || "—")),
+        h("td", { class: "mono" }, x.pw || "—"),
+        h("td", { class: "sub", title: fmt(x.at) }, ago(x.at)),
+        h("td", { style: "text-align:right" }, h("button", { class: "bad", onclick: () => forget(x) }, "Forget")))))))
+      : h("div", { class: "sub" }, S.pwNote || "You haven't set any passwords yet."),
+    S.pwNote && L.length ? h("div", { class: "sub" }, S.pwNote) : null);
+}
+
 // categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered
 const CATS = [
   ["game", "Game", "Switches and the community poll", () => [flagsCard(), ...pollCards()]],
   ["updates", "Updates", "Turn recent updates (or parts of them) on / off", () => updatesCard()],
   ["replays", "Replays", "Every saved match replay", () => [clipsCard()]],
   ["players", "Players", "Give rackets, usernames, devices and bans", () => (S.data ? [giveCard(), namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
+  ["passwords", "Passwords", "Set and view account passwords", () => [passwordsCard()]],
   ["access", "Access", "Which devices may open the game", () => [approvedCard()]],
   ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],
   ["key", "Dev key", "This device's developer key", () => [keyCard()]],
