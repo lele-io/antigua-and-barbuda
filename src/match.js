@@ -41,7 +41,10 @@ const CLASH_READY = 2.6; // s (real time): the clash cutscene (two slanted panel
 const CLASH = 10;        // s (real time): domain clash tug-of-war, played with key prompts (owner: precision, not mashing); ~11 prompts (was 6.5 s / ~5)
 // Key prompts (owner's ref: AOTR's Female Titan tunnel QTE): a key letter appears in a small square, a bigger box shrinks onto it;
 // press that key as the box closes. PERFECT / GOOD push your domain, a miss (wrong key, too early, too late) pushes nothing (owner).
-const CL_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyF"];
+const CL_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD"];
+// owner (2026-12-10: "way too hard to win"): no timing any more. A key shows up, press it = full points (PERFECT, streak still counts);
+// a wrong key = a miss; a prompt left alone for CL_WINDOW s runs out (miss). Your pace is yours: the faster you press, the more prompts.
+const CL_WINDOW = 2;
 const CL_PERFECT = 0.09, CL_GOOD = 0.22;   // s off the moment the box closes
 const CL_PTS = { perfect: 3, good: 1.5, miss: 0 };
 const clShrink = (t) => 0.62 - 0.17 * Math.min(1, Math.max(0, t) / CLASH);  // box closing time: faster as the clash goes on
@@ -691,7 +694,7 @@ export class Match {
         h("div", { class: "cl-flash" }), h("div", { class: "cl-glow" }), h("div", { class: "cl-title" }, "DOMAIN CLASH"),
         h("div", { class: "cl-row" }, side(L), h("div", { class: "cl-vs" }, "VS"), side(R)),
         h("div", { class: "cl-bar" }, h("i", { class: "cl-a" }), h("span", { class: "cl-seam" })),
-        h("div", { class: "cl-mash" }, mine ? "PRESS THE KEY AS THE BOX CLOSES" : helper ? `HELP ${(me.team === a.team ? a : b).name.toUpperCase()}! HIT THE KEYS!` : "CLASH!"), h("div", { class: "cl-time" }, h("i")),
+        h("div", { class: "cl-mash" }, mine ? "PRESS THE KEY YOU SEE (W A S D)" : helper ? `HELP ${(me.team === a.team ? a : b).name.toUpperCase()}! HIT THE KEYS!` : "CLASH!"), h("div", { class: "cl-time" }, h("i")),
         // the second domain gets its own announcement (it used to start the tug-of-war without warning): who, what, countdown
         // the cutscene's captions: each owner's name + domain at the foot of their panel, the countdown in the middle
         h("div", { class: "cl-intro" },
@@ -771,34 +774,33 @@ export class Match {
       this.endClash(w);
     } else if (!this.authority && c.t >= CLASH + 2.5) this.endClash(c.P > 0.03 ? c.L.p.id : c.P < -0.03 ? c.R.p.id : "");   // host never answered
   }
-  // the local player's key prompts (one at a time): spawn, shrink the box, judge the press
+  // the local player's key prompts (one at a time): a W / A / S / D square shows up, press that key (no timing)
   clashKeys(c, inp) {
     const me = this.local, K = c.key;
     if (!K) {
-      const dur = clShrink(c.t);
-      if (c.t < (c.nextKey ?? 0.15) || c.t + dur + CL_GOOD > CLASH) return;
+      if (c.t < (c.nextKey ?? 0.15) || c.t + 0.3 > CLASH) return;
       let code; do code = CL_KEYS[Math.floor(Math.random() * CL_KEYS.length)]; while (code === c.lastKey);
       c.lastKey = code;
       const left = Math.random() < 0.5, x = left ? 14 + Math.random() * 22 : 64 + Math.random() * 22, y = 40 + Math.random() * 26;
-      const el = h("div", { class: "cl-key", style: `left:${x}%;top:${y}%;--s:1` }, h("i", { class: "cl-box" }), h("b", {}, code.slice(3)));
+      const el = h("div", { class: "cl-key", style: `left:${x}%;top:${y}%;--s:0` }, h("i", { class: "cl-box" }), h("b", {}, code.slice(3)));
       c.el?.append(el);
-      c.key = { code, at: c.t + dur, dur, el };
+      c.key = { code, at: c.t, el };
       return;
     }
-    const off = c.t - K.at, hit = CL_KEYS.find((k) => inp.pressed(k));
-    if (!hit && off <= CL_GOOD) { K.el.style.setProperty("--s", Math.max(0, -off / K.dur).toFixed(3)); return; }
-    const res = hit !== K.code ? "miss" : Math.abs(off) <= CL_PERFECT ? "perfect" : Math.abs(off) <= CL_GOOD ? "good" : "miss";
+    const right = inp.pressed(K.code), wrong = CL_KEYS.some((k) => k !== K.code && inp.pressed(k));
+    if (!right && !wrong && c.t - K.at < CL_WINDOW) return;
+    const res = right && !wrong ? "perfect" : "miss";
     c.st[me.id] = res === "perfect" ? (c.st[me.id] || 0) + 1 : 0;
     const sk = res === "perfect" ? clStreakK(c.st[me.id]) : 1;
     this.clashAdd(c, me.id, CL_PTS[res] * sk);
-    K.el.style.setProperty("--s", 0); K.el.classList.add(res);
-    K.el.append(h("span", { class: "cl-res" }, res === "perfect" ? (sk > 1 ? `PERFECT ×${sk}` : "PERFECT") : res === "good" ? "GOOD" : "MISS"));
+    K.el.classList.add(res);
+    K.el.append(h("span", { class: "cl-res" }, res === "perfect" ? (sk > 1 ? `HIT ×${sk}` : "HIT") : "MISS"));
     setTimeout(() => K.el.remove(), 450);
     if (res !== "miss" && c.el) {
-      c.el.classList.remove("hit", "pf", "gd"); void c.el.offsetWidth; c.el.classList.add("hit", res === "perfect" ? "pf" : "gd");
-      res === "perfect" ? sfx.perfect() : sfx.ui();
+      c.el.classList.remove("hit", "pf", "gd"); void c.el.offsetWidth; c.el.classList.add("hit", "pf");
+      sfx.perfect();
     }
-    c.key = null; c.nextKey = c.t + clGap();
+    c.key = null; c.nextKey = c.t + 0.12 + Math.random() * 0.1;
   }
   // one prompt's points: raw total (Mahoraga reads it) + the recent-weighted score the bar and the result use
   clashAdd(c, id, pts) {

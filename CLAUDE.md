@@ -598,3 +598,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `clGap` 0.2-0.35); scores are recent-weighted (`clashAdd`: n = n·`CL_DECAY` 0.7 + pts; raw totals in `c.r` for Mahoraga); humans get a
   PERFECT streak (`clStreakK`: 2 in a row ×1.5, 3+ ×2; bots none). `clm` carries n (recent), r (raw), d. Sim vs Nightmare boss (ref 1.2):
   80% perfects wins 82% (was 28%), still 79% after two early misses.
+- Clash made easier (owner, 2026-12-10: "way too hard to win"): prompts are W / A / S / D only and have NO timing (`clashKeys`): a key square
+  shows up, pressing it = PERFECT points (streak ×1.5 / ×2 still applies), a wrong key or `CL_WINDOW` 2 s without a press = miss; next prompt
+  0.12-0.22 s later, so your pace is yours. Bots keep their old pace / rolls (`clBotRoll`, `clShrink`, `clGap`).
