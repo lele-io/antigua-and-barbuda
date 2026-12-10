@@ -1,9 +1,11 @@
 // Password gate + device bans for Rally Riot. One Durable Object ("__gate__") holds everything:
 //   "cfg"        {h, s, v}  password hash (PBKDF2-SHA256, salt s) and version v (bumped on every change: everyone re-enters it)
 //   "d:<device>" {id, n, ip, first, last, t, v, ban?:{at, why}}  every device that has opened the game (device = profile.id)
+//   "k:<code>"   {id, n, ip, first, last}  devices that hit the "not approved" page (device code = rallyriot.device), max KNOCK_MAX
 //   "ip:<ip>"    {at, why, d}  IP bans (a ban can cover the device's last IP too, so clearing the browser doesn't dodge it)
 // Routes (worker side, gateRoute):
 //   POST /gate        {d, t, n}   -> {ok} | {ok:false, need:true} (password needed) | {ok:false, ban:{why, at}}
+//   POST /gate/knock  {g, n}      a blocked device reports itself (dev.html → Access → Recently seen, not allowed)
 //   POST /gate/unlock {d, pw, n}  -> {ok, t} | {ok:false, wrong:true} | {ok:false, slow:true} | {ok:false, ban}
 //   POST /gate/dev    {p, sig}    developer actions (every answer also lists the chat usernames: {i, n, t = first claimed}), p signed with the dev key (devOk in chat.js), fresh within 5 min:
 //        {act:"list"} | {act:"ban", d?, ip?, why, withIp} | {act:"unban", d?, ip?} | {act:"setpw", pw} (pw "" = no password)
@@ -20,6 +22,7 @@ async function pwHash(pw, salt) {
   const k = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
   return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, k, 256));
 }
+const KNOCK_MAX = 200;
 const ipOf = (req) => req.headers.get("CF-Connecting-IP") || "";
 const stub = (env) => env.GATE.get(env.GATE.idFromName("__gate__"));
 
@@ -41,6 +44,11 @@ export async function gateRoute(req, env, parts, json) {
     let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
     if (!p || Math.abs(Date.now() - (+p.ts || 0)) > 5 * 60e3) return json({ error: "stale signature (check your clock)" }, 403);
     return json(await g.dev(p));
+  }
+  if (sub === "knock") {
+    const gc = String(j.g || "");
+    if (!/^[a-z0-9]{12}$/.test(gc)) return json({ error: "bad device" }, 400);
+    await g.knock(gc, ip, clean(j.n, 16)); return json({ ok: true });
   }
   const d = String(j.d || "");
   if (!DEV_RE.test(d)) return json({ error: "bad device" }, 400);
@@ -72,6 +80,16 @@ export class Gate extends DurableObject {
     const r = await this.seen(d, ip, n), ban = await this.banFor(r, ip);
     if (ban) return { ok: false, ban };
     return { ok: true, open: true };   // the client has no password screen any more (device approval replaced it): bans only
+  }
+  // blocked device seen (at most one write a minute per device; the oldest are dropped past KNOCK_MAX)
+  async knock(g, ip, n) {
+    const st = this.ctx.storage, now = Date.now(), old = await st.get("k:" + g);
+    if (old && now - old.last < 60e3 && (!n || n === old.n)) return;
+    if (!old) {
+      const all = [...(await st.list({ prefix: "k:" })).values()];
+      if (all.length >= KNOCK_MAX) await st.delete(all.sort((a, b) => a.last - b.last).slice(0, all.length - KNOCK_MAX + 1).map((x) => "k:" + x.id));
+    }
+    await st.put("k:" + g, { id: g, n: n || old?.n || "", ip, first: old?.first || now, last: now });
   }
   async admit(d, t, ip) {
     const r = await this.rec(d);
@@ -117,6 +135,7 @@ export class Gate extends DurableObject {
         for (const [k, b] of await st.list({ prefix: "ip:" })) if (b.d === d || (r && k === "ip:" + r.ip)) await st.delete(k);
       }
       if (ip) await st.delete("ip:" + ip);
+    } else if (p.act === "knockclear") { await st.delete([...(await st.list({ prefix: "k:" })).keys()]);
     } else if (p.act !== "list") return { error: "unknown action" };
     // every action answers with the current state, so the dev page just redraws
     const c = await this.cfg();
@@ -126,6 +145,7 @@ export class Gate extends DurableObject {
     // usernames from the chat registry (people who set a name, including before the gate existed)
     let names = [];
     try { names = await this.env.CHAT.get(this.env.CHAT.idFromName("__names__")).nameList(); } catch (e) {}
-    return { ok: true, pw: !!(c && c.h), devices, ips, names };
+    const knocks = [...(await st.list({ prefix: "k:" })).values()].sort((a, b) => b.last - a.last).slice(0, 100);
+    return { ok: true, pw: !!(c && c.h), devices, ips, names, knocks };
   }
 }

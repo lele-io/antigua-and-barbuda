@@ -48,7 +48,7 @@ body.gated > *:not(#gateBlock) { visibility: hidden !important; }
     var id = ""; try { id = JSON.parse(ls("rallyriot.device") || '""'); } catch (e) {}
     if (!/^[a-z0-9]{12}$/.test(id)) { var a = crypto.getRandomValues(new Uint8Array(12)), s = ""; for (var i = 0; i < 12; i++) s += "abcdefghijklmnopqrstuvwxyz0123456789"[a[i] % 36]; id = s; try { localStorage.setItem("rallyriot.device", JSON.stringify(id)); } catch (e) {} }
     var ok = !!ls("otc.devKey");
-    try { var g = JSON.parse(ls("rallyriot.gate")); var q = JSON.parse(g.p); ok = ok || q.allow.some(function (x) { return x[0] === id; }); } catch (e) {}
+    try { var g = JSON.parse(ls("rallyriot.gate")); var q = JSON.parse(g.p); ok = ok || q.mode === "all" || q.allow.some(function (x) { return x[0] === id; }); } catch (e) {}
     var banned = ls("rallyriot.banned") === "1";
     if (ok && !banned) return;
     var url = location.origin + location.pathname, esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };

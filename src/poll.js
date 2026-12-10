@@ -1,4 +1,4 @@
-// Community poll on the title screen (POLL). Votes live on the relay (Poll durable object), one per voter id; the id and this browser's
+// Community polls on the title screen (POLLS). Votes live on the relay (Poll durable object), one per voter id; the id and this browser's
 // own choice are kept in localStorage so the card remembers you voted. "Other" opens a text box: the typed answer goes to the
 // relay too and only the developer reads it (dev.html → Poll answers, dev-signed POST /poll/<id>/answers).
 import { RELAY_URL } from "./net.js";
@@ -6,24 +6,9 @@ import { h } from "./ui.js";
 import { sfx } from "./sfx.js";
 import { profile } from "./save.js";
 
-// (owner) dev.html → Poll answers lists who picked what (the relay keeps each voter's name with the vote)
-// owner (2026-12-09): domain clash poll. Picking "yes" opens an optional "Like what?" box; those answers are ideas (relay "i:"
-// entries, same as the old idea board) that everyone who voted yes can like / dislike.
-export const POLL = {
-  id: "domain-clash",
-  q: "Change domain clashing?",
-  opts: [["yes", "Yes, change the mashing"], ["no", "No, keep the mashing"]],
-  ideasOn: "yes", ideasQ: "Like what? (optional)",
-};
-// (owner 2026-12-09) idea board like the old customization one
-// (owner 2026-12-09) the domain clash poll is off the title screen; its answers stay on dev.html (PAST_POLLS)
+// (owner 2026-12-09) idea board like the old customization one. Older polls were removed on 2026-12-10 (owner: keep only the pass one);
+// their votes stay on the relay but nothing lists them any more. dev.html → Social → Poll shows who rated each idea up / down.
 export const POLLS = [{ id: "pass-theme", q: "Next pass theme?", ideas: true, opts: [] }];
-// earlier polls, off the title screen but still listed on dev.html → Poll answers
-export const PAST_POLLS = [
-  POLL,
-  { id: "custom-ideas", q: "Ideas for character customization?", ideas: true, opts: [] },
-  { id: "awaken-char", q: "Make awakenings turn you into the character?", opts: [["yes", "Yes"], ["no", "No"]] },
-];
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -67,7 +52,7 @@ function ideasBlock(P, placeholder, tag) {
     if (busy) return;
     const now = rated[id] === r ? 0 : r; rated[id] = now; store.set(rk, JSON.stringify(rated)); sfx.ui();
     busy = true; draw();
-    try { ideas = (await callIdeas(P, { voter: voterId(), rate: id, r: now })).ideas; } catch (e) { note = "Couldn't reach the server"; }
+    try { ideas = (await callIdeas(P, { voter: voterId(), rate: id, r: now, name: profile().name })).ideas; } catch (e) { note = "Couldn't reach the server"; }
     busy = false; draw();
   };
   const list = h("div", { class: "plist" }), foot = h("div", { class: "pfoot" });
@@ -96,7 +81,7 @@ function ideasCard(P) {
 
 // every poll in POLLS, stacked (title screen)
 export const pollCards = () => h("div", { class: "polls" }, ...POLLS.map((P) => pollCard(P)));
-export function pollCard(P = POLL) {
+export function pollCard(P = POLLS[0]) {
   if (P.ideas) return ideasCard(P);
   const key = "rallyriot.poll." + P.id;
   let mine = store.get(key), counts = null, busy = false, failed = false, typing = false, sent = store.get(key + ".text") || "", extra = null;

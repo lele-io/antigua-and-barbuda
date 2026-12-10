@@ -5,7 +5,7 @@ import { h } from "./ui.js";
 import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
-import { POLLS, PAST_POLLS } from "./poll.js";
+import { POLLS } from "./poll.js";
 import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
 import { UPDATES } from "./flags.js";
 import "./dev.css";
@@ -72,22 +72,36 @@ function approvedCard() {
   const save = async () => {
     S.apNote = "Saving…"; render();
     try {
-      const m = await devSign({ t: "gate", at: Date.now(), mode: "list", allow: ap.allow.slice(0, 300).map(([i, l]) => [String(i).slice(0, 12), String(l || "").slice(0, 20)]) });
+      if (ap.mode === "list" && !ap.allow.length && !confirm("Only allowed devices, and the list is empty: nobody without the dev key can play. Save anyway?")) { S.apNote = "Not saved."; return render(); }
+      const m = await devSign({ t: "gate", at: Date.now(), mode: ap.mode === "all" ? "all" : "list", allow: ap.allow.slice(0, 300).map(([i, l]) => [String(i).slice(0, 12), String(l || "").slice(0, 20)]) });
       const r = await fetch(RELAY + "/approved", { method: "POST", body: JSON.stringify(m) });
       if (!r.ok) throw new Error(r.status === 404 ? "The relay doesn't have /approved yet — redeploy it." : "relay said " + r.status);
       S.apNote = "Saved. Devices pick it up within a minute."; S.ap = await approvedList();
     } catch (e) { S.apNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't save: " + (e.message || e); S.err = true; }
     render();
   };
+  // (owner: like the Cupidium dev page) who may play: every device, or only the list; blocked devices that tried show below with Allow
+  const modeBtn = (m, label) => h("button", { class: ap.mode === m ? "hot" : "", onclick: () => { ap.mode = m; S.apNote = "Not saved yet."; render(); } }, label);
+  const knocks = ((S.data && S.data.knocks) || []).filter((k) => !ap.allow.some((a) => a[0] === k.id)).slice(0, 30);
   return h("div", { class: "card" }, h("h2", {}, `Approved devices (${ap.allow.length})`),
-    h("div", { class: "sub", style: "margin-bottom:8px" }, "Only these devices (and any device with the dev key) can open the game. Everyone else sees the not-approved page with their device code."),
+    h("div", { class: "row", style: "margin-bottom:8px" }, modeBtn("all", "Every device can play"), modeBtn("list", "Only allowed devices")),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, ap.mode === "all"
+      ? "Anyone with the link can open the game (bans still apply). The list below is kept for when you switch back."
+      : "Only these devices (and any device with the dev key) can open the game. Everyone else sees the not-approved page with their device code."),
     h("div", { class: "row", style: "margin-bottom:10px" }, id, lbl, h("button", { class: "hot", onclick: () => add(id.value, lbl.value.trim()) }, "Admit"),
       ap.allow.some((a) => a[0] === deviceId()) ? null : h("button", { onclick: () => add(deviceId(), "me (dev)") }, "Admit this device")),
     ap.allow.length ? h("div", { class: "scroll" }, h("table", { class: "tbl" }, h("tbody", {}, ...ap.allow.map(([i, l]) => h("tr", {},
       h("td", {}, h("b", {}, l || "(no label)"), i === deviceId() ? h("span", { class: "me" }, "THIS BROWSER") : null, h("div", { class: "mono" }, deviceCode(i))),
       h("td", { style: "text-align:right" }, h("button", { class: "bad", onclick: () => { ap.allow = ap.allow.filter((a) => a[0] !== i); S.apNote = "Not saved yet."; render(); } }, "Remove")))))))
       : h("div", { class: "sub" }, "Nobody admitted yet."),
-    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "hot", onclick: save }, "Save and apply"), h("span", { class: "sub" }, S.apNote || (ap.at ? "Last saved " + new Date(ap.at).toLocaleString() : "Not saved yet: nobody can play."))));
+    h("div", { class: "row", style: "justify-content:space-between;margin:14px 0 4px" }, h("b", {}, `Recently seen, not allowed (${knocks.length})`),
+      knocks.length ? h("button", { onclick: () => { if (confirm("Clear this list?")) act({ act: "knockclear" }); } }, "Clear") : null),
+    knocks.length ? h("div", { class: "scroll" }, h("table", { class: "tbl" }, h("tbody", {}, ...knocks.map((k) => h("tr", {},
+      h("td", {}, h("b", {}, k.n || "(no name)"), h("div", { class: "mono" }, deviceCode(k.id))),
+      h("td", { class: "sub" }, ago(k.last), k.ip ? h("div", { class: "mono" }, k.ip) : null),
+      h("td", { style: "text-align:right" }, h("button", { class: "hot", onclick: () => add(k.id, k.n || "") }, "Allow")))))))
+      : h("div", { class: "sub" }, "Nobody has hit the blocked page yet."),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "hot", onclick: save }, "Save and apply"), h("span", { class: "sub" }, S.apNote || (ap.at ? "Last saved " + new Date(ap.at).toLocaleString() + (ap.mode === "all" ? " · open to every device" : "") : "Not saved yet: nobody can play."))));
 }
 
 // the image the blocked pages show (not approved / banned). Stored on the relay (POST /bimg, dev-signed); empty = the text page
@@ -110,7 +124,7 @@ async function bimgPost(body, payload) {
   if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
 }
 // the title-screen poll + past polls: vote counts, who voted what, typed "Other" answers and ideas (relay POST /poll/<id>/answers, dev-signed)
-function pollCards() { return [...POLLS.map((P0) => pollCard(P0, true)), ...PAST_POLLS.map((P0) => pollCard(P0, false))]; }
+function pollCards() { return POLLS.map((P0) => pollCard(P0, true)); }
 function pollCard(POLL, live) {
   S.polls ||= {}; const st = (S.polls[POLL.id] ||= {});
   const load = async () => {
@@ -126,7 +140,7 @@ function pollCard(POLL, live) {
   };
   if (!st.data && !st.note) load();
   const P = st.data, c = (P && P.counts) || {}, total = Object.values(c).reduce((a, b) => a + b, 0);
-  const title = h("h2", {}, "Poll answers" + (live ? " · on the title screen" : " · past poll"));
+  const title = h("h2", {}, "Poll answers" + (live ? " · on the title screen" : ""));
   // ideas (idea board, or the "Like what?" answers): every idea with its likes / dislikes; Delete removes one for everyone
   const del = async (id) => {
     if (!confirm("Delete this for everyone?")) return;
@@ -134,10 +148,16 @@ function pollCard(POLL, live) {
     load();
   };
   const ideaList = ((P && P.ideas) || []).slice().sort((a, b) => (b.up - b.down) - (a.up - a.down) || b.at - a.at);
+  // who rated each idea up / down (relay "raters"; ratings from before names were kept show as "anonymous")
+  const raters = (P && P.raters) || [];
+  const whoRated = (id, r) => { const L = raters.filter((x) => x.idea === id && x.r === r);
+    return h("div", { class: "row", style: "flex-wrap:wrap;gap:4px;margin-top:4px" }, h("span", { class: "sub" }, r === 1 ? "▲ Up:" : "▼ Down:"),
+      ...(L.length ? L.map((x) => h("span", { class: "chip" + (r === 1 ? " ok" : " lock") }, x.name || "anonymous")) : [h("span", { class: "sub" }, "nobody")])); };
   const ideasEl = (label) => h("div", {}, h("div", { class: "sub", style: "margin:10px 0 4px" }, `${label} (${ideaList.length})`),
     ideaList.length ? h("div", { class: "pans" }, ...ideaList.map((x) => h("div", { class: "pan" },
       h("b", {}, x.name || "anonymous"), h("span", { class: "sub" }, ` · ${new Date(x.at).toLocaleString()} · ▲ ${x.up}  ▼ ${x.down}`),
-      h("div", {}, x.text), h("button", { class: "bad", style: "margin-top:4px", onclick: () => del(x.id) }, "Delete"))))
+      h("div", {}, x.text), whoRated(x.id, 1), whoRated(x.id, -1),
+      h("button", { class: "bad", style: "margin-top:4px", onclick: () => del(x.id) }, "Delete"))))
       : h("div", { class: "sub" }, "None yet."));
   if (POLL.ideas) return h("div", { class: "card" }, title,
     h("div", { class: "sub", style: "margin-bottom:8px" }, POLL.q),
@@ -519,15 +539,29 @@ function passwordsCard() {
 
 // categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered
 const CATS = [
-  ["game", "Game", "Switches and the community poll", () => [flagsCard(), ...pollCards()]],
+  ["game", "Game", "Game switches", () => [flagsCard()]],
+  ["social", "Social", "Poll answers and clips", () => socialPage()],
   ["updates", "Updates", "Turn recent updates (or parts of them) on / off", () => updatesCard()],
-  ["replays", "Replays", "Every saved match replay", () => [clipsCard()]],
   ["players", "Players", "Give rackets, usernames, devices and bans", () => (S.data ? [giveCard(), namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
   ["passwords", "Passwords", "Set and view account passwords", () => [passwordsCard()]],
   ["access", "Access", "Which devices may open the game", () => [approvedCard()]],
   ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],
   ["key", "Dev key", "This device's developer key", () => [keyCard()]],
 ];
+// Social (owner): a row of buttons, each opens one page (remembered in rallyriot.devsocial)
+const SOCIAL = [
+  ["poll", "Poll", "Title-screen poll: ideas, who rated them", () => pollCards()],
+  ["clips", "Clips", "Every saved match replay", () => [clipsCard()]],
+  ["names", "Usernames", "Who joined, newest first", () => (S.data ? [namesCard()] : [h("div", { class: "card sub" }, "Loading…")])],
+];
+function socialPage() {
+  let sub = S.social || localStorage.getItem("rallyriot.devsocial") || "poll";
+  if (!SOCIAL.some((x) => x[0] === sub)) sub = "poll";
+  const P = SOCIAL.find((x) => x[0] === sub);
+  return [h("div", { class: "row", style: "flex-wrap:wrap;gap:8px;margin-bottom:12px" }, ...SOCIAL.map(([id, name, why]) => h("button", {
+    class: id === sub ? "hot" : "", title: why, onclick: () => { S.social = id; localStorage.setItem("rallyriot.devsocial", id); render(); },
+  }, name))), h("div", { class: "sub", style: "margin-bottom:8px" }, P[2]), ...P[3]()];
+}
 function render() {
   app.innerHTML = "";
   const head = h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"));

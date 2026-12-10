@@ -33,16 +33,21 @@ async function verify(p, sig) {
     return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, ub64(sig), te.encode(p)); } catch (e) { return false; }
 }
 // accept a signed list only if the dev key signed it and it is not older than what we have
-let LIST = null;   // {at, allow:[[id,label]]}
+let LIST = null;   // {at, mode, allow:[[id,label]]}; mode "all" = every device may play (dev.html → Access), "list" (default) = only `allow`
 async function take(m) {
   if (!m || typeof m.p !== "string" || typeof m.sig !== "string" || !(await verify(m.p, m.sig))) return false;
   let q; try { q = JSON.parse(m.p); } catch (e) { return false; }
   if (q.t !== "gate" || !Array.isArray(q.allow)) return false;
   if (LIST && LIST.at > q.at) return true;
-  LIST = { at: q.at, allow: q.allow }; store.set("rallyriot.gate", { p: m.p, sig: m.sig });
+  LIST = { at: q.at, mode: q.mode === "all" ? "all" : "list", allow: q.allow }; store.set("rallyriot.gate", { p: m.p, sig: m.sig });
   return true;
 }
-const allowed = () => isDev() || (!!LIST && LIST.allow.some((a) => a[0] === deviceId()));
+const allowed = () => isDev() || (!!LIST && (LIST.mode === "all" || LIST.allow.some((a) => a[0] === deviceId())));
+// a blocked device tells the relay it tried (POST /gate/knock): dev.html → Access lists it under "Recently seen, not allowed"
+function knock() {
+  let n = ""; try { const p = JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}"); if (p.named) n = String(p.name || "").slice(0, 16); } catch (e) {}
+  fetch(RELAY_URL + "/gate/knock", { method: "POST", body: JSON.stringify({ g: deviceId(), n }) }).catch(() => {});
+}
 async function fetchList() {
   try { const r = await fetch(RELAY_URL + "/approved", { cache: "no-store" }); if (!r.ok) return false; const j = await r.json(); return j && j.p ? take(j) : false; } catch (e) { return false; }
 }
@@ -88,9 +93,10 @@ export function gateBoot() {
     const ok = await fetchList();
     if (allowed()) { unblock(); done(); return; }
     block(ok ? "" : "Couldn't reach the server.");
-    setInterval(async () => { await fetchList(); if (allowed()) location.reload(); }, 60e3);   // approved while waiting: come in
+    knock(); let k = 0;
+    setInterval(async () => { await fetchList(); if (allowed()) location.reload(); else if (++k % 10 === 0) knock(); }, 60e3);   // approved while waiting: come in
   });
 }
 
 // for dev.js: the current signed list (fetched fresh) and a way to publish a new one
-export async function approvedList() { await fetchList(); return LIST ? { at: LIST.at, allow: LIST.allow.map((a) => a.slice()) } : { at: 0, allow: [] }; }
+export async function approvedList() { await fetchList(); return LIST ? { at: LIST.at, mode: LIST.mode, allow: LIST.allow.map((a) => a.slice()) } : { at: 0, mode: "list", allow: [] }; }

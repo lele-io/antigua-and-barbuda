@@ -415,8 +415,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   it (`cine.lib`, `cine.dur`, `cine.revealAt` = first cut, when the aw_ form appears); the pillar burst fires at `endCine`; the buff
   aura is hidden during the owner's cutscene. CSS `.awcine` timings use `--cd`. Test it by stepping `m.update` by hand (the Playwright
   window's rAF is throttled to ~2 fps).
-- One-time notice (`docnote.js`, owner's ask): "put requests on the doc", once per device (`rallyriot.docnote` = `V`; bump V to show it
-  again), after the title is up and no login / username screen. `DOC_URL` (empty) adds an "Open the doc" button when set.
+- The one-time "put requests on the doc" notice (docnote.js) was removed (owner, 2026-12-10).
 - Bosses fill the awakening bar at `BOSS_AWK` 0.65× (match.js gainAwk; ~3-4 awakenings a game).
 - Bots: `tier.net` (bot.js) = skill at drops near the net (`netDrop`: faster read + run, lower / closer pickup, less error); `tier.netMiss`
   = chance to misread one (late read, slower run, swings late): returns ~65 / 77 / 80 / 85% Normal..Nightmare (owner: never a 100% guarantee).
@@ -601,3 +600,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Clash made easier (owner, 2026-12-10: "way too hard to win"): prompts are W / A / S / D only and have NO timing (`clashKeys`): a key square
   shows up, pressing it = PERFECT points (streak ×1.5 / ×2 still applies), a wrong key or `CL_WINDOW` 2 s without a press = miss; next prompt
   0.12-0.22 s later, so your pace is yours. Bots keep their old pace / rolls (`clBotRoll`, `clShrink`, `clGap`).
+- 2026-12-10 dev.html: Access card has a mode switch like Cupidium's ("Every device can play" = signed list `mode: "all"`, honored by gate.js
+  `allowed()` and the index.html inline gate; "Only allowed devices" = `mode: "list"`, also old lists without a mode) + "Recently seen, not
+  allowed": blocked devices POST `/gate/knock {g: device code, n}` (Gate DO `k:<code>`, max 200, dev list returns `knocks`, act `knockclear`).
+  New Social tab (sub-pages Poll / Clips / Usernames, `SOCIAL` in dev.js; Replays tab removed). Polls: only `POLLS` (pass-theme) remain,
+  PAST_POLLS gone; ratings send `name` → relay `w:<voter>`, `/answers` returns `raters` [{idea, r, name}] → Poll page lists who rated up / down.

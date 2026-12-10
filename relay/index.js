@@ -92,7 +92,18 @@ export class Poll extends DurableObject {
     if (new URL(req.url).pathname === "/answers") {   // only reached through the dev-signed route above
       const list = [...(await st.list({ prefix: "t:" })).values()].sort((a, b) => b.at - a.at);
       const voters = [...(await st.list({ prefix: "n:" })).values()].sort((a, b) => b.at - a.at);   // who voted what
-      return json({ counts: await counts(), answers: list, voters, ideas: [...(await st.list({ prefix: "i:" })).values()] });
+      // who rated each idea up / down: "r:<idea>:<voter>" + the rater's name ("w:<voter>", sent with every rating since
+      // 2026-12-10; older ratings fall back to the name on that voter's own ideas / vote, else "anonymous")
+      const allIdeas = [...(await st.list({ prefix: "i:" })).values()], nm = new Map();
+      for (const [k, x] of await st.list({ prefix: "n:" })) if (x.name) nm.set(k.slice(2), x.name);
+      for (const x of allIdeas) if (x.by && x.name && !nm.has(x.by)) nm.set(x.by, x.name);
+      for (const [k, n] of await st.list({ prefix: "w:" })) if (n) nm.set(k.slice(2), n);
+      const raters = [];
+      for (const [k, r] of await st.list({ prefix: "r:" })) {
+        const [, idea, voter] = k.split(":");
+        raters.push({ idea, r: r === 1 ? 1 : -1, name: nm.get(voter) || "" });
+      }
+      return json({ counts: await counts(), answers: list, voters, raters, ideas: allIdeas });
     }
     if (req.method === "POST") {
       let body; try { body = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
@@ -115,6 +126,7 @@ export class Poll extends DurableObject {
         if (r === 1) it.up++; else if (r === -1) it.down++;
         it.up = Math.max(0, it.up); it.down = Math.max(0, it.down);
         await st.put("i:" + body.rate, it); if (r) await st.put(rk, r); else await st.delete(rk);
+        const rn = String(body.name || "").slice(0, 20); if (rn) await st.put("w:" + voter, rn);   // dev.html shows who rated what
         return json({ counts: await counts(), ideas: await ideas() });
       }
       if (!OPT_RE.test(v)) return json({ error: "bad vote" }, 400);
