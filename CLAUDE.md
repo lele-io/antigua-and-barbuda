@@ -594,3 +594,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Yuno (local-bosses/aw_zephyr.glb) repainted per region (tan cape, navy fur, red vest, white sleeves/pants, brown boots) + his left half
   luminous green (wind form), crown glows; uncolored original in local-bosses/_old. Less glow everywhere: `softGlow(scene)` (fx.js) patches
   every additive material to draw at `GLOW_K` 0.6, bloom 0.22 / 0.14, BFX DOM flashes × GLOW_K.
+- Clash comeback pass (owner, 2026-12-10: "one early miss vs a hard boss = clash lost"): `CLASH` 10 s (~11 prompts, `clShrink` 0.62 -> 0.45,
+  `clGap` 0.2-0.35); scores are recent-weighted (`clashAdd`: n = n·`CL_DECAY` 0.7 + pts; raw totals in `c.r` for Mahoraga); humans get a
+  PERFECT streak (`clStreakK`: 2 in a row ×1.5, 3+ ×2; bots none). `clm` carries n (recent), r (raw), d. Sim vs Nightmare boss (ref 1.2):
+  80% perfects wins 82% (was 28%), still 79% after two early misses.

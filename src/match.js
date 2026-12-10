@@ -38,14 +38,19 @@ const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past 
 const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game in extreme slow motion while it spreads (0.5 s while he's awakened)
 const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
 const CLASH_READY = 2.6; // s (real time): the clash cutscene (two slanted panels, clashpanels.js) plays first and nobody's presses count yet
-const CLASH = 6.5;       // s (real time): domain clash tug-of-war, played with key prompts (owner: precision, not mashing)
+const CLASH = 10;        // s (real time): domain clash tug-of-war, played with key prompts (owner: precision, not mashing); ~11 prompts (was 6.5 s / ~5)
 // Key prompts (owner's ref: AOTR's Female Titan tunnel QTE): a key letter appears in a small square, a bigger box shrinks onto it;
 // press that key as the box closes. PERFECT / GOOD push your domain, a miss (wrong key, too early, too late) pushes nothing (owner).
 const CL_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyF"];
 const CL_PERFECT = 0.09, CL_GOOD = 0.22;   // s off the moment the box closes
 const CL_PTS = { perfect: 3, good: 1.5, miss: 0 };
-const clShrink = (t) => 0.8 - 0.25 * Math.min(1, Math.max(0, t) / CLASH);   // box closing time: faster as the clash goes on
-const clGap = () => 0.3 + Math.random() * 0.25;                            // pause before the next prompt
+const clShrink = (t) => 0.62 - 0.17 * Math.min(1, Math.max(0, t) / CLASH);  // box closing time: faster as the clash goes on
+const clGap = () => 0.2 + Math.random() * 0.15;                             // pause before the next prompt
+// owner (2026-12-10: one early miss lost every clash vs hard bosses): the bar follows your RECENT prompts. Each prompt's points are added
+// to a score that keeps CL_DECAY of itself first (~the last 3-4 prompts count), so a strong finish beats a bad start; the winner is
+// decided on those recent scores. Humans also get a PERFECT streak: 2 in a row ×1.5, 3+ in a row ×2 (bots don't).
+const CL_DECAY = 0.7;
+const clStreakK = (n) => (n >= 3 ? 2 : n >= 2 ? 1.5 : 1);
 // bots: one roll per prompt (same pace as yours): PERFECT 25% + 50%·level, GOOD 60% of the rest, else a miss
 // (Easy ~1.6 points a prompt, Nightmare ~2.5; a human who perfects everything gets 3)
 const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = (1 - pf) * 0.6; return r < pf ? CL_PTS.perfect : r < pf + gd ? CL_PTS.good : 0; };
@@ -695,7 +700,7 @@ export class Match {
       el.classList.add("ready");
       this.ui.root.append(el);
     }
-    this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, d: {}, send: 0, el, end: false, tl: [], tlT: 0, mash: mine || helper };
+    this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, d: {}, r: {}, st: {}, send: 0, el, end: false, tl: [], tlT: 0, mash: mine || helper };
     // replay: the recorded tug-of-war (push timeline + result) comes from the next "ce" event
     if (this.replay) { const ce = this.replay.clashAfter(); if (ce) { this.clash.tl = ce[3] || []; this.clash.w = ce[2]; } }
     sfx.boom(); this.fx.shake(1.2); this.ui?.flash();
@@ -732,18 +737,18 @@ export class Match {
         // earlier clashes (endless.clashAcc). A matched clash (< 2% apart) shatters both domains.
         if (q.skill === "wheel") {
           const foes = this.players.filter((o) => o.team !== q.team && o.kind !== "bot");
-          const done = foes.reduce((t, o) => t + (c.d[o.id] || 0), 0), acc = done ? foes.reduce((t, o) => t + (c.n[o.id] || 0), 0) / done : 0;
+          const done = foes.reduce((t, o) => t + (c.d[o.id] || 0), 0), acc = done ? foes.reduce((t, o) => t + (c.r[o.id] || 0), 0) / done : 0;   // raw points per prompt
           const learned = this.endless?.clashAcc || 0, seen = done >= 2 ? Math.max(acc, learned * 0.8) : learned;
           c.mahoK ||= 1 + (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.06);
           if (seen) pts = Math.min(CL_PTS.perfect, seen * c.mahoK);
           if (acc) c.mahoAcc = acc;
           if (!c.adaptedAcc && done >= 2) { c.adaptedAcc = true; this.endless ? this.endless.adapt("your timing") : this.ui?.popGlowC?.("ADAPTED · your timing", "#f2d27a"); }
         }
-        c.n[q.id] = (c.n[q.id] || 0) + pts;
+        this.clashAdd(c, q.id, pts);
       }
       const pw = (s) => this.players.reduce((t, q) => t + (team(q) === s ? (c.n[q.id] || 0) * (q === s.p ? 1 : CLASH_HELP) : 0), 0) * this.clashRef(s.p);
       a = pw(c.L); b = pw(c.R);
-      if (this.authority) c.P += ((a - b) / (a + b + 6) - c.P) * Math.min(1, dt * 6);
+      if (this.authority) c.P += ((a - b) / (a + b + 4) - c.P) * Math.min(1, dt * 6);
       inp.endTick();   // the sim is paused (no ticks clear the presses): one key press = one answer
       c.tlT -= dt; if (c.tlT <= 0) { c.tlT += 0.1; c.tl.push(Math.round(c.P * 100)); }   // (replays)
     }
@@ -751,7 +756,7 @@ export class Match {
     c.send -= dt;
     if (this.net && c.send <= 0) {
       c.send = 0.1;
-      if (!this.authority && me && c.mash) this.net.send({ k: "clm", id: me.id, n: c.n[me.id] || 0, d: c.d[me.id] || 0 });
+      if (!this.authority && me && c.mash) this.net.send({ k: "clm", id: me.id, n: c.n[me.id] || 0, r: c.r[me.id] || 0, d: c.d[me.id] || 0 });
       if (this.authority) this.net.send({ k: "clp", P: c.P });
     }
     const seam = c.P * 9 * this.courtK;
@@ -783,15 +788,21 @@ export class Match {
     const off = c.t - K.at, hit = CL_KEYS.find((k) => inp.pressed(k));
     if (!hit && off <= CL_GOOD) { K.el.style.setProperty("--s", Math.max(0, -off / K.dur).toFixed(3)); return; }
     const res = hit !== K.code ? "miss" : Math.abs(off) <= CL_PERFECT ? "perfect" : Math.abs(off) <= CL_GOOD ? "good" : "miss";
-    c.n[me.id] = (c.n[me.id] || 0) + CL_PTS[res]; c.d[me.id] = (c.d[me.id] || 0) + 1;
+    c.st[me.id] = res === "perfect" ? (c.st[me.id] || 0) + 1 : 0;
+    const sk = res === "perfect" ? clStreakK(c.st[me.id]) : 1;
+    this.clashAdd(c, me.id, CL_PTS[res] * sk);
     K.el.style.setProperty("--s", 0); K.el.classList.add(res);
-    K.el.append(h("span", { class: "cl-res" }, res === "perfect" ? "PERFECT" : res === "good" ? "GOOD" : "MISS"));
+    K.el.append(h("span", { class: "cl-res" }, res === "perfect" ? (sk > 1 ? `PERFECT ×${sk}` : "PERFECT") : res === "good" ? "GOOD" : "MISS"));
     setTimeout(() => K.el.remove(), 450);
     if (res !== "miss" && c.el) {
       c.el.classList.remove("hit", "pf", "gd"); void c.el.offsetWidth; c.el.classList.add("hit", res === "perfect" ? "pf" : "gd");
       res === "perfect" ? sfx.perfect() : sfx.ui();
     }
     c.key = null; c.nextKey = c.t + clGap();
+  }
+  // one prompt's points: raw total (Mahoraga reads it) + the recent-weighted score the bar and the result use
+  clashAdd(c, id, pts) {
+    c.r[id] = (c.r[id] || 0) + pts; c.n[id] = (c.n[id] || 0) * CL_DECAY + pts; c.d[id] = (c.d[id] || 0) + 1;
   }
   endClash(w) {
     const c = this.clash; if (!c) return;
@@ -1545,7 +1556,7 @@ export class Match {
       const p = this.players.find((q) => q.id === m.id);
       if (p && p !== this.local && p.kind !== "bot" && AWAKEN[m.s] && (this.state === "rally" || this.state === "serve")) { p.skill = m.s; this.awakenGoes(p); }
     } else if (m.k === "clm") {
-      const c = this.clash; if (c && this.authority) { c.n[m.id] = Math.max(c.n[m.id] || 0, m.n || 0); c.d[m.id] = Math.max(c.d[m.id] || 0, m.d || 0); }
+      const c = this.clash; if (c && this.authority && (m.d || 0) >= (c.d[m.id] || 0)) { c.n[m.id] = m.n || 0; c.r[m.id] = m.r ?? m.n ?? 0; c.d[m.id] = m.d || 0; }   // n is recent-weighted (can go down): take the newest
     } else if (m.k === "clp") {
       if (this.clash && !this.authority) this.clash.P = m.P;
     } else if (m.k === "clr") {
