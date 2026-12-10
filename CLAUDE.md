@@ -573,3 +573,12 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   activation, red-black bolts to every foe, shells, red flash, `quakeStop` 0.35 s. Phantom Shot: shadow stays visible (`phShadow`).
 - Update switches (`flags.js` `upd(k)`, `UPDATES`; relay flag keys are [a-z_] only): `upd_aw` + `upd_aw_vfx` / `upd_aw_dom` / `upd_aw_oth`,
   dev.html → Updates tab. Off = the game before this update (every new code path checks its switch).
+- Awakening helper models (2026-12-09, `abmodels.js`): owner's downloads cut / posed in Blender into gitignored `local-bosses/ab_*.glb` (upload on
+  dev.html -> Boss models; ids in `AB_MODELS`, bossmodel.js, loaded per match via `EXTRA`): `ab_lion` (Salamander lion, faces +X, glows orange),
+  `ab_mikasa` (AoT 4 rig posed mid-flight + ODM blades from aww_odm) / `ab_mikasa_2` (MLBB, standing; leaned forward in flight) - picked by
+  `localStorage rallyriot.mikasa` ("2" = MLBB) until the owner chooses, `ab_susanoo` (cut from a Madara + Susanoo pack, arms bent down by hand,
+  4.2 m, drawn as a purple glow), `ab_yoyo` (from a Killua figure, faces repainted purple + gold hexagram after the owner's reference).
+  `prop(id)` undoes bossmodel's 1.62 m fit (real metres). Liebe = `makeLiebe()`: the game avatar dressed as him + our own horns / bat wings /
+  trident tail (`public/models/liebe_parts.glb`, shipped). Helper animations run on `AwAbil.anim` (render dt), not rAF / setTimeout.
+- Showcase video tooling: `.playwright-mcp/vidrec.js` stops the animation loop and steps `Game.frame` at 30 fps (CSS animations advanced by
+  hand), screenshots every frame into `.playwright-mcp/vid/`, then ffmpeg. Segments come from `window.__queue`.

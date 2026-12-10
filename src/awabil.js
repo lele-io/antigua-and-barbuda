@@ -18,6 +18,7 @@ import { COURT, step, simulate, solveShot } from "./shuttle.js";
 import { upd } from "./flags.js";
 import { SKILL, AWAKEN } from "./skills.js";
 import { sfx } from "./sfx.js";
+import { prop, fade, dropProp, mikasaId, makeLiebe, dropLiebe, fadeLiebe, preloadLiebe } from "./abmodels.js";
 
 export const LN = 0.62;          // Mugetsu: the net is cut to this fraction of its height for the owner's shots
 const R2 = (v) => Math.round(v * 100) / 100;
@@ -59,8 +60,9 @@ function aimSameSide(from, tgt, vy) {
 
 export class AwAbil {
   constructor(m) {
-    this.m = m; this.st = new Map(); this.zones = []; this.cd = {}; this.decoys = []; this.pending = [];
+    this.m = m; this.st = new Map(); this.zones = []; this.cd = {}; this.decoys = []; this.pending = []; this.anims = [];
     this.on = upd("dom"); this.vfxOn = upd("vfx"); this.othOn = upd("oth");
+    if (this.on) preloadLiebe();   // 77 KB: Liebe's horns / wings / tail, ready before any Union Mode cutscene
   }
   get scene() { return this.m.scene; }
   owns(p) { return p === this.m.local || p.kind === "bot"; }
@@ -90,6 +92,9 @@ export class AwAbil {
     const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }));
     m.rotation.x = -Math.PI / 2; m.position.y = 0.035; return m;
   }
+  // a short helper animation on the frame clock (Match.render dt): step(k 0..1, dt), end()
+  anim(life, step, end) { this.anims.push({ t: 0, life, step, end }); }
+  handPos(p, n = "HandL") { const b = p.avatar?.getObjectByName(n), v = new THREE.Vector3(); if (b) b.getWorldPosition(v); else v.copy(p.pos).setY(1.1); return v; }
   bfx() { return this.m.vfx.bfx; }
   burst(at, color, size = 1.6) { if (this.vfxOn && this.bfx()) this.bfx().burst(at, color, size); else this.m.fx.emit(at, color, 40, 5, 0.5); }
 
@@ -122,15 +127,21 @@ export class AwAbil {
       }
       case "flame": {   // Salamander: a flame lion prowls your court
         const g = new THREE.Group(), body = [];
-        for (const [x, y, z, r] of [[0, 0.55, 0, 0.5], [0.45, 0.6, 0, 0.42], [-0.45, 0.55, 0, 0.42], [0.85, 0.95, 0, 0.38], [-0.85, 0.75, 0, 0.18]]) {
+        const lion = prop("ab_lion", { scale: 2, emissive: ["#ff5a1f", 0.55] });   // the owner's lion model, glowing like Leo Rugiens
+        if (lion) { g.add(lion); for (const [x, y, r] of [[0.6, 1.1, 0.9], [-0.2, 1.0, 0.7], [-0.9, 0.9, 0.5]]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.m.vfx.halo.material.map, color: "#ff7a2d", transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); sp.position.set(x, y, 0); sp.scale.setScalar(r * 2.2); g.add(sp); body.push(sp); } }
+        for (const [x, y, z, r] of lion ? [] : [[0, 0.55, 0, 0.5], [0.45, 0.6, 0, 0.42], [-0.45, 0.55, 0, 0.42], [0.85, 0.95, 0, 0.38], [-0.85, 0.75, 0, 0.18]]) {
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.m.vfx.halo.material.map, color: "#ff7a2d", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
           sp.position.set(x, y, z); sp.scale.setScalar(r * 3); g.add(sp); body.push(sp);
         }
-        const mane = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 8, 20), this.glowMat("#ffd23d", 0.8)); mane.position.set(0.85, 0.95, 0); mane.rotation.y = Math.PI / 2; g.add(mane);
-        g.scale.setScalar(1.5); g.position.set(side * COURT.halfL * 0.5, 0, 0); s.lion = this.add(p, g); s.lionBody = body; s.lionGoal = g.position.clone();
+        if (!lion) { const mane = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 8, 20), this.glowMat("#ffd23d", 0.8)); mane.position.set(0.85, 0.95, 0); mane.rotation.y = Math.PI / 2; g.add(mane); g.scale.setScalar(1.5); } g.position.set(side * COURT.halfL * 0.5, 0, 0); s.lion = this.add(p, g); s.lionBody = body; s.lionGoal = g.position.clone();
         break;
       }
       case "susanoo": { s.big = null; break; }
+      case "bolt": {    // Killua's yo-yo dangles from his free hand on its string
+        const y = prop("ab_yoyo", { scale: 1.6 });
+        if (y) { s.yoyo = this.add(p, y); s.yoStr = this.add(p, new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: "#e8eef5", transparent: true, opacity: 0.8 }))); s.yoStr.frustumCulled = false; }
+        break;
+      }
       case "frost": {   // Ice World: their half becomes a rink (slippery for its whole length)
         const ice = this.disc("#bfefff", 1, 0.28); ice.geometry.dispose(); ice.geometry = new THREE.PlaneGeometry(COURT.halfL, COURT.halfW * 2);
         ice.position.set(-side * COURT.halfL / 2, 0.03, 0); s.ice = this.add(p, ice);
@@ -408,17 +419,45 @@ export class AwAbil {
       if (h.as === "thunder") {
         m.vfx.bolt(p.pos.clone().setY(1), at, "#ffe14d", 0.3); m.vfx.bolt(at.clone().setY(9), at, "#ffe14d", 0.3);
         if (this.owns(p) && !m.replay) { const y = p.pos.y, sw = p.swing; p.place(THREE.MathUtils.clamp(ax.x - p.side * 0.5, -COURT.arenaX, COURT.arenaX), ax.z); p.pos.y = y; p.swing = sw; p.swing.st = "swing"; p.swing.t = 0; p.swing.hit = true; }
-      } else if (h.as === "bolt") { const hp = p.pos.clone().setY(1.3); m.vfx.beam(hp, at, "#8fe8ff", 0.5); m.vfx.beam(hp, at, "#ffffff", 0.25); }
+      } else if (h.as === "bolt") {
+        const hp = this.handPos(p), s = this.st.get(p);
+        if (s?.yoyo) {   // the yo-yo shoots out to the shuttle on its string and snaps back
+          s.yoThrow = true; const y = s.yoyo, to = at.clone();
+          this.anim(0.55, (k) => { const hp2 = this.handPos(p), q = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55; y.position.lerpVectors(hp2, to, Math.sin(q * Math.PI / 2)); y.rotation.x += 0.9;
+            s.yoStr.geometry.setFromPoints([hp2, y.position]); }, () => { s.yoThrow = false; });
+          m.vfx.beam(hp, at, "#8fe8ff", 0.25);
+        } else { m.vfx.beam(hp, at, "#8fe8ff", 0.5); m.vfx.beam(hp, at, "#ffffff", 0.25); }
+      }
       else if (h.as === "titan") {   // Mikasa: swings in on ODM wires from the sideline, cuts, and is gone
-        const g = this.ghostOf(p, "#e04a4a", 0.55, 0.92);
+        const mk = prop(mikasaId(), { scale: 1.35 }), from0 = new THREE.Vector3(ax.x - p.side * 1.5, 3.2, Math.sign(ax.z || 1) * (COURT.halfW + 3));
+        if (mk) {   // the owner's Mikasa model swoops in on her wires, cuts, and flies off
+          this.scene.add(mk); const out = ax.clone().add(new THREE.Vector3(-p.side * 0.5, 2.6, -Math.sign(ax.z || 1) * 4)), lean = mikasaId() === "ab_mikasa_2" ? 0.55 : 0.15;
+          this.anim(1.2, (k) => {
+            const a = Math.min(1, k / 0.45), b = Math.max(0, (k - 0.55) / 0.45), pos = k < 0.55 ? from0.clone().lerp(ax.clone().setY(0.9), sm(a)) : ax.clone().setY(0.9).lerp(out, sm(b));
+            const d = pos.clone().sub(mk.position); if (d.lengthSq() > 1e-6) mk.rotation.set(lean, Math.atan2(d.x, d.z), 0, "YXZ");
+            mk.position.copy(pos); fade(mk, k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1);
+            if (Math.random() < 0.6) m.fx.emit(pos.clone().setY(pos.y + 0.8), "#d8e0ea", 2, 1, 0.4, 0, 0);
+          }, () => dropProp(mk));
+          m.vfx.beam(from0.clone().setY(8), ax.clone().setY(1.5), "#d8e0ea", 0.5); m.vfx.beam(new THREE.Vector3(ax.x, 8, -from0.z * 0.5), ax.clone().setY(1.5), "#d8e0ea", 0.5);
+        }
+        const g = mk ? null : this.ghostOf(p, "#e04a4a", 0.55, 0.92);
         if (g) { const from = new THREE.Vector3(ax.x, 3, Math.sign(ax.z || 1) * (COURT.halfW + 3)); this.scene.add(g); g.position.copy(from); const t0 = performance.now();
           const tick = () => { const k = (performance.now() - t0) / 700; if (k >= 1) { g.parent?.remove(g); g.userData.mat.dispose(); return; }
             g.position.lerpVectors(from, ax, Math.min(1, k * 1.6)).setY(k < 0.6 ? 3 - k * 4 : 0.6 + (k - 0.6) * 6); g.userData.mat.opacity = 0.55 * (1 - Math.max(0, k - 0.6) / 0.4);
             requestAnimationFrame(tick); }; tick();
           m.vfx.beam(from.clone().setY(8), ax.clone().setY(1.5), "#d8e0ea", 0.5); }
-      } else if (h.as === "demon") { const g = this.ghostOf(p, "#2a0010", 0.7, 1.15); if (g) { g.position.set(ax.x, 0, ax.z); this.scene.add(g); setTimeout(() => { g.parent?.remove(g); g.userData.mat.dispose(); }, 600); } this.burst(at, "#3a0018", 2); }
+      } else if (h.as === "demon") {
+        const L = makeLiebe("grab");
+        {   // Liebe bursts out of the grimoire's black mist and grabs it (avatar + his horns / wings / tail)
+          L.position.set(ax.x, -1.2, ax.z); L.rotation.y = Math.atan2(-p.side, 0); this.scene.add(L);
+          this.anim(1.0, (k) => { L.position.y = -1.2 + 1.2 * sm(Math.min(1, k / 0.18)) + (k > 0.18 ? Math.sin((k - 0.18) * 9) * 0.05 : 0); fadeLiebe(L, k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1);
+            if (Math.random() < 0.7) m.fx.emit(L.position.clone().setY(0.3 + Math.random()), Math.random() < 0.6 ? "#14060a" : "#3a0018", 2, 1.5, 0.6, 1, 0); }, () => dropLiebe(L));
+        }
+        this.burst(at, "#3a0018", 2);
+      }
       else if (h.as === "thorns") { for (let i = 0; i < 8; i++) m.vfx.beam(ax.clone().setY(0.1), at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6)), "#3fbf5a", 0.4); }
       else if (h.as === "flame") { const s = this.st.get(p); if (s?.lion) s.pounce = 0.5; }
+      else if (h.as === "susanoo") { const s = this.st.get(p); if (s) s.swat = 0.45; }
       else if (h.as === "wall") { const s = this.st.get(p); if (s?.wall) s.wallFlash = 0.4; }
       if (this.vfxOn && this.bfx()) this.bfx().crescent(at, new THREE.Vector3(-p.side, 0, 0), col, 2.6, 0.3, Math.random() - 0.5);
     }
@@ -472,6 +511,7 @@ export class AwAbil {
   render(dt) {
     this.renderV4(dt);
     if (!this.on) return;
+    this.anims = this.anims.filter((A) => { A.t += dt; const k = Math.min(1, A.t / A.life); A.step(k, dt); if (k >= 1) { A.end?.(); return false; } return true; });
     const m = this.m, now = m.time;
     for (const [p, s] of this.st) {
       if (!m.players.includes(p)) { this.clear(p); continue; }
@@ -500,14 +540,23 @@ export class AwAbil {
         const d = s.lionGoal.clone().sub(g.position).setY(0), L2 = d.length(), sp = 3.4 * dt;
         if (L2 > 0.05) { g.position.addScaledVector(d, Math.min(1, sp / L2)); g.rotation.y = Math.atan2(-d.z, d.x); }
         s.pounce = Math.max(0, (s.pounce || 0) - dt); g.position.y = Math.sin(Math.min(1, s.pounce / 0.5) * Math.PI) * 1.2;
-        for (const [i, b] of (s.lionBody || []).entries()) b.material.opacity = 0.75 + 0.25 * Math.sin(now * 14 + i);
+        for (const [i, b] of (s.lionBody || []).entries()) b.material.opacity = (s.lion.children.length > 3 && i < 3 ? 0.4 : 0.75) + 0.25 * Math.sin(now * 14 + i);
         if (Math.random() < dt * 40) m.fx.emit(g.position.clone().add(new THREE.Vector3((Math.random() - 0.5), 0.5 + Math.random() * 0.6, (Math.random() - 0.5))), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 1, 1, 0.5, -3, 0);
       }
       if (id === "susanoo") {   // a giant translucent warrior looming behind Madara
-        if (!s.big) { s.big = this.ghostOf(p, "#7a5aff", 0.22, 2.6); if (s.big) this.add(p, s.big); }
-        if (s.big) { s.big.position.copy(p.root.position).add(new THREE.Vector3(p.side * 1.6, 0, 0)); s.big.quaternion.copy(p.root.quaternion); s.big.userData.mat.opacity = 0.18 + 0.05 * Math.sin(now * 3); }
+        if (!s.big) { const M = prop("ab_susanoo", { glow: "#6a4cff", opacity: 0.5, emissive: 0.9 }); s.big = M || this.ghostOf(p, "#7a5aff", 0.22, 2.6); s.bigModel = !!M; if (s.big) this.add(p, s.big); }
+        if (s.big) {
+          s.swat = Math.max(0, (s.swat || 0) - dt); const lean = Math.sin(Math.min(1, s.swat / 0.45) * Math.PI) * 0.35;
+          s.big.position.copy(p.root.position).add(new THREE.Vector3(p.side * 1.6, 0, 0)); s.big.quaternion.copy(p.root.quaternion); s.big.rotateX(lean);
+          if (s.bigModel) fade(s.big, 0.85 + 0.15 * Math.sin(now * 3) + lean); else s.big.userData.mat.opacity = 0.18 + 0.05 * Math.sin(now * 3);
+        }
       }
       if (id === "frost" && s.ice) s.ice.material.opacity = 0.22 + 0.06 * Math.sin(now * 2);
+      if (id === "bolt" && s.yoyo && !s.yoThrow) {   // up and down on its string, spinning
+        const hp = this.handPos(p), d = 0.25 + 0.35 * Math.abs(Math.sin(now * 3.2));
+        s.yoyo.position.copy(hp).add(new THREE.Vector3(0, -d, 0)); s.yoyo.rotation.y = p.root.rotation.y; s.yoyo.rotation.x += dt * 18;
+        s.yoStr.geometry.setFromPoints([hp, s.yoyo.position]);
+      }
     }
     // Chemical Reaction (Flow): you read every incoming shot - its whole path is drawn the moment it's hit
     const L = m.local, sh = m.shuttle;
@@ -545,6 +594,7 @@ export class AwAbil {
     for (const p of [...this.st.keys()]) this.clear(p);
     for (const Z of this.zones) for (const o of Z.objs) { o.parent?.remove(o); o.geometry?.dispose(); o.material?.dispose(); }
     for (const D of this.decoys) D.o.parent?.remove(D.o);
+    for (const A of this.anims) A.end?.(); this.anims = [];
     if (this.path) { this.path.parent?.remove(this.path); this.path.geometry.dispose(); this.path.material.dispose(); }
     document.querySelector(".voidflood")?.remove(); document.body.classList.remove("voided");
   }

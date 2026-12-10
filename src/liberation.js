@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { skillGlyph } from "./skills.js";
 import { bossModelClone } from "./bossmodel.js";
+import { prop, fade, dropProp, mikasaId, makeLiebe, dropLiebe, fadeLiebe } from "./abmodels.js";
 import { sfx } from "./sfx.js";
 import { upd } from "./flags.js";
 
@@ -208,6 +209,8 @@ export class Liberation {
     const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
     this.disp.push(m); return m;
   }
+  // an owner's helper model (abmodels.js) as a set piece; null if it isn't loaded
+  prop(id, o) { const g = prop(id, o); if (!g) return null; this.m.scene.add(g); this.objs.push(g); this.disp.push({ dispose: () => dropProp(g) }); return g; }
   once(k, t, at) { if (t >= at && !this.fired[k]) { this.fired[k] = true; return true; } return false; }
   handPos(out = new THREE.Vector3()) { (this.p.hand || this.p.avatar).getWorldPosition(out); return out; }
   // a translucent spirit copy of the awakener (giant, afterimages); geometry is shared with the avatar (only the material is ours)
@@ -411,7 +414,11 @@ export class Liberation {
     const side = (d, f = 0, y = 0) => C.clone().addScaledVector(this.right, d * s).addScaledVector(this.fwd, f * s).setY(y * s);
     switch (id) {
       case "flame": {   // Salamander: a giant fire spirit of the awakener bounds past behind
-        if (this.once("lion", t, 0.6)) { this.lion = this.ghost(0.0, 1.6, new THREE.Color("#ff7a2d")); this.lion.rotation.y += Math.PI / 2; }
+        if (this.once("lion", t, 0.6)) { this.lionM = this.prop("ab_lion", { scale: 3.2 * s, emissive: ["#ff5a1f", 0.8] }); if (this.lionM) this.lionM.rotation.y = Math.atan2(-this.right.z, this.right.x); else { this.lion = this.ghost(0.0, 1.6, new THREE.Color("#ff7a2d")); this.lion.rotation.y += Math.PI / 2; } }
+        if (this.lionM) {   // the owner's lion model, burning, bounds past behind
+          const k = Math.min(1, (t - 0.6) / 1.4); this.lionM.position.copy(side(-7 + 10 * k, -2.5, Math.abs(Math.sin(k * Math.PI * 3)) * 0.6)); fade(this.lionM, Math.min(1, (t - 0.6) / 0.3) * (1 - Math.max(0, t - this.dur + 0.4) / 0.4));
+          for (let i = 0; i < 3; i++) fx.emit(this.lionM.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2 * s, (0.5 + Math.random() * 1.5) * s, (Math.random() - 0.5) * 1.2 * s)), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 2, 2, 0.6, -2, 0);
+        }
         if (this.lion) { const k = Math.min(1, (t - 0.6) / 1.2); this.lion.position.copy(side(-6 + 8 * k, -2.5, Math.sin(k * Math.PI) * 1.2)); this.lion.traverse((o) => { if (o.isMesh) o.material.opacity = 0.45 * Math.min(1, (t - 0.6) / 0.3) * (1 - Math.max(0, t - this.dur + 0.4) / 0.4); });
           if (Math.random() < 0.9) fx.emit(this.lion.position.clone().setY(1 * s), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 3, 2, 0.6, -2, 0); }
         break;
@@ -450,7 +457,9 @@ export class Liberation {
         break;
       }
       case "titan": {   // Mikasa swings past on her wires
-        if (this.once("mk", t, 1.9)) this.mk = this.ghost(0.5, 0.95, new THREE.Color("#e04a4a"));
+        if (this.once("mk", t, 1.9)) { this.mkM = this.prop(mikasaId(), { scale: s }); if (!this.mkM) this.mk = this.ghost(0.5, 0.95, new THREE.Color("#e04a4a")); }
+        if (this.mkM) { const k = Math.min(1, (t - 1.9) / 0.7); this.mkM.position.copy(side(-7 + 14 * k, -1.5, 3 - Math.sin(k * Math.PI) * 2)); this.mkM.rotation.set(mikasaId() === "ab_mikasa_2" ? 0.55 : 0.15, Math.atan2(this.right.x, this.right.z), 0, "YXZ");
+          if (Math.random() < 0.8) fx.emit(this.mkM.position.clone(), "#d8e0ea", 2, 1, 0.4, 0, 0); }
         if (this.mk) { const k = Math.min(1, (t - 1.9) / 0.7); this.mk.position.copy(side(-7 + 14 * k, -1.5, 3 - Math.sin(k * Math.PI) * 2)); if (Math.random() < 0.8) fx.emit(this.mk.position.clone().setY(this.mk.position.y + 1), "#d8e0ea", 2, 1, 0.4, 0, 0); }
         break;
       }
@@ -493,8 +502,21 @@ export class Liberation {
         if (this.once("dc", t, 1.2)) { if (id === "decay") { this.crack(C, 6 * s); fx.emit(C.clone().setY(0.3), "#9aa3ad", 160, 8, 1.4, 3, 2); } else if (B) for (let k = 0; k < 6; k++) setTimeout(() => B.crescent(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 1 + Math.random() * 2, (Math.random() - 0.5) * 6).multiplyScalar(s)), new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5), "#ff1a3a", 4 * s, 0.3, Math.random() * 3), k * 70); }
         break;
       }
-      case "demon": {   // Union Mode: Liebe's shadow rises behind
-        if (this.once("lb", t, 0.8)) this.lb = this.ghost(0, 2.2, new THREE.Color("#2a0010"));
+      case "susanoo": {   // Perfect Susanoo rises behind Madara (owner's model)
+        if (this.once("su", t, 0.5)) { this.su = this.prop("ab_susanoo", { scale: 1.5 * s, glow: "#6a4cff", opacity: 0.55, emissive: 0.9 }); if (this.su) this.su.rotation.y = Math.atan2(this.fwd.x, this.fwd.z); }
+        if (this.su) { this.su.position.copy(behind(3, -6 * (1 - sm((t - 0.5) / 1.2)))); fade(this.su, sm((t - 0.5) / 0.5) * (1 - sm((t - this.dur + 0.3) / 0.3)));
+          if (Math.random() < 0.7) fx.emit(this.su.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 4 * s, Math.random() * 5 * s, (Math.random() - 0.5) * 2 * s)), "#8a6cff", 2, 1.5, 0.7, 1, 0); }
+        break;
+      }
+      case "bolt": {   // Killua's yo-yos whirl around him on their strings
+        if (this.once("yo", t, 0.4)) this.yos = [0, 1].map(() => this.prop("ab_yoyo", { scale: 1.3 * s })).filter(Boolean);
+        for (const [i, y] of (this.yos || []).entries()) { const a = t * 7 + i * Math.PI, r = 1.1 * s; y.position.copy(R).add(new THREE.Vector3(Math.cos(a) * r, (1 + 0.4 * Math.sin(t * 5 + i)) * s, Math.sin(a) * r)); y.rotation.x += dt * 25; y.rotation.y = -a;
+          if (Math.random() < 0.5) m.vfx.bolt(y.position, y.position.clone().add(new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5))), "#8fe8ff", 0.12); }
+        break;
+      }
+      case "demon": {   // Union Mode: Liebe rises behind
+        if (this.once("lb", t, 0.8)) { const L = makeLiebe("loom"); if (L.userData.ready) { L.scale.setScalar(2.2 * s); L.rotation.y = Math.atan2(this.fwd.x, this.fwd.z); this.m.scene.add(L); this.objs.push(L); this.disp.push({ dispose: () => dropLiebe(L) }); this.lbM = L; } else this.lb = this.ghost(0, 2.2, new THREE.Color("#2a0010")); }
+        if (this.lbM) { this.lbM.position.copy(behind(2.5, -1.5 * (1 - sm((t - 0.8) / 0.7)))); fadeLiebe(this.lbM, sm((t - 0.8) / 0.5) * (1 - sm((t - this.dur + 0.3) / 0.3))); if (Math.random() < 0.6) fx.emit(this.lbM.position.clone().setY(Math.random() * 3 * s), Math.random() < 0.6 ? "#14060a" : "#3a0018", 2, 2, 0.8, 1, 0); }
         if (this.lb) { this.lb.position.copy(behind(2.5)); this.lb.traverse((o) => { if (o.isMesh) { o.material.blending = THREE.NormalBlending; o.material.opacity = 0.55 * sm((t - 0.8) / 0.6) * (1 - sm((t - this.dur + 0.3) / 0.3)); } }); }
         break;
       }
