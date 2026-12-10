@@ -138,7 +138,7 @@ export function softGlow(scene) {
   scene.traverse((o) => {
     const ms = o.material; if (!ms) return;
     for (const m of Array.isArray(ms) ? ms : [ms]) {
-      if (m.userData.gk || m.blending !== THREE.AdditiveBlending) continue;
+      if (!m?.isMaterial || m.userData.gk || m.blending !== THREE.AdditiveBlending) continue;   // (Perona's ghosts put an opacity proxy on `.material`: not a real material)
       m.userData.gk = true; m.onBeforeCompile = glowPatch; m.customProgramCacheKey = () => "glowk"; m.needsUpdate = true;
     }
   });
