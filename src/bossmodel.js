@@ -29,7 +29,8 @@ export const CREDITS = ["Hisoka model: \"Hisoka HxH\" by CriticalMammal (sketchf
   "Murakumogiri (Whitebeard's bisento): from \"One Piece - WhiteBeard\" by VorLucky (sketchfab.com/bladeeee), CC BY 4.0",
   "Founding Titan: \"Eren Founding Titan\" by self-study (Sketchfab), CC BY 4.0, reduced for the game",
   "Awakening weapons: \"Zenitsu's Katana - demon slayer\" by htetwaiphyo5328, \"Attack on titan Odm Blade\" by AyazMousavi, \"Gryphon\" by DuduOliveira (Sketchfab), CC BY 4.0"];
-const loadGlb = async (buf) => prepare((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "")).scene);
+// (animation clips ride on the wrapper's userData.clips: the lion's walk / pounce, Mikasa's flight - abmodels.js plays them)
+const loadGlb = async (buf) => { const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, ""); const w = prepare(g.scene); w.userData.clips = g.animations || []; return w; };
 // Load speed (owner, 2026-12-06): the relay holds ~50 uploaded models (bosses + every awakening form / weapon) and boot used to
 // download and parse ALL of them. Now boss models still preload in the background once the title is up (portraits, boss
 // matches), but forms (aw_ / aww_ / awt_ / perona_ghost) only load when a match has a player with that technique (needForMatch).
@@ -47,9 +48,9 @@ export function needModel(id) {
 // every model a match with these players may need: their techniques' transformations (+ looks 2..5), weapons, a boss
 // technique's boss model, extras (Lucy's tablet, Perona's ghosts, DIO's stand, the Founder's wall titans)
 // ab_*: awakening ability helpers (abmodels.js): Salamander's lion, Mikasa (both looks: the owner picks one), Susanoo, Killua's yo-yo
-export const AB_MODELS = ["ab_lion", "ab_mikasa", "ab_mikasa_2", "ab_susanoo", "ab_yoyo"];
+export const AB_MODELS = ["ab_lion", "ab_mikasa", "ab_susanoo", "ab_yoyo"];
 const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost", "kumacy"], asura: ["aww_asura_l", "aww_asura_m"],
-  flame: ["ab_lion"], titan: ["ab_mikasa", "ab_mikasa_2"], susanoo: ["ab_susanoo"], bolt: ["ab_yoyo"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
+  flame: ["ab_lion"], titan: ["ab_mikasa"], susanoo: ["ab_susanoo"], bolt: ["ab_yoyo"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
 export function needForMatch(players, cfg = {}) {
   const ids = new Set();
   const tech = (k) => { if (!k) return; for (const id of formIdsOf(k)) ids.add(id); ids.add("aww_" + k); for (const e of EXTRA[k] || []) ids.add(e); if (SKILL[k]?.boss) ids.add(SKILL[k].boss); };
@@ -79,7 +80,7 @@ export async function preloadBossModel() {
 }
 export const hasBossModel = (id = "ironclad") => !!models[id];
 // a standalone copy of an uploaded model (the Founding Titan's "wall_titan" walkers, titans.js); null if there is none
-export const bossModelClone = (id) => (models[id] ? cloneSkinned(models[id]) : null);
+export const bossModelClone = (id) => { if (!models[id]) return null; const c = cloneSkinned(models[id]); c.userData.clips = models[id].userData.clips; return c; };
 
 function prepare(scene) {
   scene.updateMatrixWorld(true);

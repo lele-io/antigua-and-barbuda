@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { getModel } from "./assets.js";
 import { Player, TIER_COLORS, chargeTier } from "./player.js";
 import { BotBrain, tierFor } from "./bot.js";
-import { FX } from "./fx.js";
+import { FX, softGlow } from "./fx.js";
 import { buildEnv } from "./env.js";
 import { sfx } from "./sfx.js";
 import { COURT, PHYS, step, solveShot, simulate, solveJuke, setCourtScale, releaseCourt } from "./shuttle.js";
@@ -1700,6 +1700,7 @@ export class Match {
 
   // ---------------------------------------------------------------- render
   render(dt, alpha) {
+    softGlow(this.scene);   // every additive glow at GLOW_K (fx.js, owner: less white glow at all times)
     for (const p of this.players) p.render(dt, alpha);
     this.renderSkills(dt);
     // serve marker (owner: make it clear who serves): a bobbing arrow in the server's team color over their head while a serve waits
@@ -1740,7 +1741,7 @@ export class Match {
     const hkd = !!this.local?.buffs?.hacked; if (hkd !== this.hackedFx) { this.hackedFx = hkd; document.body.classList.toggle("hacked", hkd); }
     const bg = this.scene.background, bright = this.domShown?.size && bg?.isColor ? (bg.r * 0.3 + bg.g * 0.59 + bg.b * 0.11) > 0.45 : false;
     const hk = bright ? 1 : 0.85, hm = this.shHalo.material;
-    this.bloomK = bright ? 0.18 : 0.3;   // owner: the bloom swallowed the white shuttle (main loop reads view.bloomK)
+    this.bloomK = bright ? 0.14 : 0.22;   // owner: the bloom swallowed the white shuttle (main loop reads view.bloomK); 2026-12-10: less white glow overall
     this.shHalo.position.copy(sp); this.shHalo.visible = !hidden && this.state !== "boss";
     hm.opacity += (hk - hm.opacity) * Math.min(1, dt * 6); this.shHalo.scale.setScalar(bright ? 0.75 : 0.6);
     this.blob.position.set(sp.x, 0.07, sp.z);

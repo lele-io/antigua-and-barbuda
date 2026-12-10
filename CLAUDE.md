@@ -582,3 +582,15 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   trident tail (`public/models/liebe_parts.glb`, shipped). Helper animations run on `AwAbil.anim` (render dt), not rAF / setTimeout.
 - Showcase video tooling: `.playwright-mcp/vidrec.js` stops the animation loop and steps `Game.frame` at 30 fps (CSS animations advanced by
   hand), screenshots every frame into `.playwright-mcp/vid/`, then ffmpeg. Segments come from `window.__queue`.
+- 2026-12-10 awakening helper pass (owner feedback on the showcase video): Mikasa = AoT 4 model only (`ab_mikasa`, MLBB look dropped), now
+  rigged + animated (glTF clips "fly" / "strike", modelled thunder spears on her wrists); she circles your back court on two ODM wires for the
+  WHOLE awakening (`AwAbil.mikasa`), pre-dives toward `m.landing` when a shot falls out of your reach, then a save = dive + thunder-spear blast.
+  Lion (`ab_lion`) rigged in Blender (distance weights, auto weights failed) with "walk" / "pounce" clips; prowls 7.5 m/s, `SAVE.flame` low 2.6 /
+  r 1.9 / cd 2.2 (it never got shots before: the awakener always reached them first). Clips: `loadGlb` keeps `gltf.animations` on
+  `userData.clips`; `prop()` adds `play(name, once)` / `tick(dt)` / `hasClip`. Liebe = `public/models/liebe.glb` modelled from scratch (blender
+  scene "liebe2": skin-modifier body, spiky white hair, horns, red eyes, grin, tail, tattered shorts; game bone names, posed by Rig);
+  liebe_parts.glb removed. Mugetsu (`splitter`): the real Net mesh drops to `netH*LN` + red ghost of the cut part (`AwAbil.netDrop`, undone in
+  `clear` via `s.undo`; NOT `netCut`, that is a method). Zoro illusions patrol their lane and dash to landings in it (I.x / I.z move).
+  Yuno (local-bosses/aw_zephyr.glb) repainted per region (tan cape, navy fur, red vest, white sleeves/pants, brown boots) + his left half
+  luminous green (wind form), crown glows; uncolored original in local-bosses/_old. Less glow everywhere: `softGlow(scene)` (fx.js) patches
+  every additive material to draw at `GLOW_K` 0.6, bloom 0.22 / 0.14, BFX DOM flashes × GLOW_K.

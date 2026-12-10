@@ -414,9 +414,9 @@ export class Liberation {
     const side = (d, f = 0, y = 0) => C.clone().addScaledVector(this.right, d * s).addScaledVector(this.fwd, f * s).setY(y * s);
     switch (id) {
       case "flame": {   // Salamander: a giant fire spirit of the awakener bounds past behind
-        if (this.once("lion", t, 0.6)) { this.lionM = this.prop("ab_lion", { scale: 3.2 * s, emissive: ["#ff5a1f", 0.8] }); if (this.lionM) this.lionM.rotation.y = Math.atan2(-this.right.z, this.right.x); else { this.lion = this.ghost(0.0, 1.6, new THREE.Color("#ff7a2d")); this.lion.rotation.y += Math.PI / 2; } }
+        if (this.once("lion", t, 0.6)) { this.lionM = this.prop("ab_lion", { scale: 3.2 * s, emissive: ["#ff5a1f", 0.8] }); if (this.lionM) { this.lionM.rotation.y = Math.atan2(-this.right.z, this.right.x); this.lionM.play("walk"); } else { this.lion = this.ghost(0.0, 1.6, new THREE.Color("#ff7a2d")); this.lion.rotation.y += Math.PI / 2; } }
         if (this.lionM) {   // the owner's lion model, burning, bounds past behind
-          const k = Math.min(1, (t - 0.6) / 1.4); this.lionM.position.copy(side(-7 + 10 * k, -2.5, Math.abs(Math.sin(k * Math.PI * 3)) * 0.6)); fade(this.lionM, Math.min(1, (t - 0.6) / 0.3) * (1 - Math.max(0, t - this.dur + 0.4) / 0.4));
+          const k = Math.min(1, (t - 0.6) / 1.4); this.lionM.position.copy(side(-7 + 10 * k, -2.5, Math.abs(Math.sin(k * Math.PI * 3)) * 0.3)); this.lionM.tick(dt * 2.2); fade(this.lionM, Math.min(1, (t - 0.6) / 0.3) * (1 - Math.max(0, t - this.dur + 0.4) / 0.4));
           for (let i = 0; i < 3; i++) fx.emit(this.lionM.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2 * s, (0.5 + Math.random() * 1.5) * s, (Math.random() - 0.5) * 1.2 * s)), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 2, 2, 0.6, -2, 0);
         }
         if (this.lion) { const k = Math.min(1, (t - 0.6) / 1.2); this.lion.position.copy(side(-6 + 8 * k, -2.5, Math.sin(k * Math.PI) * 1.2)); this.lion.traverse((o) => { if (o.isMesh) o.material.opacity = 0.45 * Math.min(1, (t - 0.6) / 0.3) * (1 - Math.max(0, t - this.dur + 0.4) / 0.4); });
@@ -457,8 +457,8 @@ export class Liberation {
         break;
       }
       case "titan": {   // Mikasa swings past on her wires
-        if (this.once("mk", t, 1.9)) { this.mkM = this.prop(mikasaId(), { scale: s }); if (!this.mkM) this.mk = this.ghost(0.5, 0.95, new THREE.Color("#e04a4a")); }
-        if (this.mkM) { const k = Math.min(1, (t - 1.9) / 0.7); this.mkM.position.copy(side(-7 + 14 * k, -1.5, 3 - Math.sin(k * Math.PI) * 2)); this.mkM.rotation.set(mikasaId() === "ab_mikasa_2" ? 0.55 : 0.15, Math.atan2(this.right.x, this.right.z), 0, "YXZ");
+        if (this.once("mk", t, 1.4)) { this.mkM = this.prop(mikasaId(), { scale: s }); this.mkM?.play("fly"); if (!this.mkM) this.mk = this.ghost(0.5, 0.95, new THREE.Color("#e04a4a")); }
+        if (this.mkM) { const k = Math.min(1, (t - 1.4) / 1.6); this.mkM.position.copy(side(-5 + 10 * k, -1.5, 3 - Math.sin(k * Math.PI) * 1.6)); this.mkM.tick(dt);   // (owner: she was too fast to notice) this.mkM.rotation.set(0.35, Math.atan2(this.right.x, this.right.z), 0, "YXZ");
           if (Math.random() < 0.8) fx.emit(this.mkM.position.clone(), "#d8e0ea", 2, 1, 0.4, 0, 0); }
         if (this.mk) { const k = Math.min(1, (t - 1.9) / 0.7); this.mk.position.copy(side(-7 + 14 * k, -1.5, 3 - Math.sin(k * Math.PI) * 2)); if (Math.random() < 0.8) fx.emit(this.mk.position.clone().setY(this.mk.position.y + 1), "#d8e0ea", 2, 1, 0.4, 0, 0); }
         break;

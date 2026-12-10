@@ -6,6 +6,7 @@
 // Everything here is additive / short-lived (pooled by SkillVFX.items) and gated by upd("vfx") at the call sites.
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { GLOW_K } from "./fx.js";
 
 const cache = {};
 function tex(key, size, draw) {
@@ -121,7 +122,7 @@ export class BFX {
   // full-screen color flash (DOM, on the HUD root)
   flash(color, life = 0.35, peak = 0.55) {
     const el = document.createElement("div"); el.className = "bfx-flash";
-    el.style.cssText = `background:${color};--pk:${peak};animation-duration:${life}s`;
+    el.style.cssText = `background:${color};--pk:${peak * GLOW_K};animation-duration:${life}s`;   // (GLOW_K: owner wanted less white glow)
     (document.querySelector(".hud") || document.body).append(el); setTimeout(() => el.remove(), life * 1000 + 50);
   }
   // red-black lightning crackling out from a point to `n` random ends (Conqueror's Haki)

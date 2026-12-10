@@ -128,3 +128,18 @@ function dotTexture() {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return (dotTex = new THREE.CanvasTexture(c));
 }
+
+// Softer glow everywhere (owner, 2026-12-10: "lessen the white glow ... at all times, not just for awakenings"): every additive
+// material in a match scene draws at GLOW_K of its color (patched once per material, so VFX that set opacity every frame keep
+// working). White cores stacking up under bloom were washing out whole cutscenes (Killua's Whirlwind was a white screen).
+export const GLOW_K = 0.6;
+const glowPatch = (sh) => { sh.fragmentShader = sh.fragmentShader.replace(/}\s*$/, "\tgl_FragColor.rgb *= " + GLOW_K.toFixed(3) + ";\n}"); };
+export function softGlow(scene) {
+  scene.traverse((o) => {
+    const ms = o.material; if (!ms) return;
+    for (const m of Array.isArray(ms) ? ms : [ms]) {
+      if (m.userData.gk || m.blending !== THREE.AdditiveBlending) continue;
+      m.userData.gk = true; m.onBeforeCompile = glowPatch; m.customProgramCacheKey = () => "glowk"; m.needsUpdate = true;
+    }
+  });
+}

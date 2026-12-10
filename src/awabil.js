@@ -36,7 +36,7 @@ const SAVE = {
   bolt: { cd: 5, min: 2, max: 6.5 },        // Whirlwind: yo-yo yanks a shot out of reach back over
   titan: { cd: 6 },                         // Mikasa flies in for one shot that would land
   armored: { cd: 2.8, r: 1.9, low: 2.3 },   // Full Hardening: anything that hits the armored body bounces back
-  flame: { cd: 3.5, r: 1.5, low: 1.5 },     // Salamander: the flame lion pounces
+  flame: { cd: 2.2, r: 1.9, low: 2.6 },     // Salamander: the flame lion pounces (owner: "doesn't seem to be hitting the birdies": it now leaps for shots up to 2.6 m, before you can reach them)
   asura: { cd: 5, r: 1.3, low: 1.5 },       // Three Thousand Worlds: three illusions, one per third (each its own cd)
   thorns: { cd: 4.5, r: 1.3, low: 0.8 },    // Spirit of Gaia: vine patches catch shots landing in them (each regrows)
   demon: { cd: 5, r: 2.4, low: 2.2 },       // Union Mode: Liebe grabs an enemy smash / technique shot
@@ -62,7 +62,7 @@ export class AwAbil {
   constructor(m) {
     this.m = m; this.st = new Map(); this.zones = []; this.cd = {}; this.decoys = []; this.pending = []; this.anims = [];
     this.on = upd("dom"); this.vfxOn = upd("vfx"); this.othOn = upd("oth");
-    if (this.on) preloadLiebe();   // 77 KB: Liebe's horns / wings / tail, ready before any Union Mode cutscene
+    if (this.on) preloadLiebe();   // ~330 KB: Liebe (public/models/liebe.glb), ready before any Union Mode cutscene
   }
   get scene() { return this.m.scene; }
   owns(p) { return p === this.m.local || p.kind === "bot"; }
@@ -133,7 +133,7 @@ export class AwAbil {
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.m.vfx.halo.material.map, color: "#ff7a2d", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
           sp.position.set(x, y, z); sp.scale.setScalar(r * 3); g.add(sp); body.push(sp);
         }
-        if (!lion) { const mane = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 8, 20), this.glowMat("#ffd23d", 0.8)); mane.position.set(0.85, 0.95, 0); mane.rotation.y = Math.PI / 2; g.add(mane); g.scale.setScalar(1.5); } g.position.set(side * COURT.halfL * 0.5, 0, 0); s.lion = this.add(p, g); s.lionBody = body; s.lionGoal = g.position.clone();
+        if (!lion) { const mane = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 8, 20), this.glowMat("#ffd23d", 0.8)); mane.position.set(0.85, 0.95, 0); mane.rotation.y = Math.PI / 2; g.add(mane); g.scale.setScalar(1.5); } g.position.set(side * COURT.halfL * 0.5, 0, 0); s.lion = this.add(p, g); s.lionBody = body; s.lionGoal = g.position.clone(); s.lionM = lion; lion?.play("walk");
         break;
       }
       case "susanoo": { s.big = null; break; }
@@ -166,6 +166,20 @@ export class AwAbil {
       case "splitter": {   // Mugetsu: the net is cut lower (for this player's shots) - a black-red slash line across it
         const g = new THREE.Mesh(new THREE.PlaneGeometry(0.06, COURT.halfW * 2 + 0.8), this.glowMat("#ff2b3d", 0.9));
         g.rotation.x = -Math.PI / 2; g.rotation.z = 0; g.position.set(0, COURT.netH * LN, 0); s.cut = this.add(p, g);
+        // (owner: "no visible change in the net"): the real net drops to the cut height; the part above stays as a faint red ghost
+        // (it still stops the other team's shots), so the lowered net reads at a glance
+        const net = this.m.scene.getObjectByName("Net"), tape = this.m.scene.getObjectByName("NetTape");
+        if (net && !this.netDrop) {
+          net.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(net), bot = bb.min.y, top = bb.max.y, k = (COURT.netH * LN - bot) / Math.max(0.1, top - bot);
+          const ghost = net.clone(true); ghost.traverse((c) => { if (c.isMesh) { c.material = new THREE.MeshBasicMaterial({ color: "#ff3b4d", transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }); } });
+          ghost.userData.shared = true; net.parent.add(ghost); s.objs.push(ghost);
+          const sv = [net.scale.y, net.position.y, tape?.position.y];
+          const toLocalY = (o, y) => { const v = new THREE.Vector3(0, y, 0); o.parent.worldToLocal(v); return v.y; };
+          const p0 = toLocalY(net, bot), pTop = tape ? tape.position.y - (toLocalY(tape, top) - toLocalY(tape, COURT.netH * LN)) : 0;
+          this.netDrop = { k, apply: (u) => { net.scale.y = sv[0] * (1 - (1 - k) * u); net.position.y = sv[1] + (p0 - sv[1]) * (1 - net.scale.y / sv[0]); if (tape) tape.position.y = sv[2] + (pTop - sv[2]) * u; } };
+          this.netDrop.apply(1);
+          (s.undo ||= []).push(() => { net.scale.y = sv[0]; net.position.y = sv[1]; if (tape) tape.position.y = sv[2]; this.netDrop = null; });
+        }
         const g2 = new THREE.Mesh(new THREE.PlaneGeometry(0.4, COURT.halfW * 2 + 0.8), this.glowMat("#120208", 0.6)); g2.rotation.x = -Math.PI / 2; g2.position.copy(g.position).setY(g.position.y - 0.01); this.add(p, g2);
         m.fx.emit(new THREE.Vector3(0, COURT.netH, 0), "#ff2b3d", 80, 6, 0.6, 1, 2);
         break;
@@ -183,6 +197,7 @@ export class AwAbil {
   clear(p) {
     const s = this.st.get(p); if (!s) return;
     for (const o of s.objs) { o.parent?.remove(o); o.traverse((c) => { if (c.isMesh || c.isSprite) { if (!c.userData.shared && !o.userData.shared) c.geometry?.dispose(); c.material?.dispose?.(); } }); }
+    for (const f of s.undo || []) f();
     this.st.delete(p);
   }
   voidFlood(t) {
@@ -297,6 +312,49 @@ export class AwAbil {
     }
   }
 
+  // Mikasa (AoT 4 model with thunder spears, animated: "fly" loop / "strike"): circles above your back court on two ODM wires;
+  // a save (s.mkDart) = 0.55 s dive to the shuttle, a thunder-spear blast, then 1.1 s back up to her circle
+  mikasa(p, s, dt, now) {
+    const m = this.m;
+    if (!s.mk) {
+      const mk = prop("ab_mikasa", { scale: 1.35 }); if (!mk) return;
+      s.mk = this.add(p, mk); mk.play("fly");
+      const wm = new THREE.LineBasicMaterial({ color: "#d8e0ea", transparent: true, opacity: 0.8 });
+      s.mkW = [0, 1].map(() => this.add(p, new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), wm)));
+      s.mkA = 0;
+    }
+    const mk = s.mk, R = 3, H = 3.6;
+    s.mkA += dt * 0.55;
+    const cx = p.side * COURT.halfL * 0.55, home = new THREE.Vector3(cx + Math.cos(s.mkA) * R * 0.8, H + Math.sin(s.mkA * 2) * 0.4, Math.sin(s.mkA) * R);
+    let pos = home, lean = 0.4, D = s.mkDart;
+    // a shot coming down out of your reach: she is already diving for it, so the save meets her there
+    const L = m.landing, sh = m.shuttle;
+    if (!D && L && sh.flying && sh.lastTeam !== p.team && L.x * p.side > 0 && Math.hypot(L.x - p.pos.x, L.z - p.pos.z) > m.reachFor(p) + 0.3) {
+      s.mkGo = Math.min(1, (s.mkGo || 0) + dt * 2.2); pos = home.clone().lerp(new THREE.Vector3(L.x, 1.6, L.z), s.mkGo); lean = 0.8;
+    } else if (!D) { s.mkGo = Math.max(0, (s.mkGo || 0) - dt * 1.2); if (s.mkGo > 0 && s.mkFrom) pos = home.clone().lerp(s.mkFrom, s.mkGo); }
+    if (!D && s.mkGo > 0 && L) s.mkFrom = pos.clone();
+    if (D) {
+      D.t += dt;
+      D.dur ??= Math.min(0.55, Math.max(0.15, D.from.distanceTo(D.at) / 9));
+      if (D.t < D.dur) { const k = D.t / D.dur; pos = D.from.clone().lerp(D.at, k * k * (3 - 2 * k)); pos.y += Math.sin(k * Math.PI) * 0.6; lean = 0.9; }
+      else {
+        if (!D.boom) {   // thunder spear: a bright blast + smoke ring where she meets the shuttle
+          D.boom = true; const B = m.vfx.bfx;
+          m.fx.emit(D.at, "#ffb347", 70, 7, 0.6, 1, 2); m.fx.emit(D.at, "#5a5560", 40, 3, 1.1, 1.5, -0.5); m.fx.ring(D.at, "#ffd27a", 3, 0.5, false); m.fx.shake(0.35);
+          B?.burst?.(D.at, "#ff9a3d", 1.2, 0.5);
+        }
+        const k = Math.min(1, (D.t - D.dur) / 1.1); pos = D.at.clone().lerp(home, k * k * (3 - 2 * k)); lean = 0.5;
+        if (k >= 1) { s.mkDart = null; mk.play("fly", false, 0.25); }
+      }
+    }
+    const d = pos.clone().sub(mk.position);
+    if (d.lengthSq() > 1e-6) { const yaw = Math.atan2(d.x, d.z); mk.rotation.set(lean, mk.rotation.y + Math.atan2(Math.sin(yaw - mk.rotation.y), Math.cos(yaw - mk.rotation.y)) * Math.min(1, dt * 8), 0, "YXZ"); }
+    mk.position.copy(pos); mk.tick(dt);
+    // the two wires run from her hips up to anchors high over the sidelines
+    const hip = pos.clone();
+    for (const [i, w] of s.mkW.entries()) { const z = (i ? 1 : -1) * (COURT.halfW + 4); w.geometry.setFromPoints([hip, new THREE.Vector3(pos.x + p.side * 2, 14, z)]); }
+    if (Math.random() < dt * 25) m.fx.emit(hip, "#e8eef5", 1, 0.6, 0.5, -1, 0);   // gas from the ODM gear
+  }
   // ---------------------------------------------------------------- savers (host / offline; Match.stepShuttle)
   save() {
     const m = this.m, sh = m.shuttle;
@@ -428,27 +486,18 @@ export class AwAbil {
           m.vfx.beam(hp, at, "#8fe8ff", 0.25);
         } else { m.vfx.beam(hp, at, "#8fe8ff", 0.5); m.vfx.beam(hp, at, "#ffffff", 0.25); }
       }
-      else if (h.as === "titan") {   // Mikasa: swings in on ODM wires from the sideline, cuts, and is gone
-        const mk = prop(mikasaId(), { scale: 1.35 }), from0 = new THREE.Vector3(ax.x - p.side * 1.5, 3.2, Math.sign(ax.z || 1) * (COURT.halfW + 3));
-        if (mk) {   // the owner's Mikasa model swoops in on her wires, cuts, and flies off
-          this.scene.add(mk); const out = ax.clone().add(new THREE.Vector3(-p.side * 0.5, 2.6, -Math.sign(ax.z || 1) * 4)), lean = mikasaId() === "ab_mikasa_2" ? 0.55 : 0.15;
-          this.anim(1.2, (k) => {
-            const a = Math.min(1, k / 0.45), b = Math.max(0, (k - 0.55) / 0.45), pos = k < 0.55 ? from0.clone().lerp(ax.clone().setY(0.9), sm(a)) : ax.clone().setY(0.9).lerp(out, sm(b));
-            const d = pos.clone().sub(mk.position); if (d.lengthSq() > 1e-6) mk.rotation.set(lean, Math.atan2(d.x, d.z), 0, "YXZ");
-            mk.position.copy(pos); fade(mk, k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1);
-            if (Math.random() < 0.6) m.fx.emit(pos.clone().setY(pos.y + 0.8), "#d8e0ea", 2, 1, 0.4, 0, 0);
-          }, () => dropProp(mk));
-          m.vfx.beam(from0.clone().setY(8), ax.clone().setY(1.5), "#d8e0ea", 0.5); m.vfx.beam(new THREE.Vector3(ax.x, 8, -from0.z * 0.5), ax.clone().setY(1.5), "#d8e0ea", 0.5);
-        }
-        const g = mk ? null : this.ghostOf(p, "#e04a4a", 0.55, 0.92);
-        if (g) { const from = new THREE.Vector3(ax.x, 3, Math.sign(ax.z || 1) * (COURT.halfW + 3)); this.scene.add(g); g.position.copy(from); const t0 = performance.now();
-          const tick = () => { const k = (performance.now() - t0) / 700; if (k >= 1) { g.parent?.remove(g); g.userData.mat.dispose(); return; }
-            g.position.lerpVectors(from, ax, Math.min(1, k * 1.6)).setY(k < 0.6 ? 3 - k * 4 : 0.6 + (k - 0.6) * 6); g.userData.mat.opacity = 0.55 * (1 - Math.max(0, k - 0.6) / 0.4);
-            requestAnimationFrame(tick); }; tick();
+      else if (h.as === "titan") {   // Mikasa (owner: "too fast, can barely notice her"): she circles your court the whole awakening
+        // (render), so a save is a visible dart: she dives at the shuttle, fires a thunder spear, and swings back up on her wires
+        const s = this.st.get(p);
+        if (s?.mk) { s.mkGo = 0; s.mkDart = { t: 0, from: s.mk.position.clone(), at: ax.clone().setY(1.1), boom: false }; s.mk.play("strike", true, 0.1); }
+        const g = s?.mk ? null : this.ghostOf(p, "#e04a4a", 0.55, 0.92);
+        if (g) { const from = new THREE.Vector3(ax.x, 3, Math.sign(ax.z || 1) * (COURT.halfW + 3)); this.scene.add(g); g.position.copy(from);
+          this.anim(1.4, (k) => { g.position.lerpVectors(from, ax, Math.min(1, k * 1.6)).setY(k < 0.6 ? 3 - k * 4 : 0.6 + (k - 0.6) * 6); g.userData.mat.opacity = 0.55 * (1 - Math.max(0, k - 0.6) / 0.4); },
+            () => { g.parent?.remove(g); g.userData.mat.dispose(); });
           m.vfx.beam(from.clone().setY(8), ax.clone().setY(1.5), "#d8e0ea", 0.5); }
       } else if (h.as === "demon") {
         const L = makeLiebe("grab");
-        {   // Liebe bursts out of the grimoire's black mist and grabs it (avatar + his horns / wings / tail)
+        {   // Liebe bursts out of the grimoire's black mist and grabs it (his own model, abmodels.js)
           L.position.set(ax.x, -1.2, ax.z); L.rotation.y = Math.atan2(-p.side, 0); this.scene.add(L);
           this.anim(1.0, (k) => { L.position.y = -1.2 + 1.2 * sm(Math.min(1, k / 0.18)) + (k > 0.18 ? Math.sin((k - 0.18) * 9) * 0.05 : 0); fadeLiebe(L, k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1);
             if (Math.random() < 0.7) m.fx.emit(L.position.clone().setY(0.3 + Math.random()), Math.random() < 0.6 ? "#14060a" : "#3a0018", 2, 1.5, 0.6, 1, 0); }, () => dropLiebe(L));
@@ -456,7 +505,7 @@ export class AwAbil {
         this.burst(at, "#3a0018", 2);
       }
       else if (h.as === "thorns") { for (let i = 0; i < 8; i++) m.vfx.beam(ax.clone().setY(0.1), at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6)), "#3fbf5a", 0.4); }
-      else if (h.as === "flame") { const s = this.st.get(p); if (s?.lion) s.pounce = 0.5; }
+      else if (h.as === "flame") { const s = this.st.get(p); if (s?.lion) { s.pounce = 0.6; s.lionM?.play("pounce", true, 0.08); } }
       else if (h.as === "susanoo") { const s = this.st.get(p); if (s) s.swat = 0.45; }
       else if (h.as === "wall") { const s = this.st.get(p); if (s?.wall) s.wallFlash = 0.4; }
       if (this.vfxOn && this.bfx()) this.bfx().crescent(at, new THREE.Vector3(-p.side, 0, 0), col, 2.6, 0.3, Math.random() - 0.5);
@@ -528,18 +577,38 @@ export class AwAbil {
       if (id === "asura") {
         for (const I of s.ill || []) {
           if (!I.g) { I.g = this.ghostOf(p, "#7affb0", 0.35); if (I.g) { I.g.position.set(I.x, 0, I.z); I.g.rotation.y = p.side > 0 ? -Math.PI / 2 : Math.PI / 2; this.add(p, I.g); } }
+          // (owner: "do the 3 Zoros move at all?" - now they do) each one patrols its third of the court and dashes to where an
+          // incoming shot will land in its lane; saves read I.x / I.z, so they really cover the spot they run to
+          if (I.hx == null) { I.hx = I.x; I.hz = I.z; I.ph = Math.random() * 6; }
+          const L = m.landing, lane = Math.round(I.hz / (COURT.halfW * 0.62));
+          let gx = I.hx + Math.sin(now * 0.7 + I.ph) * 1.6, gz = I.hz + Math.sin(now * 1.1 + I.ph * 2) * 0.9;
+          if (L && m.shuttle.flying && m.shuttle.lastTeam !== p.team && L.x * p.side > 0 && Math.round(Math.max(-1, Math.min(1, L.z / (COURT.halfW * 0.62)))) === lane) { gx = L.x; gz = L.z; }
+          const dx = gx - I.x, dz = gz - I.z, dd = Math.hypot(dx, dz), sp = (dd > 1.5 ? 8 : 3) * dt;
+          if (dd > 0.02) { I.x += dx * Math.min(1, sp / dd); I.z += dz * Math.min(1, sp / dd); }
+          if (I.g) {
+            I.g.position.set(I.x, 0.05 * Math.abs(Math.sin(now * 9 + I.ph)), I.z);
+            const face = dd > 0.3 ? Math.atan2(dx, dz) : (p.side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            I.g.rotation.y += Math.atan2(Math.sin(face - I.g.rotation.y), Math.cos(face - I.g.rotation.y)) * Math.min(1, dt * 10);
+            I.g.rotation.order = "YXZ"; I.g.rotation.z = 0; I.g.rotation.x = dd > 1.5 ? 0.25 : 0;
+            if (dd > 1.5 && Math.random() < dt * 30) m.fx.emit(new THREE.Vector3(I.x, 0.8, I.z), "#7affb0", 1, 0.5, 0.35, 0, 0);
+          }
           if (I.g) I.g.userData.mat.opacity = m.time < (this.cd[I.key + p.id] || 0) ? 0.08 : 0.32 + 0.06 * Math.sin(now * 6 + I.z);
         }
       }
       if (id === "thorns") for (const V of s.vines || []) V.g.scale.setScalar(m.time < (this.cd[V.key + p.id] || 0) ? 0.35 : 1);
       if (id === "wall" && s.wall) { s.wallFlash = Math.max(0, (s.wallFlash || 0) - dt); s.wall.scale.y = (COURT.netH + 0.7) * sm(s.t / 0.5); s.wall.position.y = s.wall.scale.y / 2; s.wall.material.opacity = 0.22 + s.wallFlash * 1.2 + 0.05 * Math.sin(now * 5); }
+      if (id === "titan") this.mikasa(p, s, dt, now);
       if (id === "flame" && s.lion) {   // prowl toward where the next shot lands on your side
         const L = m.landing, g = s.lion;
         if (L && L.x * p.side > 0 && m.shuttle.flying && m.shuttle.lastTeam !== p.team) s.lionGoal.set(L.x, 0, L.z);
         else if (Math.random() < dt * 0.5) s.lionGoal.set(p.side * (2 + Math.random() * (COURT.halfL - 3)), 0, (Math.random() * 2 - 1) * (COURT.halfW - 1));
-        const d = s.lionGoal.clone().sub(g.position).setY(0), L2 = d.length(), sp = 3.4 * dt;
+        const d = s.lionGoal.clone().sub(g.position).setY(0), L2 = d.length(), sp = (L2 > 2 ? 7.5 : 4.5) * dt;   // bounds to the landing spot, walks the last metres
         if (L2 > 0.05) { g.position.addScaledVector(d, Math.min(1, sp / L2)); g.rotation.y = Math.atan2(-d.z, d.x); }
-        s.pounce = Math.max(0, (s.pounce || 0) - dt); g.position.y = Math.sin(Math.min(1, s.pounce / 0.5) * Math.PI) * 1.2;
+        const was = s.pounce || 0; s.pounce = Math.max(0, was - dt); g.position.y = Math.sin(Math.min(1, s.pounce / 0.6) * Math.PI) * 1.4;
+        if (s.lionM) {   // walk cycle paced by its speed; back to walking after a pounce
+          if (was > 0 && s.pounce === 0) s.lionM.play("walk");
+          s.lionM.tick(dt * (s.pounce > 0 ? 1 : L2 > 0.05 ? (L2 > 2 ? 1.8 : 1.1) : 0.35));
+        }
         for (const [i, b] of (s.lionBody || []).entries()) b.material.opacity = (s.lion.children.length > 3 && i < 3 ? 0.4 : 0.75) + 0.25 * Math.sin(now * 14 + i);
         if (Math.random() < dt * 40) m.fx.emit(g.position.clone().add(new THREE.Vector3((Math.random() - 0.5), 0.5 + Math.random() * 0.6, (Math.random() - 0.5))), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 1, 1, 0.5, -3, 0);
       }
