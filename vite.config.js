@@ -1,10 +1,9 @@
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
-// GitHub Pages serves the site from /<repo name>/ (taken from GITHUB_REPOSITORY in Actions, so a repo rename just works).
+// Served at the root of the custom domain 235812.xyz (public/CNAME), so the base is "/".
 // Two pages: the game (index.html) and the developer page (dev.html).
-const repo = (process.env.GITHUB_REPOSITORY || "lele-io/antigua-and-barbuda").split("/")[1];
-export default defineConfig(({ command }) => ({
-  base: command === "build" ? `/${repo}/` : "/",
+export default defineConfig(() => ({
+  base: "/",
   server: { port: 5173 },
   build: {
     rolldownOptions: {
