@@ -1,0 +1,10 @@
+# Keep this site out of search engines. Google and Bing may read pages only so they see the "noindex" tag
+# (a blocked page can still be listed from links elsewhere); every other crawler stays out.
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: *
+Disallow: /

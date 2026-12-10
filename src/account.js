@@ -7,6 +7,8 @@ import { RELAY_URL } from "./net.js";
 import { deviceId } from "./gate.js";
 import { sfx } from "./sfx.js";
 import { RACKET, RARITY } from "./rackets.js";
+import { tsOn, tsWidget } from "./turnstile.js";
+
 
 const KEY = "rallyriot.acct";
 const store = {
@@ -119,6 +121,7 @@ export function accountGate(done, why) {
     const p = h("input", { id: "agP", type: "password", maxlength: 64, placeholder: mk ? "pick a password" : "password", autocomplete: mk ? "new-password" : "current-password" });
     const p2 = mk ? h("input", { id: "agP2", type: "password", maxlength: 64, placeholder: "type it again", autocomplete: "new-password" }) : null;
     const msg = h("div", { class: "ng-err" }, why || "");
+    const ts = mk && tsOn() ? tsWidget() : null;   // bot check (turnstile.js), only when a site key is configured
     const go = h("button", { class: "btn hot", style: "font-size:20px;padding:12px 34px" }, mk ? "Create account" : "Log in");
     const sw = h("a", { href: "#", class: "ag-sw", onclick: (e) => { e.preventDefault(); mode = mk ? "in" : "new"; why = ""; draw(); } }, mk ? "I already have an account" : "Make a new account");
     card.innerHTML = "";
@@ -128,7 +131,7 @@ export function accountGate(done, why) {
       h("div", { class: "muted", style: "font-size:12.5px" }, mk
         ? "Your username shows in chat and online matches. Your password saves all your progress (what you have now and everything after) so you can get it back on any device. Write it down: it can't be reset."
         : "This replaces the progress on this device with your saved progress."),
-      u, p, p2, msg, go, sw].filter(Boolean));
+      u, p, p2, ts && ts.el, msg, go, sw].filter(Boolean));
     let working = false;
     const bad = (t) => { msg.textContent = t; go.classList.remove("shake"); void go.offsetWidth; go.classList.add("shake"); };
     const submit = async () => {
@@ -137,12 +140,13 @@ export function accountGate(done, why) {
       if (norm(name).length < 2) return bad("Username needs at least 2 letters.");
       if (mk) { if (pw.length < 8) return bad("Use at least 8 characters for the password."); if (pw !== p2.value) return bad("The two passwords don't match."); }
       else if (!pw) return bad("Type your password.");
+      if (ts && !ts.token()) return bad("Wait for the bot check to finish.");
       working = true; go.disabled = true; msg.textContent = mk ? "Creating…" : "Logging in…";
       try {
         const k = await stretch(name, pw);
         if (mk) {
           update((q) => { q.name = name; q.named = true; });
-          const r = await fetch(RELAY_URL + "/acct/new", { method: "POST", headers: hdr(name, k, { "x-acct-i": profile().id, "x-acct-pub": pubHdr() }), body: await pack() });
+          const r = await fetch(RELAY_URL + "/acct/new", { method: "POST", headers: hdr(name, k, { "x-acct-i": profile().id, "x-acct-pub": pubHdr(), ...(ts ? { "x-ts": ts.token() } : {}) }), body: await pack() });
           if (!r.ok) throw await err(r);
           store.set(KEY, { u: name, k, at: Date.now(), sv: +r.headers.get("x-acct-at") || 0 }); pulled = true;
           root.remove(); sfx.ui(); done && done(true);
@@ -154,7 +158,7 @@ export function accountGate(done, why) {
           store.set(KEY, { u: name, k, at: Date.now(), sv });
           msg.textContent = "Logged in! Loading…"; setTimeout(() => location.reload(), 500);
         }
-      } catch (e) { working = false; go.disabled = false; bad(String(e.message || e)); }
+      } catch (e) { working = false; go.disabled = false; ts?.reset(); bad(String(e.message || e)); }
     };
     go.onclick = submit;
     for (const i of [u, p, p2].filter(Boolean)) { i.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") submit(); }); i.addEventListener("keyup", (e) => e.stopPropagation()); }

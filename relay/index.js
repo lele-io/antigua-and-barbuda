@@ -26,9 +26,16 @@ const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_MEMBERS = 24, MAX_MSG = 16384;
 const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, "content-type": "application/json" } });
 
+// rate limits per IP (wrangler.jsonc ratelimits): a bot hammering the relay gets 429s; real players never come close.
+// Fails open (binding missing in an old deploy / local dev, or an error) so it can't lock players out.
+const under = async (b, key) => { try { return !b || (await b.limit({ key })).success; } catch (e) { return true; } };
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+    const rip = req.headers.get("CF-Connecting-IP") || "";
+    if (rip && (!(await under(env.RL_ALL, rip)) || (req.method === "POST" && !(await under(env.RL_WRITE, rip)))))
+      return json({ error: "too many requests, slow down" }, 429);
     const url = new URL(req.url), parts = url.pathname.split("/").filter(Boolean);
     if (!parts.length || parts[0] === "health") return new Response("rally riot relay ok", { headers: CORS });
     if (parts[0] === "ws") {
