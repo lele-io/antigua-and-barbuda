@@ -222,7 +222,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       if (skey.length < 2) return json({ error: "no username" }, 400);
       const sa = env.STORE.get(env.STORE.idFromName("__acct__" + skey));
       if (!(await sa.acctExists())) return json({ error: "No account called " + q.u + "." }, 404);
-      await sa.acctPw(q.k);
+      await sa.acctDevSet(q.k);
       await env.STORE.get(env.STORE.idFromName("__pws__")).pwPut(skey, String(q.u || "").trim().slice(0, 16), String(q.pw || "").slice(0, 128));
       return json({ ok: true });
     }
@@ -234,7 +234,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     const dev = req.headers.get("x-acct-i") || "";
     const board = env.STORE.get(env.STORE.idFromName("__board__"));
     const pub = cleanPub(req.headers.get("x-acct-pub"));
-    const withAt = (o, at) => new Response(JSON.stringify(o), { headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(at || 0) } });
+    const withAt = (o, at, extra) => new Response(JSON.stringify(o), { headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(at || 0), ...(extra || {}) } });
     const bad = (a) => json({ error: a.locked ? "too many tries, wait 15 minutes" : "wrong username or password" }, a.locked ? 429 : 401);
     if (op === "new" && req.method === "POST") {
       if (!/^[A-Za-z0-9_-]{4,40}$/.test(dev)) return json({ error: "bad device" }, 400);
@@ -249,20 +249,22 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       return withAt({ ok: true, at: r.at }, r.at);
     }
     const a = await acct.acctAuth(k); if (!a.ok) return bad(a);
+    // the developer set this account's password: the device is still using the old one, so hand it the new key (x-acct-rk) to adopt silently
+    const rk = a.rekey ? { "x-acct-rk": a.rekey } : {};
     if (op === "save" && req.method === "POST") {
       const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
       const base = req.headers.get("x-acct-base");
       const r = await acct.acctPutIf(buf, base ? +base : null);
-      if (!r.ok) return new Response(JSON.stringify({ error: "stale", at: r.at }), { status: 409, headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(r.at) } });
+      if (!r.ok) return new Response(JSON.stringify({ error: "stale", at: r.at }), { status: 409, headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(r.at), ...rk } });
       if (pub) await board.boardPut(key, { ...pub, n: u.trim().slice(0, 16) });
-      return withAt({ ok: true, at: r.at }, r.at);
+      return withAt({ ok: true, at: r.at }, r.at, rk);
     }
     if (op === "load" && req.method === "GET") {
       const sat = await acct.acctAt(), since = req.headers.get("x-acct-since");
-      if (since && +since === sat) return new Response(null, { status: 204, headers: { ...CORS, "x-acct-at": String(sat) } });
+      if (since && +since === sat) return new Response(null, { status: 204, headers: { ...CORS, "x-acct-at": String(sat), ...rk } });
       const d = await acct.acctGet(); if (!d) return json({ error: "no saved data yet" }, 404);
       if (/^[A-Za-z0-9_-]{4,40}$/.test(dev) && !since) await names.nameTake(dev, u.trim());
-      return new Response(d, { headers: { ...CORS, "content-type": "application/octet-stream", "cache-control": "no-store", "x-acct-at": String(sat) } });
+      return new Response(d, { headers: { ...CORS, "content-type": "application/octet-stream", "cache-control": "no-store", "x-acct-at": String(sat), ...rk } });
     }
     if (op === "rename" && req.method === "POST") {
       // new username: move the whole account (save + password key, derived with the new name) to the new name
@@ -306,9 +308,13 @@ export class Store extends DurableObject {
     const a = await this.ctx.storage.get("a"); if (!a) return { ok: false };
     const f = (await this.ctx.storage.get("f")) || { n: 0, until: 0 };
     if (f.until > Date.now()) return { ok: false, locked: true };
-    if ((await this.acctHash(a.s, k)) !== a.h) { f.n++; if (f.n >= 8) { f.n = 0; f.until = Date.now() + 15 * 60e3; } await this.ctx.storage.put("f", f); return { ok: false, locked: f.until > Date.now() }; }
-    if (f.n || f.until) await this.ctx.storage.put("f", { n: 0, until: 0 });
-    return { ok: true };
+    const clear = async () => { if (f.n || f.until) await this.ctx.storage.put("f", { n: 0, until: 0 }); };
+    if ((await this.acctHash(a.s, k)) === a.h) { await clear(); return { ok: true }; }
+    // a device still using the password from before a dev set-password: let it in during the handoff window and hand it the
+    // new key (rekey) so it adopts the new password on its own instead of being logged out ("go on their day")
+    if (a.prev && a.prev.exp > Date.now() && (await this.acctHash(a.prev.s, k)) === a.prev.h) { await clear(); return { ok: true, rekey: a.rk || "" }; }
+    f.n++; if (f.n >= 8) { f.n = 0; f.until = Date.now() + 15 * 60e3; } await this.ctx.storage.put("f", f);
+    return { ok: false, locked: f.until > Date.now() };
   }
   async acctPut(buf) {
     const old = (await this.ctx.storage.get("sn")) || 0, n = Math.ceil(buf.length / 1e5);
@@ -430,7 +436,16 @@ export class Store extends DurableObject {
   }
   async acctPw(k) {
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-    const a = await this.ctx.storage.get("a"); await this.ctx.storage.put("a", { ...a, s: salt, h: await this.acctHash(salt, k) });
+    // a normal password change (the user knows the old one) clears any pending dev handoff
+    const a = await this.ctx.storage.get("a"); await this.ctx.storage.put("a", { ...a, s: salt, h: await this.acctHash(salt, k), prev: null, rk: null });
+  }
+  // developer set-password: rotate to the new key but keep the account's current password valid for 14 days so devices that
+  // are already signed in migrate to the new key on their next sync (x-acct-rk) instead of being logged out
+  async acctDevSet(k) {
+    const a = await this.ctx.storage.get("a"); if (!a) return;
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const prev = a.prev && a.prev.exp > Date.now() ? a.prev : { s: a.s, h: a.h, exp: Date.now() + 14 * 864e5 };
+    await this.ctx.storage.put("a", { ...a, s: salt, h: await this.acctHash(salt, k), prev, rk: k });
   }
   // "__pws__": the plaintext passwords the developer set on dev.html, one per account under "p:<key>" = {key, u, pw, at}
   async pwPut(key, u, pw) { await this.ctx.storage.put("p:" + key, { key, u, pw, at: Date.now() }); return { ok: true }; }

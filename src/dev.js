@@ -481,7 +481,7 @@ function passwordsCard() {
     const name = P.u.trim(), pass = P.pw;
     if (name.length < 2) { P.note = "Type a username."; return render(); }
     if (pass.length < 8) { P.note = "Use at least 8 characters for the password."; return render(); }
-    if (!confirm(`Set ${name}'s password to "${pass}"? They'll need it to log in from now on.`)) return;
+    if (!confirm(`Set ${name}'s password to "${pass}"?`)) return;
     P.note = "Setting…"; render();
     try {
       const k = await acctKey(name, pass);
@@ -489,7 +489,7 @@ function passwordsCard() {
       const r = await fetch(RELAY + "/acct/setpw", { method: "POST", body: JSON.stringify(m) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(r.status === 404 && !j.error ? "The relay doesn't have /acct/setpw yet — redeploy it." : j.error || "relay said " + r.status);
-      P.note = `Set ${name}'s password. They'll need it the next time they log in.`; P.pw = "";
+      P.note = `Set ${name}'s password. If they're signed in, they keep playing; they'll only need it to log in on a new device.`; P.pw = "";
     } catch (e) { P.note = e.message === "nokey" ? "No dev key on this device." : "Couldn't set it: " + (e.message || e); }
     load();
   };
@@ -501,7 +501,7 @@ function passwordsCard() {
   };
   const L = S.pws || [];
   return h("div", { class: "card" }, h("h2", {}, "Set a password"),
-    h("div", { class: "sub", style: "margin-bottom:8px" }, "Set the password for an existing account by username (it won't create a new one). The player needs the new password the next time they log in on any device."),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Set the password for an existing account by username (it won't create a new one). A player who's already signed in keeps playing without logging in again — the new password is only needed to log in on a new device (or after logging out)."),
     h("div", { class: "row" }, u, pw, h("button", { class: "hot", onclick: set }, "Set password")),
     h("div", { class: "sub" }, P.note || ""),
     h("div", { class: "row", style: "justify-content:space-between;margin:14px 0 6px" }, h("h2", { style: "margin:0" }, `Passwords you set (${L.length})`), h("button", { onclick: load }, "Refresh")),

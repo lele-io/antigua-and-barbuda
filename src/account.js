@@ -46,6 +46,9 @@ let rev = 0, synced = 0, timer = null, busy = false, pulled = false;   // never 
 let onRemote = null;   // main.js: the profile was replaced by a newer save from another device
 export function onRemoteProfile(fn) { onRemote = fn; }
 const setAcct = (patch) => { const a = acct(); if (a) store.set(KEY, { ...a, ...patch }); };
+// the developer set a new password for this account: the relay hands back the new key (x-acct-rk) so this signed-in device
+// adopts it and keeps playing instead of being logged out. Later requests use the new key.
+function rekey(r) { try { const nk = r.headers.get("x-acct-rk"); if (nk && /^[0-9a-f]{64}$/.test(nk)) setAcct({ k: nk }); } catch (e) {} }
 async function unpack(r) {
   const j = JSON.parse(await new Response((await r.blob()).stream().pipeThrough(new DecompressionStream("gzip"))).text());
   if (!j || j.v !== 1 || !j.p) throw new Error("that save looks broken");
@@ -56,8 +59,9 @@ export async function pull() {
   const a = acct(); if (!a) return false;
   try {
     const r = await fetch(RELAY_URL + "/acct/load", { headers: hdr(a.u, a.k, a.sv ? { "x-acct-since": String(a.sv) } : {}), cache: "no-store" });
-    if (r.status === 204 || r.status === 404) { pulled = true; return false; }
+    if (r.status === 204 || r.status === 404) { rekey(r); pulled = true; return false; }
     if (!r.ok) return false;
+    rekey(r);
     const at = +r.headers.get("x-acct-at") || 0;
     let p = await unpack(r);
     // first pull since saves were versioned: this device may hold rackets a stale device overwrote on the relay, so merge
@@ -91,6 +95,7 @@ export async function sync(force, keepalive) {
       throw new Error("another device saved newer progress");
     }
     if (!r.ok) throw await err(r);
+    rekey(r);
     const at = +r.headers.get("x-acct-at") || (await r.json().catch(() => ({}))).at || 0;
     synced = mine; setAcct({ sv: at || a.sv, at: Date.now(), err: "" }); return true;
   } catch (e) { setAcct({ err: String(e.message || e).slice(0, 80) }); return false; }
