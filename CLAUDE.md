@@ -605,3 +605,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   allowed": blocked devices POST `/gate/knock {g: device code, n}` (Gate DO `k:<code>`, max 200, dev list returns `knocks`, act `knockclear`).
   New Social tab (sub-pages Poll / Clips / Usernames, `SOCIAL` in dev.js; Replays tab removed). Polls: only `POLLS` (pass-theme) remain,
   PAST_POLLS gone; ratings send `name` → relay `w:<voter>`, `/answers` returns `raters` [{idea, r, name}] → Poll page lists who rated up / down.
+- Bot defenses (2026-12-10, owner): relay per-IP limits via Workers Rate Limiting bindings `RL_ALL` 600/min + `RL_WRITE` 120 POST/min
+  (wrangler.jsonc `ratelimits`, `under()` in relay/index.js, fails open). Turnstile on account creation: client `turnstile.js` (on when
+  `VITE_TURNSTILE_SITEKEY` is set), relay checks header `x-ts` only when secret `TURNSTILE_SECRET` exists (store.js `turnstileOk`).
+  `public/robots.txt` + noindex meta. Cupidium got the same (cupidium-relay 1200 / 600 per min; index.html `TS_KEY`, owner allowed it).
