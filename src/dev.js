@@ -41,6 +41,8 @@ const fmt = (t) => (t ? new Date(t).toLocaleString() : "—");
 function keyCard() {
   if (devJwk()) return h("div", { class: "card row", style: "justify-content:space-between" },
     h("div", {}, h("b", {}, "Dev key loaded"), h("div", { class: "sub" }, "Requests from this page are signed with it.")),
+    // (owner: moving to a custom domain = a new origin with empty localStorage: copy the key here, paste it on the new site)
+    h("button", { onclick: async (e) => { try { await navigator.clipboard.writeText(JSON.parse(localStorage.getItem("otc.devKey"))); e.target.textContent = "Copied!"; } catch (err) { prompt("Copy your dev key:", JSON.parse(localStorage.getItem("otc.devKey"))); } } }, "Copy key"),
     h("button", { onclick: () => { if (confirm("Remove the dev key from this browser? Chat moderation here stops working too.")) { clearDevKey(); S.data = null; S.ap = null; render(); } } }, "Forget key"));
   const ta = h("textarea", { placeholder: "OIC-DEVKEY:…", spellcheck: "false" });
   return h("div", { class: "card" }, h("h2", {}, "Dev key"),
