@@ -616,8 +616,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - 2026-12-10: Zoro's awakening has NO clones any more (owner: "he only transforms into Asura"): `awabil` asura = one big green
   apparition of him (`s.big`, ghostOf ×1.9) + saves shots near him (`SAVE.asura` r 2.6, low 2.4, cd 4, like Susanoo); liberation
   = the apparition rises behind him + three stacked crescents. The Wall: speed 0.75 → 1.15 over 57 shots, then +0.0005 per shot (cap 1.6).
-- Zoro's awakening cutscene = own choreography `onigiri` (liberation.js, owner: Purgatory Onigiri on Killer in Wano): crossed-sword stance,
-  flash dash ACROSS his half (fwd forced to ±z so it never goes through the net; side camera from his back court), an X + flat cut hang
-  in the air, then erupt in green / purple hellfire behind his back while the Asura apparition rises.
+- Zoro's awakening cutscene = own choreography `onigiri` (liberation.js), shot for shot after the ep. 934 clip (owner sent it via YouTube
+  "[4K] Zoro Vs Killer - Purgatory Onigiri"): back view in a purple aura pillar with the scythe in his teeth (his form's Wado
+  `bm_aww_asura_m` + the racket are hidden for it), extreme face close-up (`headPos()` = the aw_ form's Head, camera built in camera()
+  for shot 1) with a purple wash + glowing eye, launch into the sky as a red streak, side shot in flight, landing skid on a magenta
+  trail while the X cuts burst and white shockwave arches rise (shot 4 aimed at the real midpoint), then Asura. Dash runs along ±z.
 - First visit (no account): `accountGate` opens on a chooser page (Log in / Create account), then the form (owner, 2026-12-10). Cupidium's nameGate does the same.
 - Clips follow the ACCOUNT (owner lost his clips after the address change = new profile id): signed-in requests to /clips carry x-acct-u/k; the relay stores `ou` on upload and `clipAcctMine` (store.js) treats a clip as yours if `ou` matches, or (older clips) its `by` name is your account name.

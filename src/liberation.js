@@ -46,15 +46,14 @@ const ACT = {
   // Zoro (owner: like his Purgatory Onigiri on Killer in Wano; anime ep. 934 / ch. 937): the scythe is stuck in his chest, he rips it
   // out and bites it as his third sword (prelude 0-0.72 s), then a low three-sword stance with both arms crossed, a flash dash
   // straight through, then he stops with his back to the cuts (arms flung wide) and straightens up while they erupt behind him
-  onigiri: [K(0, { ArmL: [-0.7, 0, -0.35], ForearmL: [-1.6], HandL: [-0.2], ArmR: [-0.2, 0, -0.25], Spine: [-0.1], Head: [0.2] }),
-    K(0.3, { ArmL: [-0.75, 0, -0.4], ForearmL: [-1.7], HandL: [-0.2], ArmR: [-0.2, 0, -0.25], Spine: [-0.18], Head: [-0.15] }),
-    K(0.5, { ArmL: [-1.6, 0, -0.3], ForearmL: [-1.9], HandL: [0.2], ArmR: [-0.3, 0, -0.3], Spine: [0.05], Head: [0] }),
-    K(0.72, { ArmR: [-1.2, 0, 0.65], ForearmR: [-0.7], HandR: [-0.3], ArmL: [-1.2, 0, -0.65], ForearmL: [-0.7], HandL: [-0.3], Spine: [0.45], Head: [-0.15], LegL: [-0.9, 0, 0.25], ShinL: [1.3], LegR: [0.4, 0, -0.25], ShinR: [1.0] }, { bob: -0.3 }),
-    K(1.0, { ArmR: [-1.25, 0, 0.75], ForearmR: [-0.8], HandR: [-0.35], ArmL: [-1.25, 0, -0.75], ForearmL: [-0.8], HandL: [-0.35], Spine: [0.6], Head: [-0.3], LegL: [-1.05, 0, 0.25], ShinL: [1.5], LegR: [0.5, 0, -0.25], ShinR: [1.15] }, { bob: -0.38 }),
-    K(1.08, { ArmR: [-1.35, 0, -1.55], ForearmR: [0], HandR: [0.2], ArmL: [-1.35, 0, 1.55], ForearmL: [0], HandL: [0.2], Spine: [0.4], Head: [-0.05], LegL: [-1.15, 0, 0.2], ShinL: [1.45], LegR: [0.9, 0, -0.1], ShinR: [0.4] }, { f: 5.0, bob: -0.32 }),
-    K(2.1, { ArmR: [-1.3, 0, -1.5], ForearmR: [-0.05], HandR: [0.2], ArmL: [-1.3, 0, 1.5], ForearmL: [-0.05], HandL: [0.2], Spine: [0.35], Head: [-0.05], LegL: [-1.15, 0, 0.2], ShinL: [1.45], LegR: [0.9, 0, -0.1], ShinR: [0.4] }, { f: 5.2, bob: -0.3 }),
-    K(2.6, { ArmR: [-0.45, 0, -0.85], ForearmR: [-0.2], ArmL: [-0.45, 0, 0.85], ForearmL: [-0.2], Spine: [0.05], Head: [0.05], LegL: [-0.15, 0, 0.1], ShinL: [0.25], LegR: [0.1, 0, -0.1], ShinR: [0.15] }, { f: 5.2, bob: -0.05 }),
-    K(3.2, { ArmR: [-0.4, 0, -0.8], ForearmR: [-0.2], ArmL: [-0.4, 0, 0.8], ForearmL: [-0.2], Spine: [0.05], Head: [0.05], LegL: [-0.15, 0, 0.1], ShinL: [0.25], LegR: [0.1, 0, -0.1], ShinR: [0.15] }, { f: 5.2, bob: -0.05 })],
+  onigiri: [K(0, { ArmR: [-0.7, 0, 0.35], ForearmR: [-1.3], HandR: [0.3], ArmL: [-0.7, 0, -0.35], ForearmL: [-1.3], HandL: [0.3], Spine: [0.15], Head: [-0.05], LegL: [-0.5, 0, 0.25], ShinL: [0.7], LegR: [0.25, 0, -0.25], ShinR: [0.5] }, { bob: -0.15 }),
+    K(1.5, { ArmR: [-0.75, 0, 0.4], ForearmR: [-1.4], HandR: [0.3], ArmL: [-0.75, 0, -0.4], ForearmL: [-1.4], HandL: [0.3], Spine: [0.3], Head: [-0.2], LegL: [-0.8, 0, 0.25], ShinL: [1.2], LegR: [0.35, 0, -0.25], ShinR: [0.9] }, { bob: -0.35 }),
+    K(1.62, { ArmR: [-1.2, 0, 0.65], ForearmR: [-0.7], HandR: [-0.3], ArmL: [-1.2, 0, -0.65], ForearmL: [-0.7], HandL: [-0.3], Spine: [0.7], Head: [-0.4], LegL: [-0.3, 0, 0.1], ShinL: [0.6], LegR: [0.7, 0, -0.1], ShinR: [0.3] }, { y: 0.4, f: 0.4, bob: 0 }),
+    K(2.25, { ArmR: [-1.25, 0, 0.7], ForearmR: [-0.75], HandR: [-0.3], ArmL: [-1.25, 0, -0.7], ForearmL: [-0.75], HandL: [-0.3], Spine: [0.8], Head: [-0.5], LegL: [0.3, 0, 0.1], ShinL: [1.0], LegR: [0.6, 0, -0.1], ShinR: [0.8] }, { y: 3.4, f: 3.6 }),
+    K(2.85, { ArmR: [-1.35, 0, -1.55], ForearmR: [0], HandR: [0.2], ArmL: [-1.35, 0, 1.55], ForearmL: [0], HandL: [0.2], Spine: [0.6], Head: [-0.3], LegL: [-0.6, 0, 0.1], ShinL: [1.4], LegR: [0.4, 0, -0.1], ShinR: [1.0] }, { y: 2.2, f: 5.4 }),
+    K(3.0, { ArmR: [-1.35, 0, -1.55], ForearmR: [0], HandR: [0.2], ArmL: [-1.35, 0, 1.55], ForearmL: [0], HandL: [0.2], Spine: [0.4], Head: [-0.05], LegL: [-1.15, 0, 0.2], ShinL: [1.45], LegR: [0.9, 0, -0.1], ShinR: [0.4] }, { y: 0, f: 6.0, bob: -0.32 }),
+    K(3.4, { ArmR: [-1.3, 0, -1.5], ForearmR: [-0.05], HandR: [0.2], ArmL: [-1.3, 0, 1.5], ForearmL: [-0.05], HandL: [0.2], Spine: [0.35], Head: [-0.05], LegL: [-1.15, 0, 0.2], ShinL: [1.45], LegR: [0.9, 0, -0.1], ShinR: [0.4] }, { y: 0, f: 6.6, bob: -0.3 }),
+    K(3.9, { ArmR: [-0.45, 0, -0.85], ForearmR: [-0.2], ArmL: [-0.45, 0, 0.85], ForearmL: [-0.2], Spine: [0.05], Head: [0.05], LegL: [-0.15, 0, 0.1], ShinL: [0.25], LegR: [0.1, 0, -0.1], ShinR: [0.15] }, { y: 0, f: 6.6, bob: -0.05 })],
   // a hand over the eyes, pulled away to stare straight down the lens; then arms open, lifting off the floor
   gaze: [K(0, { ArmR: [-0.2, 0, -0.2], ArmL: [-0.2, 0, 0.2], Head: [0.25], Spine: [0.1] }),
     K(1.0, { ArmR: [-1.5, 0, 0.55], ForearmR: [-2.1], HandR: [-0.5], ArmL: [-0.2, 0, 0.3], Head: [0.2, 0.1], Spine: [0.1] }),
@@ -116,9 +115,11 @@ const CAM = {
     { at: "C", k: [[1.0, 4.2, 1.1, 2.0, 0, 1.0, 1.8, 56, 0], [1.35, 4.3, 1.1, 2.2, 0, 1.0, 2.2, 56, 0]] },
     { at: "R", k: [[1.35, -0.9, 1.35, -2.3, 0, 1.15, 1.8, 44, 0], [2.8, -1.5, 1.6, -3.5, 0, 1.2, 1.5, 50, 0]] }],
   // close on the crossed swords, a wide side shot of the dash and the hanging cuts, then from in front: his back to the eruption
-  onigiri: [{ at: "R", k: [[0, 1.3, 0.5, 3.4, 0, 0.75, 0, 40, 0.06], [1.05, 1.05, 0.45, 2.8, 0, 0.75, 0, 36, 0.03]] },
-    { at: "C", k: [[1.05, 7.6, 1.5, 2.4, 0, 1.1, 2.4, 60, 0], [1.95, 7.9, 1.6, 2.6, 0, 1.1, 2.6, 58, 0]] },
-    { at: "R", k: [[1.95, 0.9, 1.0, 2.5, 0, 1.15, -1.8, 46, 0.04], [3.2, 1.3, 1.25, 3.5, 0, 1.25, -1.8, 52, 0]] }],
+  onigiri: [{ at: "R", k: [[0, -1.6, 0.7, -3.6, 0, 1.3, 0, 52, 0.04], [0.9, -1.3, 0.6, -3.0, 0, 1.4, 0, 46, 0]] },
+    { at: "R", k: [[0.9, 0.05, 1.44, 0.75, 0, 1.42, 0, 30, 0], [1.5, 0.03, 1.43, 0.6, 0, 1.42, 0, 24, 0]] },
+    { at: "C", k: [[1.5, 3.4, 0.25, 0.6, 0, 2.2, 2.6, 62, 0.12], [2.25, 3.8, 0.25, 0.9, 0, 3.4, 3.6, 64, 0.12]] },
+    { at: "R", k: [[2.25, 2.0, 1.25, 0.9, 0, 1.3, 0.2, 40, 0.15], [2.85, 1.8, 1.2, 1.1, 0, 1.3, 0.2, 36, 0.1]] },
+    { at: "C", k: [[2.85, 9.0, 1.5, 5.4, 0, 2.2, 6.6, 62, 0], [3.9, 9.8, 1.7, 5.2, 0, 2.4, 6.8, 60, 0]] }],
   gaze: [{ at: "R", k: [[0, 3.0, 1.0, 0.6, 0, 1.4, -0.6, 42, 0], [1.1, 2.6, 1.15, 0.5, 0, 1.45, -0.6, 38, 0]] },
     { at: "R", k: [[1.1, 0.04, 1.43, 0.8, 0, 1.42, 0, 30, 0], [2.05, 0, 1.43, 0.58, 0, 1.43, 0, 25, 0]] },
     { at: "C", k: [[2.05, 0, 1.15, 3.0, 0, 1.9, 0, 52, 0], [3.0, 0, 1.0, 5.6, 0, 2.3, 0, 56, 0]] }],
@@ -144,7 +145,7 @@ const CAM = {
     { at: "R", k: [[1.0, 2.8, 0.7, 1.6, 0, 0.9, 0, 38, 0], [2.0, 1.0, 1.6, 3.0, 0, 1.3, 0, 38, 0]] },
     { at: "C", k: [[2.0, -2.5, 1.4, 5.5, 0, 1.3, 0, 50, 0], [3.0, -3.0, 1.8, 7.0, 0, 1.3, 0, 52, 0]] }],
 };
-const DUR = { onigiri: 3.2, slam: 3.0, iaido: 2.8, gaze: 3.0, beam: 3.0, ascend: 3.2, giant: 3.4, roar: 2.8, dash: 2.6, joy: 3.0, frost: 3.0 };
+const DUR = { onigiri: 3.9, slam: 3.0, iaido: 2.8, gaze: 3.0, beam: 3.0, ascend: 3.2, giant: 3.4, roar: 2.8, dash: 2.6, joy: 3.0, frost: 3.0 };
 
 const BONES = ["Spine", "Chest", "Neck", "Head", "ArmL", "ForearmL", "HandL", "ArmR", "ForearmR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR"];
 const Z = [0, 0, 0];
@@ -217,12 +218,25 @@ export class Liberation {
     const lookBase = shot.look === "C" ? this.C0 : R;
     cam.lookAt(at(lookBase, v[4], v[5], v[6]));
     cam.rotateZ(v[8]);
+    if (this.kind === "onigiri" && i === 1) {   // the face close-up frames his real head (the transformation is taller than the avatar)
+      const hp = this.headPos(), d = lerp(0.85, 0.62, u) * s;
+      cam.position.copy(hp).addScaledVector(this.fwd, d).add(new THREE.Vector3(0, 0.02 * s, 0)); cam.lookAt(hp); cam.rotateZ(v[8]);
+    }
+    if (this.kind === "onigiri" && i === 4) {   // the wide shot: centred between where he landed and the cuts bursting in the air
+      const R2 = this.p.root.position.clone().setY(0), tg = R2.clone().lerp(this.cutMid ? this.cutMid.clone().setY(0) : R2, 0.5).setY(2.0 * s);
+      cam.position.copy(tg).addScaledVector(this.right, lerp(10, 10.8, u) * s).setY(1.6 * s); cam.lookAt(tg);
+    }
     if (this.kind === "roar" && t > 0.85 && t < 1.8) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08, 0));
     if (Math.abs(cam.fov - v[7]) > 0.01) { cam.fov = v[7]; cam.updateProjectionMatrix(); }
     return i;
   }
 
   // ---- set pieces
+  // world position of the head that's on screen: the transformation's (aw_ model) if he has one, else the avatar's
+  headPos(out = new THREE.Vector3()) {
+    const f = this.p.awForm?.obj, hb = (f && f.getObjectByName("Head")) || this.p.avatar.getObjectByName("Head") || this.p.avatar;
+    hb.getWorldPosition(out); if (f && hb !== f) out.y -= 0.02 * this.sc; return out;
+  }
   add(o, ...disp) { this.m.scene.add(o); this.objs.push(o); this.disp.push(...disp); return o; }
   glow(color = this.col, opacity = 1) {
     const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
@@ -306,69 +320,85 @@ export class Liberation {
         for (const r of this.rocks || []) { r.v.y -= 9 * dt; r.o.position.addScaledVector(r.v, dt); r.o.rotation.x += r.w * dt; if (r.o.position.y < 0.1) { r.o.position.y = 0.1; r.v.set(0, 0, 0); } }
         break;
       }
-      case "onigiri": {   // Purgatory Onigiri (ep. 934: snowfield, red / purple flashes): three cuts left hanging along the dash, then they erupt behind him
-        const green = "#ff3b3b", hell = "#a04aff", mid = C.clone().lerp(R, 0.5).setY(1.15 * s);
-        if (!this.snow) {   // falling snow + a white floor, like the snowy field of the fight
+      case "onigiri": {   // Purgatory Onigiri, shot for shot after ep. 934 (snowfield): purple aura pillar, face close-up, he launches into
+        // the sky as a red streak, flies past with white blades, lands skidding on a magenta trail while white shockwave rings rise
+        const red = "#ff3b3b", mag = "#ff3df0", pur = "#a04aff", P = (tt) => this.rootPos(tt);
+        if (!this.snow) {   // falling snow + a white floor
           const n = 500, pos = new Float32Array(n * 3), g = new THREE.BufferGeometry();
-          for (let k = 0; k < n; k++) pos.set([(Math.random() - 0.5) * 24, Math.random() * 9, (Math.random() - 0.5) * 24], k * 3);
+          for (let k = 0; k < n; k++) pos.set([(Math.random() - 0.5) * 26, Math.random() * 10, (Math.random() - 0.5) * 26], k * 3);
           g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
           const mt = new THREE.PointsMaterial({ color: "#ffffff", size: 0.07, transparent: true, opacity: 0.9, depthWrite: false });
-          this.snow = this.add(new THREE.Points(g, mt), g, mt); this.snow.position.copy(C).setY(0); this.snow.frustumCulled = false;
-          const fg = new THREE.CircleGeometry(9 * s, 40), fm = new THREE.MeshBasicMaterial({ color: "#eef3ff", transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
-          const fl = this.add(new THREE.Mesh(fg, fm), fg, fm); fl.rotation.x = -Math.PI / 2; fl.position.copy(C.clone().lerp(this.rootPos(2), 0.5)).setY(0.03);
-          // the scythe: blade stuck in his chest at the start
+          this.snow = this.add(new THREE.Points(g, mt), g, mt); this.snow.position.copy(C.clone().lerp(P(3), 0.5)).setY(0); this.snow.frustumCulled = false;
+          const fg = new THREE.CircleGeometry(11 * s, 40), fm = new THREE.MeshBasicMaterial({ color: "#eef3ff", transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+          const fl = this.add(new THREE.Mesh(fg, fm), fg, fm); fl.rotation.x = -Math.PI / 2; fl.position.copy(C.clone().lerp(P(3), 0.5)).setY(0.03);
+          // the scythe he bit as his third sword
           const sm2 = new THREE.MeshLambertMaterial({ color: "#3a3330" }), bm = new THREE.MeshLambertMaterial({ color: "#c9ced6" });
-          const hg = new THREE.CylinderGeometry(0.025, 0.025, 0.85, 8), bg = new THREE.TorusGeometry(0.32, 0.03, 6, 20, Math.PI * 0.7);
+          const hg = new THREE.CylinderGeometry(0.012, 0.012, 1.1, 8), bg = new THREE.TorusGeometry(0.32, 0.018, 6, 20, Math.PI * 0.7);
           const sc = new THREE.Group(), hd = new THREE.Mesh(hg, sm2), bl = new THREE.Mesh(bg, bm);
-          hd.rotation.x = Math.PI / 2; bl.position.set(0, 0.28, 0.42); bl.rotation.y = Math.PI / 2; sc.add(hd, bl); sc.scale.setScalar(s);   // shaft along +Z, blade at the +Z end
+          hd.rotation.x = Math.PI / 2; bl.position.set(0, 0.28, 0.52); bl.rotation.y = Math.PI / 2; sc.add(hd, bl); sc.scale.setScalar(s);
           this.add(sc); this.disp.push(sm2, bm, hg, bg); this.scythe = sc;
-          // his coat drifting down as it starts (ep. 934 opens on it falling into the snow)
-          const cg = new THREE.PlaneGeometry(0.55 * s, 0.7 * s), cm = new THREE.MeshBasicMaterial({ color: "#3d6b3a", side: THREE.DoubleSide });
-          this.coat = this.add(new THREE.Mesh(cg, cm), cg, cm);
+          // the purple aura pillar around him (shot 1)
+          const pg = new THREE.CylinderGeometry(1.0 * s, 1.25 * s, 7 * s, 24, 1, true); this.pillar = this.add(new THREE.Mesh(pg, this.glow(pur, 0.5)), pg);
+          this.pillar.material.side = THREE.DoubleSide;
+          const eg = new THREE.SphereGeometry(0.004 * s, 8, 8); this.eye = this.add(new THREE.Mesh(eg, this.glow("#ff5ad0", 1)), eg);
         }
-        { const a = this.snow.geometry.attributes.position; for (let k = 0; k < a.count; k++) { let y = a.getY(k) - dt * 1.3; if (y < 0) y += 9; a.setY(k, y); a.setX(k, a.getX(k) + Math.sin(t * 2 + k) * dt * 0.2); } a.needsUpdate = true; }
-        if (this.coat) { const k = Math.min(1, t / 1.4); this.coat.position.copy(C).addScaledVector(this.right, -1.6 * s).addScaledVector(this.fwd, -1.3 * s).setY(Math.max(0.05, (2.2 - 2.15 * k) * s));
-          this.coat.rotation.set(k < 1 ? Math.sin(t * 3) * 0.6 : -Math.PI / 2, t * 0.8, k < 1 ? Math.cos(t * 2.4) * 0.4 : 0); }
-        if (this.scythe) {
-          const head = (this.p.avatar.getObjectByName("Head") || this.p.avatar), hp = new THREE.Vector3(); head.getWorldPosition(hp);
-          const sc = this.scythe, chest = this.rootPos(t).setY(1.0 * s).addScaledVector(this.fwd, 0.35 * s);
-          const mouth = hp.clone().addScaledVector(this.fwd, 0.36 * s).add(new THREE.Vector3(0, -0.04 * s, 0));
-          const k = sm((t - 0.3) / 0.25);   // 0 = in his chest, 1 = in his teeth
-          sc.position.copy(chest).lerp(mouth, k);
-          sc.lookAt(sc.position.clone().sub(this.fwd)); const qa = sc.quaternion.clone();   // blade end buried in his chest, shaft sticking out
-          sc.lookAt(sc.position.clone().add(this.right)); sc.quaternion.copy(qa.slerp(sc.quaternion, k));   // across his teeth
-          if (this.once("rip", t, 0.32)) { fx.emit(chest, "#b0102a", 24, 3, 0.5, 0, 6); fx.shake(0.25); }
+        { const a = this.snow.geometry.attributes.position; for (let k = 0; k < a.count; k++) { let y = a.getY(k) - dt * 1.3; if (y < 0) y += 10; a.setY(k, y); } a.needsUpdate = true; }
+        const hp = this.headPos();
+        const up = new THREE.Vector3(0, 1, 0), fw = this.fwd.clone().applyAxisAngle(up, this.p.root.rotation.y - Math.atan2(this.fwd.x, this.fwd.z));
+        // scythe across his teeth the whole time
+        this.scythe.position.copy(hp).addScaledVector(fw, (this.p.awForm ? 0.12 : 0.36) * s).addScaledVector(up, (this.p.awForm ? -0.01 : -0.04) * s);
+        this.scythe.visible = !(t > 0.9 && t < 1.55);
+        if (!this.rkHid && this.p.racketObj?.visible) { const r = this.p.racketObj; r.visible = false; this.disp.push({ dispose: () => { r.visible = true; } }); this.rkHid = true; }   // swords only   // out of frame in the face close-up (it filled the screen)
+        // the scythe replaces his usual mouth sword (Wado) for this; put back when the cutscene ends
+        if (this.p.awForm && !this.mouthHid) { const ms = this.p.awForm.obj.getObjectByName("bm_aww_asura_m"); if (ms && ms.visible) { ms.visible = false; this.disp.push({ dispose: () => { ms.visible = true; } }); } this.mouthHid = true; } this.scythe.lookAt(this.scythe.position.clone().add(this.right));
+        // shot 1-2: aura pillar, flickering, with purple sparks climbing it; the glowing eye in the close-up
+        if (this.pillar) { const on = t < 1.55; this.pillar.visible = on; this.pillar.position.copy(P(t)).setY(3.5 * s);
+          this.pillar.material.opacity = 0.35 + 0.15 * Math.sin(t * 30); this.pillar.rotation.y += dt * 2;
+          if (on && Math.random() < 0.7) fx.emit(P(t).add(new THREE.Vector3((Math.random() - 0.5) * 1.6 * s, Math.random() * 3 * s, (Math.random() - 0.5) * 1.6 * s)), Math.random() < 0.5 ? pur : "#ffffff", 1, 1, 0.5, 4, 0); }
+        if (this.eye) { this.eye.visible = t > 0.9 && t < 1.55; this.eye.position.copy(hp).addScaledVector(fw, (this.p.awForm ? 0.1 : 0.33) * s).addScaledVector(this.right, (this.p.awForm ? -0.035 : 0.09) * s).addScaledVector(up, (this.p.awForm ? 0.055 : 0.17) * s); this.eye.scale.setScalar(1 + 0.4 * Math.sin(t * 25)); }
+        if (this.once("face", t, 0.9)) sfx.boom();
+        if (t > 0.9 && t < 1.55 && (this.tint = (this.tint || 0) - dt) <= 0) { this.tint = 0.12; m.vfx.bfx?.flash?.("#c040ff", 0.2, 0.32); }   // the purple wash of the close-up
+        // shot 3: launch into the sky as a red streak
+        if (this.once("go", t, 1.55)) {
+          fx.shake(0.8); sfx.boom(); m.vfx.bfx?.flash?.(red, 0.2, 0.4);
+          const a = C.clone().setY(1.0 * s), b = P(2.25).setY(3.4 * s + 1.0 * s);
+          const g = new THREE.BoxGeometry(0.18 * s, 0.18 * s, 1), o = this.add(new THREE.Mesh(g, this.glow(red, 1)), g);
+          o.position.copy(a).lerp(b, 0.5); o.lookAt(b); o.scale.z = a.distanceTo(b); this.streak = o;
+          for (let k = 0; k < 14; k++) fx.emit(C.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0.2, (Math.random() - 0.5) * 2)), "#ffffff", 4, 3, 0.8, 3, 6);   // snow blown up
         }
-        if (this.once("flashR", t, 1.0)) m.vfx.bfx?.flash?.("#ff2a2a", 0.25, 0.45);
-        if (t < 1.0 && Math.random() < 0.5) fx.emit(this.handPos(), Math.random() < 0.5 ? hell : green, 1, 0.6, 0.45, 1, 0);   // dark flame on the blades
-        if (this.once("go", t, 1.05)) {
-          fx.shake(0.7); sfx.boom();
-          const a = C.clone().setY(1.0 * s), b = this.rootPos(1.08).setY(1.0 * s);
-          for (let k = 0; k <= 16; k++) fx.emit(a.clone().lerp(b, k / 16), green, 5, 1.6, 0.6, 0, 0);
-          const g = new THREE.BoxGeometry(0.06, 0.06, 1), o = this.add(new THREE.Mesh(g, this.glow("#ffffff", 1)), g);
-          o.position.copy(a).lerp(b, 0.5); o.lookAt(b); o.scale.z = a.distanceTo(b) + 1.5; this.streak = o;
-          // the cuts: an X and one across, hanging in the air where he went through
+        if (this.streak) { const e = (t - 1.55) / 0.7; this.streak.material.opacity = Math.max(0, 1 - e); this.streak.scale.x = this.streak.scale.y = 1 + e * 3; }
+        // shot 4: in the air, white-hot blades
+        if (t > 1.6 && t < 2.95) { fx.emit(this.handPos(), "#ffffff", 2, 0.6, 0.3, 0, 0); fx.emit(P(t).setY(this.rootAt(t).y * s + 1.0 * s), t < 2.3 ? red : mag, 3, 0.5, 0.6, 0, 0); }
+        // the cuts: an X and one across, left hanging where he flew through
+        if (this.once("cuts", t, 2.4)) {
+          const mid = P(2.4).setY((this.rootAt(2.4).y + 1.0) * s);
           this.cuts = [0.8, -0.8, 0].map((roll, k) => {
-            const pg = new THREE.PlaneGeometry(1, 0.11 * s), po = this.add(new THREE.Mesh(pg, this.glow(k === 2 ? "#ffffff" : green, 1)), pg);
-            po.position.copy(mid).addScaledVector(this.fwd, (k - 1) * 0.15 * s); po.userData.roll = roll; return { o: po, L: (k === 2 ? 5.5 : 4.5) * s };
+            const pg = new THREE.PlaneGeometry(1, 0.11 * s), po = this.add(new THREE.Mesh(pg, this.glow(k === 2 ? "#ffffff" : red, 1)), pg);
+            po.position.copy(mid); po.userData.roll = roll; return { o: po, L: (k === 2 ? 5.5 : 4.5) * s };
           });
+          this.cutMid = mid;
         }
-        if (this.streak) { this.streak.material.opacity = Math.max(0, 1 - (t - 1.05) / 0.5); this.streak.scale.x = this.streak.scale.y = 1 + (t - 1.05) * 8; }
         for (const c of this.cuts || []) {
           c.o.lookAt(m.camera.position); c.o.rotateZ(c.o.userData.roll);
-          c.o.scale.x = c.L * sm((t - 1.05) / 0.1) * (1 + 0.25 * sm((t - 2.0) / 0.15));
-          c.o.scale.y = 1 + 2.5 * sm((t - 2.0) / 0.15) * (1 - sm((t - 2.3) / 0.4));
-          c.o.material.opacity = (0.85 + 0.15 * Math.sin(t * 40)) * (1 - sm((t - 2.35) / 0.5));
+          c.o.scale.x = c.L * sm((t - 2.4) / 0.1) * (1 + 0.3 * sm((t - 3.0) / 0.15));
+          c.o.scale.y = 1 + 3 * sm((t - 3.0) / 0.15) * (1 - sm((t - 3.3) / 0.4));
+          c.o.material.opacity = (0.85 + 0.15 * Math.sin(t * 40)) * (1 - sm((t - 3.4) / 0.5));
         }
-        if (this.once("erupt", t, 2.0)) {   // the cuts burst open behind him
-          fx.shake(1.2); sfx.boom(); fx.emit(mid, hell, 140, 11, 0.9, 1.5, 2); fx.emit(mid, green, 90, 9, 0.8, 1, 2);
-          this.ringAt(mid.clone().setY(0.1), hell, 7 * s, 0.8); m.vfx.bfx?.flash?.("#ff2a2a", 0.2, 0.6); this.flashP = 1;
+        // shot 5: he lands skidding on a magenta trail; the cuts burst, white shockwave rings rise behind him
+        if (t > 2.95 && t < 3.45 && Math.random() < 0.9) fx.emit(P(t).setY(0.15), mag, 3, 1.2, 0.8, 0.5, 0);
+        if (this.once("erupt", t, 3.0)) {
+          fx.shake(1.3); sfx.boom(); m.vfx.bfx?.flash?.("#ffffff", 0.25, 0.7);
+          const mid = this.cutMid || P(2.4); fx.emit(mid, pur, 120, 11, 0.9, 1.5, 2); fx.emit(mid, red, 80, 9, 0.8, 1, 2);
+          this.rings = [3, 5, 7.5].map((r, k) => {
+            const tg = new THREE.TorusGeometry(r * s, 0.35 * s, 8, 48, Math.PI), o = this.add(new THREE.Mesh(tg, this.glow("#ffffff", 0.9)), tg);
+            o.position.copy(mid).setY(0); o.lookAt(o.position.clone().add(this.right)); o.userData.d = k * 0.08; return o;   // arches facing the wide shot
+          });
         }
-        if (t > 2.0 && t < 2.9 && Math.random() < 0.8) fx.emit(mid.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.5 * s, (Math.random() - 0.4) * 1.5 * s, (Math.random() - 0.5) * 2.5 * s)), Math.random() < 0.6 ? hell : green, 2, 1.5, 0.7, 3, 0);
-        if (this.once("flashP", t, 2.2)) m.vfx.bfx?.flash?.("#7a2cff", 0.35, 0.5);   // red, then deep purple (the episode's colour flashes)
+        for (const o of this.rings || []) { const e = (t - 3.0 - o.userData.d) / 0.6; o.visible = e > 0; o.scale.setScalar(0.3 + 0.9 * sm(e)); o.material.opacity = 0.9 * (1 - sm((t - 3.3) / 0.6)); }
+        if (this.once("flashP", t, 3.2)) m.vfx.bfx?.flash?.("#7a2cff", 0.35, 0.45);
         // he becomes Asura: the giant apparition rises behind him as he straightens up
-        if (this.once("asura", t, 2.15)) this.asuraG = this.ghost(0, 1.9, new THREE.Color("#7affb0"));
-        if (this.asuraG) { const k = sm((t - 2.15) / 0.6); this.asuraG.position.copy(R).addScaledVector(this.fwd, -0.7 * s); this.asuraG.position.y = -1.4 * s * (1 - k);
+        if (this.once("asura", t, 3.3)) this.asuraG = this.ghost(0, 1.9, new THREE.Color("#7affb0"));
+        if (this.asuraG) { const k = sm((t - 3.3) / 0.5); this.asuraG.position.copy(R).addScaledVector(this.fwd, -0.7 * s); this.asuraG.position.y = -1.4 * s * (1 - k);
           this.asuraG.traverse((o) => { if (o.isMesh) o.material.opacity = 0.28 * k; }); }
         break;
       }
