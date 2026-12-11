@@ -295,7 +295,7 @@ class Game {
     else if (id === "howto") pn = panel(this.ui, "How to play", null, howTo());
     else if (id === "techs") pn = panel(this.ui, "Techniques & Awakenings", null, techGuide());
     else if (id === "customize") pn = openCustomize(this.ui, L, () => {});
-    else if (id === "controls") pn = panel(this.ui, "Settings", () => { this.input.capture = null; }, settings(), h("div", { class: "lbl", style: "margin-top:18px" }, "Controls"), controls(this.input));
+    else if (id === "controls") pn = panel(this.ui, "Settings", () => { this.input.capture = null; }, settings(this.input));
     pn.wrap.classList.add("panel-" + id, "fitpage");
     const c = pn.close;
     pn.close = () => { c(); L.menuOpen = false; this.ui.classList.remove("panel-open"); if (this.menu === pn) this.menu = null; };
@@ -513,10 +513,14 @@ function gpuBlocked() {
 function applyBarLabels() { document.documentElement.classList.toggle("bar-labels", !!profile().settings.barLabels); }
 applyBarLabels();
 
-// game settings (saved in profile.settings): camera view
-function settings() {
+// game settings (saved in profile.settings), in tabs (owner): Graphics / Camera / Controls / Interface / Account
+const SET_TABS = [["graphics", "Graphics"], ["camera", "Camera"], ["controls", "Controls"], ["interface", "Interface"], ["account", "Account"]];
+let setTab = "graphics";
+function settings(input) {
   const box = h("div", { class: "col", style: "gap:8px" });
   const draw = () => {
+    input.capture = null;   // leaving the Controls tab mid-rebind
+    if (!SET_TABS.some(([id]) => id === setTab) || (setTab === "account" && !acct())) setTab = "graphics";
     const cur = profile().settings.camera === "first" ? "first" : "third";
     box.innerHTML = "";
     const seg = h("div", { class: "seg" }, ...[["Third person", "third"], ["First person", "first"]].map(([n, v]) =>
@@ -526,19 +530,27 @@ function settings() {
       h("div", { class: "seg" }, ...[["Off", false], ["On", true]].map(([n, v]) => h("button", { class: on === v ? "on" : "", onclick: () => {
         update((q) => (q.settings[key] = v)); sfx.ui(); window.__game?.setView?.(window.__game.view); draw(); } }, n))),
       h("div", { class: "muted", style: "font-size:13px" }, text));
-    box.append(h("div", { class: "lbl" }, "Camera"), seg,
-      h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms)."),
-      toggle("lowFx", g.low, "Low graphics & VFX", "No glow (bloom) or shadows, about a third of the particles in hits, techniques, domains and the sky."),
-      h("div", { class: "lbl", style: "margin-top:10px" }, "Button labels"),
+    const tabs = h("div", { class: "seg settabs" }, ...SET_TABS.filter(([id]) => id !== "account" || acct()).map(([id, n]) =>
+      h("button", { class: setTab === id ? "on" : "", onclick: () => { setTab = id; sfx.ui(); draw(); } }, n)));
+    const page = {
+      graphics: () => [
+        toggle("perf", g.perf, "Performance mode", "Renders at a lower resolution with no post-processing and no anti-aliasing (applies fully after a reload). Use it if the game stutters."),
+        toggle("lowFx", g.low, "Low graphics & VFX", "No glow (bloom) or shadows, about a third of the particles in hits, techniques, domains and the sky.")],
+      camera: () => [h("div", { class: "lbl" }, "Camera view"), seg,
+        h("div", { class: "muted", style: "font-size:13px" }, cur === "first" ? "You see the court through your own eyes; look up and down to aim deep or short." : "The camera follows behind your player (mouse wheel zooms).")],
+      controls: () => [controls(input)],
+      interface: () => [
+      h("div", { class: "lbl" }, "Button labels"),
       h("div", { class: "seg" }, ...[["Off", false], ["On", true]].map(([n, v]) => h("button", {
         class: !!profile().settings.barLabels === v ? "on" : "", onclick: () => { update((q) => (q.settings.barLabels = v)); applyBarLabels(); sfx.ui(); draw(); } }, n))),
       h("div", { class: "muted", style: "font-size:13px" }, "Shows the names (Pass, Events, Summon, Loadout, Social) under the icons on the bottom-left buttons of the title screen."),
-      toggle("perf", g.perf, "Performance mode", "Renders at a lower resolution with no post-processing and no anti-aliasing (applies fully after a reload). Use it if the game stutters."),
       h("div", { class: "lbl", style: "margin-top:10px" }, "Technique icons"),
       h("div", { class: "seg" }, ...[["Illustrated", "art"], ["Classic", "line"]].map(([n, v]) => h("button", {
         class: (profile().settings.techIcons === "line" ? "line" : "art") === v ? "on" : "", onclick: () => { update((q) => (q.settings.techIcons = v)); sfx.ui(); draw(); } }, n))),
-      h("div", { class: "muted", style: "font-size:13px" }, "Illustrated shows what each technique is (the fruit, the implant, the blade); Classic uses the simple line symbols."),
-      accountBox(draw));
+      h("div", { class: "muted", style: "font-size:13px" }, "Illustrated shows what each technique is (the fruit, the implant, the blade); Classic uses the simple line symbols.")],
+      account: () => [accountBox(draw)],
+    }[setTab]();
+    box.append(tabs, ...page.filter(Boolean));
   };
   draw();
   return box;
