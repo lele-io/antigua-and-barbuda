@@ -32,6 +32,7 @@
 //                          receiver), cancel / collect (the sender, k must match fk). Items move in the clients' saves.
 import { DurableObject } from "cloudflare:workers";
 import { devOk } from "./chat.js";
+import { rlSwitch } from "./index.js";
 // Cloudflare Turnstile token check (account creation)
 async function turnstileOk(secret, token, ip) {
   if (!token || token.length > 4096) return false;
@@ -167,7 +168,9 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
     if (p.t !== "flags" || typeof p.at !== "number" || !p.flags || typeof p.flags !== "object" || Math.abs(Date.now() - p.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
     const flags = {}; for (const [k, v] of Object.entries(p.flags)) if (/^[a-z_]{2,24}$/.test(k)) flags[k] = !!v;
-    return json(await st.flagsSet(flags));
+    const res = await st.flagsSet(flags);
+    if (res.flags && "rl_off" in flags) rlSwitch(res.flags.rl_off);   // this instance follows the rate-limit switch at once
+    return json(res);
   }
   if (parts[0] === "approved") {
     const gate = env.STORE.get(env.STORE.idFromName("__approved__"));

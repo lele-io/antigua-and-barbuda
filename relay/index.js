@@ -29,12 +29,21 @@ const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, head
 // rate limits per IP (wrangler.jsonc ratelimits): a bot hammering the relay gets 429s; real players never come close.
 // Fails open (binding missing in an old deploy / local dev, or an error) so it can't lock players out.
 const under = async (b, key) => { try { return !b || (await b.limit({ key })).success; } catch (e) { return true; } };
+// dev.html → Game switches → Rate limiting (flag rl_off): limits off. Read at most every 30 s per worker instance.
+let RL_SW = { off: false, t: 0 };
+export const rlSwitch = (off) => { RL_SW = { off: !!off, t: Date.now() }; };   // store.js calls it when /flags changes
+async function rlOff(env) {
+  if (Date.now() - RL_SW.t < 30e3) return RL_SW.off;
+  RL_SW.t = Date.now();
+  try { RL_SW.off = !!(await env.STORE.get(env.STORE.idFromName("__flags__")).flagsGet()).rl_off; } catch (e) {}
+  return RL_SW.off;
+}
 
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const rip = req.headers.get("CF-Connecting-IP") || "";
-    if (rip && (!(await under(env.RL_ALL, rip)) || (req.method === "POST" && !(await under(env.RL_WRITE, rip)))))
+    if (rip && !(await rlOff(env)) && (!(await under(env.RL_ALL, rip)) || (req.method === "POST" && !(await under(env.RL_WRITE, rip)))))
       return json({ error: "too many requests, slow down" }, 429);
     const url = new URL(req.url), parts = url.pathname.split("/").filter(Boolean);
     if (!parts.length || parts[0] === "health") return new Response("rally riot relay ok", { headers: CORS });
