@@ -21,7 +21,7 @@ import { Gate, gateRoute, gateAdmit } from "./gate.js";
 import { Store, storeRoute } from "./store.js";
 import { Parties, partiesRoute } from "./parties.js";
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*", "Access-Control-Expose-Headers": "x-acct-at" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*", "Access-Control-Expose-Headers": "x-acct-at, x-acct-rk" };
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_MEMBERS = 24, MAX_MSG = 16384;
 const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { ...CORS, "content-type": "application/json" } });
