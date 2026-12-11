@@ -14,7 +14,7 @@ import { upd } from "./flags.js";
 
 export const LIB_OF = {
   splitter: "slam", demon: "slam", meteor: "slam", quake: "slam", verdict: "slam", anti: "slam", gravity: "slam",
-  asura: "iaido", wheel: "roar", blink: "iaido", thunder: "iaido", cyclone: "iaido", shrine: "iaido", mirage: "iaido", phantom: "iaido",
+  asura: "onigiri", wheel: "roar", blink: "iaido", thunder: "iaido", cyclone: "iaido", shrine: "iaido", mirage: "iaido", phantom: "iaido",
   domain: "gaze", infinity: "gaze", hypnosis: "gaze", zawarudo: "gaze", darkness: "gaze", vision: "gaze",
   spark: "beam", deathbeam: "beam", quickhack: "beam", flame: "beam", decay: "beam",
   valkyrie: "ascend", zephyr: "ascend", flow: "ascend", portal: "ascend", thorns: "ascend", hollow: "ascend", feather: "ascend", wind: "ascend",
@@ -43,6 +43,14 @@ const ACT = {
     K(1.0, { ArmR: [-1.0, 0, 0.8], ForearmR: [-0.5], HandR: [-0.45], ArmL: [-0.8, 0, -0.6], ForearmL: [-1.0], Spine: [0.5, -0.6], Head: [-0.35, 0.55], LegL: [-1.05, 0, 0.15], ShinL: [1.5], LegR: [0.65, 0, -0.1], ShinR: [1.05] }, { bob: -0.36 }),
     K(1.08, { ArmR: [-1.6, 0, -1.45], ForearmR: [0], HandR: [0.2], ArmL: [0.3, 0, 0.5], ForearmL: [-0.6], Spine: [0.25, 0.65], Head: [-0.1, -0.45], LegL: [-1.2, 0, 0.2], ShinL: [1.5], LegR: [0.85, 0, -0.1], ShinR: [0.45] }, { f: 2.6, bob: -0.42 }),
     K(2.8, { ArmR: [-1.5, 0, -1.4], ForearmR: [-0.1], HandR: [0.2], ArmL: [0.3, 0, 0.5], ForearmL: [-0.6], Spine: [0.2, 0.6], Head: [-0.1, -0.5], LegL: [-1.2, 0, 0.2], ShinL: [1.5], LegR: [0.85, 0, -0.1], ShinR: [0.45] }, { f: 2.6, bob: -0.42 })],
+  // Zoro (owner: like his Purgatory Onigiri on Killer in Wano): a low three-sword stance with both arms crossed, a flash dash
+  // straight through, then he stops with his back to the cuts (arms flung wide) and straightens up while they erupt behind him
+  onigiri: [K(0, { ArmR: [-1.2, 0, 0.65], ForearmR: [-0.7], HandR: [-0.3], ArmL: [-1.2, 0, -0.65], ForearmL: [-0.7], HandL: [-0.3], Spine: [0.45], Head: [-0.15], LegL: [-0.9, 0, 0.25], ShinL: [1.3], LegR: [0.4, 0, -0.25], ShinR: [1.0] }, { bob: -0.3 }),
+    K(1.0, { ArmR: [-1.25, 0, 0.75], ForearmR: [-0.8], HandR: [-0.35], ArmL: [-1.25, 0, -0.75], ForearmL: [-0.8], HandL: [-0.35], Spine: [0.6], Head: [-0.3], LegL: [-1.05, 0, 0.25], ShinL: [1.5], LegR: [0.5, 0, -0.25], ShinR: [1.15] }, { bob: -0.38 }),
+    K(1.08, { ArmR: [-1.35, 0, -1.55], ForearmR: [0], HandR: [0.2], ArmL: [-1.35, 0, 1.55], ForearmL: [0], HandL: [0.2], Spine: [0.4], Head: [-0.05], LegL: [-1.15, 0, 0.2], ShinL: [1.45], LegR: [0.9, 0, -0.1], ShinR: [0.4] }, { f: 5.0, bob: -0.32 }),
+    K(2.1, { ArmR: [-1.3, 0, -1.5], ForearmR: [-0.05], HandR: [0.2], ArmL: [-1.3, 0, 1.5], ForearmL: [-0.05], HandL: [0.2], Spine: [0.35], Head: [-0.05], LegL: [-1.15, 0, 0.2], ShinL: [1.45], LegR: [0.9, 0, -0.1], ShinR: [0.4] }, { f: 5.2, bob: -0.3 }),
+    K(2.6, { ArmR: [-0.45, 0, -0.85], ForearmR: [-0.2], ArmL: [-0.45, 0, 0.85], ForearmL: [-0.2], Spine: [0.05], Head: [0.05], LegL: [-0.15, 0, 0.1], ShinL: [0.25], LegR: [0.1, 0, -0.1], ShinR: [0.15] }, { f: 5.2, bob: -0.05 }),
+    K(3.2, { ArmR: [-0.4, 0, -0.8], ForearmR: [-0.2], ArmL: [-0.4, 0, 0.8], ForearmL: [-0.2], Spine: [0.05], Head: [0.05], LegL: [-0.15, 0, 0.1], ShinL: [0.25], LegR: [0.1, 0, -0.1], ShinR: [0.15] }, { f: 5.2, bob: -0.05 })],
   // a hand over the eyes, pulled away to stare straight down the lens; then arms open, lifting off the floor
   gaze: [K(0, { ArmR: [-0.2, 0, -0.2], ArmL: [-0.2, 0, 0.2], Head: [0.25], Spine: [0.1] }),
     K(1.0, { ArmR: [-1.5, 0, 0.55], ForearmR: [-2.1], HandR: [-0.5], ArmL: [-0.2, 0, 0.3], Head: [0.2, 0.1], Spine: [0.1] }),
@@ -103,6 +111,10 @@ const CAM = {
   iaido: [{ at: "R", k: [[0, 1.9, 0.75, 1.3, 0, 0.8, 0, 40, 0.05], [1.0, 1.6, 0.7, 1.1, 0, 0.8, 0, 34, 0.02]] },
     { at: "C", k: [[1.0, 4.2, 1.1, 2.0, 0, 1.0, 1.8, 56, 0], [1.35, 4.3, 1.1, 2.2, 0, 1.0, 2.2, 56, 0]] },
     { at: "R", k: [[1.35, -0.9, 1.35, -2.3, 0, 1.15, 1.8, 44, 0], [2.8, -1.5, 1.6, -3.5, 0, 1.2, 1.5, 50, 0]] }],
+  // close on the crossed swords, a wide side shot of the dash and the hanging cuts, then from in front: his back to the eruption
+  onigiri: [{ at: "R", k: [[0, 1.3, 0.5, 3.4, 0, 0.75, 0, 40, 0.06], [1.05, 1.05, 0.45, 2.8, 0, 0.75, 0, 36, 0.03]] },
+    { at: "C", k: [[1.05, 7.6, 1.5, 2.4, 0, 1.1, 2.4, 60, 0], [1.95, 7.9, 1.6, 2.6, 0, 1.1, 2.6, 58, 0]] },
+    { at: "R", k: [[1.95, 0.9, 1.0, 2.5, 0, 1.15, -1.8, 46, 0.04], [3.2, 1.3, 1.25, 3.5, 0, 1.25, -1.8, 52, 0]] }],
   gaze: [{ at: "R", k: [[0, 3.0, 1.0, 0.6, 0, 1.4, -0.6, 42, 0], [1.1, 2.6, 1.15, 0.5, 0, 1.45, -0.6, 38, 0]] },
     { at: "R", k: [[1.1, 0.04, 1.43, 0.8, 0, 1.42, 0, 30, 0], [2.05, 0, 1.43, 0.58, 0, 1.43, 0, 25, 0]] },
     { at: "C", k: [[2.05, 0, 1.15, 3.0, 0, 1.9, 0, 52, 0], [3.0, 0, 1.0, 5.6, 0, 2.3, 0, 56, 0]] }],
@@ -128,7 +140,7 @@ const CAM = {
     { at: "R", k: [[1.0, 2.8, 0.7, 1.6, 0, 0.9, 0, 38, 0], [2.0, 1.0, 1.6, 3.0, 0, 1.3, 0, 38, 0]] },
     { at: "C", k: [[2.0, -2.5, 1.4, 5.5, 0, 1.3, 0, 50, 0], [3.0, -3.0, 1.8, 7.0, 0, 1.3, 0, 52, 0]] }],
 };
-const DUR = { slam: 3.0, iaido: 2.8, gaze: 3.0, beam: 3.0, ascend: 3.2, giant: 3.4, roar: 2.8, dash: 2.6, joy: 3.0, frost: 3.0 };
+const DUR = { onigiri: 3.2, slam: 3.0, iaido: 2.8, gaze: 3.0, beam: 3.0, ascend: 3.2, giant: 3.4, roar: 2.8, dash: 2.6, joy: 3.0, frost: 3.0 };
 
 const BONES = ["Spine", "Chest", "Neck", "Head", "ArmL", "ForearmL", "HandL", "ArmR", "ForearmR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR"];
 const Z = [0, 0, 0];
@@ -151,7 +163,9 @@ export class Liberation {
     this.C0 = p.pos.clone().setY(0);
     this.fwd = new THREE.Vector3(p.facing.x, 0, p.facing.z).normalize();
     if (this.fwd.lengthSq() < 0.5) this.fwd.set(-p.side, 0, 0);
+    if (this.kind === "onigiri") this.fwd.set(0, 0, p.pos.z > 0 ? -1 : 1);   // the dash runs across his own half, never through the net
     this.right = new THREE.Vector3(-this.fwd.z, 0, this.fwd.x);
+    if (this.kind === "onigiri") this.right.set(p.side, 0, 0);   // side shots from his back court, not through the net
     this.objs = []; this.disp = []; this.fired = {};
     this.root = { y: 0, f: 0, yaw: 0, bob: 0 };
   }
@@ -285,6 +299,39 @@ export class Liberation {
           }
         }
         for (const r of this.rocks || []) { r.v.y -= 9 * dt; r.o.position.addScaledVector(r.v, dt); r.o.rotation.x += r.w * dt; if (r.o.position.y < 0.1) { r.o.position.y = 0.1; r.v.set(0, 0, 0); } }
+        break;
+      }
+      case "onigiri": {   // Purgatory Onigiri: three cuts left hanging along the dash, then they erupt in hellfire behind him
+        const green = "#7affb0", hell = "#a04aff", mid = C.clone().lerp(R, 0.5).setY(1.15 * s);
+        if (t < 1.0 && Math.random() < 0.5) fx.emit(this.handPos(), Math.random() < 0.5 ? hell : green, 1, 0.6, 0.45, 1, 0);   // dark flame on the blades
+        if (this.once("go", t, 1.05)) {
+          fx.shake(0.7); sfx.boom();
+          const a = C.clone().setY(1.0 * s), b = this.rootPos(1.08).setY(1.0 * s);
+          for (let k = 0; k <= 16; k++) fx.emit(a.clone().lerp(b, k / 16), green, 5, 1.6, 0.6, 0, 0);
+          const g = new THREE.BoxGeometry(0.06, 0.06, 1), o = this.add(new THREE.Mesh(g, this.glow("#ffffff", 1)), g);
+          o.position.copy(a).lerp(b, 0.5); o.lookAt(b); o.scale.z = a.distanceTo(b) + 1.5; this.streak = o;
+          // the cuts: an X and one across, hanging in the air where he went through
+          this.cuts = [0.8, -0.8, 0].map((roll, k) => {
+            const pg = new THREE.PlaneGeometry(1, 0.11 * s), po = this.add(new THREE.Mesh(pg, this.glow(k === 2 ? "#ffffff" : green, 1)), pg);
+            po.position.copy(mid).addScaledVector(this.fwd, (k - 1) * 0.15 * s); po.userData.roll = roll; return { o: po, L: (k === 2 ? 5.5 : 4.5) * s };
+          });
+        }
+        if (this.streak) { this.streak.material.opacity = Math.max(0, 1 - (t - 1.05) / 0.5); this.streak.scale.x = this.streak.scale.y = 1 + (t - 1.05) * 8; }
+        for (const c of this.cuts || []) {
+          c.o.lookAt(m.camera.position); c.o.rotateZ(c.o.userData.roll);
+          c.o.scale.x = c.L * sm((t - 1.05) / 0.1) * (1 + 0.25 * sm((t - 2.0) / 0.15));
+          c.o.scale.y = 1 + 2.5 * sm((t - 2.0) / 0.15) * (1 - sm((t - 2.3) / 0.4));
+          c.o.material.opacity = (0.85 + 0.15 * Math.sin(t * 40)) * (1 - sm((t - 2.35) / 0.5));
+        }
+        if (this.once("erupt", t, 2.0)) {   // the cuts burst open behind him
+          fx.shake(1.2); sfx.boom(); fx.emit(mid, hell, 140, 11, 0.9, 1.5, 2); fx.emit(mid, green, 90, 9, 0.8, 1, 2);
+          this.ringAt(mid.clone().setY(0.1), hell, 7 * s, 0.8); m.vfx.bfx?.flash?.("#c89aff", 0.35);
+        }
+        if (t > 2.0 && t < 2.9 && Math.random() < 0.8) fx.emit(mid.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.5 * s, (Math.random() - 0.4) * 1.5 * s, (Math.random() - 0.5) * 2.5 * s)), Math.random() < 0.6 ? hell : green, 2, 1.5, 0.7, 3, 0);
+        // he becomes Asura: the giant apparition rises behind him as he straightens up
+        if (this.once("asura", t, 2.15)) this.asuraG = this.ghost(0, 1.9, new THREE.Color(green));
+        if (this.asuraG) { const k = sm((t - 2.15) / 0.6); this.asuraG.position.copy(R).addScaledVector(this.fwd, -0.7 * s); this.asuraG.position.y = -1.4 * s * (1 - k);
+          this.asuraG.traverse((o) => { if (o.isMesh) o.material.opacity = 0.28 * k; }); }
         break;
       }
       case "iaido": {
@@ -421,12 +468,6 @@ export class Liberation {
         }
         if (this.lion) { const k = Math.min(1, (t - 0.6) / 1.2); this.lion.position.copy(side(-6 + 8 * k, -2.5, Math.sin(k * Math.PI) * 1.2)); this.lion.traverse((o) => { if (o.isMesh) o.material.opacity = 0.45 * Math.min(1, (t - 0.6) / 0.3) * (1 - Math.max(0, t - this.dur + 0.4) / 0.4); });
           if (Math.random() < 0.9) fx.emit(this.lion.position.clone().setY(1 * s), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 3, 2, 0.6, -2, 0); }
-        break;
-      }
-      case "asura": {   // Zoro becomes Asura (owner: he never splits into three): a giant demon apparition rises around him, then nine swords cut at once
-        if (this.once("ill", t, 0.4)) this.asuraG = this.ghost(0.3, 1.9, new THREE.Color("#7affb0"));
-        if (this.asuraG) { this.asuraG.position.copy(this.rootPos(t)).addScaledVector(this.fwd, -0.6 * s); this.asuraG.position.y = -1.2 * s * (1 - sm((t - 0.4) / 0.8)); }
-        if (this.once("cut9", t, 1.65) && B) for (let k = -1; k <= 1; k++) B.crescent(R.clone().setY((0.7 + 0.5 * (k + 1)) * s), this.fwd, "#7affb0", 4 * s, 0.4, k * 0.6);
         break;
       }
       case "thorns": {  // vines burst out of the floor in a ring

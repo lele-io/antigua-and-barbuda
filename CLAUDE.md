@@ -616,3 +616,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - 2026-12-10: Zoro's awakening has NO clones any more (owner: "he only transforms into Asura"): `awabil` asura = one big green
   apparition of him (`s.big`, ghostOf ×1.9) + saves shots near him (`SAVE.asura` r 2.6, low 2.4, cd 4, like Susanoo); liberation
   = the apparition rises behind him + three stacked crescents. The Wall: speed 0.75 → 1.15 over 57 shots, then +0.0005 per shot (cap 1.6).
+- Zoro's awakening cutscene = own choreography `onigiri` (liberation.js, owner: Purgatory Onigiri on Killer in Wano): crossed-sword stance,
+  flash dash ACROSS his half (fwd forced to ±z so it never goes through the net; side camera from his back court), an X + flat cut hang
+  in the air, then erupt in green / purple hellfire behind his back while the Asura apparition rises.
