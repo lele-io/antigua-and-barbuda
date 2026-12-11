@@ -1,9 +1,9 @@
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
-// Served at cupidium.xyz/antigua-and-barbuda/ (user site lele-io.github.io has the cupidium.xyz domain), so the base is "/antigua-and-barbuda/".
+// Served at the root of the custom domain 235812.xyz (public/CNAME), so the base is "/".
 // Two pages: the game (index.html) and the developer page (dev.html).
 export default defineConfig(() => ({
-  base: "/antigua-and-barbuda/",
+  base: "/",
   server: { port: 5173 },
   build: {
     rolldownOptions: {
