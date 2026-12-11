@@ -358,7 +358,7 @@ class Game {
       timeLimit: cfg.timeLimit || 0, startScore: cfg.startScore, noMarker: !!cfg.noMarker, hawkEye: !!cfg.hawkEye, paceK: cfg.paceK,
       arena: cfg.arena, gravK: cfg.gravK,   // pass events (modes.js): force an arena ("cyber" / "moon"), scale the shuttle's gravity
       // the recording waits in memory for the end screen's "Save replay?" (No = dropped)
-      onEnd: (r) => { this.pendingClip = !r.aborted && m.rec?.frames.length ? m.rec.pack(cfg, names).catch(() => null) : null; setTimeout(() => this.endScreen(r, cfg), 1200); },
+      onEnd: (r) => { this.pendingClip = !r.aborted && m.rec?.frames.length ? m.rec.pack(cfg, names).catch(() => null) : null; setTimeout(() => this.endScreen(r, cfg), cfg.endless ? 0 : 450); },   // owner: the result comes up quicker (was 1.2 s)
     });
     const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };
     this.matchCfg = cfg;
@@ -381,7 +381,18 @@ class Game {
     else if (cfg?.sim) this.openMenu("sim", cfg.sim.mode);
   }
 
+  // R twice in a match vs bots (match.requestRestart): the same setup again, no result screen / rewards for the one you left
+  restartMatch() {
+    const cfg = this.matchCfg; if (!cfg || cfg.net || cfg.type === "online" || cfg.spectate) return;
+    if (this.view?.state) this.view.state = "over";
+    this.restarting = true; this.startMatch(cfg.base || cfg);
+    setTimeout(() => (this.restarting = false), 1500);
+  }
+
   endScreen(r, cfg) {
+    if (this.restarting) return;   // (the match you restarted out of ends without a result screen)
+    // already back on the title (Endless: leaving finishes the run, its results come up over the menu): "Close" just shuts this card
+    const onTitle = !!this.lobby && this.view === this.lobby;
     const won = r.won;
     this.input.setWantLock(false);   // owner: the result screen frees the mouse by itself (no Alt / Esc needed to click its buttons)
     if (cfg.spectate) return this.spectateEnd(r, cfg);
@@ -409,7 +420,7 @@ class Game {
       const box = h("div", { class: "techwon firstclear", style: `--sk:${bossDef(cfg.boss).color}` }, h("div", {}, h("small", {}, "First clear!"), h("b", {}, bossDef(cfg.boss).name + " defeated"), h("span", { class: "muted" }, "Technique, weapon, Yen and scrolls")), btn);
       techWon = box;
     }
-    if (cfg.wall && !r.aborted) wallRes = h("div", { class: "trialres" }, `Rally vs The Wall: ${r.stats.longest || 0} shots`, h("div", { class: "muted", style: "font:700 13px 'RR Body'" }, `Best: ${profile().stats.wallBest || 0}`));
+    if (cfg.wall && !r.aborted) wallRes = h("div", { class: "trialres" }, `Best: ${profile().stats.wallBest || 0} shots`);
     if (cfg.trial && TRIAL[cfg.trial]) {
       const t = recordTrial(cfg.trial, r);
       trialRes = h("div", { class: "trialres" }, `Court Trial · ${TRIAL[cfg.trial].name}`, h("span", { class: "tr-stars" }, starText(t.stars)),
@@ -439,10 +450,27 @@ class Game {
           simRes?.next ? pill("Next", () => this.startMatch(simRes.next), "Play the next leg") : null)));
       return;
     }
+    // Endless (Mahoraga): its own result card (owner: the shared one said "Defeat" / "Menu" after you had already chosen to leave)
+    if (cfg.endless && !r.aborted) {
+      const st = profile().stats, pts = r.myPoints || 0, best = st.endlessBest || 0;
+      this.ui.append(h("div", { class: "screen dim end" },
+        h("div", { class: "card endrun" },
+          h("div", { class: "big" }, "Run over"),
+          h("div", { class: "final" }, String(pts), h("small", {}, pts === 1 ? "point scored" : "points scored")),
+          h("div", { class: "muted er-sub" }, pts >= best && pts > 0 ? "New best!" : `Best: ${best}`),
+          h("div", { class: "endstats" }, stat("Score", `${r.score[0]} – ${r.score[1]}`), stat("Adaptations", r.adapts || 0), stat("Longest rally", r.stats.longest)),
+          reward, clipBox,
+          h("div", { class: "row" },
+            h("button", { class: "btn start", onclick: (e) => { e.currentTarget.closest(".screen.end")?.remove(); this.startMatch(cfg.base || cfg); } }, "New run"),
+            h("button", { class: "btn", onclick: (e) => { e.currentTarget.closest(".screen.end")?.remove(); if (!onTitle) this.goTitle(); } }, onTitle ? "Close" : "Menu")))));
+      return;
+    }
     this.ui.append(h("div", { class: "screen dim end" },
       h("div", { class: "card" },
         h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : cfg.wall ? "Rally over" : won ? "Victory" : "Defeat"),
-        h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),
+        // The Wall: the score is always 0 – 1, so the rally length takes its place (owner)
+        cfg.wall && !r.aborted ? h("div", { class: "final" }, String(r.stats.longest || 0), h("small", {}, "shot rally"))
+          : h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),
         h("div", { class: "endstats" }, stat("Hits", r.stats.hits), stat("Smashes", r.stats.smashes), stat("Longest rally", r.stats.longest)),
         wallRes, reward, techWon, racketWon, trialRes, simRes, clipBox,
         cfg.type === "online" && !r.aborted ? rematchBox(this, cfg) : null,
@@ -451,7 +479,8 @@ class Game {
             : cfg.sim ? h("button", { class: "btn hot", onclick: () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode); } }, "Back to Simulation")
             : cfg.type === "casual" ? h("button", { class: "btn start", onclick: () => this.startMatch(cfg.base || cfg) }, "Play again") : null,
           // a Court Trial goes back to the Trials list (Events page), not the bare title screen
-          h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); if (cfg.trial) this.openMenu("events", "trials"); } }, cfg.trial ? "Back to Trials" : "Menu")))));
+          onTitle ? h("button", { class: "btn", onclick: (e) => e.currentTarget.closest(".screen.end")?.remove() }, "Close")
+            : h("button", { class: "btn", onclick: () => { cfg.net?.close?.(); this.goTitle(); if (cfg.trial) this.openMenu("events", "trials"); } }, cfg.trial ? "Back to Trials" : "Menu")))));
   }
 
   // end screen: keep this match as a replay? Save uploads it (unposted, Replays → My replays); No throws it away

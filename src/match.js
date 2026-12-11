@@ -355,7 +355,9 @@ export class Match {
         for (let k = 0; k < 3; k++) { p.update(dt, k ? quiet : inp); if (k < 2) this.world.step(); }
       } else p.update(dt, inp);
     }
-    if ((this.local || this.spectate) && input.actPressed("menu")) this.requestLeave();
+    // (not once the match is over: a second leave used to drop you on the title with the result card still on its way)
+    if ((this.local || this.spectate) && this.state !== "over" && input.actPressed("menu")) this.requestLeave();
+    if (this.local && !this.net && !this.opts.replay && input.actPressed("restart")) this.requestRestart();   // (owner: R twice restarts, offline only)
     this.watchdog(dt);
     input.endTick();
     this.tickOdm(dt);
@@ -503,7 +505,7 @@ export class Match {
     this.state = "over";
     this.game.input.setWantLock(false); // free the cursor for the end screen
     const won = this.local ? w === this.local.team : null;
-    this.opts.onEnd?.({ won, winner: w, score: [...this.score], myPoints: this.local ? this.score[this.local.team] : 0, stats: { ...this.stats, dur: this.playT || 0 } });
+    this.opts.onEnd?.({ won, winner: w, score: [...this.score], myPoints: this.local ? this.score[this.local.team] : 0, stats: { ...this.stats, dur: this.playT || 0 }, adapts: this.endless?.adapts || 0 });
   }
 
   // ---------------------------------------------------------------- pause (offline only: online the others keep playing)
@@ -538,6 +540,13 @@ export class Match {
     if (this.leaveArmedAt != null && this.time - this.leaveArmedAt < 2.5) { this.leaveArmedAt = null; setTimeout(() => this.game.quitMatch(), 0); return; }
     this.leaveArmedAt = this.time;
     this.ui?.pop("Press " + keyNameOf("menu") + " again to leave", "#ffd23d", true);
+  }
+
+  // restart key (owner): press twice within 2.5 s to start the same match again (offline only; the old one ends without rewards)
+  requestRestart() {
+    if (this.restartArmedAt != null && this.time - this.restartArmedAt < 2.5) { this.restartArmedAt = null; setTimeout(() => this.game.restartMatch(), 0); return; }
+    this.restartArmedAt = this.time;
+    this.ui?.pop("Press " + keyNameOf("restart") + " again to restart", "#ffd23d", true);
   }
 
   // ---------------------------------------------------------------- skills (skills.js)

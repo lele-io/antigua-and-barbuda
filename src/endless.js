@@ -45,6 +45,7 @@ export class EndlessAdapter {
     this.k = Math.max(0.8, Math.min(1.9, this.k + (won ? kStep : -kStep)));
     this.apply(lv, true); this.remember();
     if (won) {
+      this.adapts = (this.adapts || 0) + 1;   // whole-run count for the Endless result card
       this.adapt(this.adaptText());
       // his domain (awakening "Divine General Mahoraga") is earned: it unlocks after 8 adaptations (one full turn of the wheel,
       // owner's ask), with a full bar the first time

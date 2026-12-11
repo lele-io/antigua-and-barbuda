@@ -297,6 +297,9 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .end .big { font-family: 'RR Display'; font-size: 64px; line-height: 1; color: var(--text); }
 .end .big.win { color: var(--win); } .end .big.lose { color: var(--lose); }
 .end .final { font-family: 'RR Display'; font-size: 36px; margin: 8px 0 24px; color: var(--text2); font-variant-numeric: tabular-nums; }
+.end .final small { display: block; font: 700 13px 'RR Body'; color: var(--muted, #9aa); margin-top: 2px; letter-spacing: .02em; }
+.end .endrun .final { font-size: 54px; margin-bottom: 4px; }
+.end .endrun .er-sub { margin-bottom: 18px; font-weight: 700; }
 .endstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; padding: 16px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
 .endstats div { display: grid; gap: 4px; }
 .endstats span { font-size: 13px; color: var(--muted); font-weight: 700; }
