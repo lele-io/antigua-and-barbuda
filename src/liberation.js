@@ -423,10 +423,10 @@ export class Liberation {
           if (Math.random() < 0.9) fx.emit(this.lion.position.clone().setY(1 * s), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 3, 2, 0.6, -2, 0); }
         break;
       }
-      case "asura": {   // three Zoros: two illusions flank the real one, then all three cut
-        if (this.once("ill", t, 0.4)) { this.ill = [-1, 1].map((k) => ({ g: this.ghost(0.35, 1, new THREE.Color("#7affb0")), k })); }
-        for (const I of this.ill || []) { const p0 = this.rootPos(t); I.g.position.copy(p0).addScaledVector(this.right, I.k * 1.4 * s); }
-        if (this.once("cut3", t, 1.65) && B) for (let k = -1; k <= 1; k++) B.crescent(R.clone().addScaledVector(this.right, k * 1.4 * s).setY(1.2 * s), this.fwd, "#7affb0", 3.5 * s, 0.4, k * 0.5);
+      case "asura": {   // Zoro becomes Asura (owner: he never splits into three): a giant demon apparition rises around him, then nine swords cut at once
+        if (this.once("ill", t, 0.4)) this.asuraG = this.ghost(0.3, 1.9, new THREE.Color("#7affb0"));
+        if (this.asuraG) { this.asuraG.position.copy(this.rootPos(t)).addScaledVector(this.fwd, -0.6 * s); this.asuraG.position.y = -1.2 * s * (1 - sm((t - 0.4) / 0.8)); }
+        if (this.once("cut9", t, 1.65) && B) for (let k = -1; k <= 1; k++) B.crescent(R.clone().setY((0.7 + 0.5 * (k + 1)) * s), this.fwd, "#7affb0", 4 * s, 0.4, k * 0.6);
         break;
       }
       case "thorns": {  // vines burst out of the floor in a ring

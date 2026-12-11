@@ -1309,7 +1309,9 @@ export class Match {
     if (smash && p.kind === "bot") speed *= tierFor(this.brains.get(p)?.level ?? 0.5).smashSpeed * (boss ? 0.94 : 1);
     if (camping && !smash) speed *= 1 - (1 - CAMP_SPEED) * NET_RULE_K;
     if (p.behind && !serving) speed *= TITAN_SPEED;   // wall titans' swats (titanSave)
-    if (p.wall) speed *= Math.min(1.15, 0.75 + this.stats.rally * 0.007);   // The Wall starts gentle and speeds up as the rally grows (owner: a bit easier)
+    // The Wall starts gentle and speeds up as the rally grows (owner: a bit easier): 0.75 -> 1.15 over the first ~57 shots, then
+    // keeps creeping up very slowly (owner: at a 500 rally it felt the same): +0.0005 per shot, so ~1.37 at 500, capped at 1.6
+    if (p.wall) { const r = this.stats.rally; speed *= Math.min(1.6, 0.75 + Math.min(r, 57) * 0.007 + Math.max(0, r - 57) * 0.0005); }
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
     if (spark) { speed *= 1.3; sk = "spark"; }

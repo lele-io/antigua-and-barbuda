@@ -1,7 +1,7 @@
 // Awakening abilities (owner, 2026-12-09: "make the techniques do more than +10% ___ ... involve stuff from the characters' anime";
 // only for awakenings, not Q skills; compromises so none is too strong or too weak; not every one adds a helper on court).
 // Gated by upd("dom") (dev.html → Updates). Five kinds of ability:
-//   savers   - something on the owner's court returns a shot (afterimage, Read Block wall, Mikasa, flame lion, Zoro illusions,
+//   savers   - something on the owner's court returns a shot (afterimage, Read Block wall, Mikasa, flame lion, Zoro as Asura,
 //              vines, Liebe, Susanoo, yo-yo, thunder flash, Armored charge). Host / offline decide (like ghostSave) and send a
 //              normal hit tagged `as` (+ `ax` = where the helper stood) so every client draws it.
 //   shots    - the owner's own shots change: portal drop from the sky (`tp`), The World freeze + new direction (`tp.hold`), net
@@ -37,7 +37,7 @@ const SAVE = {
   titan: { cd: 6 },                         // Mikasa flies in for one shot that would land
   armored: { cd: 2.8, r: 1.9, low: 2.3 },   // Full Hardening: anything that hits the armored body bounces back
   flame: { cd: 2.2, r: 1.9, low: 2.6 },     // Salamander: the flame lion pounces (owner: "doesn't seem to be hitting the birdies": it now leaps for shots up to 2.6 m, before you can reach them)
-  asura: { cd: 5, r: 1.3, low: 1.5 },       // Three Thousand Worlds: three illusions, one per third (each its own cd)
+  asura: { cd: 4, r: 2.6, low: 2.4 },       // Three Thousand Worlds: Zoro himself becomes Asura (owner: no clones); nine swords cut shots near him
   thorns: { cd: 4.5, r: 1.3, low: 0.8 },    // Spirit of Gaia: vine patches catch shots landing in them (each regrows)
   demon: { cd: 5, r: 2.4, low: 2.2 },       // Union Mode: Liebe grabs an enemy smash / technique shot
   susanoo: { cd: 3, r: 2.8, low: 2.6 },     // Perfect Susanoo swats near Madara
@@ -106,10 +106,7 @@ export class AwAbil {
     s.id = id; s.t = 0;
     const foes = this.foes(p).filter((q) => this.owns(q) && !m.replay);
     switch (id) {
-      case "asura": {   // three Zoro illusions, one guarding each third of the court
-        s.ill = [-1, 0, 1].map((k) => ({ x: side * COURT.halfL * 0.55, z: k * COURT.halfW * 0.62, key: "asura" + k, g: null }));
-        break;
-      }
+      case "asura": { s.big = null; break; }   // the Asura apparition wrapped around Zoro (anim)
       case "thorns": {  // vine patches on your court
         s.vines = [[0.35, -0.55], [0.62, 0.5], [0.82, -0.1]].map(([fx, fz], k) => {
           const x = side * COURT.halfL * fx, z = COURT.halfW * fz, g = new THREE.Group();
@@ -379,13 +376,11 @@ export class AwAbil {
         if (down && inCourt && sh.p[1] < 0.8 && Math.hypot(sh.p[0] - p.pos.x, sh.p[2] - p.pos.z) > m.reachFor(p) + 0.3) at = { x: sh.p[0], z: sh.p[2] };
       } else if (id === "flame") {
         const L = s?.lion; if (L && down && sh.p[1] < C.low && near(L.position.x, L.position.z, C.r)) at = { x: L.position.x, z: L.position.z };
-      } else if (id === "asura") {
-        for (const I of s?.ill || []) if (down && sh.p[1] < C.low && near(I.x, I.z, C.r) && m.time >= (this.cd[I.key + p.id] || 0)) { at = I; key = I.key + p.id; break; }
       } else if (id === "thorns") {
         for (const V of s?.vines || []) if (down && sh.p[1] < C.low && near(V.x, V.z, C.r) && m.time >= (this.cd[V.key + p.id] || 0)) { at = V; key = V.key + p.id; break; }
       } else if (id === "demon") {
         const lh = m.lastHit; if (lh && (lh.kind === "smash" || lh.sk) && down && sh.p[1] < C.low && near(p.pos.x, p.pos.z, C.r)) at = { x: sh.p[0], z: sh.p[2] };
-      } else if (id === "armored" || id === "susanoo") {
+      } else if (id === "armored" || id === "susanoo" || id === "asura") {
         if (sh.p[1] < C.low && near(p.pos.x, p.pos.z, C.r)) at = { x: sh.p[0], z: sh.p[2] };
       }
       if (!at) continue;
@@ -506,7 +501,7 @@ export class AwAbil {
       }
       else if (h.as === "thorns") { for (let i = 0; i < 8; i++) m.vfx.beam(ax.clone().setY(0.1), at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6)), "#3fbf5a", 0.4); }
       else if (h.as === "flame") { const s = this.st.get(p); if (s?.lion) { s.pounce = 0.6; s.lionM?.play("pounce", true, 0.08); } }
-      else if (h.as === "susanoo") { const s = this.st.get(p); if (s) s.swat = 0.45; }
+      else if (h.as === "susanoo" || h.as === "asura") { const s = this.st.get(p); if (s) s.swat = 0.45; }
       else if (h.as === "wall") { const s = this.st.get(p); if (s?.wall) s.wallFlash = 0.4; }
       if (this.vfxOn && this.bfx()) this.bfx().crescent(at, new THREE.Vector3(-p.side, 0, 0), col, 2.6, 0.3, Math.random() - 0.5);
     }
@@ -574,25 +569,13 @@ export class AwAbil {
         s.after = s.after.filter((a) => { const age = now - a.t, gone = age > 2.6 || a.used && age > 0.1; if (a.used && !a.done) { a.done = true; a.t = now - 2.3; this.burst(new THREE.Vector3(a.x, 1, a.z), "#8fd8ff", 1); }
           if (age > 2.6) { a.g.parent?.remove(a.g); a.g.userData.mat.dispose(); return false; } a.g.userData.mat.opacity = 0.4 * Math.min(1, (2.6 - age) / 0.4); return !gone || age <= 2.6; });
       }
-      if (id === "asura") {
-        for (const I of s.ill || []) {
-          if (!I.g) { I.g = this.ghostOf(p, "#7affb0", 0.35); if (I.g) { I.g.position.set(I.x, 0, I.z); I.g.rotation.y = p.side > 0 ? -Math.PI / 2 : Math.PI / 2; this.add(p, I.g); } }
-          // (owner: "do the 3 Zoros move at all?" - now they do) each one patrols its third of the court and dashes to where an
-          // incoming shot will land in its lane; saves read I.x / I.z, so they really cover the spot they run to
-          if (I.hx == null) { I.hx = I.x; I.hz = I.z; I.ph = Math.random() * 6; }
-          const L = m.landing, lane = Math.round(I.hz / (COURT.halfW * 0.62));
-          let gx = I.hx + Math.sin(now * 0.7 + I.ph) * 1.6, gz = I.hz + Math.sin(now * 1.1 + I.ph * 2) * 0.9;
-          if (L && m.shuttle.flying && m.shuttle.lastTeam !== p.team && L.x * p.side > 0 && Math.round(Math.max(-1, Math.min(1, L.z / (COURT.halfW * 0.62)))) === lane) { gx = L.x; gz = L.z; }
-          const dx = gx - I.x, dz = gz - I.z, dd = Math.hypot(dx, dz), sp = (dd > 1.5 ? 8 : 3) * dt;
-          if (dd > 0.02) { I.x += dx * Math.min(1, sp / dd); I.z += dz * Math.min(1, sp / dd); }
-          if (I.g) {
-            I.g.position.set(I.x, 0.05 * Math.abs(Math.sin(now * 9 + I.ph)), I.z);
-            const face = dd > 0.3 ? Math.atan2(dx, dz) : (p.side > 0 ? -Math.PI / 2 : Math.PI / 2);
-            I.g.rotation.y += Math.atan2(Math.sin(face - I.g.rotation.y), Math.cos(face - I.g.rotation.y)) * Math.min(1, dt * 10);
-            I.g.rotation.order = "YXZ"; I.g.rotation.z = 0; I.g.rotation.x = dd > 1.5 ? 0.25 : 0;
-            if (dd > 1.5 && Math.random() < dt * 30) m.fx.emit(new THREE.Vector3(I.x, 0.8, I.z), "#7affb0", 1, 0.5, 0.35, 0, 0);
-          }
-          if (I.g) I.g.userData.mat.opacity = m.time < (this.cd[I.key + p.id] || 0) ? 0.08 : 0.32 + 0.06 * Math.sin(now * 6 + I.z);
+      if (id === "asura") {   // Asura: a huge three-faced demon apparition of Zoro looming over him (one Zoro, transformed; owner)
+        if (!s.big) { s.big = this.ghostOf(p, "#7affb0", 0.2, 1.9); if (s.big) this.add(p, s.big); }
+        if (s.big) {
+          s.swat = Math.max(0, (s.swat || 0) - dt); const cut = Math.sin(Math.min(1, s.swat / 0.45) * Math.PI);
+          s.big.position.copy(p.root.position).add(new THREE.Vector3(p.side * 0.7, 0, 0)); s.big.quaternion.copy(p.root.quaternion); s.big.rotateY(cut * 0.5);
+          s.big.userData.mat.opacity = 0.16 + 0.05 * Math.sin(now * 4) + cut * 0.2;
+          if (Math.random() < dt * 12) m.fx.emit(s.big.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 2.5, (Math.random() - 0.5) * 2)), "#7affb0", 1, 0.6, 0.5, 1, 0);
         }
       }
       if (id === "thorns") for (const V of s.vines || []) V.g.scale.setScalar(m.time < (this.cd[V.key + p.id] || 0) ? 0.35 : 1);
