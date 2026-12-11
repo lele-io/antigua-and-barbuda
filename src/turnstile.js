@@ -1,7 +1,8 @@
 // Cloudflare Turnstile (free bot check) on account creation. Off until VITE_TURNSTILE_SITEKEY is set (.env.production);
 // the relay checks the token only when its TURNSTILE_SECRET is set (relay/store.js turnstileOk).
+import { FLAGS } from "./flags.js";
 const SITEKEY = import.meta.env.VITE_TURNSTILE_SITEKEY || "";
-export const tsOn = () => !!SITEKEY;
+export const tsOn = () => !!SITEKEY && !FLAGS.ts_off;   // dev.html → Game switches → Bot check
 let script = null;
 const loadScript = () => (script ||= new Promise((ok, no) => {
   const s = document.createElement("script");

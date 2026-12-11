@@ -236,7 +236,7 @@ async function setFlag(k, v) {
 function flagsCard() {
   loadFlagsOnce(); const set = setFlag;
   // (the Founding Titan switch was removed at the owner's ask; he stays off)
-  const toy = !!S.flags.toyui, forms = S.flags.awforms !== false, art = S.flags.simart !== false, rl = !S.flags.rl_off;
+  const toy = !!S.flags.toyui, forms = S.flags.awforms !== false, art = S.flags.simart !== false, rl = !S.flags.rl_off, ts = !S.flags.ts_off;
   return h("div", { class: "card" }, h("h2", {}, "Game switches"),
     h("div", { class: "row" }, h("b", {}, "UI style"), h("span", { class: "sub" }, toy ? "TOY: the sprite-sheet buttons and logo (cream, amaranth, cocoa)" : "CLASSIC: the original slanted buttons"),
       h("button", { class: "", disabled: !toy, onclick: () => set("toyui", false) }, "Classic"),
@@ -250,6 +250,9 @@ function flagsCard() {
     h("div", { class: "row" }, h("b", {}, "Rate limiting"), h("span", { class: "sub" }, rl ? "ON: the relay refuses an IP past 600 requests / 120 writes a minute (stops bot floods; takes up to 30 s to switch)" : "OFF: the relay lets any number of requests through"),
       h("button", { class: "", disabled: !rl, onclick: () => set("rl_off", true) }, "Off"),
       h("button", { class: "hot", disabled: rl, onclick: () => set("rl_off", false) }, "On")),
+    h("div", { class: "row" }, h("b", {}, "Bot check"), h("span", { class: "sub" }, ts ? "ON: making an account needs the Cloudflare Turnstile check (needs the relay's TURNSTILE_SECRET)" : "OFF: accounts are made without the bot check"),
+      h("button", { class: "", disabled: !ts, onclick: () => set("ts_off", true) }, "Off"),
+      h("button", { class: "hot", disabled: ts, onclick: () => set("ts_off", false) }, "On")),
     h("div", { class: "sub" }, S.flagNote || ""));
 }
 

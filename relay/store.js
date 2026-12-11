@@ -254,7 +254,9 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
       const ip = req.headers.get("cf-connecting-ip") || "?";
       // Turnstile (Cloudflare's free bot check): only once the secret is set (npx wrangler secret put TURNSTILE_SECRET)
-      if (env.TURNSTILE_SECRET && !(await turnstileOk(env.TURNSTILE_SECRET, req.headers.get("x-ts"), ip))) return json({ error: "bot check failed, try again" }, 403);
+      // dev.html → Game switches → Bot check (flag ts_off) skips it
+      const tsOff = !!((await env.STORE.get(env.STORE.idFromName("__flags__")).flagsGet()) || {}).ts_off;
+      if (env.TURNSTILE_SECRET && !tsOff && !(await turnstileOk(env.TURNSTILE_SECRET, req.headers.get("x-ts"), ip))) return json({ error: "bot check failed, try again" }, 403);
       if (!(await env.STORE.get(env.STORE.idFromName("__rate__")).rate(ip))) return json({ error: "too many accounts, try again in an hour" }, 429);
       if (await acct.acctExists()) return json({ error: "that username already has an account" }, 409);
       const c = await names.nameClaim(dev, u.trim());

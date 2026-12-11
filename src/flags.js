@@ -21,6 +21,7 @@ function apply(f) {
   document.documentElement.classList.toggle("skin-toy", !!(f && f.toyui));
   FLAGS.awforms = !(f && f.awforms === false);
   FLAGS.simart = !(f && f.simart === false);
+  FLAGS.ts_off = !!(f && f.ts_off);   // dev.html → Game switches → Bot check (Turnstile on account creation) off
   for (const k of ["upd_aw", "upd_aw_vfx", "upd_aw_dom", "upd_aw_oth"]) FLAGS[k] = !(f && f[k] === false);
 }
 try { apply(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* bad cache: defaults */ }
