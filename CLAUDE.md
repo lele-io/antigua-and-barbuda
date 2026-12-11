@@ -609,3 +609,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   (wrangler.jsonc `ratelimits`, `under()` in relay/index.js, fails open). Turnstile on account creation: client `turnstile.js` (on when
   `VITE_TURNSTILE_SITEKEY` is set), relay checks header `x-ts` only when secret `TURNSTILE_SECRET` exists (store.js `turnstileOk`).
   `public/robots.txt` + noindex meta. Cupidium got the same (cupidium-relay 1200 / 600 per min; index.html `TS_KEY`, owner allowed it).
+- Settings are tabs (main.js `SET_TABS`: Graphics / Camera / Controls / Interface / Account). Graphics → "Ultra low" (`settings.potato`, gfx.js):
+  implies perf + lowFx, pixel ratio × `POTATO_SCALE` 0.5, `fxK` 0.12, `potatoScene` (run ~1/s from Game.frame) hides outlines,
+  `userData.decor` objects (env sky / backdrop / clouds, boss arena prop group) and all THREE.Points; drawing capped at `POTATO_FPS` 30.
+- Boss arena water bobs around `userData.y0` (it used to `+=` per frame and rose without limit while the sim was paused).
