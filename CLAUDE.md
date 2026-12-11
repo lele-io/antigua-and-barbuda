@@ -619,3 +619,4 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Zoro's awakening cutscene = own choreography `onigiri` (liberation.js, owner: Purgatory Onigiri on Killer in Wano): crossed-sword stance,
   flash dash ACROSS his half (fwd forced to ±z so it never goes through the net; side camera from his back court), an X + flat cut hang
   in the air, then erupt in green / purple hellfire behind his back while the Asura apparition rises.
+- First visit (no account): `accountGate` opens on a chooser page (Log in / Create account), then the form (owner, 2026-12-10). Cupidium's nameGate does the same.

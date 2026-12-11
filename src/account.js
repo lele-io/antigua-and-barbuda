@@ -112,10 +112,19 @@ addEventListener("pagehide", () => sync(false, true));
 export function accountGate(done, why) {
   if (document.getElementById("acctGate")) return;
   const named = !!profile().named;
-  let mode = "new";
+  let mode = why ? "in" : "pick";   // first visit: one page with just Log in / Create account (owner)
   const card = h("div", { class: "card ag-card" });
   const root = h("div", { id: "acctGate" }, card);
   const draw = () => {
+    if (mode === "pick") {
+      const pick = (m) => h("button", { class: "btn " + (m === "new" ? "hot" : ""), style: "font-size:20px;padding:12px 34px;width:100%", onclick: () => { mode = m; draw(); } }, m === "new" ? "Create account" : "Log in");
+      card.innerHTML = "";
+      card.append(h("div", { class: "logo" }, h("span", { class: "l1" }, "RALLY"), h("span", { class: "l2" }, "RIOT")),
+        h("div", { class: "ng-q" }, "Welcome!"),
+        h("div", { class: "muted", style: "font-size:12.5px" }, "New here? Create an account. Played before on another device? Log in to get your progress back."),
+        pick("in"), pick("new"));
+      return;
+    }
     const mk = mode === "new";
     const u = h("input", { id: "agU", maxlength: 16, placeholder: "username", autocomplete: "username", spellcheck: "false", value: mk && named ? profile().name : "" });
     const p = h("input", { id: "agP", type: "password", maxlength: 64, placeholder: mk ? "pick a password" : "password", autocomplete: mk ? "new-password" : "current-password" });
