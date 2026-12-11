@@ -8,7 +8,7 @@ import { h } from "./ui.js";
 import { profile, update } from "./save.js";
 import { RELAY_URL } from "./net.js";
 import { sfx } from "./sfx.js";
-import { hasAccount, accountGate, renameAccount } from "./account.js";
+import { hasAccount, accountGate, renameAccount, reclaimName, acct } from "./account.js";
 import { binds, keyName } from "./keybinds.js";
 import { devJwk, devSign } from "./devkey.js";
 import { gateQuery, gateToken } from "./ban.js";
@@ -64,7 +64,8 @@ export function nameGate(why, done) {
   const gate = h("div", { id: "nameGate" }, h("div", { class: "card ng-card" },
     h("div", { class: "logo" }, h("span", { class: "l1" }, "RALLY"), h("span", { class: "l2" }, "RIOT")),
     h("div", { class: "ng-q" }, "Enter a username"), inp, err, go,
-    h("div", { class: "muted", style: "font-size:12px" }, "Shown to other players in chat and online matches. You can change it later (click your name, top right).")));
+    h("div", { class: "muted", style: "font-size:12px" }, "Shown to other players in chat and online matches. You can change it later (click your name, top right)."),
+    h("a", { href: "#", class: "ag-sw", onclick: (e) => { e.preventDefault(); gate.remove(); accountGate(() => { onNameFn(profile().name); setTimeout(chatConnect, 500); }, "Log in to your account."); } }, "I already have an account")));
   let busy = false;
   const bad = (t) => { err.textContent = t; inp.classList.remove("shake"); void inp.offsetWidth; inp.classList.add("shake"); };
   const submit = async () => {
@@ -326,7 +327,13 @@ export function initChat({ doing, toast, onName }) {
   if (!hasAccount()) accountGate(() => { onNameFn(profile().name); setTimeout(chatConnect, 500); });   // everyone makes an account (or logs in) first
   else {
     // players who picked a name before names were unique: claim it now, and ask for a new one if someone got there first
-    setTimeout(async () => { if ((await nameClaim(profile().name)) === false) nameGate(`Someone else is already called "${profile().name}". Pick a new username.`); }, 3000);
+    // logged in: the name is the account's, so take it back from the old device instead of asking (owner hit this after the address change)
+    setTimeout(async () => {
+      if ((await nameClaim(profile().name)) !== false) return;
+      if ((await reclaimName()) && (await nameClaim(profile().name)) !== false) return;
+      if (acct()?.u && acct().u.trim().toLowerCase() === profile().name.trim().toLowerCase()) return;   // relay unsure: never ask an account holder to rename themselves
+      nameGate(`Someone else is already called "${profile().name}". Pick a new username.`);
+    }, 3000);
     setTimeout(chatConnect, 2500);
   }
 }
