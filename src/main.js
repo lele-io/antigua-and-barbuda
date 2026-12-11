@@ -38,7 +38,7 @@ import { saveClip, loadClip, replayBar, replaysBody, newClips, markMineNew } fro
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
-import { gfx, pixelRatio } from "./gfx.js";
+import { gfx, pixelRatio, potatoScene, POTATO_FPS } from "./gfx.js";
 import { trailColor, titleOf } from "./cosmetics.js";
 import { applyCfgMods, simResult, openSim, simClaimable, rewardTiles } from "./modes.js";
 import { challengeTab } from "./challenge.js";
@@ -175,7 +175,17 @@ class Game {
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t;
     if (this.grade) this.grade.uniforms.uTime.value = t / 1000;
     // a view can turn the glow down (bloomK: the summon reveal, bright domains) so the racket / the shuttle stay readable
-    if (this.view) { this.view.update(dt); if (this.bloom) this.bloom.strength = this.view.bloomK ?? 0.4; if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera); this.view.postRender?.(this.renderer); }
+    if (!this.view) return;
+    this.view.update(dt);
+    // Ultra low (gfx.js): draw at most POTATO_FPS times a second (the game still updates every frame) and keep scenery hidden
+    if (gfx().potato) {
+      if (t - (this.potT || 0) > 1000) { this.potT = t; potatoScene(this.view.scene); }
+      if (t - (this.drawT || 0) < 1000 / POTATO_FPS - 2) return;
+      this.drawT = t;
+    } else if (this.potT) { this.potT = 0; potatoScene(this.view.scene); }   // just turned off: show it all again
+    if (this.bloom) this.bloom.strength = this.view.bloomK ?? 0.4;
+    if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera);
+    this.view.postRender?.(this.renderer);
   }
 
   setWarp(k) { if (this.grade) this.grade.uniforms.uWarp.value = k; }
@@ -534,6 +544,7 @@ function settings(input) {
       h("button", { class: setTab === id ? "on" : "", onclick: () => { setTab = id; sfx.ui(); draw(); } }, n)));
     const page = {
       graphics: () => [
+        toggle("potato", g.potato, "Ultra low (for weak Chromebooks)", "The lightest the game can run: half resolution, no outlines, no sky / clouds / scenery, almost no particles, drawn at 30 frames a second. Includes Performance mode and Low graphics. Applies fully after a reload."),
         toggle("perf", g.perf, "Performance mode", "Renders at a lower resolution with no post-processing and no anti-aliasing (applies fully after a reload). Use it if the game stutters."),
         toggle("lowFx", g.low, "Low graphics & VFX", "No glow (bloom) or shadows, about a third of the particles in hits, techniques, domains and the sky.")],
       camera: () => [h("div", { class: "lbl" }, "Camera view"), seg,

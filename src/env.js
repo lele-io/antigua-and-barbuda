@@ -34,21 +34,21 @@ export function buildEnv(scene, { shadowSize = 16, sunDir = new THREE.Vector3(-0
         gl_FragColor = vec4(c, 1.0);
       }`,
   })));
-  sky.renderOrder = -10;
+  sky.renderOrder = -10; sky.userData.decor = true;   // decor = hidden in Ultra low (gfx.js potatoScene)
 
-  add(getModel("backdrop"));
+  add(getModel("backdrop")).userData.decor = true;
 
   // clouds: billboard sprites with a hand-painted look
   const tex = cloudTexture();
   const rnd = mulberry(7);
   for (let i = 0; i < 26; i++) { // around the horizon
     const a = rnd() * Math.PI * 2, r = 230 + rnd() * 120, sc = 34 + rnd() * 40;
-    const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.85, color: "#f4d9d2" })));
+    const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.85, color: "#f4d9d2" }))); s.userData.decor = true;
     s.position.set(Math.cos(a) * r, 4 + rnd() * 30, Math.sin(a) * r); s.scale.set(sc * 1.9, sc, 1);
   }
   for (let i = 0; i < 34; i++) { // the sea of clouds the island floats over
     const a = rnd() * Math.PI * 2, r = 20 + rnd() * 150, sc = 26 + rnd() * 30;
-    const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: true, color: "#eed6e2", opacity: 0.9 })));
+    const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: true, color: "#eed6e2", opacity: 0.9 }))); s.userData.decor = true;
     s.position.set(Math.cos(a) * r, -26 - rnd() * 16, Math.sin(a) * r); s.scale.set(sc * 2, sc, 1);
   }
 

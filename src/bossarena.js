@@ -266,14 +266,17 @@ export function buildBossArena(scene, id, k = 1) {
     const fl = add(new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshToonMaterial({ color: A.floor, gradientMap: toonRamp() })));
     fl.rotation.x = -Math.PI / 2; fl.position.y = A.floorY ?? -0.01; fl.receiveShadow = true;
   }
-  const g = add(new THREE.Group());
+  const g = add(new THREE.Group()); g.userData.decor = true;   // the arena's props: hidden in Ultra low (gfx.js)
   A.build(g, 1);
   g.traverse((o) => { if (o.isMesh && !(o.material?.blending === THREE.AdditiveBlending)) o.castShadow = false; });
   let t = 0;
   const water = objs.find((o) => o.userData.water);
+  if (water) water.userData.y0 = water.position.y;
   return {
     sun, objs, court,
-    update(dt) { t += dt; if (water) water.position.y += Math.sin(t * 0.8) * 0.002; },
+    // bob around its own height (it used to add sin(t)·0.002 every frame: while the game was paused t stood still and the sea
+    // kept rising until it covered Whitebeard's deck and the net)
+    update(dt) { t += dt; if (water) water.position.y = water.userData.y0 + Math.sin(t * 0.8) * 0.12; },
     dispose() { for (const o of objs) scene.remove(o); },
   };
 }
