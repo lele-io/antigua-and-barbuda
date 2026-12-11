@@ -62,6 +62,8 @@ function cleanPub(raw) {
 async function sha256hex(buf) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", buf))); }
 
 const clipStr = (v, n) => String(v ?? "").slice(0, n);
+// a clip is yours if your signed-in account saved it (ou), or (older clips, saved before ou existed) it carries your username
+const clipAcctMine = (c, ak) => !!ak && (c.ou ? c.ou === ak : String(c.by || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16) === ak);
 function cleanClip(raw) {
   let j; try { j = JSON.parse(decodeURIComponent(raw || "")); } catch (e) { return null; }
   if (!j || typeof j !== "object" || !/^[A-Za-z0-9_-]{4,40}$/.test(String(j.o || ""))) return null;
@@ -73,10 +75,16 @@ function cleanClip(raw) {
 export async function storeRoute(req, env, url, parts, json, CORS) {
   if (parts[0] === "clips") {
     const b = env.STORE.get(env.STORE.idFromName("__clips__")), id = parts[1] || "";
+    // signed in? then clips belong to the account too (a new device / site address has a new profile id; owner lost his clips)
+    let ak = ""; {
+      let au = ""; try { au = decodeURIComponent(req.headers.get("x-acct-u") || ""); } catch (e) {}
+      const k0 = au.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16), kk = req.headers.get("x-acct-k") || "";
+      if (k0.length >= 2 && /^[0-9a-f]{64}$/.test(kk) && (await env.STORE.get(env.STORE.idFromName("__acct__" + k0)).acctAuth(kk)).ok) ak = k0;
+    }
     if (id && !/^[a-z0-9]{6,24}$/.test(id)) return json({ error: "bad id" }, 400);
     if (req.method === "GET" && !id) {
       const o = url.searchParams.get("o") || "";
-      const clips = (await b.clipList()).map(({ o: own, ...c }) => ({ ...c, mine: !!o && own === o }));
+      const clips = (await b.clipList()).map(({ o: own, ou, ...c }) => ({ ...c, mine: (!!o && own === o) || clipAcctMine({ ou, by: c.by }, ak) }));
       return new Response(JSON.stringify({ clips }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (req.method === "GET") {
@@ -91,6 +99,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       const buf = new Uint8Array(await req.arrayBuffer());
       if (!buf.length || buf.length > 6e6) return json({ error: "That replay is too big to save." }, 413);
       meta.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      if (ak) meta.ou = ak;
       return json(await b.clipPut(meta, buf));
     }
     let j; try { j = await req.json(); } catch (e) { return json({ error: "bad json" }, 400); }
@@ -101,7 +110,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       return json(await b.clipSet(id, "", "del", true));
     }
     if (!j || !["post", "unpost", "del"].includes(j.act)) return json({ error: "bad act" }, 400);
-    return json(await b.clipSet(id, String(j.o || ""), j.act, false));
+    return json(await b.clipSet(id, String(j.o || ""), j.act, false, ak));
   }
   if (parts[0] === "trades") {
     const b = env.STORE.get(env.STORE.idFromName("__trades__")), id = parts[1] || "";
@@ -410,9 +419,9 @@ export class Store extends DurableObject {
     const parts = []; for (let i = 0; i < m.n; i++) parts.push(await this.ctx.storage.get(`cd:${id}:${i}`));
     return cat(parts);
   }
-  async clipSet(id, o, act, dev) {
+  async clipSet(id, o, act, dev, ak) {
     const m = await this.ctx.storage.get("c:" + id); if (!m) return { ok: false, error: "That clip is gone." };
-    if (!dev && m.o !== o) return { ok: false, error: "That clip isn't yours." };
+    if (!dev && m.o !== o && !clipAcctMine(m, ak)) return { ok: false, error: "That clip isn't yours." };
     if (act === "del") { for (let i = 0; i < m.n; i++) await this.ctx.storage.delete(`cd:${id}:${i}`); await this.ctx.storage.delete("c:" + id); return { ok: true }; }
     m.posted = act === "post"; if (m.posted) m.pAt = Date.now(); await this.ctx.storage.put("c:" + id, m);   // pAt: the title screen's "new clip" dot
     return { ok: true, posted: m.posted };

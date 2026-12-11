@@ -201,6 +201,8 @@ export async function renameAccount(newName, pw) {
 }
 // the account's username belongs to whichever device is logged in: take it back for this device (a new site address = a new
 // device id, so the name was still held by the old one and the game asked for a new username). /acct/load moves it.
+// account headers for other relay calls (clips: your clips follow your account, not the device)
+export const acctHeaders = () => { const a = acct(); return a ? hdr(a.u, a.k) : {}; };
 export async function reclaimName() {
   const a = acct(); if (!a) return false;
   try { const r = await fetch(RELAY_URL + "/acct/load", { headers: hdr(a.u, a.k, { "x-acct-i": profile().id }), cache: "no-store" }); return r.ok; } catch (e) { return false; }

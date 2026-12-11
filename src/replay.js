@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { RELAY_URL } from "./net.js";
 import { profile } from "./save.js";
+import { acctHeaders } from "./account.js";
 import { h } from "./ui.js";
 import { sfx } from "./sfx.js";
 import { binds, keyName } from "./keybinds.js";
@@ -84,13 +85,13 @@ export function unpack(body) {
 const owner = () => profile().id;
 export async function saveClip(rec) {
   const meta = { ...rec.meta, o: owner(), by: profile().name };
-  const r = await fetch(`${RELAY_URL}/clips`, { method: "POST", headers: { "x-clip": encodeURIComponent(JSON.stringify(meta)) }, body: rec.data });
+  const r = await fetch(`${RELAY_URL}/clips`, { method: "POST", headers: { "x-clip": encodeURIComponent(JSON.stringify(meta)), ...acctHeaders() }, body: rec.data });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(j.error || "Couldn't save the clip");
   return j.id;
 }
 export async function listClips() {
-  const r = await fetch(`${RELAY_URL}/clips?o=${encodeURIComponent(owner())}`, { cache: "no-store" });
+  const r = await fetch(`${RELAY_URL}/clips?o=${encodeURIComponent(owner())}`, { cache: "no-store", headers: acctHeaders() });
   if (!r.ok) throw new Error("Couldn't load clips");
   return (await r.json()).clips || [];
 }
@@ -100,7 +101,7 @@ export async function loadClip(id) {
   return unpack(await gunzip(new Uint8Array(await r.arrayBuffer())));
 }
 export async function clipAct(id, act) {
-  const r = await fetch(`${RELAY_URL}/clips/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ o: owner(), act }) });
+  const r = await fetch(`${RELAY_URL}/clips/${id}`, { method: "POST", headers: { "content-type": "application/json", ...acctHeaders() }, body: JSON.stringify({ o: owner(), act }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(j.error || "Couldn't change the clip");
   return j;

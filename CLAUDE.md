@@ -620,3 +620,4 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   flash dash ACROSS his half (fwd forced to ±z so it never goes through the net; side camera from his back court), an X + flat cut hang
   in the air, then erupt in green / purple hellfire behind his back while the Asura apparition rises.
 - First visit (no account): `accountGate` opens on a chooser page (Log in / Create account), then the form (owner, 2026-12-10). Cupidium's nameGate does the same.
+- Clips follow the ACCOUNT (owner lost his clips after the address change = new profile id): signed-in requests to /clips carry x-acct-u/k; the relay stores `ou` on upload and `clipAcctMine` (store.js) treats a clip as yours if `ou` matches, or (older clips) its `by` name is your account name.
