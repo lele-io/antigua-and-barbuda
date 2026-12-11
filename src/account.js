@@ -121,7 +121,7 @@ export function accountGate(done, why) {
     const p = h("input", { id: "agP", type: "password", maxlength: 64, placeholder: mk ? "pick a password" : "password", autocomplete: mk ? "new-password" : "current-password" });
     const p2 = mk ? h("input", { id: "agP2", type: "password", maxlength: 64, placeholder: "type it again", autocomplete: "new-password" }) : null;
     const msg = h("div", { class: "ng-err" }, why || "");
-    const ts = mk && tsOn() ? tsWidget() : null;   // bot check (turnstile.js), only when a site key is configured
+    const ts = mk && tsOn() ? tsWidget((c) => { msg.textContent = `Bot check failed (code ${c}). Reload and try again; on a school device it may be blocked.`; }) : null;   // bot check (turnstile.js), only when a site key is configured
     const go = h("button", { class: "btn hot", style: "font-size:20px;padding:12px 34px" }, mk ? "Create account" : "Log in");
     const sw = h("a", { href: "#", class: "ag-sw", onclick: (e) => { e.preventDefault(); mode = mk ? "in" : "new"; why = ""; draw(); } }, mk ? "I already have an account" : "Make a new account");
     card.innerHTML = "";
