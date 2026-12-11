@@ -613,3 +613,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   implies perf + lowFx, pixel ratio × `POTATO_SCALE` 0.5, `fxK` 0.12, `potatoScene` (run ~1/s from Game.frame) hides outlines,
   `userData.decor` objects (env sky / backdrop / clouds, boss arena prop group) and all THREE.Points; drawing capped at `POTATO_FPS` 30.
 - Boss arena water bobs around `userData.y0` (it used to `+=` per frame and rose without limit while the sim was paused).
+- 2026-12-10: Zoro's awakening has NO clones any more (owner: "he only transforms into Asura"): `awabil` asura = one big green
+  apparition of him (`s.big`, ghostOf ×1.9) + saves shots near him (`SAVE.asura` r 2.6, low 2.4, cd 4, like Susanoo); liberation
+  = the apparition rises behind him + three stacked crescents. The Wall: speed 0.75 → 1.15 over 57 shots, then +0.0005 per shot (cap 1.6).
