@@ -64,6 +64,22 @@ const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = 
 // mash (Space / click), reaction time (press on GO, early = foul) or slice (move the mouse through the orbs, no click needed, fruit-ninja style; bombs
 // cost points). The mode comes from both owners' ids + the clash count (same on every client); the host also sends it in "clp".
 const SLICE_TRAIL = 0.3;   // s a cursor trail point stays (slice clash)
+// slice clash orbs: positions / speeds in % of the screen per second; g = gravity, ax = sideways pull, wob = [amp, rate, phase]
+const SLICE_PATTERNS = ["toss", "toss", "side", "drop", "float", "bounce", "curve", "burst", "zip"];
+const rnd = (a, b) => a + Math.random() * (b - a), sgn = () => (Math.random() < 0.5 ? -1 : 1);
+function sliceSpawn(pat) {
+  switch (pat) {
+    case "side": { const d = sgn(); return [{ x: 50 - d * 58, y: rnd(45, 85), vx: d * rnd(38, 60), vy: -rnd(45, 70), g: rnd(55, 80) }]; }
+    case "drop": return [{ x: rnd(12, 88), y: -10, vx: rnd(-6, 6), vy: rnd(8, 22), g: rnd(18, 35), wob: [rnd(6, 14), rnd(3, 5), rnd(0, 6)] }];
+    case "float": return [{ x: rnd(15, 85), y: 110, vx: 0, vy: -rnd(22, 34), g: 0, wob: [rnd(10, 22), rnd(1.6, 2.6), rnd(0, 6)], size: 84 }];
+    case "bounce": { const d = sgn(); return [{ x: 50 - d * 56, y: rnd(20, 50), vx: d * rnd(30, 45), vy: rnd(-10, 10), g: rnd(45, 60), bounce: 3, size: 62 }]; }
+    case "curve": { const x = rnd(20, 80); return [{ x, y: 110, vx: (x < 50 ? 1 : -1) * rnd(25, 40), vy: -rnd(75, 90), g: 70, ax: (x < 50 ? -1 : 1) * rnd(45, 70) }]; }
+    case "burst": { const x = rnd(30, 70), n = 3 + (Math.random() < 0.4 ? 1 : 0);
+      return Array.from({ length: n }, (_, i) => ({ x, y: 110, vx: (i - (n - 1) / 2) * rnd(14, 20), vy: -rnd(78, 92), g: 80, size: 54 })); }
+    case "zip": { const d = sgn(); return [{ x: 50 - d * 60, y: rnd(25, 75), vx: d * rnd(80, 110), vy: rnd(-8, 8), g: 0, size: 50 }]; }
+    default: { const x = rnd(15, 85); return [{ x, y: 108, vx: (50 - x) * rnd(0.1, 0.25), vy: -rnd(70, 95), g: 75 }]; }   // toss: up from the bottom
+  }
+}
 const CL_MODES = ["keys", "mash", "react", "slice"];
 const CL_DUR = { keys: CLASH, mash: 6, slice: 8 };   // react: until 1.6 s after GO
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
@@ -1023,14 +1039,32 @@ export class Match {
       S.up = () => {};
       addEventListener("mousemove", S.move); addEventListener("mouseup", S.up);
     }
-    if (c.t >= S.next && c.t < c.dur - 0.8) {   // spawn
-      S.next = c.t + 0.32 + Math.random() * 0.2;
-      const bomb = Math.random() < 0.15, x = 15 + Math.random() * 70;
-      const o = { x, y: 108, vx: (50 - x) * (0.1 + Math.random() * 0.15), vy: -(70 + Math.random() * 25), bomb, el: h("div", { class: "cl-orb" + (bomb ? " bomb" : "") }) };
-      c.el?.append(o.el); S.orbs.push(o);
+    if (c.t >= S.next && c.t < c.dur - 0.8) {   // spawn one pattern (SLICE_PATTERNS): where it comes from + how it moves
+      const pat = SLICE_PATTERNS[Math.floor(Math.random() * SLICE_PATTERNS.length)];
+      S.next = c.t + (pat === "burst" ? 0.55 : 0.25) + Math.random() * 0.3;
+      for (const o of sliceSpawn(pat)) {
+        o.bomb = Math.random() < 0.15; o.t = 0;
+        const px = o.size || 74;
+        o.el = h("div", { class: "cl-orb" + (o.bomb ? " bomb" : ""), style: `width:${px}px;height:${px}px;margin:${-px / 2}px 0 0 ${-px / 2}px` });
+        c.el?.append(o.el); S.orbs.push(o);
+      }
     }
-    for (const o of S.orbs) { o.vy += 75 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.el.style.left = o.x + "%"; o.el.style.top = o.y + "%"; }
-    S.orbs = S.orbs.filter((o) => { if (o.y > 115 && o.vy > 0) { o.el.remove(); return false; } return true; });
+    for (const o of S.orbs) {
+      o.t += dt;
+      o.vx += (o.ax || 0) * dt; o.vy += (o.g ?? 75) * dt;
+      if (o.drag) { const k = Math.exp(-o.drag * dt); o.vx *= k; o.vy *= k; }
+      o.x += o.vx * dt; o.y += o.vy * dt;
+      if (o.bounce > 0) {   // bouncer: walls + floor while bounces are left
+        if (o.x < 4 && o.vx < 0 || o.x > 96 && o.vx > 0) { o.vx = -o.vx; o.bounce--; }
+        if (o.y > 92 && o.vy > 0) { o.vy = -o.vy * 0.88; o.bounce--; }
+      }
+      const wx = o.wob ? Math.sin(o.t * o.wob[1] + o.wob[2]) * o.wob[0] : 0;   // sideways sway (floaters / leaves)
+      o.el.style.left = (o.x + wx) + "%"; o.el.style.top = o.y + "%";
+    }
+    S.orbs = S.orbs.filter((o) => {
+      const out = o.t > 0.4 && (o.y > 118 && o.vy > 0 || o.y < -25 && o.vy < 0 || o.x < -25 && o.vx < 0 || o.x > 125 && o.vx > 0);
+      if (out || o.t > 7) { o.el.remove(); return false; } return true;
+    });
     this.sliceTrail(S, c.t);
   }
   // fading blade trail behind the cursor (points live SLICE_TRAIL s, the line thins and fades toward the tail)
