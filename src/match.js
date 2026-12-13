@@ -63,6 +63,7 @@ const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = 
 // One round, its mechanism rolled per clash (owner 2026-12-13, after Wayground's Tug of War mini-games): key prompts (above), button
 // mash (Space / click), reaction time (press on GO, early = foul) or slice (move the mouse through the orbs, no click needed, fruit-ninja style; bombs
 // cost points). The mode comes from both owners' ids + the clash count (same on every client); the host also sends it in "clp".
+const SLICE_TRAIL = 0.3;   // s a cursor trail point stays (slice clash)
 const CL_MODES = ["keys", "mash", "react", "slice"];
 const CL_DUR = { keys: CLASH, mash: 6, slice: 8 };   // react: until 1.6 s after GO
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
@@ -1000,11 +1001,13 @@ export class Match {
   // slice: orbs fly up from the bottom in arcs; the cursor cuts whatever it passes through (no button needed) (+1), bombs cost 2. The mouse is set free
   // for this round (pointer lock off) and locks again on the next click.
   clashSlice(c, dt) {
-    const S = c.sl ||= { orbs: [], next: 0.1, last: null };
+    const S = c.sl ||= { orbs: [], next: 0.1, last: null, pts: [] };
     if (!S.on) {
       S.on = true; this.game.input.setWantLock(false);
+      S.cv = h("canvas", { class: "cl-trail" }); c.el?.append(S.cv);
       S.move = (e) => {
         const cur = [e.clientX, e.clientY], last = S.last; S.last = cur;
+        S.pts.push({ x: cur[0], y: cur[1], t: c.t });
         if (!last || !this.clash) return;
         for (const o of S.orbs) {
           if (o.cut) continue;
@@ -1028,6 +1031,23 @@ export class Match {
     }
     for (const o of S.orbs) { o.vy += 75 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.el.style.left = o.x + "%"; o.el.style.top = o.y + "%"; }
     S.orbs = S.orbs.filter((o) => { if (o.y > 115 && o.vy > 0) { o.el.remove(); return false; } return true; });
+    this.sliceTrail(S, c.t);
+  }
+  // fading blade trail behind the cursor (points live SLICE_TRAIL s, the line thins and fades toward the tail)
+  sliceTrail(S, now) {
+    const cv = S.cv; if (!cv?.isConnected) return;
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, -r.left * dpr, -r.top * dpr); g.clearRect(r.left, r.top, r.width, r.height);
+    S.pts = S.pts.filter((q) => now - q.t < SLICE_TRAIL);
+    const P = S.pts; if (P.length < 2) return;
+    g.lineCap = "round"; g.lineJoin = "round";
+    for (let i = 1; i < P.length; i++) {
+      const a = 1 - (now - P[i].t) / SLICE_TRAIL; if (a <= 0) continue;
+      g.beginPath(); g.moveTo(P[i - 1].x, P[i - 1].y); g.lineTo(P[i].x, P[i].y);
+      g.strokeStyle = `rgba(120,220,255,${0.35 * a})`; g.lineWidth = 2 + 12 * a; g.stroke();   // glow
+      g.strokeStyle = `rgba(255,255,255,${0.95 * a})`; g.lineWidth = 1 + 4 * a; g.stroke();    // core
+    }
   }
   clashSliceOff(c) {
     const S = c?.sl; if (!S?.on) return;
