@@ -65,6 +65,7 @@ const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = 
 // cost points). The mode comes from both owners' ids + the clash count (same on every client); the host also sends it in "clp".
 const SLICE_TRAIL = 0.3;   // s a cursor trail point stays (slice clash)
 // slice clash orbs: positions / speeds in % of the screen per second; g = gravity, ax = sideways pull, wob = [amp, rate, phase]
+const SLICE_MAX = 3;   // at most this many uncut orbs on screen at once
 const SLICE_PATTERNS = ["toss", "toss", "side", "drop", "float", "bounce", "curve", "burst", "zip"];
 const rnd = (a, b) => a + Math.random() * (b - a), sgn = () => (Math.random() < 0.5 ? -1 : 1);
 function sliceSpawn(pat) {
@@ -72,11 +73,11 @@ function sliceSpawn(pat) {
     case "side": { const d = sgn(); return [{ x: 50 - d * 58, y: rnd(45, 85), vx: d * rnd(38, 60), vy: -rnd(45, 70), g: rnd(55, 80) }]; }
     case "drop": return [{ x: rnd(12, 88), y: -10, vx: rnd(-6, 6), vy: rnd(8, 22), g: rnd(18, 35), wob: [rnd(6, 14), rnd(3, 5), rnd(0, 6)] }];
     case "float": return [{ x: rnd(15, 85), y: 110, vx: 0, vy: -rnd(22, 34), g: 0, wob: [rnd(10, 22), rnd(1.6, 2.6), rnd(0, 6)], size: 84 }];
-    case "bounce": { const d = sgn(); return [{ x: 50 - d * 56, y: rnd(20, 50), vx: d * rnd(30, 45), vy: rnd(-10, 10), g: rnd(45, 60), bounce: 3, size: 62 }]; }
+    case "bounce": { const d = sgn(); return [{ x: 50 - d * 56, y: rnd(20, 50), vx: d * rnd(30, 45), vy: rnd(-10, 10), g: rnd(45, 60), bounce: 2, size: 62 }]; }
     case "curve": { const x = rnd(20, 80); return [{ x, y: 110, vx: (x < 50 ? 1 : -1) * rnd(25, 40), vy: -rnd(75, 90), g: 70, ax: (x < 50 ? -1 : 1) * rnd(45, 70) }]; }
-    case "burst": { const x = rnd(30, 70), n = 3 + (Math.random() < 0.4 ? 1 : 0);
+    case "burst": { const x = rnd(30, 70), n = 2;
       return Array.from({ length: n }, (_, i) => ({ x, y: 110, vx: (i - (n - 1) / 2) * rnd(14, 20), vy: -rnd(78, 92), g: 80, size: 54 })); }
-    case "zip": { const d = sgn(); return [{ x: 50 - d * 60, y: rnd(25, 75), vx: d * rnd(80, 110), vy: rnd(-8, 8), g: 0, size: 50 }]; }
+    case "zip": { const d = sgn(); return [{ x: 50 - d * 60, y: rnd(25, 75), vx: d * rnd(55, 75), vy: rnd(-8, 8), g: 0, size: 58 }]; }
     default: { const x = rnd(15, 85); return [{ x, y: 108, vx: (50 - x) * rnd(0.1, 0.25), vy: -rnd(70, 95), g: 75 }]; }   // toss: up from the bottom
   }
 }
@@ -1039,9 +1040,10 @@ export class Match {
       S.up = () => {};
       addEventListener("mousemove", S.move); addEventListener("mouseup", S.up);
     }
+    if (c.t >= S.next && c.t < c.dur - 0.8 && S.orbs.filter((o) => !o.cut).length >= SLICE_MAX) S.next = c.t + 0.15;   // screen full: wait
     if (c.t >= S.next && c.t < c.dur - 0.8) {   // spawn one pattern (SLICE_PATTERNS): where it comes from + how it moves
       const pat = SLICE_PATTERNS[Math.floor(Math.random() * SLICE_PATTERNS.length)];
-      S.next = c.t + (pat === "burst" ? 0.55 : 0.25) + Math.random() * 0.3;
+      S.next = c.t + (pat === "burst" ? 1 : 0.6) + Math.random() * 0.35;
       for (const o of sliceSpawn(pat)) {
         o.bomb = Math.random() < 0.15; o.t = 0;
         const px = o.size || 74;
@@ -1097,7 +1099,7 @@ export class Match {
     if (c.mode === "mash" || c.mode === "slice") {
       if (c.t >= c.dur - (c.mode === "slice" ? 0.8 : 0)) return;
       if (maho && c.t > 0.8) { const want = hr * c.mahoK, have = c.r[q.id] || 0; if (want - have >= 1) this.clashAdd(c, q.id, 1); return; }
-      const rate = c.mode === "mash" ? 4 + 6 * lv : 0.9 + 1.4 * lv;   // presses / slices per second (Nightmare mashes 10/s)
+      const rate = c.mode === "mash" ? 4 + 6 * lv : 0.45 + 0.7 * lv;   // presses / slices per second (slice: ~1.4 orbs / s spawn) (Nightmare mashes 10/s)
       B.acc += dt * rate * (0.6 + Math.random() * 0.8);
       while (B.acc >= 1) { B.acc--; this.clashAdd(c, q.id, c.mode === "slice" && Math.random() < 0.06 ? -2 : 1); }
     } else if (c.mode === "react") {
