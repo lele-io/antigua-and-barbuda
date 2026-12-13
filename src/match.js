@@ -86,6 +86,17 @@ const CL_DUR = { keys: CLASH, mash: 6, slice: 8 };   // react: until 1.6 s after
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
 const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE!" };
 const clSeed = (a, b, n) => { let x = 7; for (const ch of `${a.id}|${b.id}|${n}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
+// equal odds per mode (owner 2026-12-13: 5 clashes gave 3 slice + 2 react): a shuffled bag of all four modes, dealt one per clash
+// (saved per device so it carries over between matches). Offline / host only; clients take the host's pick from "clp".
+function clNextMode() {
+  let bag; try { bag = JSON.parse(localStorage.getItem("rallyriot.clbag") || "[]").filter((m) => CL_MODES.includes(m)); } catch { bag = []; }
+  if (!bag.length) { bag = CL_MODES.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+  const m = bag.shift(); try { localStorage.setItem("rallyriot.clbag", JSON.stringify(bag)); } catch {}
+  return m;
+}
+// bot reaction times modelled on people: simple visual reaction in a browser has a median of ~270 ms (Human Benchmark, input lag
+// included), typical range 200-380 ms, trained players 150-220 ms. Mean 368 ms (Easy) .. 240 ms (Nightmare), spread sd ~35 ms.
+const clBotRt = (lv) => { const g = (Math.random() + Math.random() + Math.random() - 1.5) * 0.07; return Math.max(0.17, 0.4 - 0.16 * lv + g); };
 const clReact = (rt) => Math.max(1, 12 * (1 - rt));   // points for a reaction: 0.2 s = 9.6, 0.5 s = 6, slower than 0.92 s = 1
 const clHit = (inp) => inp.pressed("Space") || inp.pressed("Mouse0");
 const CLASH_HELP = 0.5;  // team clash: each teammate's points are worth half of the domain owner's
@@ -885,7 +896,7 @@ export class Match {
     }
     this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, d: {}, r: {}, st: {}, send: 0, el, end: false, tl: [], tlT: 0, mash: mine || helper, helper: helper ? (me.team === a.team ? a : b) : null, rx: {} };
     const seed = clSeed(L.p, R.p, this.clashN = (this.clashN || 0) + 1);
-    this.clashMode(this.clash, CL_MODES[seed % CL_MODES.length], 1.3 + ((seed >>> 8) % 1000) / 1000 * 2.2);
+    this.clashMode(this.clash, this.authority && !this.replay ? clNextMode() : CL_MODES[seed % CL_MODES.length], 1.3 + ((seed >>> 8) % 1000) / 1000 * 2.2);
     // replay: the recorded tug-of-war (push timeline + result) comes from the next "ce" event
     if (this.replay) { const ce = this.replay.clashAfter(); if (ce) { this.clash.tl = ce[3] || []; this.clash.w = ce[2]; } }
     sfx.boom(); this.fx.shake(1.2); this.ui?.flash();
@@ -906,6 +917,7 @@ export class Match {
     if (c.t < 0) {   // the announcement: presses don't count yet
       const cd = c.el?.querySelector(".cl-count"), n = Math.ceil(-c.t * 3 / CLASH_READY);
       if (cd && c.cd !== n) { c.cd = n; cd.textContent = "GET READY · " + n; }
+      if (this.authority && this.net && !c.sentM) { c.sentM = true; this.net.send({ k: "clp", P: 0, M: c.mode, G: c.goAt }); }
       if (!this.replay) inp.endTick();
       return;
     }
@@ -941,7 +953,7 @@ export class Match {
         }
         this.clashAdd(c, q.id, pts);
       }
-      const pw = (s) => this.players.reduce((t, q) => t + (team(q) === s ? (c.n[q.id] || 0) * (q === s.p ? 1 : CLASH_HELP) : 0), 0) * this.clashRef(s.p);
+      const pw = (s) => this.players.reduce((t, q) => t + (team(q) === s ? (c.n[q.id] || 0) * (q === s.p ? 1 : CLASH_HELP) : 0), 0) * (c.mode === "keys" ? this.clashRef(s.p) : 1);   // mash / react / slice: skill only (a boss's ×1.2 made a perfect slice run lose)
       a = pw(c.L); b = pw(c.R);
       if (this.authority) c.P += ((a - b) / (a + b + 4) - c.P) * Math.min(1, dt * 6);
       inp.endTick();   // the sim is paused (no ticks clear the presses): one key press = one answer
@@ -1006,10 +1018,10 @@ export class Match {
       if (clHit(inp) && c.t < c.dur) { this.clashAdd(c, me.id, 1); flash(); sfx.ui(); const t = el?.querySelector(".cl-mash"); if (t) t.textContent = `MASH! ×${c.r[me.id]}`; }
     } else if (c.mode === "react") {
       const go = el?.querySelector(".cl-go") || (el && el.appendChild(h("div", { class: "cl-go" }, "WAIT…")));
-      if (go && c.t >= c.goAt && !go.classList.contains("on") && !c.rx[me.id]) { go.classList.add("on"); go.textContent = "GO!"; sfx.boom(); }
+      if (go && c.t >= c.goAt && !go.classList.contains("on") && !c.rx[me.id]) { go.classList.add("on"); go.textContent = "GO!"; sfx.boom(); c.goShown = c.t; }
       if (c.rx[me.id]) return;
       if (clHit(inp)) {
-        const rt = c.t - c.goAt;
+        const rt = c.t - (c.goShown ?? c.goAt);
         if (rt < 0) { c.rx[me.id] = "early"; this.clashAdd(c, me.id, 0); if (go) { go.classList.add("bad"); go.textContent = "TOO EARLY!"; } }
         else { c.rx[me.id] = rt; this.clashAdd(c, me.id, clReact(rt)); flash(); sfx.perfect(); if (go) go.textContent = `${Math.round(rt * 1000)} ms`; }
       } else if (c.t > c.goAt + 1.2) { c.rx[me.id] = "late"; this.clashAdd(c, me.id, 0); if (go) { go.classList.add("bad"); go.textContent = "TOO SLOW"; } }
@@ -1045,7 +1057,7 @@ export class Match {
       const pat = SLICE_PATTERNS[Math.floor(Math.random() * SLICE_PATTERNS.length)];
       S.next = c.t + (pat === "burst" ? 1 : 0.6) + Math.random() * 0.35;
       for (const o of sliceSpawn(pat)) {
-        o.bomb = Math.random() < 0.15; o.t = 0;
+        o.bomb = Math.random() < 0.15; o.t = 0; if (!o.bomb) S.n = (S.n || 0) + 1;
         o.el = h("div", { class: "cl-orb" + (o.bomb ? " bomb" : "") }); o.el.innerHTML = SHUTTLE_SVG; o.sk = o.el.firstChild;
         c.el?.append(o.el); S.orbs.push(o);
       }
@@ -1091,14 +1103,23 @@ export class Match {
     const humans = maho ? this.players.filter((o) => o.team !== q.team && o.kind !== "bot") : [];
     const hr = humans.length ? humans.reduce((t, o) => t + (c.r[o.id] || 0), 0) / humans.length : 0;
     if (c.mode === "mash" || c.mode === "slice") {
-      if (c.t >= c.dur - (c.mode === "slice" ? 0.8 : 0)) return;
+      if (c.t >= c.dur) return;
       if (maho && c.t > 0.8) { const want = hr * c.mahoK, have = c.r[q.id] || 0; if (want - have >= 1) this.clashAdd(c, q.id, 1); return; }
-      const rate = c.mode === "mash" ? 4 + 6 * lv : 0.45 + 0.7 * lv;   // presses / slices per second (slice: ~1.4 orbs / s spawn) (Nightmare mashes 10/s)
+      // slice: the bot gets the SAME shuttles you get (it used to slice at a flat rate, ~8 a round at Nightmare, more than the ~7 that
+      // spawn) and cuts 40% (Easy) .. 75% (Nightmare) of them, 0.3-1.1 s after they appear; a perfect run beats every bot
+      const sp = 0.4 + 0.35 * lv;
+      if (c.mode === "slice" && c.sl) {
+        while ((B.seen || 0) < (c.sl.n || 0)) { B.seen = (B.seen || 0) + 1; if (Math.random() < sp) (B.q ||= []).push(c.t + 0.3 + Math.random() * 0.8); }
+        if (B.q) B.q = B.q.filter((t) => (c.t >= t ? (this.clashAdd(c, q.id, 1), false) : true));
+        return;
+      }
+      if (c.t >= c.dur - (c.mode === "slice" ? 0.8 : 0)) return;
+      const rate = c.mode === "mash" ? 4 + 4.5 * lv : 1.1 * sp;   // presses / slices per second (slice with no local slicer: ~1.1 shuttles / s spawn) (Nightmare mashes 8.5/s, a fast human 8-10)
       B.acc += dt * rate * (0.6 + Math.random() * 0.8);
       while (B.acc >= 1) { B.acc--; this.clashAdd(c, q.id, c.mode === "slice" && Math.random() < 0.06 ? -2 : 1); }
     } else if (c.mode === "react") {
       if (B.done) return;
-      B.rt ??= Math.random() < 0.03 * (1 - lv) ? -0.3 : maho ? Math.max(0.12, 0.24 / c.mahoK) : 0.17 + (1 - lv) * 0.22 + Math.random() * 0.1;
+      B.rt ??= Math.random() < 0.03 * (1 - lv) ? -0.3 : maho ? Math.max(0.15, 0.27 / c.mahoK) : clBotRt(lv);
       if (c.t >= c.goAt + B.rt) { B.done = true; this.clashAdd(c, q.id, B.rt < 0 ? 0 : clReact(B.rt)); }
     }
   }
@@ -2075,7 +2096,7 @@ export class Match {
     } else if (m.k === "clm") {
       const c = this.clash; if (c && this.authority && (m.d || 0) >= (c.d[m.id] || 0)) { c.n[m.id] = m.n || 0; c.r[m.id] = m.r ?? m.n ?? 0; c.d[m.id] = m.d || 0; }   // n is recent-weighted (can go down): take the newest
     } else if (m.k === "clp") {
-      if (this.clash && !this.authority) { this.clash.P = m.P; if (m.M && m.M !== this.clash.mode && this.clash.t < 0.3) this.clashMode(this.clash, m.M, m.G ?? this.clash.goAt); }
+      if (this.clash && !this.authority) { this.clash.P = m.P; if (m.M && m.M !== this.clash.mode && this.clash.t < 0.3 && !this.clash.sl) this.clashMode(this.clash, m.M, m.G ?? this.clash.goAt); }
     } else if (m.k === "clr") {
       if (this.clash) this.endClash(m.w);
     } else if (m.k === "gh") {
