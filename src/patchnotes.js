@@ -77,7 +77,7 @@ const UPD = [
   { d: "Dec 13", t: "Battle passes", c: "#c77dff",
     s: { "New": ["Battle passes: replay old passes", "Patch notes", "Events → Pass events", "Stands poll"],
       "Changed": ["HUD: ability pills + Power/Dash row", "Clash: 1 random round", "Party loadout + Ready", "Fairer clash minigames", "Lucy's Monowire rework"],
-      "JoJo season": { when: jojoLive, l: ["JoJo Rally Pass", "Stands: Rush (Z), Duo (X), Guard", "Stands work online"] } },
+      "JoJo season": { when: jojoLive, l: ["Pick your Stand in the party lobby", "JoJo Rally Pass", "Stands: Rush (Z), Duo (X), Guard", "Stands work online"] } },
     x: { "Rally Pass": ["Battle passes (Pass page): every season's pass in one place. After a season ends you can unlock its pass for 1,200 event tokens and keep playing it",
         "Your match XP also goes to the old pass you pick, and if you played that season you carry on from your tier"],
       "JoJo season": { when: jojoLive, l: ["The JoJo's Bizarre Adventure Rally Pass: Stands, ORA Rush, King Crimson, Gold Experience Requiem, Bites the Dust, Made in Heaven and more",
@@ -97,7 +97,8 @@ const UPD = [
         "While you're awakened a second wire comes out of your other hand", "With Quickhack equipped, a cyan hack spark runs down the wire on every hit"],
       "HUD": ["Technique, awakening and Event Horizon abilities sit in one row of small pills (READY or the seconds left), with Power and Dash on their own row under it",
         "Mass / Galactic Core and the Throne sit bottom right"],
-      "Parties": ["Pick your racket and technique right in the party lobby, and everyone can see what the others bring",
+      "Parties": ["Pick your racket and technique right in the party lobby (the same icon cards as the Loadout), and everyone can see what the others bring",
+        "An ended party disappears from Active parties right away (it used to linger for up to a minute and a half)",
         "Ready button: the host can only start once everyone is Ready (changing your racket or technique un-readies you)"],
       "Other": ["Patch notes (this page)", "A new poll: should Stands be an addition to techniques or replace them?"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first

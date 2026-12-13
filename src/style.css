@@ -218,7 +218,11 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .plload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
 .plload label { display: grid; gap: 3px; }
 .plload small { font-size: 12px; opacity: .75; }
-.plsel { min-width: 200px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(20, 16, 28, .85); color: #fff; font: 14px 'RR Body'; }
+.plload { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.plhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.plgrid { max-height: 236px; overflow-y: auto; padding: 2px; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
+.plgrid .rcard { cursor: pointer; }
+.plnone { display: grid; place-items: center; width: 52px; height: 52px; font: 28px/1 'RR Display'; color: #8a8a92; }
 .plload .btn.on { background: #22b24a; }
 /* Active parties list (Play with Friends) */
 .partyhead { margin-top: 6px; }

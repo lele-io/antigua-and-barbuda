@@ -14,7 +14,9 @@ import { connect, Session, RELAY_URL } from "./net.js";
 import { gateToken } from "./ban.js";
 import { profile, update } from "./save.js";
 import { randomRacket, RACKET, RARITY } from "./rackets.js";
-import { SKILL } from "./skills.js";
+import { SKILL, skillGlyph, techRarityColor } from "./skills.js";
+import { racketIcon } from "./screens.js";
+import { standArt } from "./pass.js";
 import { normalizeLook, randomLook } from "./looks.js";
 import { sfx } from "./sfx.js";
 
@@ -89,6 +91,10 @@ function makeParty(game, conn, code, me, isHost, pub) {
   };
   party.setPublic = (on) => { party.pub = on; party.bump(); };
   if (isHost) {
+    // owner: an ended party stayed listed for a while. Leaving from the match / end screen closes the room through Session.close
+    // (not the lobby's Leave), which never told the list; now every close of the host's room takes it off the list at once
+    const close0 = conn.close.bind(conn);
+    conn.close = () => { close0(); if (party.listed) { party.listed = false; post({ gone: true }); } };
     const iv = setInterval(() => { party.bump(); if (!conn.open) { clearInterval(iv); removeEventListener("pagehide", bye); } }, 15000);
     const bye = () => { if (party.listed) post({ gone: true }); };
     addEventListener("pagehide", bye);
@@ -134,22 +140,35 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const visSeg = h("div", { class: "seg" });
   const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };
   const start = h("button", { class: "btn start", disabled: true, onclick: () => go() }, "Start");   // enabled once connected + everyone is Ready
-  const readyBtn = h("button", { class: "btn hot", onclick: () => { ready = !ready; sfx.ui(); refreshMe(); } }, "Ready");
-  // your racket / technique pickers (owned only, rarest first); changing one un-readies you
-  const rSel = h("select", { class: "plsel", onchange: () => { update((q) => (q.equipped = rSel.value)); ready = false; refreshMe(); } });
-  const sSel = h("select", { class: "plsel", onchange: () => { update((q) => (q.skill = sSel.value)); ready = false; refreshMe(); } });
+  // your racket / technique / Stand pickers: the Loadout's icon cards (owned only, rarest first); picking one equips it and un-readies you
   const tier = (r) => RARITY[r]?.tier ?? 0;
-  const fillSel = () => {
-    const q = profile();
-    rSel.innerHTML = ""; sSel.innerHTML = "";
-    Object.keys(q.inv || {}).filter((id) => q.inv[id] > 0 && RACKET[id]).sort((a, b) => tier(RACKET[b].rarity) - tier(RACKET[a].rarity) || RACKET[a].name.localeCompare(RACKET[b].name))
-      .forEach((id) => rSel.append(h("option", { value: id, selected: id === q.equipped }, `${RACKET[id].name} · ${RARITY[RACKET[id].rarity]?.name || RACKET[id].rarity}${(q.ranks || {})[id] ? " R" + (1 + q.ranks[id]) : ""}`)));
-    sSel.append(h("option", { value: "", selected: !q.skill }, "No technique"));
-    Object.keys(q.skills || {}).filter((id) => q.skills[id] > 0 && SKILL[id]).sort((a, b) => tier(SKILL[b].rarity) - tier(SKILL[a].rarity) || SKILL[a].name.localeCompare(SKILL[b].name))
-      .forEach((id) => sSel.append(h("option", { value: id, selected: id === q.skill }, `${SKILL[id].name} · ${RARITY[SKILL[id].rarity]?.name || SKILL[id].rarity || ""}`)));
-    rSel.value = q.equipped; sSel.value = q.skill || "";
-  };
-  const loadout = spectate ? null : h("div", { class: "plload" }, h("label", {}, h("small", {}, "Racket"), rSel), h("label", {}, h("small", {}, "Technique"), sSel), readyBtn);
+  let tab = "rackets";
+  const tabs = h("div", { class: "seg pltabs" }), pgrid = h("div", { class: "rgrid plgrid" });
+  const pick = (fn) => { update(fn); ready = false; sfx.ui(); fillSel(); refreshMe(); };
+  const card = (on, cls, rc, art, name, onclick, extra) => h("button", { class: "rcard " + cls + (on ? " eq" : ""), style: `--rc:${rc}`, onclick }, art, h("div", { class: "rn" }, name), extra || null);
+  function fillSel() {
+    const q = profile(), standsOn = jojoLive() && Object.keys(q.stands || {}).some((id) => STANDS[id]);
+    if (tab === "stands" && !standsOn) tab = "rackets";
+    tabs.innerHTML = "";
+    for (const [k, n] of [["rackets", "Racket"], ["skills", "Technique"], ...(standsOn ? [["stands", "Stand"]] : [])])
+      tabs.append(h("button", { class: tab === k ? "on" : "", onclick: () => { tab = k; sfx.ui(); fillSel(); } }, n));
+    pgrid.innerHTML = "";
+    if (tab === "rackets") {
+      Object.keys(q.inv || {}).filter((id) => q.inv[id] > 0 && RACKET[id]).sort((a, b) => tier(RACKET[b].rarity) - tier(RACKET[a].rarity) || RACKET[a].name.localeCompare(RACKET[b].name))
+        .forEach((id) => { const r = RACKET[id], rk = (q.ranks || {})[id] || 0;
+          pgrid.append(card(id === q.equipped, RARITY[r.rarity]?.prism ? "prism" : "", RARITY[r.rarity]?.color, racketIcon(r), r.name, () => pick((x) => (x.equipped = id)), rk ? h("div", { class: "rank" }, "R" + (1 + rk)) : null)); });
+    } else if (tab === "skills") {
+      pgrid.append(card(!q.skill, "skcard", "#8a8a92", h("span", { class: "plnone" }, "—"), "No technique", () => pick((x) => (x.skill = ""))));
+      Object.keys(q.skills || {}).filter((id) => q.skills[id] > 0 && SKILL[id]).sort((a, b) => tier(SKILL[b].rarity) - tier(SKILL[a].rarity) || SKILL[a].name.localeCompare(SKILL[b].name))
+        .forEach((id) => pgrid.append(card(id === q.skill, "skcard", techRarityColor(id), skillGlyph(id, 52), SKILL[id].name, () => pick((x) => (x.skill = id)))));
+    } else {
+      pgrid.append(card(!q.stand, "stcard", "#8a8a92", h("span", { class: "plnone" }, "—"), "No Stand", () => pick((x) => (x.stand = ""))));
+      Object.keys(q.stands || {}).filter((id) => q.stands[id] && STANDS[id])
+        .forEach((id) => pgrid.append(card(id === q.stand, "stcard", STANDS[id].color, standArt(id, "", 52), STANDS[id].name, () => pick((x) => (x.stand = id)))));
+    }
+  }
+  const readyBtn = h("button", { class: "btn hot", onclick: () => { ready = !ready; sfx.ui(); refreshMe(); } }, "Ready");
+  const loadout = spectate ? null : h("div", { class: "plload" }, h("div", { class: "plhead" }, tabs, readyBtn), pgrid);
   function refreshMe() {
     if (spectate) return;
     members.set(me, mine());
@@ -162,7 +181,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const draw = () => {
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null,
-      h("span", { class: "plgear muted" }, `${RACKET[m.racket]?.name || "Racket"}${m.rank ? " R" + (1 + m.rank) : ""} · ${SKILL[m.skill]?.name || "No technique"}`),
+      h("span", { class: "plgear muted" }, `${RACKET[m.racket]?.name || "Racket"}${m.rank ? " R" + (1 + m.rank) : ""} · ${SKILL[m.skill]?.name || "No technique"}${m.stand && STANDS[m.stand] ? " · " + STANDS[m.stand].name : ""}`),
       h("span", { class: "plready" + (m.ready ? " on" : "") }, m.ready ? "READY" : "NOT READY"))));
     const allReady = [...members.values()].every((m) => m.ready);
     if (start.dataset.conn) start.disabled = !allReady;
