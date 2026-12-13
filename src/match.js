@@ -71,10 +71,10 @@ const SLICE_PATTERNS = ["toss", "toss", "side"];
 const rnd = (a, b) => a + Math.random() * (b - a), sgn = () => (Math.random() < 0.5 ? -1 : 1);
 function sliceSpawn(pat) {
   if (pat === "side") {   // from low on the left / right edge, angled up and in
-    const d = sgn(); return [{ x: 50 - d * 56, y: rnd(68, 92), vx: d * rnd(28, 42), vy: -rnd(62, 80), g: 75 }];
+    const d = sgn(), y = rnd(68, 92), g = 75; return [{ x: 50 - d * 56, y, vx: d * rnd(22, 34), vy: -Math.sqrt(2 * g * (y - rnd(12, 32))), g }];   // peaks 12-32% from the top
   }
   // toss: up from the bottom at an angle, landing somewhere across the screen
-  const x = rnd(12, 88), to = Math.max(8, Math.min(92, x + (x < 50 ? 1 : -1) * rnd(15, 50))), vy = -rnd(85, 100), g = 80;
+  const x = rnd(12, 88), to = Math.max(8, Math.min(92, x + (x < 50 ? 1 : -1) * rnd(15, 50))), g = 80, vy = -Math.sqrt(2 * g * (110 - rnd(10, 30)));   // peaks 10-30% from the top
   const T = 2 * -vy / g + 0.2;   // about the time to fall back below the screen
   return [{ x, y: 110, vx: (to - x) / T, vy, g }];
 }
