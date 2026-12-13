@@ -102,6 +102,9 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (`hitId`) ahead so every later hit was ignored. Now clients stop a shuttle that leaves the arena, `point`/`serve` carry the host's
   `hitId`, a serve hit always counts while waiting for it, and `Match.watchdog` asks the host for a `sync` if a rally/point looks stuck
   (host settles a rally with no shuttle in the air after 2.5 s).
+- Party lobby loadout (owner 2026-12-13): `room()` shows Racket / Technique selects (owned only, rarest first; `update` profile.equipped /
+  skill) + Ready; `hi` carries `ready` and is re-sent on every change (changing gear un-readies); member rows show gear + READY; host Start
+  is disabled (and `go()` refuses) until every member is ready. Spectators have no loadout row.
 - `online.js` Play with Friends = parties (`p-<CODE>`, the room doubles as the game room). Host sends
   `{k:"start", roster}`; bots fill empty seats and run on the host. Sync model: each client owns its player;
   hits are events (`base` = flight number; clash → lower id wins) and every client re-simulates the deterministic shuttle,

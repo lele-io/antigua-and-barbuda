@@ -76,7 +76,7 @@ const UPD = [
       "Other": ["Racket ranking vote on the title screen", "Camera zoom is remembered", "Votes, chat and seen pop-ups follow your account", "More pass XP from play", "Buy max for 10 spins / Lucky spins", "Clips show the Founding Titan's wall titans in sync"] } },
   { d: "Dec 13", t: "Battle passes", c: "#c77dff",
     s: { "New": ["Battle passes: replay old passes", "Patch notes", "Events → Pass events", "Stands poll"],
-      "Changed": ["HUD: ability pills + Power/Dash row", "Clash: 1 random round", "Fairer clash minigames", "Lucy's Monowire rework"],
+      "Changed": ["HUD: ability pills + Power/Dash row", "Clash: 1 random round", "Party loadout + Ready", "Fairer clash minigames", "Lucy's Monowire rework"],
       "JoJo season": { when: jojoLive, l: ["JoJo Rally Pass", "Stands: Rush (Z), Duo (X), Guard", "Stands work online"] } },
     x: { "Rally Pass": ["Battle passes (Pass page): every season's pass in one place. After a season ends you can unlock its pass for 1,200 event tokens and keep playing it",
         "Your match XP also goes to the old pass you pick, and if you played that season you carry on from your tier"],
@@ -97,6 +97,8 @@ const UPD = [
         "While you're awakened a second wire comes out of your other hand", "With Quickhack equipped, a cyan hack spark runs down the wire on every hit"],
       "HUD": ["Technique, awakening and Event Horizon abilities sit in one row of small pills (READY or the seconds left), with Power and Dash on their own row under it",
         "Mass / Galactic Core and the Throne sit bottom right"],
+      "Parties": ["Pick your racket and technique right in the party lobby, and everyone can see what the others bring",
+        "Ready button: the host can only start once everyone is Ready (changing your racket or technique un-readies you)"],
       "Other": ["Patch notes (this page)", "A new poll: should Stands be an addition to techniques or replace them?"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";

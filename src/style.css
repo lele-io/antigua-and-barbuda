@@ -211,6 +211,15 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 .roomcode { font-family: 'RR Display'; font-size: 18px; color: var(--text2); }
 .roomcode b { color: var(--chalk); font-size: 34px; letter-spacing: .12em; margin-left: 8px; }
 .member { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+/* party lobby: each member's gear + ready state, your own loadout pickers + Ready (online.js room) */
+.member .plgear { font-weight: 600; font-size: 13px; margin-left: 4px; }
+.member .plready { margin-left: auto; padding: 3px 10px; border-radius: 10px; font: 12px/1.4 'RR Display'; background: rgba(0, 0, 0, .35); color: #bbb; white-space: nowrap; }
+.member .plready.on { background: #22b24a; color: #fff; }
+.plload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+.plload label { display: grid; gap: 3px; }
+.plload small { font-size: 12px; opacity: .75; }
+.plsel { min-width: 200px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(20, 16, 28, .85); color: #fff; font: 14px 'RR Body'; }
+.plload .btn.on { background: #22b24a; }
 /* Active parties list (Play with Friends) */
 .partyhead { margin-top: 6px; }
 .partylist { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; padding-right: 4px; }

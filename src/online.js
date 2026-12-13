@@ -12,8 +12,9 @@ import { BOSS_IDS, bossDef, bossLive } from "./bosses.js";
 import { h } from "./ui.js";
 import { connect, Session, RELAY_URL } from "./net.js";
 import { gateToken } from "./ban.js";
-import { profile } from "./save.js";
-import { randomRacket } from "./rackets.js";
+import { profile, update } from "./save.js";
+import { randomRacket, RACKET, RARITY } from "./rackets.js";
+import { SKILL } from "./skills.js";
 import { normalizeLook, randomLook } from "./looks.js";
 import { sfx } from "./sfx.js";
 
@@ -115,9 +116,11 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const conn = connect("p-" + code, me);
   const party = makeParty(game, conn, code, me, isHost, pub);
   const myLook = normalizeLook(p.look);
-  const myRank = (p.ranks || {})[p.equipped] || 0, mySkill = p.skill || "";
+  // party loadout (owner 2026-12-13): racket + technique can be changed in the lobby; everyone presses Ready, the host can start once all are
+  const mine = () => { const q = profile(); return { name: q.name, racket: q.equipped, rank: (q.ranks || {})[q.equipped] || 0, skill: q.skill || "", look: myLook, trail: trailColor() || "", fv: myFv(), stand: myStand(), ready }; };
+  let ready = false, connected = false;
   const members = new Map(), specs = new Map();
-  if (spectate) specs.set(me, { name: p.name }); else members.set(me, { name: p.name, racket: p.equipped, rank: myRank, skill: mySkill, look: myLook, trail: trailColor() || "", fv: myFv(), stand: myStand() });
+  if (spectate) specs.set(me, { name: p.name }); else members.set(me, mine());
   let hostId = isHost ? me : null, size = 1, done = false;
   box.innerHTML = "";
   const list = h("div", { class: "col", style: "gap:6px" }), info = h("div", { class: "muted" }), specLine = h("div", { class: "muted" });
@@ -130,25 +133,53 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
   const visSeg = h("div", { class: "seg" });
   const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };
-  const start = h("button", { class: "btn start", disabled: true, onclick: () => go() }, "Start");   // enabled once the room is connected
+  const start = h("button", { class: "btn start", disabled: true, onclick: () => go() }, "Start");   // enabled once connected + everyone is Ready
+  const readyBtn = h("button", { class: "btn hot", onclick: () => { ready = !ready; sfx.ui(); refreshMe(); } }, "Ready");
+  // your racket / technique pickers (owned only, rarest first); changing one un-readies you
+  const rSel = h("select", { class: "plsel", onchange: () => { update((q) => (q.equipped = rSel.value)); ready = false; refreshMe(); } });
+  const sSel = h("select", { class: "plsel", onchange: () => { update((q) => (q.skill = sSel.value)); ready = false; refreshMe(); } });
+  const tier = (r) => RARITY[r]?.tier ?? 0;
+  const fillSel = () => {
+    const q = profile();
+    rSel.innerHTML = ""; sSel.innerHTML = "";
+    Object.keys(q.inv || {}).filter((id) => q.inv[id] > 0 && RACKET[id]).sort((a, b) => tier(RACKET[b].rarity) - tier(RACKET[a].rarity) || RACKET[a].name.localeCompare(RACKET[b].name))
+      .forEach((id) => rSel.append(h("option", { value: id, selected: id === q.equipped }, `${RACKET[id].name} · ${RARITY[RACKET[id].rarity]?.name || RACKET[id].rarity}${(q.ranks || {})[id] ? " R" + (1 + q.ranks[id]) : ""}`)));
+    sSel.append(h("option", { value: "", selected: !q.skill }, "No technique"));
+    Object.keys(q.skills || {}).filter((id) => q.skills[id] > 0 && SKILL[id]).sort((a, b) => tier(SKILL[b].rarity) - tier(SKILL[a].rarity) || SKILL[a].name.localeCompare(SKILL[b].name))
+      .forEach((id) => sSel.append(h("option", { value: id, selected: id === q.skill }, `${SKILL[id].name} · ${RARITY[SKILL[id].rarity]?.name || SKILL[id].rarity || ""}`)));
+    rSel.value = q.equipped; sSel.value = q.skill || "";
+  };
+  const loadout = spectate ? null : h("div", { class: "plload" }, h("label", {}, h("small", {}, "Racket"), rSel), h("label", {}, h("small", {}, "Technique"), sSel), readyBtn);
+  function refreshMe() {
+    if (spectate) return;
+    members.set(me, mine());
+    readyBtn.textContent = ready ? "Ready ✓" : "Ready"; readyBtn.classList.toggle("on", ready);
+    draw(); if (connected) hi();
+  }
   const leave = h("button", { class: "btn", onclick: () => { done = true; conn.close(); party.bump(); box.replaceWith(privateTab(game)); } }, "Leave");
-  box.append(h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), list, specLine, info,
+  box.append(h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), list, specLine, loadout, info,
     isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, modeSeg, bossSeg, sizeSeg, visSeg, start, leave) : h("div", { class: "row" }, leave));
   const draw = () => {
     list.innerHTML = "";
-    [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null)));
+    [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null,
+      h("span", { class: "plgear muted" }, `${RACKET[m.racket]?.name || "Racket"}${m.rank ? " R" + (1 + m.rank) : ""} · ${SKILL[m.skill]?.name || "No technique"}`),
+      h("span", { class: "plready" + (m.ready ? " on" : "") }, m.ready ? "READY" : "NOT READY"))));
+    const allReady = [...members.values()].every((m) => m.ready);
+    if (start.dataset.conn) start.disabled = !allReady;
+    start.title = allReady ? "" : "Everyone has to press Ready first";
     specLine.textContent = specs.size ? "👻 Watching: " + [...specs.values()].map((s) => s.name).join(", ") : "";
     info.textContent = isHost && mode === "boss" ? `Everyone teams up against ${bossDef(bossId).name} (${Math.min(4, members.size)}v1, Yen ×${bossDef(bossId).mult}${members.size >= 3 ? ", bigger court" : ""})${members.size > 4 ? ". Only the first 4 play, the rest watch" : ""}. · code ${code}`
       : isHost ? `Teams alternate in join order. Empty seats are bots. ${party.pub ? "Listed under Active parties." : "Private: only people with the code"} · code ${code}`
-      : spectate ? "You'll watch as a ghost when the match starts (WASD, Space up, Shift down; change them in Settings)." : "Waiting for the host to start…";
+      : spectate ? "You'll watch as a ghost when the match starts (WASD, Space up, Shift down; change them in Settings)." : ready ? "Waiting for the host to start…" : "Pick your racket and technique, then press Ready.";
+    if (isHost && ![...members.values()].every((m) => m.ready)) info.textContent += " · Start unlocks when everyone is Ready.";
     if (isHost && size * 2 < members.size) { size = Math.min(3, Math.ceil(members.size / 2)); party.size = size; drawSize(); }
     party.players = members.size;
   };
-  drawSize(); drawVis(); drawMode(); drawBoss();
+  drawSize(); drawVis(); drawMode(); drawBoss(); fillSel();
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
   if (isHost) party.bump();
-  start.disabled = false;
-  const hi = (to) => conn.send({ k: "hi", from: me, name: p.name, racket: p.equipped, rank: myRank, skill: mySkill, look: myLook, trail: trailColor() || "", fv: myFv(), stand: myStand(), host: isHost, spec: spectate }, to);
+  start.dataset.conn = 1; connected = true;
+  function hi(to) { const m = mine(); conn.send({ k: "hi", from: me, name: m.name, racket: m.racket, rank: m.rank, skill: m.skill, look: myLook, trail: m.trail, fv: m.fv, stand: m.stand, ready: spectate ? false : ready, host: isHost, spec: spectate }, to); }
   const off = conn.on((m) => {
     if (m.k === "hello") { if (!isHost && !m.members.length) info.textContent = "No party with that code (yet)."; hi(); }
     if (m.k === "join") hi(m.id);
@@ -156,7 +187,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
       if (m.host) hostId = m.from;
       // a party holds 6 players; anyone past that (or asking to watch) spectates
       if (m.spec || (!members.has(m.from) && members.size >= 6)) specs.set(m.from, { name: m.name });
-      else members.set(m.from, { name: m.name, racket: m.racket, rank: m.rank | 0, skill: String(m.skill || ""), look: normalizeLook(m.look), trail: /^#[0-9a-f]{6}$/i.test(m.trail || "") ? m.trail : "", fv: Math.max(0, Math.min(4, m.fv | 0)), stand: okStand(m.stand) });
+      else members.set(m.from, { name: m.name, racket: m.racket, rank: m.rank | 0, skill: String(m.skill || ""), look: normalizeLook(m.look), trail: /^#[0-9a-f]{6}$/i.test(m.trail || "") ? m.trail : "", fv: Math.max(0, Math.min(4, m.fv | 0)), stand: okStand(m.stand), ready: !!m.ready });
       draw(); if (isHost) party.bump();
     }
     if (m.k === "leave") { members.delete(m.id); specs.delete(m.id); if (m.id === hostId) info.textContent = "The host left."; draw(); if (isHost) party.bump(); }
@@ -166,6 +197,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   });
   draw();
   function go() {
+    if (![...members.values()].every((m) => m.ready)) return;
     const boss = mode === "boss";
     const humans = [...members].slice(0, boss ? 4 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, trail: m.trail || "", fv: m.fv | 0, stand: m.stand || "", team: boss ? 0 : i % 2 }));
     const n = boss ? humans.length : size;
