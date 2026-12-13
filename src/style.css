@@ -1348,12 +1348,19 @@ body:has(.rpwrap) .hud .meters { display: none !important; }   /* clips: no loca
 .cl-go.bad { background: #444; box-shadow: 0 8px 0 #000; }
 @keyframes clgo { from { transform: translate(-50%, -50%) scale(1.35); } }
 .cl-orb { position: absolute; z-index: 2; width: 78px; height: 78px; margin: -39px 0 0 -39px; --sh: color-mix(in srgb, var(--ca) 18%, #fff); }
-.cl-orb svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 0 10px var(--ca)) drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
-.cl-orb .sk { fill: var(--sh); fill-opacity: .92; stroke: color-mix(in srgb, var(--ca) 55%, #000); stroke-width: 2.5; stroke-linejoin: round; }
-.cl-orb .rib { fill: none; stroke: color-mix(in srgb, var(--ca) 45%, #8a8a8a); stroke-width: 1.6; opacity: .75; }
+/* readable on bright domains (white on white): dark halo disc behind + a thick ink outline around the whole shuttle */
+.cl-orb::before { content: ""; position: absolute; inset: -14%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(8, 10, 26, .62) 0, rgba(8, 10, 26, .42) 45%, rgba(8, 10, 26, 0) 70%); }
+.cl-orb svg { position: relative; width: 100%; height: 100%; display: block; overflow: visible;
+  --ol: #0c0e1c; filter: drop-shadow(2.5px 0 0 var(--ol)) drop-shadow(-2.5px 0 0 var(--ol)) drop-shadow(0 2.5px 0 var(--ol)) drop-shadow(0 -2.5px 0 var(--ol))
+    drop-shadow(0 0 9px var(--ca)); }
+.cl-orb .sk { fill: var(--sh); stroke: #1b1b24; stroke-width: 2.5; stroke-linejoin: round; }
+.cl-orb .rib { fill: none; stroke: color-mix(in srgb, var(--ca) 50%, #333); stroke-width: 2; opacity: .85; }
 .cl-orb .band { fill: var(--ca); stroke: #1b1b24; stroke-width: 2; }
 .cl-orb .cork { fill: #f3e6cf; stroke: #1b1b24; stroke-width: 2.5; }
-.cl-orb.bomb svg { filter: drop-shadow(0 0 12px #ff3030) drop-shadow(0 2px 0 rgba(0, 0, 0, .4)); }
+.cl-orb.bomb svg { filter: drop-shadow(2.5px 0 0 var(--ol)) drop-shadow(-2.5px 0 0 var(--ol)) drop-shadow(0 2.5px 0 var(--ol)) drop-shadow(0 -2.5px 0 var(--ol))
+    drop-shadow(0 0 12px #ff3030); }
+.cl-orb.bomb::before { background: radial-gradient(circle, rgba(90, 0, 0, .55) 0, rgba(60, 0, 0, .35) 45%, rgba(60, 0, 0, 0) 70%); }
 .cl-orb.bomb .sk { fill: #26222a; stroke: #ff3a3a; }
 .cl-orb.bomb .rib { stroke: #ff5a5a; opacity: .5; }
 .cl-orb.bomb .band { fill: #ff3030; }
