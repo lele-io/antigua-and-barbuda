@@ -84,11 +84,11 @@ const UPD = [
         "Stands (Loadout → Stands) fight next to you on top of your technique: Rush (Z), Duo (X) and an automatic Guard; each Stand only has the powers it has in the anime",
         "Stands work online: everyone sees your Stand and it saves shots in parties", "8 JoJo rackets up to the Stand Arrow, plus titles and shuttle trails"] },
       "Domain clash": ["A clash is now one round, and its game is picked at random: key prompts, button mash (Space / click), reaction time (press on GO; too early scores nothing) or slice (move your mouse through the shuttlecocks, no click needed, your cursor leaves a fading blade trail; shuttles are thrown up in arcs from the bottom and the sides; avoid the bombs)",
-        "Every clash game now comes up equally often: all four are dealt once before any repeats",
+        "There are 4 clash games, and each one has the same 25% chance every clash (fully random)",
         "Slice: bots slice the same shuttlecocks you get and miss some, so cutting every shuttle without a bomb beats any bot",
-        "Reaction time is best of 3 rounds: every round scores your reaction (faster = a lot more points), the higher total wins, and a chip under GO shows each round's time",
+        "Reaction time is best of 3 rounds: whoever reacts fastest (fewest ms) wins the round, and 2 rounds wins the clash (a tie in rounds goes to the faster average). Chips under GO show your time and theirs for every round",
+        "Pressing before GO (or not pressing within 1.2 s) loses that round",
         "Reaction time bots react like people: about 265 ms on Nightmare (the average human) up to about 390 ms on Easy. Your time counts from when GO appears",
-        "A reaction under 100 ms is a guess (nobody reacts that fast) and scores nothing, same as pressing early",
         "Slice: the 3D scene behind the shuttlecocks is blurred and darkened, with no glow, so every shuttle is easy to see. Bots cut 35% (Easy) to 65% (Nightmare) of the shuttles",
         "In mash, reaction and slice rounds a boss's domain no longer gets a bonus: only your skill counts. Nightmare bots mash a bit slower (8.5 presses a second)"],
       "Events": ["New Pass events tab on the Events page: every themed pass's events, this season's first; past passes' events stay playable as reruns", "Arasaka Tower and Fly Me to the Moon moved there from Simulation"],
@@ -99,7 +99,10 @@ const UPD = [
       "Other": ["Patch notes (this page)", "A new poll: should Stands be an addition to techniques or replace them?"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
-const ver = () => "p" + UPD[0].n;
+// the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
+const lines = (u) => Object.values(u.x).reduce((t, l) => t + l.length, 0) + Object.values(u.s).reduce((t, l) => t + l.length, 0);
+const ver = () => { const u = live()[0]; return "p" + u.n + "." + lines(u); };
+const vid = (u) => u.n + "." + lines(u);
 const sect = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Array.isArray(v) ? v : v.when() ? v.l : null]).filter(([, l]) => l));
 const live = () => UPD.map((u) => ({ ...u, s: sect(u.s), x: sect(u.x || u.s) }));
 export const updVersion = () => UPD[0].n;
@@ -110,8 +113,8 @@ export function openUpdateLog(onSeen) {
   acctSet(KEY, ver()); onSeen?.();
   const esc = (e) => { if (e.code === "Escape") close(); };
   // NEW badge (owner): only on a patch you haven't finished viewing; leaving it (another patch or closing) marks it viewed
-  const viewed = new Set(String(acctGet(VIEWED, "") || "").split(",").filter(Boolean).map(Number));
-  const leave = () => { const n = L[pick]?.n; if (n && !viewed.has(n)) { viewed.add(n); acctSet(VIEWED, [...viewed].join(",")); } };
+  const viewed = new Set(String(acctGet(VIEWED, "") || "").split(",").filter(Boolean));
+  const leave = () => { const n = L[pick] && vid(L[pick]); if (n && !viewed.has(n)) { viewed.add(n); acctSet(VIEWED, [...viewed].join(",")); } };
   const close = () => { leave(); el.remove(); removeEventListener("keydown", esc, true); };
   addEventListener("keydown", esc, true);
   const L = live();
@@ -120,7 +123,7 @@ export function openUpdateLog(onSeen) {
   const draw = () => {
     list.innerHTML = "";
     list.append(...L.map((u, i) => h("button", { class: "pn-row" + (i === pick ? " on" : ""), onclick: () => { if (i !== pick) leave(); pick = i; draw(); } },
-      h("span", { class: "pn-tag" }, `Patch ${u.n}`), h("b", {}, u.t || "Update", i === 0 && !viewed.has(u.n) ? h("span", { class: "updnew" }, "NEW") : null), h("small", {}, u.d))));
+      h("span", { class: "pn-tag" }, `Patch ${u.n}`), h("b", {}, u.t || "Update", i === 0 && !viewed.has(vid(u)) ? h("span", { class: "updnew" }, "NEW") : null), h("small", {}, u.d))));
     const u = L[pick];
     side.innerHTML = "";
     side.style.setProperty("--pc", u.c || "#ffd98a");
