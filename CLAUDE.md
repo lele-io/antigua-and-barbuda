@@ -731,6 +731,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Domain clash = ONE round, mechanism rolled per clash (owner 2026-12-13, Wayground Tug of War): `CL_MODES` keys (the old prompts, 10 s) /
   mash (Space / click, 6 s) / react (press on GO, early = 0, points `clReact`) / slice (hold click + swipe orbs, bombs -2, 8 s; pointer lock
   off for the round). Mode = `clSeed(L, R, clashN)` (same on every client), host also sends it in `clp` (M, G). Bots: `clashBot`.
+  Fairness pass (owner 2026-12-13): offline / host deals modes from a shuffled bag (`clNextMode`, localStorage `rallyriot.clbag`; clients take
+  `clp` M, also sent during the ready phase); slice bots cut 40-75% of the SAME spawned shuttles (`c.sl.n`); react bots `clBotRt` (human-like,
+  240-370 ms mean); boss `clashRef` applies to keys only; rt counts from when GO is drawn (`c.goShown`).
 - Pass events (`NAV[m].pass` + `theme`, modes.js) are NOT in the Simulation list any more: Events → "Pass events" tab (events.js `passev`,
   `passEvents()`): grouped by pass theme, this season first, past passes' events playable as reruns; Play = `openMenu("sim", id)` straight
   into the stage; Back from it returns to Events → Pass events.
