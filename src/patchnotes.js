@@ -83,7 +83,7 @@ const UPD = [
       "JoJo season": { when: jojoLive, l: ["The JoJo's Bizarre Adventure Rally Pass: Stands, ORA Rush, King Crimson, Gold Experience Requiem, Bites the Dust, Made in Heaven and more",
         "Stands (Loadout → Stands) fight next to you on top of your technique: Rush (Z), Duo (X) and an automatic Guard; each Stand only has the powers it has in the anime",
         "Stands work online: everyone sees your Stand and it saves shots in parties", "8 JoJo rackets up to the Stand Arrow, plus titles and shuttle trails"] },
-      "Domain clash": ["A clash is now one round, and its game is picked at random: key prompts, button mash (Space / click), reaction time (press on GO; too early scores nothing) or slice (hold click and swipe the orbs, avoid the bombs)"],
+      "Domain clash": ["A clash is now one round, and its game is picked at random: key prompts, button mash (Space / click), reaction time (press on GO; too early scores nothing) or slice (move your mouse through the orbs, no click needed; avoid the bombs)"],
       "Events": ["New Pass events tab on the Events page: every themed pass's events, this season's first; past passes' events stay playable as reruns", "Arasaka Tower and Fly Me to the Moon moved there from Simulation"],
       "Lucy's Monowire": ["No handle any more: a thin yellow-white wire leaves her hand from a glowing point", "It hangs in long loose loops, lashes out straight on every swing and snaps back",
         "While you're awakened a second wire comes out of your other hand", "With Quickhack equipped, a cyan hack spark runs down the wire on every hit"],

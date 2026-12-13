@@ -61,12 +61,12 @@ const clStreakK = (n) => (n >= 3 ? 2 : n >= 2 ? 1.5 : 1);
 // (Easy ~1.6 points a prompt, Nightmare ~2.5; a human who perfects everything gets 3)
 const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = (1 - pf) * 0.6; return r < pf ? CL_PTS.perfect : r < pf + gd ? CL_PTS.good : 0; };
 // One round, its mechanism rolled per clash (owner 2026-12-13, after Wayground's Tug of War mini-games): key prompts (above), button
-// mash (Space / click), reaction time (press on GO, early = foul) or slice (hold click and swipe the orbs, fruit-ninja style; bombs
+// mash (Space / click), reaction time (press on GO, early = foul) or slice (move the mouse through the orbs, no click needed, fruit-ninja style; bombs
 // cost points). The mode comes from both owners' ids + the clash count (same on every client); the host also sends it in "clp".
 const CL_MODES = ["keys", "mash", "react", "slice"];
 const CL_DUR = { keys: CLASH, mash: 6, slice: 8 };   // react: until 1.6 s after GO
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
-const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "HOLD CLICK AND SWIPE THE ORBS!" };
+const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "MOVE YOUR MOUSE THROUGH THE ORBS!" };
 const clSeed = (a, b, n) => { let x = 7; for (const ch of `${a.id}|${b.id}|${n}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
 const clReact = (rt) => Math.max(1, 12 * (1 - rt));   // points for a reaction: 0.2 s = 9.6, 0.5 s = 6, slower than 0.92 s = 1
 const clHit = (inp) => inp.pressed("Space") || inp.pressed("Mouse0");
@@ -997,14 +997,14 @@ export class Match {
       } else if (c.t > c.goAt + 1.2) { c.rx[me.id] = "late"; this.clashAdd(c, me.id, 0); if (go) { go.classList.add("bad"); go.textContent = "TOO SLOW"; } }
     } else if (c.mode === "slice") this.clashSlice(c, dt);
   }
-  // slice: orbs fly up from the bottom in arcs; hold the mouse button and swipe through them (+1), bombs cost 2. The mouse is set free
+  // slice: orbs fly up from the bottom in arcs; the cursor cuts whatever it passes through (no button needed) (+1), bombs cost 2. The mouse is set free
   // for this round (pointer lock off) and locks again on the next click.
   clashSlice(c, dt) {
     const S = c.sl ||= { orbs: [], next: 0.1, last: null };
     if (!S.on) {
       S.on = true; this.game.input.setWantLock(false);
       S.move = (e) => {
-        const cur = [e.clientX, e.clientY], last = S.last; S.last = (e.buttons & 1) ? cur : null;
+        const cur = [e.clientX, e.clientY], last = S.last; S.last = cur;
         if (!last || !this.clash) return;
         for (const o of S.orbs) {
           if (o.cut) continue;
@@ -1017,7 +1017,7 @@ export class Match {
           setTimeout(() => o.el.remove(), 300);
         }
       };
-      S.up = (e) => { if (!(e.buttons & 1)) S.last = null; };
+      S.up = () => {};
       addEventListener("mousemove", S.move); addEventListener("mouseup", S.up);
     }
     if (c.t >= S.next && c.t < c.dur - 0.8) {   // spawn
