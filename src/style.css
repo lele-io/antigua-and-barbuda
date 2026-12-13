@@ -613,6 +613,8 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 
 /* ---------- Play → Bosses ---------- */
 .drawer.panel-play { width: min(940px, calc(100vw - 32px)); }
+.drawer.panel-friends { width: min(900px, calc(100vw - 32px)); }   /* owner: party menu a bit bigger (loadout cards + ready) */
+.drawer.panel-friends .plgrid { max-height: min(340px, 38vh); }
 .bossgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
 .bosscard { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; overflow: hidden;
   background: linear-gradient(110deg, color-mix(in srgb, var(--bc) 24%, #15131b), #121017 75%); border: 1px solid color-mix(in srgb, var(--bc) 50%, transparent); }
