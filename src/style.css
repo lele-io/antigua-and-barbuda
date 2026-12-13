@@ -1347,11 +1347,17 @@ body:has(.rpwrap) .hud .meters { display: none !important; }   /* clips: no loca
 .cl-go.on { background: #22b24a; box-shadow: 0 8px 0 #000, 0 0 60px rgba(60, 255, 110, .8); animation: clgo .18s ease-out; }
 .cl-go.bad { background: #444; box-shadow: 0 8px 0 #000; }
 @keyframes clgo { from { transform: translate(-50%, -50%) scale(1.35); } }
-.cl-orb { position: absolute; z-index: 2; width: 74px; height: 74px; margin: -37px 0 0 -37px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--ca) 70%, #fff) 30%, var(--ca) 62%, color-mix(in srgb, var(--ca) 50%, #000));
-  box-shadow: 0 0 22px var(--ca), 0 0 0 3px rgba(255, 255, 255, .8); }
-.cl-orb.bomb { background: radial-gradient(circle at 35% 30%, #777, #222 55%, #000); box-shadow: 0 0 18px #ff3030, 0 0 0 3px #ff3030; }
-.cl-orb.bomb::after { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; color: #ff4040; font: 30px 'RR Display'; }
+.cl-orb { position: absolute; z-index: 2; width: 78px; height: 78px; margin: -39px 0 0 -39px; --sh: color-mix(in srgb, var(--ca) 18%, #fff); }
+.cl-orb svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 0 10px var(--ca)) drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
+.cl-orb .sk { fill: var(--sh); fill-opacity: .92; stroke: color-mix(in srgb, var(--ca) 55%, #000); stroke-width: 2.5; stroke-linejoin: round; }
+.cl-orb .rib { fill: none; stroke: color-mix(in srgb, var(--ca) 45%, #8a8a8a); stroke-width: 1.6; opacity: .75; }
+.cl-orb .band { fill: var(--ca); stroke: #1b1b24; stroke-width: 2; }
+.cl-orb .cork { fill: #f3e6cf; stroke: #1b1b24; stroke-width: 2.5; }
+.cl-orb.bomb svg { filter: drop-shadow(0 0 12px #ff3030) drop-shadow(0 2px 0 rgba(0, 0, 0, .4)); }
+.cl-orb.bomb .sk { fill: #26222a; stroke: #ff3a3a; }
+.cl-orb.bomb .rib { stroke: #ff5a5a; opacity: .5; }
+.cl-orb.bomb .band { fill: #ff3030; }
+.cl-orb.bomb .cork { fill: #3a3a3a; stroke: #ff3a3a; }
 .cl-orb.cut { animation: clcut .3s ease-out forwards; }
 .cl-trail { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 @keyframes clcut { to { transform: scale(1.6) rotate(25deg); opacity: 0; filter: brightness(2); } }

@@ -64,27 +64,27 @@ const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = 
 // mash (Space / click), reaction time (press on GO, early = foul) or slice (move the mouse through the orbs, no click needed, fruit-ninja style; bombs
 // cost points). The mode comes from both owners' ids + the clash count (same on every client); the host also sends it in "clp".
 const SLICE_TRAIL = 0.3;   // s a cursor trail point stays (slice clash)
-// slice clash orbs: positions / speeds in % of the screen per second; g = gravity, ax = sideways pull, wob = [amp, rate, phase]
-const SLICE_MAX = 3;   // at most this many uncut orbs on screen at once
-const SLICE_PATTERNS = ["toss", "toss", "side", "drop", "float", "bounce", "curve", "burst", "zip"];
+// slice clash shuttlecocks: positions / speeds in % of the screen per second, g = gravity. Plain projectile arcs (fruit-ninja style):
+// thrown up at an angle from the bottom or from low on a side, they rise, peak and fall back out; the cork leads along the flight.
+const SLICE_MAX = 3;   // at most this many uncut shuttles on screen at once
+const SLICE_PATTERNS = ["toss", "toss", "side"];
 const rnd = (a, b) => a + Math.random() * (b - a), sgn = () => (Math.random() < 0.5 ? -1 : 1);
 function sliceSpawn(pat) {
-  switch (pat) {
-    case "side": { const d = sgn(); return [{ x: 50 - d * 58, y: rnd(45, 85), vx: d * rnd(38, 60), vy: -rnd(45, 70), g: rnd(55, 80) }]; }
-    case "drop": return [{ x: rnd(12, 88), y: -10, vx: rnd(-6, 6), vy: rnd(8, 22), g: rnd(18, 35), wob: [rnd(6, 14), rnd(3, 5), rnd(0, 6)] }];
-    case "float": return [{ x: rnd(15, 85), y: 110, vx: 0, vy: -rnd(22, 34), g: 0, wob: [rnd(10, 22), rnd(1.6, 2.6), rnd(0, 6)], size: 84 }];
-    case "bounce": { const d = sgn(); return [{ x: 50 - d * 56, y: rnd(20, 50), vx: d * rnd(30, 45), vy: rnd(-10, 10), g: rnd(45, 60), bounce: 2, size: 62 }]; }
-    case "curve": { const x = rnd(20, 80); return [{ x, y: 110, vx: (x < 50 ? 1 : -1) * rnd(25, 40), vy: -rnd(75, 90), g: 70, ax: (x < 50 ? -1 : 1) * rnd(45, 70) }]; }
-    case "burst": { const x = rnd(30, 70), n = 2;
-      return Array.from({ length: n }, (_, i) => ({ x, y: 110, vx: (i - (n - 1) / 2) * rnd(14, 20), vy: -rnd(78, 92), g: 80, size: 54 })); }
-    case "zip": { const d = sgn(); return [{ x: 50 - d * 60, y: rnd(25, 75), vx: d * rnd(55, 75), vy: rnd(-8, 8), g: 0, size: 58 }]; }
-    default: { const x = rnd(15, 85); return [{ x, y: 108, vx: (50 - x) * rnd(0.1, 0.25), vy: -rnd(70, 95), g: 75 }]; }   // toss: up from the bottom
+  if (pat === "side") {   // from low on the left / right edge, angled up and in
+    const d = sgn(); return [{ x: 50 - d * 56, y: rnd(68, 92), vx: d * rnd(28, 42), vy: -rnd(62, 80), g: 75 }];
   }
+  // toss: up from the bottom at an angle, landing somewhere across the screen
+  const x = rnd(12, 88), to = Math.max(8, Math.min(92, x + (x < 50 ? 1 : -1) * rnd(15, 50))), vy = -rnd(85, 100), g = 80;
+  const T = 2 * -vy / g + 0.2;   // about the time to fall back below the screen
+  return [{ x, y: 110, vx: (to - x) / T, vy, g }];
 }
+const SHUTTLE_SVG = `<svg viewBox="0 0 100 100"><path class="sk" d="M16 6 L84 6 L64 62 L36 62 Z"/>
+<path class="rib" d="M27 6 L42 62 M39 6 L47 62 M50 6 L50 62 M61 6 L53 62 M73 6 L58 62 M22 22 L78 22 M27 38 L73 38"/>
+<rect class="band" x="34" y="58" width="32" height="7" rx="2"/><path class="cork" d="M35 64 L65 64 L65 72 A15 15 0 0 1 35 72 Z"/></svg>`;
 const CL_MODES = ["keys", "mash", "react", "slice"];
 const CL_DUR = { keys: CLASH, mash: 6, slice: 8 };   // react: until 1.6 s after GO
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
-const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "MOVE YOUR MOUSE THROUGH THE ORBS!" };
+const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE!" };
 const clSeed = (a, b, n) => { let x = 7; for (const ch of `${a.id}|${b.id}|${n}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
 const clReact = (rt) => Math.max(1, 12 * (1 - rt));   // points for a reaction: 0.2 s = 9.6, 0.5 s = 6, slower than 0.92 s = 1
 const clHit = (inp) => inp.pressed("Space") || inp.pressed("Mouse0");
@@ -1046,26 +1046,20 @@ export class Match {
       S.next = c.t + (pat === "burst" ? 1 : 0.6) + Math.random() * 0.35;
       for (const o of sliceSpawn(pat)) {
         o.bomb = Math.random() < 0.15; o.t = 0;
-        const px = o.size || 74;
-        o.el = h("div", { class: "cl-orb" + (o.bomb ? " bomb" : ""), style: `width:${px}px;height:${px}px;margin:${-px / 2}px 0 0 ${-px / 2}px` });
+        o.el = h("div", { class: "cl-orb" + (o.bomb ? " bomb" : "") }); o.el.innerHTML = SHUTTLE_SVG; o.sk = o.el.firstChild;
         c.el?.append(o.el); S.orbs.push(o);
       }
     }
+    const W = c.el?.clientWidth || innerWidth, H = c.el?.clientHeight || innerHeight;
     for (const o of S.orbs) {
-      o.t += dt;
-      o.vx += (o.ax || 0) * dt; o.vy += (o.g ?? 75) * dt;
-      if (o.drag) { const k = Math.exp(-o.drag * dt); o.vx *= k; o.vy *= k; }
-      o.x += o.vx * dt; o.y += o.vy * dt;
-      if (o.bounce > 0) {   // bouncer: walls + floor while bounces are left
-        if (o.x < 4 && o.vx < 0 || o.x > 96 && o.vx > 0) { o.vx = -o.vx; o.bounce--; }
-        if (o.y > 92 && o.vy > 0) { o.vy = -o.vy * 0.88; o.bounce--; }
-      }
-      const wx = o.wob ? Math.sin(o.t * o.wob[1] + o.wob[2]) * o.wob[0] : 0;   // sideways sway (floaters / leaves)
-      o.el.style.left = (o.x + wx) + "%"; o.el.style.top = o.y + "%";
+      o.t += dt; o.vy += o.g * dt; o.x += o.vx * dt; o.y += o.vy * dt;
+      o.el.style.left = o.x + "%"; o.el.style.top = o.y + "%";
+      // cork first along the flight (the svg's cork points down = 90 deg)
+      if (!o.cut) o.sk.style.transform = `rotate(${Math.atan2(o.vy * H, o.vx * W) * 180 / Math.PI - 90}deg)`;
     }
     S.orbs = S.orbs.filter((o) => {
       const out = o.t > 0.4 && (o.y > 118 && o.vy > 0 || o.y < -25 && o.vy < 0 || o.x < -25 && o.vx < 0 || o.x > 125 && o.vx > 0);
-      if (out || o.t > 7) { o.el.remove(); return false; } return true;
+      if (out || o.t > 6) { o.el.remove(); return false; } return true;
     });
     this.sliceTrail(S, c.t);
   }
