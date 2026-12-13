@@ -88,6 +88,7 @@ const UPD = [
         "Slice: bots slice the same shuttlecocks you get and miss some, so cutting every shuttle without a bomb beats any bot",
         "Reaction time is best of 3 rounds: whoever reacts fastest (fewest ms) wins the round, and 2 rounds wins the clash (a tie in rounds goes to the faster average). Chips under GO show your time and theirs for every round",
         "Pressing before GO (or not pressing within 1.2 s) loses that round",
+        "Slice: every round has at least 2 bombs (sometimes more)",
         "Reaction time bots react like people: about 265 ms on Nightmare (the average human) up to about 390 ms on Easy. Your time counts from when GO appears",
         "Slice: the 3D scene behind the shuttlecocks is blurred and darkened, with no glow, so every shuttle is easy to see. Bots cut 35% (Easy) to 65% (Nightmare) of the shuttles",
         "In mash, reaction and slice rounds a boss's domain no longer gets a bonus: only your skill counts. Nightmare bots mash a bit slower (8.5 presses a second)"],
