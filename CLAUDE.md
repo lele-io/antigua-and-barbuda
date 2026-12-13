@@ -733,7 +733,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   off for the round). Mode = `clSeed(L, R, clashN)` (same on every client), host also sends it in `clp` (M, G). Bots: `clashBot`.
   Fairness pass (owner 2026-12-13): offline / host deals modes from a shuffled bag (`clNextMode`, localStorage `rallyriot.clbag`; clients take
   `clp` M, also sent during the ready phase); slice bots cut 40-75% of the SAME spawned shuttles (`c.sl.n`); react bots `clBotRt` (human-like,
-  240-370 ms mean); boss `clashRef` applies to keys only; rt counts from when GO is drawn (`c.goShown`).
+  265-390 ms mean); boss `clashRef` applies to keys only; rt counts from when GO is drawn (`c.goShown`).
+  React = best of `CL_REACT_N` 3 rounds (`c.goAts` derived from goAt, so host "G" syncs them), `clReact` = 30·(0.5-rt) (steep), < `CL_GUESS`
+  0.1 s = guess (0), bar gain `CL_BAR_K.react` 3, chips `.cl-rlog`. Slice: `match.plainView` (main.js: bloom + grade off) + CSS blur on #c;
+  bots cut 35-65%. Test: drive `m.tickClash` by hand with `g.view = null` (sim 216 ms: wins 8/8 vs Nightmare Sukuna, 273 ms loses).
 - Pass events (`NAV[m].pass` + `theme`, modes.js) are NOT in the Simulation list any more: Events → "Pass events" tab (events.js `passev`,
   `passEvents()`): grouped by pass theme, this season first, past passes' events playable as reruns; Play = `openMenu("sim", id)` straight
   into the stage; Back from it returns to Events → Pass events.
