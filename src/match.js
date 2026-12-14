@@ -28,6 +28,7 @@ import { Hollows } from "./hollow.js";
 import { EndlessAdapter } from "./endless.js";
 import { AwAbil, LN } from "./awabil.js";
 import { upd } from "./flags.js";
+import { rtBot, rtRefresh, rtRecord } from "./reactavg.js";
 import { MassFX } from "./massfx.js";
 import { HzFX } from "./hzfx.js";
 import { startHorizonDomain } from "./horizondomain.js";
@@ -88,10 +89,7 @@ const CL_REACT_N = 3, CL_REACT_LATE = 1.2, CL_REACT_GAP = 1.3;   // reaction rou
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
 const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE!" };
 const clSeed = (a, b, n) => { let x = 7; for (const ch of `${a.id}|${b.id}|${n}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
-// bot reaction times modelled on people: simple visual reaction in a browser has a median of ~270 ms (Human Benchmark, input lag
-// included), typical range 200-380 ms, trained players 150-220 ms. Mean 389 ms (Easy) .. 265 ms (Nightmare = the human median;
-// owner: 216 ms vs Nightmare at 240 was a coin flip), spread sd ~35 ms. A fast human (~220 ms) beats every tier over 3 rounds.
-const clBotRt = (lv) => { const g = (Math.random() + Math.random() + Math.random() - 1.5) * 0.07; return Math.max(0.17, 0.42 - 0.155 * lv + g); };
+// bot reaction times: the average of every player's reaction presses ± 60 ms (reactavg.js; owner 2026-12-14: bots were too hard)
 const CL_BAR_K = { react: 3 };   // react: the bar moves 3x per round won (1-0 = 60% of the way, 2-0 = all the way)
 const clHit = (inp) => inp.pressed("Space") || inp.pressed("Mouse0");
 const CLASH_HELP = 0.5;  // team clash: each teammate's points are worth half of the domain owner's
@@ -905,6 +903,7 @@ export class Match {
     // in rounds goes to the lower average time. 2 rounds up ends it early. Host / offline judges (clashJudge). The GO times all come
     // from goAt (host's "G"), so every client agrees: round 1 waits goAt, later rounds 1-2.8 s after the previous round ends.
     if (mode === "react") {
+      rtRefresh();
       c.goAts = []; let s = 0;
       for (let i = 0; i < CL_REACT_N; i++) { const g = i ? s + 1 + ((goAt * (7.31 + i * 3.7)) % 1) * 1.8 : goAt; c.goAts.push(g); s = g + CL_REACT_GAP; }
       c.dur = s + 0.3;
@@ -1157,7 +1156,7 @@ export class Match {
       while (B.acc >= 1) { B.acc--; this.clashAdd(c, q.id, c.mode === "slice" && Math.random() < 0.06 ? -2 : 1); }
     } else if (c.mode === "react") {
       const i = c.goAts.findIndex((g) => c.t < g + CL_REACT_GAP); if (i < 0) return;
-      const r = (B.r ||= [])[i] ||= { rt: Math.random() < 0.03 * (1 - lv) ? -0.3 : maho ? Math.max(0.15, 0.27 / c.mahoK) : clBotRt(lv) };
+      const r = (B.r ||= [])[i] ||= { rt: Math.random() < 0.05 * (1 - lv) ? -0.3 : maho ? Math.max(0.15, 0.27 / c.mahoK) : rtBot(lv) };   // (owner 2026-12-14: players' average ± 60 ms, reactavg.js)
       if (r.done) return;
       if (c.t >= c.goAts[i] + r.rt) { r.done = true; ((c.rts ||= {})[q.id] ||= [])[i] = r.rt < 0 ? "x" : +r.rt.toFixed(3); }
     }
@@ -1165,6 +1164,7 @@ export class Match {
   endClash(w) {
     const c = this.clash; if (!c) return;
     this.clash = null; c.el?.remove(); this.clashSliceOff(c);
+    if (c.mode === "react" && !this.replay && this.local && this.local.kind !== "bot") rtRecord((c.rts?.[this.local.id] || []).filter((x) => typeof x === "number"));   // players' reaction pool (reactavg.js)
     if (c.mahoAcc && this.endless) this.endless.learnAcc(c.mahoAcc);   // Mahoraga remembers your timing
     this.rec?.event("ce", w, c.tl);
     let won = null;
