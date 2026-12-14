@@ -12,7 +12,7 @@ import { PASS_THEMES, curTheme } from "./pass.js";
 import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
 import { BOSSES } from "./bosses.js";
-import { state, eventDef, claimSet, showClaimed, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, seasonKey, grant, rewardArt, rewardName, buyTier, redoPass, tierPrice, REDO_TOK, TIERS, tierOfXp, bonusOfXp } from "./pass.js";
+import { state, eventDef, claimSet, showClaimed, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, seasonKey, grant, rewardArt, rewardName, buyTier, redoPass, redoArc, tierPrice, REDO_TOK, TIERS, tierOfXp, bonusOfXp } from "./pass.js";
 
 // ---------------------------------------------------------------- check-in
 export const CHECKIN = [{ yen: 300 }, { spins: 1 }, { yen: 500 }, { scrolls: 1 }, { dspins: 2 }, { yen: 800 }, { lucky: 1 }];
@@ -236,7 +236,11 @@ export function openEvents(host, play, onChange, start) {
               card("+1", maxed ? "Pass bonus reward" : "Pass tier", maxed ? `bonus ${bonusOfXp(P.xp) + 1}` : `tier ${tier} → ${tier + 1}`, price, tok >= price,
                 () => { if (buyTier()) { sfx.summon(2); redraw(); } }),
               maxed ? card("↺", "Redo pass", "back to tier 0, earn every reward again" + (P.redo ? ` · done ${P.redo}×` : ""), REDO_TOK, tok >= REDO_TOK,
-                () => { if (confirm(`Redo the Rally Pass for ${REDO_TOK} tokens? You go back to tier 0 and can earn every reward again.`) && redoPass()) { sfx.summon(3); redraw(); } }) : null),
+                () => { if (confirm(`Redo the Rally Pass for ${REDO_TOK} tokens? You go back to tier 0 and can earn every reward again.`) && redoPass()) { sfx.summon(3); redraw(); } }) : null,
+              // past passes you unlocked (Battle passes) and maxed can be redone too (owner 2026-12-14)
+              ...Object.entries(p.arc || {}).filter(([th, A]) => th !== curTheme() && tierOfXp(A.xp) >= TIERS).map(([th, A]) =>
+                card("↺", `Redo ${PASS_THEMES[th]?.name || th} pass`, "past pass back to tier 0, earn every reward again" + (A.redo ? ` · done ${A.redo}×` : ""), REDO_TOK, tok >= REDO_TOK,
+                  () => { if (confirm(`Redo the ${PASS_THEMES[th]?.name || th} pass for ${REDO_TOK} tokens? You go back to tier 0 and can earn every reward again.`) && redoArc(th)) { sfx.summon(3); redraw(); } }))),
             h("div", { class: "ev-tag", style: "margin:14px 0 8px" }, "This week's stock"));
         })(),
         h("div", { class: "shop-grid" }, ...SHOP.map((it) => {
