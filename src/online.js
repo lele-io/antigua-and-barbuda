@@ -215,6 +215,13 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     if (m.k === "start") { off(); begin(m); }
   });
   draw();
+  // owner: a party stayed listed with nobody in it. Closing the Party panel (X / Esc / another menu) without pressing Leave kept
+  // the room open and the host kept re-listing it every 15 s. Now the lobby panel going away before a match starts = Leave.
+  let begun = false;
+  const gone = setInterval(() => {
+    if (done || begun || !conn.open) { clearInterval(gone); return; }
+    if (!box.isConnected) { clearInterval(gone); done = true; off(); conn.close(); party.bump(); }
+  }, 1000);
   function go() {
     if (![...members.values()].every((m) => m.ready)) return;
     const boss = mode === "boss";
@@ -226,6 +233,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   }
   function begin(m) {
     if (done) return;
+    begun = true;
     const watching = spectate || !m.roster.some((q) => q.id === me);
     if (!game.RAPIER) { game.physics.then(() => begin(m)); return; }   // physics loads after the title (main.js): wait for it
     startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, spectate: watching, party });
@@ -233,6 +241,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   // joined mid-match: build the same match with no player of our own, then jump to the host's snapshot
   function watch(start, snap) {
     if (done) return;
+    begun = true;
     if (!game.RAPIER) { game.physics.then(() => watch(start, snap)); return; }
     const mt = startOnline(game, { conn, me, hostId: start.host, size: start.size, roster: start.roster, points: start.points, spectate: true, party });
     if (snap) mt.applySync(snap);

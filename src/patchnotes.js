@@ -99,6 +99,7 @@ const UPD = [
         "Mass / Galactic Core and the Throne sit bottom right"],
       "Parties": ["Pick your racket and technique right in the party lobby (the same icon cards as the Loadout), and everyone can see what the others bring",
         "An ended party disappears from Active parties right away (it used to linger for up to a minute and a half)",
+        "Closing the Party panel without pressing Leave now leaves the party too (empty parties used to stay listed)",
         "Ready button: the host can only start once everyone is Ready (changing your racket or technique un-readies you)"],
       "Other": ["Patch notes (this page)", "A new poll: should Stands be an addition to techniques or replace them?"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
