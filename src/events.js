@@ -120,7 +120,7 @@ export function openEvents(host, play, onChange, start) {
       ["trials", "Court Trials", "#ff7a5c", `Ends in ${untilText(monthEnd - now)}`, `${stars} / ${TRIALS.length * 3} ★`],
       ["op", E.name, E.color, `Ends in ${untilText(nextWeek - now)}`, "Weekly operation"],
       ["shop", "Token Exchange", "#ffcf5c", `Restocks in ${untilText(nextWeek - now)}`, `${p.event.tok || 0} tokens`],
-      ["passev", "Pass events", "#c77dff", "Every Rally Pass", `${passEvents().length} events`],
+      ["passev", "Pass events", "#c77dff", "Past passes · reruns", `${passEvents().length} events`],
     ];
     const nav = h("div", { class: "ev-nav" }, ...NAV.map(([id, name, col, ends, sub]) =>
       h("button", { class: "ev-tab" + (sel === id ? " on" : "") + (done[id] ? " done" : ""), style: `--ec:${col}`, onclick: () => { sel = id; sfx.ui(); draw(); } },
@@ -183,12 +183,13 @@ export function openEvents(host, play, onChange, start) {
             h("button", { class: "btn big " + (B ? "bossbtn" : "hot"), disabled: !open, onclick: () => { sfx.ui(); api.close(); play(trialCfg(tr)); } }, !open ? "Locked" : got ? "Challenge again" : "Challenge"),
             h("div", { class: "muted", style: "font-size:12px" }, `Each new star: +${STAR_TOK} event tokens`))));
     } else if (sel === "passev") {
-      // owner 2026-12-13: themed Rally Pass events live here; this season's first, past passes' events stay playable as reruns
-      const L = passEvents(), cur = curTheme(), themes = [...new Set([cur, ...L.map((e) => e.theme)])];
+      // past passes' events, playable as reruns (this season's pass events are on the Simulation page, owner 2026-12-14)
+      const L = passEvents(), cur = curTheme(), themes = [...new Set(L.map((e) => e.theme))];
       const play = (id) => { sfx.ui(); api.close(); window.__game?.openMenu?.("sim", id); };
       main = h("div", { class: "ev-body", style: "--ec:#c77dff" },
         h("div", { class: "ev-hero" }, h("div", { class: "ev-tag" }, "Rally Pass events"), h("div", { class: "ev-name" }, "Pass events"),
-          h("div", { class: "muted" }, "Events that come with a themed Rally Pass. Past passes' events stay here as reruns.")),
+          h("div", { class: "muted" }, "Past Rally Passes' events, playable as reruns. This season's pass events are on the Simulation page.")),
+        themes.length ? null : h("div", { class: "muted pe-none" }, "No past pass events yet."),
         ...themes.map((th) => {
           const evs = L.filter((e) => e.theme === th), T = PASS_THEMES[th];
           return h("div", { class: "pe-group" },

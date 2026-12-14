@@ -102,6 +102,8 @@ const UPD = [
         "Closing the Party panel without pressing Leave now leaves the party too (empty parties used to stay listed)",
         "Ready button: the host can only start once everyone is Ready (changing your racket or technique un-readies you)"],
       "Other": ["Patch notes (this page)", "A new poll: should Stands be an addition to techniques or replace them?"] } },
+  { d: "Dec 14", t: "Pass events in Simulation", c: "#ffcf5c", s: { "Changed": ["This pass's events are in Simulation"] },
+    x: { "Simulation": ["This season's Rally Pass events now sit at the top of the Simulation page", "Events → Pass events only holds past passes' events (reruns)"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
