@@ -72,8 +72,9 @@ export class Mount {
   throwArm() { this.thr = 0.35; }
   dispose() { this.mix.stopAllAction(); this.mix.uncacheRoot(this.horse); this.scene.remove(this.g); this.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (/^merged_/.test(o.name)) { o.geometry.dispose(); if (o.name === "merged_toon") o.material.dispose(); } }); this.tag?.material.map?.dispose(); this.tag?.material.dispose(); }
 }
-export function nameTag(name, me) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 52; const g = c.getContext("2d"); g.font = "700 27px 'RR Body', sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; g.lineWidth = 8; g.strokeStyle = "#1d1426"; g.strokeText(name, 128, 36); g.fillStyle = me ? "#ffd23d" : "#fff"; g.fillText(name, 128, 36);
+export function nameTag(name, human) {   // a plate over the rider: green = a real player, dark = a rival
+  const c = document.createElement("canvas"); c.width = 256; c.height = 52; const g = c.getContext("2d"); g.font = "700 26px 'RR Body', sans-serif"; g.textAlign = "center"; const w = Math.min(244, g.measureText(name).width + 28);
+  g.fillStyle = human ? "#7dff8a" : "#1d1426d9"; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 40, 8); g.fill(); g.fillStyle = human ? "#0c2a12" : "#fff"; g.fillText(name, 128, 35, 228);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(3.6, 0.73, 1); return s;
 }
 export const clearBakes = () => baked.clear();

@@ -3,7 +3,7 @@
 import { clamp, sm } from "./track.js";
 
 export const DRIFT_T = [0.8, 1.6, 2.6];               // seconds of charge for a blue / orange / violet drift
-const SLIP = 2.1;   // ice: how fast the way you travel turns to the way the horse points (per second)
+const SLIP = 3.8;   // ice: how fast the way you travel turns to the way the horse points (per second)
 const DRIFT_B = [[1.2, 0.75], [1.26, 1.5], [1.32, 2.3]];   // [speed, seconds] of the boost each one gives
 export const COINS = 10, COIN_K = 0.0065, G = 24, DRAFT_T = 1.15, RESPAWN = 1.5;
 const wrap = (d, L) => ((d % L) + L * 1.5) % L - L / 2;
@@ -56,8 +56,8 @@ export class Rider {
     if (!boost && !star) k *= S.k; if (this.slow > 0 && !star) k *= 0.66; k *= 1 + Math.min(COINS, this.coins) * COIN_K; k *= clamp(1 - slope * 0.75, 0.8, 1.14); if (this.st < 0.25) k *= 0.955; if (this.draft > 0.15) k *= 1.04; k *= this.lv || 1; if (this.pit) k *= 0.6; if (this.drift) k *= 0.985; if (star) k *= 1.16; if (boost) k *= this.boost.k;
     const top = top0 * k;
     if (spin) this.sp += (top0 * 0.22 - this.sp) * Math.min(1, dt * 2.6);
-    else if (I.brake && this.sp > 0.5) this.sp = Math.max(0, this.sp - (25 - 17 * this.slick) * dt); else if (I.brake && !I.gas) this.sp = Math.max(-5, this.sp - 8 * dt);
-    else if (this.sp > top) this.sp = Math.max(top, this.sp - (S.off && !boost ? 26 : 9) * dt); else if (I.gas || boost) this.sp = Math.min(top, this.sp + ((boost ? 46 : 15.5) * (1 - this.sp / top) + (boost ? 14 : 1.8)) * (boost ? 1 : 1 - 0.45 * this.slick) * dt); else this.sp -= Math.sign(this.sp) * Math.min(Math.abs(this.sp), (4.5 - 3.3 * this.slick) * dt);
+    else if (I.brake && this.sp > 0.5) this.sp = Math.max(0, this.sp - (25 - 11 * this.slick) * dt); else if (I.brake && !I.gas) this.sp = Math.max(-5, this.sp - 8 * dt);
+    else if (this.sp > top) this.sp = Math.max(top, this.sp - (S.off && !boost ? 26 : 9) * dt); else if (I.gas || boost) this.sp = Math.min(top, this.sp + ((boost ? 46 : 15.5) * (1 - this.sp / top) + (boost ? 14 : 1.8)) * (boost ? 1 : 1 - 0.25 * this.slick) * dt); else this.sp -= Math.sign(this.sp) * Math.min(Math.abs(this.sp), (4.5 - 2.4 * this.slick) * dt);
     if (this.boost && (this.boost.t -= dt) <= 0) this.boost = null;
     if (!this.bot) this.st = clamp(this.st + (this.pit ? 0.42 : -0.0042 - (boost ? 0.012 : 0) - (this.drift ? 0.006 : 0)) * dt * Math.min(1, v * 1.4), 0, 1);
     // ---- move

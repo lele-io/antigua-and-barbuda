@@ -14,7 +14,7 @@ export function noise(x, y) {
 export const fbm = (x, y, o = 4) => { let a = 0.5, s = 0, n = 0; for (let i = 0; i < o; i++) { s += a * noise(x, y); n += a; a *= 0.5; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; } return s / n; };
 // ground of the racing surface: k = top speed kept, grip = how well the horse turns, snd = hoof sound, slick = slides (Rider: the horse keeps going where it was going, brakes and starts slowly). OFF = speed kept beside the track.
 export const SURF = { dirt: { k: 1, grip: 1, snd: "dirt" }, sand: { k: 0.985, grip: 0.95, snd: "sand" }, grass: { k: 0.98, grip: 1, snd: "grass" }, snow: { k: 0.98, grip: 0.88, snd: "snow" },
-  ice: { k: 1.02, grip: 0.8, snd: "ice", slick: 1 }, wood: { k: 1.01, grip: 1, snd: "wood" }, cobble: { k: 1, grip: 1.02, snd: "cobble" } };
+  ice: { k: 1.02, grip: 0.88, snd: "ice", slick: 1 }, wood: { k: 1.01, grip: 1, snd: "wood" }, cobble: { k: 1, grip: 1.02, snd: "cobble" } };
 const OFF = { sand: 0.6, grass: 0.68, dirt: 0.66, rock: 0.55, snow: 0.55, wheat: 0.64 };
 export const inU = (u, a, b) => (a <= b ? u >= a && u <= b : u >= a || u <= b);
 const _p = {};
@@ -80,7 +80,7 @@ export class Track {
   // corner speeds for a top speed (rate = turn rate a horse manages there), with the braking distance worked backwards
   speeds(top, rate, brake) {
     const n = this.n, v = new Float32Array(n);
-    for (let j = 0; j < n; j++) v[j] = Math.min(top * 1.35, rate * SURF[this.surf[j]].grip * (SURF[this.surf[j]].slick ? 0.8 : 1) / Math.max(0.0001, this.lineCurv[j]));
+    for (let j = 0; j < n; j++) v[j] = Math.min(top * 1.35, rate * SURF[this.surf[j]].grip * (SURF[this.surf[j]].slick ? 0.88 : 1) / Math.max(0.0001, this.lineCurv[j]));
     for (let t = 0; t < 2; t++) for (let j = n - 1; j >= 0; j--) { const b = v[(j + 1) % n]; v[j] = Math.min(v[j], Math.sqrt(b * b + 2 * brake * this.ds)); }
     return v;
   }
@@ -161,7 +161,7 @@ export class Track {
   surface(x, z, N) {
     const e = Math.abs(N.d) - this.w[N.j]; if (e < 1) return { name: this.surf[N.j], ...SURF[this.surf[N.j]], off: 0 };
     const c = this.nearCut(x, z, N.s); if (c && c.dist < 5.5) return { name: "dirt", k: 0.86, grip: 0.95, snd: /snow/.test(this.S.tex[0]) ? "snow" : "dirt", off: 1, cut: c };
-    if (this.S.ice && this.land(x, z) < 1.2) return { name: "ice", k: 0.8, grip: 0.75, snd: "ice", off: 1, slick: 1 };
+    if (this.S.ice && this.land(x, z) < 1.2) return { name: "ice", k: 0.8, grip: 0.82, snd: "ice", off: 1, slick: 1 };
     const t = this.S.tex[0]; return { name: t, k: OFF[t] || 0.62, grip: 0.9, snd: /snow|sand/.test(t) ? t : "grass", off: 1 };
   }
 }

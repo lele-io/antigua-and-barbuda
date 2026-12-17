@@ -18,6 +18,7 @@ import { Controls } from "./controls.js";
 import { uCheer } from "./kit.js";
 import { Recorder, Ghost, Finale } from "./show.js";
 import { raceSet, setRaceSet, recOf, CAMS } from "./store.js";
+import { seg, setting, ONOFF, BUMP } from "./menu.js";
 
 export const RIVALS = ["Gyro Zeppeli", "Johnny Joestar", "Diego Brando", "Hot Pants", "Pocoloco", "Sandman", "Mountain Tim", "Dot Haggar", "Norisuke IV", "Fritz von Stroheim", "Baba Yaga", "Gaucho"];
 const INTRO = -7.4, GRID = -3.9, FORWARD = new Set(["hit", "fall", "drop", "trick", "land", "start", "boost", "block", "takeoff"]);
@@ -45,7 +46,7 @@ export class SbrRace {
     const R = this.rec0 = recOf(o.stage, o.cls); this.record = o.format === "rally" ? R.rally : R.lap;
     const N = o.players.length; this.riders = o.players.map((pl, i) => { const row = Math.floor(i / 3), c = i % 3, r = new Rider(this, pl, i, L - 5 - row * 6.5 - c * 1.6, (c - 1) * Math.min(3.4, T.at(L - 5 - row * 6.5).w - 2)); r.mine = pl.id === o.me; r.lap = 1; r.lapAt = 0; r.sec = 0; r.secAt = 0; r.net = { x: r.x, z: r.z, y: r.y, hd: r.hd, sp: 0, p: r.prog, age: 0 }; return r; });
     this.me = this.riders.find((r) => r.mine) || null; this.order = [...this.riders]; this.items = new Items(this);
-    const lv = LEVELS[o.level ?? 1].k; for (const r of this.riders) { r.m = new Mount(this.scene, r, r.i, r.mine ? null : nameTag(r.name)); if (r.bot) r.brain = new Brain(this, r, clamp(lv + (Math.sin(r.i * 7.3 + this.seed) * 0.018), 0.85, 1.05)); r.m.update(0.01, r); }
+    const lv = LEVELS[o.level ?? 1].k; for (const r of this.riders) { r.m = new Mount(this.scene, r, r.i, r.mine ? null : nameTag(r.name, !r.bot)); if (r.bot) r.brain = new Brain(this, r, clamp(lv + (Math.sin(r.i * 7.3 + this.seed) * 0.018), 0.85, 1.05)); r.m.update(0.01, r); }
     this.bestSec = [0, 1, 2].map(() => 1e9); this.rec = new Recorder(this); this.ghost = o.format === "tt" ? new Ghost(this) : null; this.marks = this.checkpoints();
     this.cam = { yaw: this.me ? this.me.hd : 0, pos: new THREE.Vector3(), fov: 62, mode: this.set.cam || 0, y: 0 }; this.pos0 = this.me ? this.order.indexOf(this.me) + 1 : 0; this.posT = 0; this.nearT = 0; this.sendT = 0; this.dustT = 0;
     void N;
@@ -203,7 +204,9 @@ export class SbrRace {
   setCam(i) { this.cam.mode = i % CAMS.length; this.cam.on = false; setRaceSet({ cam: this.cam.mode }); }
   setPaused(on) {
     if (this.over || this.t < GRID) return; this.menu = on; if (!this.C.touch) this.game.input.setWantLock(!on); this.paused = on && !this.o.net; const M = this.menuEl; M.hidden = !on; M.replaceChildren(); this.A.c?.[this.paused ? "suspend" : "resume"]?.(); if (!on) return;
-    M.append(h("div", { class: "rx-card" }, h("h2", {}, this.o.net ? "Menu" : "Paused"), this.o.net ? h("p", {}, "The race goes on.") : null, h("button", { class: "btn start", onclick: () => this.setPaused(false) }, "Resume"), this.o.onAgain && !this.o.net ? h("button", { class: "btn", onclick: () => this.o.onAgain() }, "Restart") : null, this.o.format !== "tt" && !this.o.net ? h("button", { class: "btn", onclick: (e) => { this.o.bump = this.o.bump === false; setRaceSet({ bump: this.o.bump }); e.target.textContent = `Collisions: ${this.o.bump ? "on" : "off"}`; } }, `Collisions: ${this.o.bump === false ? "off" : "on"}`) : null, h("button", { class: "btn", onclick: (e) => { this.setCam(this.cam.mode + 1); e.target.textContent = `Camera: ${CAMS[this.cam.mode]}`; } }, `Camera: ${CAMS[this.cam.mode]}`), h("button", { class: "btn", onclick: () => this.quit() }, "Leave race")));
+    const redo = () => { const C = M.firstChild; if (C) C.replaceWith(card()); }, net = !!this.o.net, card = () => h("div", { class: "rx-card" }, h("h2", {}, net ? "Menu" : "Paused"), net ? h("p", {}, "The race goes on while this is open.") : null, h("button", { class: "btn start", onclick: () => this.setPaused(false) }, "Resume"),
+      setting("Camera", seg(CAMS.map((n, i) => [i, n]), this.cam.mode, (i) => { this.setCam(i); redo(); })), this.o.format !== "tt" && !net ? setting("Collisions", seg(ONOFF, this.o.bump !== false, (v) => { this.o.bump = v; setRaceSet({ bump: v }); redo(); }), BUMP(this.o.bump !== false)) : null,
+      h("div", { class: "row" }, this.o.onAgain && !net ? h("button", { class: "btn", onclick: () => this.o.onAgain() }, "Restart race") : null, h("button", { class: "btn", onclick: () => this.quit() }, "Leave race"))); M.append(card());
   }
   quit() { if (this.left) return; this.left = true; this.over = true; this.send({ k: "fin", id: this.o.me, t: 9999 }); this.o.onQuit(); }
   // ---------------------------------------------------------------- online

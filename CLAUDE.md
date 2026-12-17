@@ -823,3 +823,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   2026-12-16 batch 3: thin ice hazard (`cracks`) removed. Ice is `slick` (track.js SURF): `Rider.vd` = the way it really travels, chases `hd` at `SLIP` per second, brakes / starts weaker; sent as the last
   `st` field so other clients extrapolate along it. Drifts are lighter (turn rate 0.6 + 0.48, yaw, slide, hop; boosts unchanged). Camera setting (`CAMS` in store.js, race setting `cam`) on the setup page, race rooms
   and the pause menu. Title screen poll = `TITLE_POLL` ("next-pass", idea board) in poll.js, drawn in `.polls` by main.goTitle; closed polls are only on dev.html.
+  2026-12-16 batch 4: ice about half as slippery (`SLIP` 3.8, brake / start / coast losses cut). Menus: shared pieces in sbr/menu.js (`seg`, `setting`, `maps`, `pic`), used by the setup page (numbered `.rs-part` panels),
+  the race room (play.js `draw`: rider cards left, race right; the host's whole `pick` goes out in every `hi` so guests see it) and the pause menu. `nameTag(name, human)` = plate, green for people.

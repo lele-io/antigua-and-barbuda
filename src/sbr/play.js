@@ -9,11 +9,12 @@ import { chatVisible } from "../chat.js";
 import { normalizeLook, randomLook } from "../looks.js";
 import { raceResult } from "../modes.js";
 import { SbrRace, RIVALS } from "./race.js";
-import { STAGES, SPEED, FORMATS } from "./stages.js";
+import { STAGES, SPEED, FORMATS, timeOf } from "./stages.js";
 import { loadSbrModels } from "./models.js";
 import { loadProps } from "./props.js";
 import { raceSet, saveRec, setRaceSet, CAMS } from "./store.js";
 import { ord } from "./hud.js";
+import { LAPS, ONOFF, CAMHINT, seg, setting, maps, pic, range } from "./menu.js";
 export { STAGES, SPEED, LEVELS, FORMATS } from "./stages.js";
 
 const G = () => window.__game, FIELD = 11, MAX = 10, seed = () => (Math.random() * 1e9) | 0;
@@ -58,19 +59,29 @@ function standings(t, me, give) { const el = over(h("h2", {}, `Steel Ball Run: $
 export async function raceRoom(joinCode = null) {
   const host = !joinCode, code = joinCode || Array.from({ length: 4 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.random() * 31 | 0]).join(""), me = (profile().id || "p") + "-" + Math.random().toString(36).slice(2, 6), conn = connect("sbr-" + code, me), members = new Map([[me, { name: profile().name || "You", look: meLook() }]]), S = raceSet();
   const pick = { stage: S.map || 0, format: S.format === "full" ? "full" : "gp", laps: S.laps || 3, cls: S.cls ?? 1, level: S.level ?? 1, bump: S.bump !== false }; let order = null, hostId = host ? me : null, racing = false, box = null, lost = false, closed = false, early = null;
-  const leave = () => { closed = true; conn.close(); box?.remove(); }, seg = (k, list) => h("div", { class: "rs-seg" }, ...list.map(([v, n]) => h("button", { class: pick[k] === v ? "on" : "", onclick: () => { pick[k] = v; if (k === "bump") hi(); draw(); } }, n)));
+  const leave = () => { closed = true; conn.close(); box?.remove(); }, set = (k) => (v) => { pick[k] = v; hi(); draw(); };
+  // one card per seat: number, name, what they are (host / you); empty seats say who takes them
+  const seat = (i, r) => (r ? h("li", { class: r[0] === me ? "me" : "" }, h("i", {}, String(i + 1)), h("b", {}, r[1].name), r[0] === hostId ? h("em", { class: "host" }, "Host") : null, r[0] === me ? h("em", {}, "You") : null) : h("li", { class: "free" }, h("i", {}, String(i + 1)), h("span", {}, "Open spot")));
   const draw = () => {
-    if (racing || closed) return; box?.remove(); box = over(h("h2", {}, "Race room ", h("b", {}, code)), h("p", {}, lost ? "The host left." : host ? `Friends join with this code on the Steel Ball Run page. Up to ${MAX} riders, rivals fill the rest.` : hostId ? "Waiting for the host to start." : "Looking for the host…"),
-      h("div", { class: "sbr-mem" }, ...[...members].map(([id, m]) => h("div", {}, m.name + (id === hostId ? " · host" : "") + (id === me ? " (you)" : "")))),
-      host ? h("div", { class: "rs-opts" }, h("div", { class: "rs-opt" }, h("span", {}, "Race"), seg("format", [["gp", "Grand Prix"], ["full", "Full Race"]])), pick.format === "full" ? null : h("div", { class: "rs-opt" }, h("span", {}, "Map"), seg("stage", STAGES.map((s, i) => [i, s.name]))), h("div", { class: "rs-opt" }, h("span", {}, "Speed"), seg("cls", SPEED.map((s, i) => [i, s.name]))), pick.format === "gp" ? h("div", { class: "rs-opt" }, h("span", {}, "Laps"), seg("laps", [1, 2, 3, 5].map((n) => [n, String(n)]))) : null, h("div", { class: "rs-opt" }, h("span", {}, "Collisions"), seg("bump", [[true, "On"], [false, "Off"]]))) : h("p", {}, `Collisions: ${pick.bump ? "on" : "off"}`),
-      h("div", { class: "rs-opts" }, h("div", { class: "rs-opt" }, h("span", {}, "Your camera"), h("div", { class: "rs-seg" }, ...CAMS.map((n, i) => h("button", { class: (raceSet().cam || 0) === i ? "on" : "", onclick: () => { setRaceSet({ cam: i }); draw(); } }, n))))),
-      h("div", { class: "row" }, host ? h("button", { class: "btn start", onclick: go }, "Start") : null, h("button", { class: "btn", onclick: leave }, "Leave")));
+    if (racing || closed) return; const list = [...members].sort((a, b) => (b[0] === hostId) - (a[0] === hostId)).slice(0, MAX), M = STAGES[pick.stage], full = pick.format === "full", cam = raceSet().cam || 0, known = host || pick.known, fact = (k, v) => h("div", {}, h("span", {}, k), h("b", {}, v));
+    const keep = box?.isConnected ? [...box.querySelectorAll(".sbr-card, .rr-set")].map((e) => e.scrollTop) : null;
+    const copy = h("button", { class: "btn", onclick: () => { navigator.clipboard?.writeText(code).then(() => (copy.textContent = "Copied"), () => {}); } }, "Copy code");
+    const race = host ? h("div", { class: "rr-set" }, h("h3", {}, "Race settings", h("small", {}, "You pick for everyone.")),
+      h("div", { class: "rs-opts" }, setting("Race type", seg([["gp", "Grand Prix"], ["full", "Full Race"]], pick.format, set("format"))), setting("Horse speed", seg(SPEED.map((s, i) => [i, s.name]), pick.cls, set("cls"))), full ? null : setting("Laps", seg(LAPS, pick.laps, set("laps"))), setting("Collisions", seg(ONOFF, pick.bump, set("bump")))),
+      full ? null : h("div", { class: "rr-maps" }, h("b", {}, "Map"), maps(pick.stage, set("stage"), (i) => [range(timeOf(i, pick.cls)) + " a lap", ""])))
+      : h("div", { class: "rr-set" }, h("h3", {}, "Race settings", h("small", {}, "The host picks these.")), known ? h("div", { class: "rs-about" }, full ? null : pic(M), h("div", {}, h("h4", {}, full ? "Full Race, all nine maps" : M.name), h("p", {}, full ? "Most points wins." : `${M.from} to ${M.to}`), h("div", { class: "rs-facts" }, full ? null : fact("Race type", "Grand Prix"), full ? null : fact("Laps", String(pick.laps)), fact("Horse speed", SPEED[pick.cls].name), fact("Collisions", pick.bump ? "On" : "Off")))) : h("p", {}, lost ? "The host left. Nobody can start this race." : "Waiting for the host."));
+    const card = h("div", { class: "sbr-card room" },
+      h("header", {}, h("h2", {}, "Race room"), h("div", { class: "rr-code" }, h("span", {}, "Room code"), h("b", { class: "sbr-codebig" }, code), copy), h("p", {}, "Friends type this code on the Steel Ball Run page and press Join room.")),
+      h("div", { class: "rr-cols" }, h("div", { class: "rr-who" }, h("h3", {}, "Riders", h("small", {}, `${list.length} of ${MAX}`)), h("ol", { class: "sbr-mem" }, ...Array.from({ length: MAX }, (_, i) => seat(i, list[i]))), h("p", {}, "Computer rivals ride in the open spots.")),
+        h("div", { class: "rr-right" }, race, h("div", { class: "rs-opts" }, setting("Your camera", seg(CAMS.map((n, i) => [i, n]), cam, (i) => { setRaceSet({ cam: i }); draw(); }), "Only for you. " + CAMHINT(cam))))),
+      h("footer", {}, h("button", { class: "btn", onclick: leave }, "Leave room"), host ? h("span", {}, list.length > 1 ? `${list.length} riders are here.` : "Nobody has joined yet. You can start anyway.") : h("span", { class: "wait" }, lost ? "The host left." : hostId ? "Waiting for the host to start the race." : "Looking for the host."), host ? h("button", { class: "btn start", onclick: go }, "Start race") : null));
+    if (box?.isConnected) box.replaceChildren(card); else { box = h("div", { class: "sbr-over" }, card); document.body.append(box); } keep && [...box.querySelectorAll(".sbr-card, .rr-set")].forEach((e, i) => (e.scrollTop = keep[i] || 0));
   };
-  const hi = (to) => conn.send({ k: "hi", id: me, name: profile().name, look: meLook(), host, ...(host ? { bump: pick.bump } : {}) }, to);
+  const hi = (to) => conn.send({ k: "hi", id: me, name: profile().name, look: meLook(), host, ...(host ? { bump: pick.bump, pick: { ...pick } } : {}) }, to);
   conn.on((m) => {
     if (m.k === "hello") hi(); else if (m.k === "join") hi(m.id);
-    else if (m.k === "hi") { members.set(m.id, { name: String(m.name || "?").slice(0, 16), look: normalizeLook(m.look || {}) }); if (m.host) { hostId = m.id; lost = false; if (typeof m.bump === "boolean") pick.bump = m.bump; } draw(); }
-    else if (m.k === "leave") { members.delete(m.id); if (m.id === hostId) { hostId = null; lost = true; } draw(); early?.push(m); } else if (m.k === "go2" && !host && m.players?.some((q) => q.id === me)) run(m); else if (/^(rdy|clk|fin)$/.test(m.k)) early?.push(m);
+    else if (m.k === "hi") { members.set(m.id, { name: String(m.name || "?").slice(0, 16), look: normalizeLook(m.look || {}) }); if (m.host) { hostId = m.id; lost = false; if (typeof m.bump === "boolean") pick.bump = m.bump; const q = m.pick; if (!host && q && STAGES[q.stage] && SPEED[q.cls]) Object.assign(pick, { stage: q.stage, cls: q.cls, laps: +q.laps || 3, format: q.format === "full" ? "full" : "gp", known: true }); } draw(); }
+    else if (m.k === "leave") { members.delete(m.id); if (m.id === hostId) { hostId = null; lost = true; pick.known = false; } draw(); early?.push(m); } else if (m.k === "go2" && !host && m.players?.some((q) => q.id === me)) run(m); else if (/^(rdy|clk|fin)$/.test(m.k)) early?.push(m);
   });
   const go = () => { const riders = [...members].slice(0, MAX).map(([id, m]) => ({ id, name: m.name, look: m.look })), c = { k: "go2", ...pick, full: pick.format === "full", at: 0, seed: seed(), players: byLast([...rivals(MAX - riders.length), ...riders], order), totals: {} }; if (c.full) { c.stage = 0; c.format = "rally"; } conn.send(c); run(c); };
   const back = (rows, c) => { racing = false; home(); draw(); if (c.full && rows) { const tot = { ...c.totals }; for (const r of rows) tot[r.id] = (tot[r.id] || 0) + r.pts; standings(table(c.players, tot), me); } };
