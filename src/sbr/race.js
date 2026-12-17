@@ -115,7 +115,7 @@ export class SbrRace {
   }
   hitFx(r, d, me, snd, see) {
     const J = this.J, by = d.from; r.m.play("stumble_spinout", { speed: r.spin0 > 1 ? 1 : 1.4, fade: 0.04 }); snd("hit"); if (see) { J.impact(r.x, r.y + 1.4, r.z); J.coinSpray(r.x, r.y + 1.6, r.z, d.n || 0, r.gy ?? r.y); J.dustRing(r.x, r.y, r.z, 12, 1.4, this.dustC(r)); }
-    if (me) { J.hitstop(0.07); J.flash("#fff", 0.5, 180); J.shake(0.75); J.word({ trap: "Spiked!", crack: "Thin ice!", tumble: "Tumbleweed!", tornado: "Tornado!", ball: "Steel Ball!", homing: "Golden Spin!", hunter: "Lead Hunter!", star: "Trampled!" }[d.kind] || "Ouch!", "pop red", 900); if (by && by !== r) J.word((GOT[d.kind] || ((n) => `${n} got you!`))(by.name), "side small", 1600); if (this.C.touch) navigator.vibrate?.([60, 30, 60]); }
+    if (me) { J.hitstop(0.07); J.flash("#fff", 0.5, 180); J.shake(0.75); J.word({ trap: "Spiked!", tumble: "Tumbleweed!", tornado: "Tornado!", ball: "Steel Ball!", homing: "Golden Spin!", hunter: "Lead Hunter!", star: "Trampled!" }[d.kind] || "Ouch!", "pop red", 900); if (by && by !== r) J.word((GOT[d.kind] || ((n) => `${n} got you!`))(by.name), "side small", 1600); if (this.C.touch) navigator.vibrate?.([60, 30, 60]); }
     else if (by && by === this.me && !this.replay) { this.A.play("hitGood"); J.hitstop(0.04); J.word("HIT!", "pop gold", 800); J.word((GAVE[d.kind] || ((n) => `You hit ${n}!`))(r.name), "side", 1400); }
   }
   useFx(r, d, me, snd, see) {

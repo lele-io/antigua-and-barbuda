@@ -16,7 +16,7 @@ export class Brain {
     // traffic: move beside somebody slower in front; leaders drift towards a chaser's side to defend
     let side = 0, near = 99; for (const o of R.riders) { if (o === r || o.dead || o.gone) continue; const dx = o.x - r.x, dz = o.z - r.z, al = dx * Math.sin(r.hd) + dz * Math.cos(r.hd), la = -dx * Math.cos(r.hd) + dz * Math.sin(r.hd); if (al > 0.5 && al < 5 + v * 0.32 && Math.abs(la) < 2.3 && o.sp < r.sp + 1.2 && al < near) { near = al; side = la > 0 ? -1 : 1; if (r.draft < 1.1 && al > 5 && o.sp > r.sp - 1) side *= 0.15; } else if (k > 0.97 && al < -2 && al > -11 && Math.abs(la) < 4 && o.sp > r.sp) this.want += clamp(la, -1, 1) * dt * 1.5; }
     const line = T.line[j]; let goal = line + this.want * 0.5 + this.err * 0.5; if (side) { this.dodge = side * 3.1; this.dodgeT = 0.5; } if (this.dodgeT > 0) { this.dodgeT -= dt; goal += this.dodge; } else if (Math.abs(this.want) > 1.6) this.want *= 0.99;
-    // things worth a small detour: pads, ramps, crates, coins; things to ride around: dropped traps, thin ice
+    // things worth a small detour: pads, ramps, crates, coins; things to ride around: dropped traps
     let bd = 1e9; for (const g of R.goodies(s, 12, 62)) { const d = Math.abs(g.d - goal) + g.ds * 0.05 - g.v; if (Math.abs(g.d - line) < 4.8 && d < bd) { bd = d; this.good = g.d; } } if (bd < 4.5 && !side) goal += (this.good - goal) * 0.8;
     for (const b of R.bad(s, 30)) { const d = goal - b.d; if (Math.abs(d) < 2.4) goal = b.d + (d >= 0 ? 2.6 : -2.6); }
     this.lane += (clamp(goal, -w, w) - this.lane) * Math.min(1, dt * 2.4);
