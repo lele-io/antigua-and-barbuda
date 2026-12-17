@@ -1,0 +1,246 @@
+--!nonstrict
+-- Server entry: players, matches, the match queue, and the one remote clients may ask things through.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Net = require(Shared.Net)
+local Ranks = require(Shared.Ranks)
+local Rackets = require(Shared.Rackets)
+local PlayerData = require(script.Parent.PlayerData)
+local Progress = require(script.Parent.Progress)
+local Modes = require(script.Parent.Modes)
+local Match = require(script.Parent.Match)
+
+local matches = {} -- [Player] = match
+local running = {} -- set of matches
+local queue = {} -- { p, d, size, ranked, t }
+local buckets = {} -- rate limits
+
+local function spend(p, kind, rate, cap)
+	local b = buckets[p]
+	if not b then return false end
+	local now = os.clock()
+	local k = b[kind] or { v = cap, t = now }
+	b[kind] = k
+	k.v, k.t = math.min(cap, k.v + (now - k.t) * rate), now
+	if k.v < 1 then return false end
+	k.v -= 1
+	return true
+end
+
+-- ------------------------------------------------------------------ match end
+local RUNS = { gate = true, matrix = true, tower = true } -- these continue on their own page instead of "again"
+local function settle(m, p, r, cfg)
+	local d = PlayerData.get(p)
+	if not d then return end
+	Progress.refresh(d)
+	local a
+	for _, q in m.actors do if q.player == p then a = q end end
+	r.racket, r.rank = a.racket, a.rank
+	local xp0 = d.pass.xp
+	local yen = Progress.payout(d, r, cfg)
+	local lines, got, nextReq = Modes.finish(d, r, cfg)
+	Progress.record(d, r, cfg)
+	local change = nil
+	if cfg.kind == "ranked" or cfg.kind == "rankedBot" then
+		local opp, n, real = 0, 0, false
+		for _, L in cfg.list do
+			if L.team ~= a.team then
+				opp += L.rating or Ranks.botRating(cfg.level)
+				n += 1
+				real = real or L.kind == "human"
+			end
+		end
+		change = Ranks.elo(d.rating, opp / n, r.won, if real then 32 else 16)
+		local was = Ranks.rankOf(d.rating)
+		d.rating = math.max(0, d.rating + change)
+		d.peak = math.max(d.peak, d.rating)
+		d.ranked[if r.won then "w" else "l"] += 1
+		local is = Ranks.rankOf(d.rating)
+		if is.name ~= was.name then table.insert(lines, if is.min > was.min then "Ranked up to " .. is.name .. "!" else "Dropped to " .. is.name) end
+	elseif cfg.kind == "league" then
+		Progress.league(d, p.UserId, p.DisplayName)
+		d.league.pts += if r.won then 3 else 1
+		d.league[if r.won then "w" else "l"] += 1
+		table.insert(lines, `League points: +{if r.won then 3 else 1}`)
+	end
+	PlayerData.push(p)
+	Net.Event:FireClient(p, "over", {
+		won = r.won, score = { m.score[1], m.score[2] }, team = r.team, yen = yen, xp = d.pass.xp - xp0, lines = lines, got = got, next = nextReq, stats = r.stats, rating = change and d.rating, change = change,
+		kind = cfg.kind, wall = cfg.wall, endless = cfg.endless ~= nil, req = cfg.req, run = cfg.sim ~= nil and RUNS[cfg.sim.mode] == true, label = cfg.label,
+	})
+end
+local function onEnd(m, results)
+	running[m] = nil
+	for p, r in results do task.spawn(settle, m, p, r, m.cfg) end
+	task.delay(90, function()
+		for p, x in table.clone(matches) do if x == m then matches[p] = nil end end
+		m:destroy()
+	end)
+end
+local function leaveMatch(p, gone)
+	local m = matches[p]
+	if not m then return end
+	matches[p] = nil
+	if m.state ~= "over" and m.state ~= "load" then
+		if m.endless and not gone then
+			m:finish() -- ending an Endless run is how it finishes
+		elseif m.cfg.kind == "ranked" then -- leaving a ranked match counts as a loss
+			for _, h in table.clone(m.humans) do
+				if h.player == p then
+					h.stats.longest, h.stats.dur = m.longest, m.playT
+					settle(m, p, { won = false, mine = m.score[h.team], theirs = m.score[3 - h.team], stats = h.stats, team = h.team, adapts = 0 }, m.cfg)
+				end
+			end
+		end
+	end
+	m:leave(p)
+	if #m.humans == 0 then
+		running[m] = nil
+		m:destroy()
+	end
+end
+local function launch(cfg, players)
+	local m = Match.new(cfg, onEnd)
+	for _, p in players do
+		leaveMatch(p)
+		matches[p] = m
+		for i = #queue, 1, -1 do if queue[i].p == p then table.remove(queue, i) end end
+	end
+	running[m] = true
+	task.spawn(m.start, m)
+end
+
+-- ------------------------------------------------------------------ queue (this server only)
+local function unqueue(p) for i = #queue, 1, -1 do if queue[i].p == p then table.remove(queue, i) end end end
+local function tellQueue()
+	for _, e in queue do
+		local n = 0
+		for _, o in queue do if o.size == e.size and o.ranked == e.ranked then n += 1 end end
+		Net.Event:FireClient(e.p, "queue", { size = e.size, ranked = e.ranked, n = n, need = e.size * 2, wait = math.floor(os.clock() - e.t) })
+	end
+end
+local function matchUp()
+	for _, ranked in { true, false } do
+		for size = 1, 3 do
+			local list = {}
+			for _, e in queue do if e.size == size and e.ranked == ranked then table.insert(list, e) end end
+			if #list == 0 then continue end
+			table.sort(list, function(a, b) return a.t < b.t end) -- longest waiting first
+			if #list < size * 2 and os.clock() - list[1].t < 12 then continue end -- after 12 s bots fill the empty seats
+			local take, players = {}, {}
+			for i = 1, math.min(#list, size * 2) do
+				take[i], players[i] = list[i], list[i].p
+			end
+			local cfg = Modes.online(take, size, ranked)
+			cfg.req = { kind = "queue", size = size, ranked = ranked }
+			launch(cfg, players)
+		end
+	end
+end
+
+-- ------------------------------------------------------------------ what a client may ask
+local Ask = {}
+function Ask.play(p, d, q)
+	local cfg = Modes.build(p, d, q)
+	if type(cfg) == "string" then return cfg end
+	launch(cfg, { p })
+	return {}
+end
+function Ask.queue(p, d, size, ranked)
+	if not Progress.int(size, 1, 3) then return "Unknown match" end
+	local m = matches[p]
+	if m and m.state ~= "over" then return "You are in a match" end
+	unqueue(p)
+	table.insert(queue, { p = p, d = d, size = size, ranked = ranked == true, t = os.clock() })
+	tellQueue()
+	return {}
+end
+function Ask.unqueue(p) unqueue(p); return {} end
+function Ask.leave(p) leaveMatch(p); return {} end
+function Ask.pause(p, _, on)
+	local m = matches[p]
+	if not m or #m.humans ~= 1 or m.cfg.online then return "This match cannot be paused" end
+	m.paused = on == true
+	return {}
+end
+function Ask.standings(p, d)
+	Progress.league(d, p.UserId, p.DisplayName)
+	return { rows = Ranks.standings(p.UserId, d.league.season, d.league.div, d.league.pts, p.DisplayName, os.time()) }
+end
+function Ask.players()
+	local rows = {}
+	for _, q in Players:GetPlayers() do
+		local d = PlayerData.get(q)
+		if d then table.insert(rows, { name = q.DisplayName, rating = d.rating, wins = d.stats.wins, wall = d.stats.wall, racket = d.racket }) end
+	end
+	table.sort(rows, function(a, b) return a.rating > b.rating end)
+	return { rows = rows }
+end
+Net.Action.OnServerInvoke = function(p, name, ...)
+	if type(name) ~= "string" or not spend(p, "ask", 6, 12) then return { error = "Too fast, try again" } end
+	local d = PlayerData.get(p)
+	if not d then return { error = "Still loading your progress" } end
+	Progress.refresh(d)
+	Modes.state(d)
+	if name == "profile" then return { profile = d, now = os.time() } end
+	local out
+	if Ask[name] then
+		out = Ask[name](p, d, ...)
+	elseif Progress.actions[name] then
+		out = Progress.actions[name](d, ...)
+		if type(out) == "table" then out.profile = d; PlayerData.leaderstats(p) end
+	else
+		out = "Unknown request"
+	end
+	return if type(out) == "string" then { error = out } else out
+end
+Net.Input.OnServerEvent:Connect(function(p, b)
+	local m = matches[p]
+	if not m or not spend(p, "input", 70, 40) then return end
+	local frames = Net.unpackInputs(b)
+	if not frames then return end
+	for _, h in m.humans do if h.player == p then m:onInputs(h, frames) end end
+end)
+
+-- ------------------------------------------------------------------ lifecycle
+PlayerData.onLoad = function(p, d)
+	Progress.refresh(d)
+	Modes.state(d)
+	if not Rackets.BY_ID[d.racket] then d.racket = "practice" end
+	local result = Progress.league(d, p.UserId, p.DisplayName)
+	if result then Net.Event:FireClient(p, "toast", { `League week over: you placed #{result.place}. +{result.reward.yen} Yen, +{result.reward.spins} Spins`, "#ffd23d" }) end
+end
+local function join(p)
+	if buckets[p] then return end
+	buckets[p] = {}
+	PlayerData.load(p)
+	PlayerData.push(p)
+end
+Players.PlayerAdded:Connect(join)
+for _, p in Players:GetPlayers() do task.spawn(join, p) end
+Players.PlayerRemoving:Connect(function(p)
+	unqueue(p)
+	leaveMatch(p, true)
+	PlayerData.leave(p)
+	buckets[p] = nil
+end)
+RunService.Heartbeat:Connect(function(dt)
+	for m in table.clone(running) do
+		local ok, err = pcall(m.update, m, dt)
+		if ok then continue end
+		-- one broken match must not stop the others
+		warn("[Rally Riot] A match stopped:", err)
+		running[m] = nil
+		for p, x in table.clone(matches) do
+			if x == m then matches[p] = nil; Net.Event:FireClient(p, "gone", { "The match hit an error and was closed." }) end
+		end
+		m:destroy()
+	end
+end)
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if #queue > 0 then matchUp(); tellQueue() end
+	end
+end)

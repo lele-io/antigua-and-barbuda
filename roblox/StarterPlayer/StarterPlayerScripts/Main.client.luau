@@ -1,0 +1,113 @@
+--!nonstrict
+-- Client entry: wires the server's events to the match view and the menus
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
+for _, n in { "Kit", "Controls", "MapKit", "Maps", "Arena", "Bodies", "Fx", "Hud", "Play", "Menu" } do script.Parent:WaitForChild(n) end -- scripts are copied in one by one
+local Kit = require(script.Parent.Kit)
+local Controls = require(script.Parent.Controls)
+local Arena = require(script.Parent.Arena)
+local Fx = require(script.Parent.Fx)
+local Hud = require(script.Parent.Hud)
+local Play = require(script.Parent.Play)
+local Menu = require(script.Parent.Menu)
+
+Players.LocalPlayer:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+for _, k in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu } do StarterGui:SetCoreGuiEnabled(k, false) end
+Kit.click = function() Fx.sound("ui") end
+Arena.build("lobby")
+
+local over = false -- the result card is up
+local function settings(s)
+	Play.settings = s
+	Fx.volume, Fx.shakeK, Fx.amount = s.volume or 0.7, s.shake or 1, s.fx or 1
+	Controls.dist = s.zoom or 9
+end
+Menu.onSettings = settings
+local paused = false
+local function resume()
+	local m = Play.m
+	if m and m.paused then
+		m.paused = false
+		task.spawn(Net.Action.InvokeServer, Net.Action, "pause", false)
+	end
+	paused = false
+	Controls.set(m ~= nil, over)
+end
+local function pause()
+	local m = Play.m
+	if not m or over then return end
+	if paused then Menu.closePopup(); resume(); return end
+	paused = true
+	Controls.set(true, true)
+	if m.q.solo then
+		m.paused = true
+		task.spawn(Net.Action.InvokeServer, Net.Action, "pause", true)
+	end
+	Menu.pause(m.q.solo, resume, if m.q.endless then "endless" else m.q.kind)
+end
+Controls.onMenu, Hud.onPause = pause, pause
+local function toTitle()
+	over, paused = false, false
+	Play.stop()
+	Controls.set(false, true)
+	Arena.build("lobby")
+	Menu.match(false)
+end
+Menu.onLeave = function()
+	local m = Play.m
+	local endless = m and m.q.endless and not over
+	if m and m.paused then m.paused = false end
+	paused = false
+	task.spawn(Net.Action.InvokeServer, Net.Action, "leave")
+	if not endless then toTitle() end -- an Endless run shows its result card first
+end
+
+local on = {}
+function on.profile(d)
+	settings(d.settings)
+	Menu.setProfile(d)
+end
+function on.toast(q) Menu.toast(q[1], q[2]) end
+function on.queue(q) if not Play.m then Menu.queue(q) end end
+function on.gone(q) toTitle(); Menu.toast(q[1], "#ff8070") end
+function on.over(q)
+	if not Play.m then return end
+	over, paused = true, false
+	task.wait(0.45)
+	if not over then return end
+	Controls.set(true, true)
+	Hud.show(false)
+	Menu.over(q)
+end
+function on.start(q)
+	over, paused = false, false
+	Menu.match(true)
+	Play.event("start", q)
+	Controls.set(true, false)
+end
+Net.Event.OnClientEvent:Connect(function(name, data)
+	if on[name] then on[name](data) else Play.event(name, data) end
+end)
+GuiService.MenuOpened:Connect(function() if Play.m and Play.m.q.solo and not paused and not over then pause() end end)
+RunService:BindToRenderStep("RallyRiot", Enum.RenderPriority.Camera.Value, Play.frame)
+
+-- the first profile push can arrive before this script is listening, so ask for it too
+task.spawn(function()
+	for _ = 1, 20 do
+		local ok, out = pcall(Net.Action.InvokeServer, Net.Action, "profile")
+		if ok and out.profile then
+			Menu.clock = out.now - os.time()
+			on.profile(out.profile)
+			if not out.profile.seenHelp then
+				Menu.open("help")
+				task.spawn(Net.Action.InvokeServer, Net.Action, "helpSeen")
+			end
+			return
+		end
+		task.wait(1)
+	end
+	Menu.toast("Your progress could not be loaded. Try rejoining.", "#ff8070")
+end)
