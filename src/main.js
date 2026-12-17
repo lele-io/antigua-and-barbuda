@@ -39,6 +39,7 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { spotlight } from "./spotlight.js";
+import { pollCard, TITLE_POLL } from "./poll.js";
 import { saveClip, loadClip, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
@@ -262,7 +263,8 @@ class Game {
         (this.eventsBtn = small("events", "w_events", "Events", "events")),
         small("summon", "w_summon", "Summon", "summon"),
         small("loadout", "w_loadout", "Loadout", "loadout"),
-        h("div", { class: "popwrap" }, socialBtn, socialMenu)));
+        h("div", { class: "popwrap" }, socialBtn, socialMenu)),
+      h("div", { class: "polls" }, pollCard(TITLE_POLL)));   // community poll on the right
     this.drawTopbar();
     // one-time "what's new" pop-up (news.js); "Not now" on Cupidium's leads to the spotlight on the Techniques button (its showcase video)
     const news = () => { if (this.lobby !== lobby || this.menu) return; showNews(() => this.toggleMenu("summon"), () => this.showcaseTip()); };
