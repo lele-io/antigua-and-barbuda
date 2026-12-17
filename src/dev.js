@@ -6,7 +6,7 @@ import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
 import { STAND_MODEL_IDS } from "./jojo/data.js";
-import { POLLS, RANK_POLL, STAND_POLL, TITLE_POLL } from "./poll.js";
+import { POLLS, RANK_POLL, STAND_POLL, TITLE_POLL, LENGTH_POLL } from "./poll.js";
 import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
 import { UPDATES } from "./flags.js";
 import { SITES, siteKey, thisSite } from "./sites.js";
@@ -670,7 +670,7 @@ const CATS = [
 ];
 // Social (owner): a row of buttons, each opens one page (remembered in rallyriot.devsocial)
 const SOCIAL = [
-  ["poll", "Poll", "The poll on the title screen, then the closed ones", () => [pollCard(TITLE_POLL, true), rankVoteCard(), ...pollCards()]],
+  ["poll", "Poll", "The poll on the title screen, then the closed ones", () => [pollCard(TITLE_POLL, true), pollCard(LENGTH_POLL, true), rankVoteCard(), ...pollCards()]],
   ["clips", "Clips", "Every saved match replay", () => [clipsCard()]],
   ["names", "Usernames", "Who joined, newest first", () => (S.data ? [namesCard()] : [h("div", { class: "card sub" }, "Loading…")])],
 ];

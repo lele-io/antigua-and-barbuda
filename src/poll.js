@@ -12,6 +12,8 @@ import { profile, acctGet, acctSet } from "./save.js";
 // best score right now (`titleFrom`). Both cards share the stack's height so neither needs scrolling to.
 // (owner 2026-12-16) the board on the title screen right now: type an idea, everyone rates them
 export const TITLE_POLL = { id: "next-pass", q: "next battlepass idea?", ideas: true, opts: [] };
+// (owner 2026-12-17) second board under it, same mechanic: type a length, everyone rates them
+export const LENGTH_POLL = { id: "pass-length", q: "length of battlepass?", ideas: true, opts: [] };
 export const POLLS = [
   { id: "pass-theme", q: "Next pass theme?", ideas: true, opts: [] },
   { id: "pass-ideas", q: "Ideas for new pass", ideas: true, opts: [], titleFrom: "pass-theme" },
