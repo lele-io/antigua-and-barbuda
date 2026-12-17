@@ -12,7 +12,7 @@ import { SbrRace, RIVALS } from "./race.js";
 import { STAGES, SPEED, FORMATS } from "./stages.js";
 import { loadSbrModels } from "./models.js";
 import { loadProps } from "./props.js";
-import { raceSet, saveRec } from "./store.js";
+import { raceSet, saveRec, setRaceSet, CAMS } from "./store.js";
 import { ord } from "./hud.js";
 export { STAGES, SPEED, LEVELS, FORMATS } from "./stages.js";
 
@@ -63,6 +63,7 @@ export async function raceRoom(joinCode = null) {
     if (racing || closed) return; box?.remove(); box = over(h("h2", {}, "Race room ", h("b", {}, code)), h("p", {}, lost ? "The host left." : host ? `Friends join with this code on the Steel Ball Run page. Up to ${MAX} riders, rivals fill the rest.` : hostId ? "Waiting for the host to start." : "Looking for the host…"),
       h("div", { class: "sbr-mem" }, ...[...members].map(([id, m]) => h("div", {}, m.name + (id === hostId ? " · host" : "") + (id === me ? " (you)" : "")))),
       host ? h("div", { class: "rs-opts" }, h("div", { class: "rs-opt" }, h("span", {}, "Race"), seg("format", [["gp", "Grand Prix"], ["full", "Full Race"]])), pick.format === "full" ? null : h("div", { class: "rs-opt" }, h("span", {}, "Map"), seg("stage", STAGES.map((s, i) => [i, s.name]))), h("div", { class: "rs-opt" }, h("span", {}, "Speed"), seg("cls", SPEED.map((s, i) => [i, s.name]))), pick.format === "gp" ? h("div", { class: "rs-opt" }, h("span", {}, "Laps"), seg("laps", [1, 2, 3, 5].map((n) => [n, String(n)]))) : null, h("div", { class: "rs-opt" }, h("span", {}, "Collisions"), seg("bump", [[true, "On"], [false, "Off"]]))) : h("p", {}, `Collisions: ${pick.bump ? "on" : "off"}`),
+      h("div", { class: "rs-opts" }, h("div", { class: "rs-opt" }, h("span", {}, "Your camera"), h("div", { class: "rs-seg" }, ...CAMS.map((n, i) => h("button", { class: (raceSet().cam || 0) === i ? "on" : "", onclick: () => { setRaceSet({ cam: i }); draw(); } }, n))))),
       h("div", { class: "row" }, host ? h("button", { class: "btn start", onclick: go }, "Start") : null, h("button", { class: "btn", onclick: leave }, "Leave")));
   };
   const hi = (to) => conn.send({ k: "hi", id: me, name: profile().name, look: meLook(), host, ...(host ? { bump: pick.bump } : {}) }, to);

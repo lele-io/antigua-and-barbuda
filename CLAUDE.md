@@ -820,3 +820,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   closing line. Grid = last race's finishing order (play.js `lastOrder` / room `order`, filled by `o.onRows` in race.dispose; bots matched by name). New York `skyline`
   blocks on the course / a cut are left out (`MARKS.skyline({ keep })`), the rest within 60 m are solid. With no horse models uploaded `Mount` throws (no "Body"): local tests
   need `|| horse` patched in temporarily.
+  2026-12-16 batch 3: thin ice hazard (`cracks`) removed. Ice is `slick` (track.js SURF): `Rider.vd` = the way it really travels, chases `hd` at `SLIP` per second, brakes / starts weaker; sent as the last
+  `st` field so other clients extrapolate along it. Drifts are lighter (turn rate 0.6 + 0.48, yaw, slide, hop; boosts unchanged). Camera setting (`CAMS` in store.js, race setting `cam`) on the setup page, race rooms
+  and the pause menu. Title screen poll = `TITLE_POLL` ("next-pass", idea board) in poll.js, drawn in `.polls` by main.goTitle; closed polls are only on dev.html.
