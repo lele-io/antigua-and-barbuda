@@ -11,7 +11,7 @@ export const ITEMS = {
   ball: { name: "Steel Ball", text: "Rolls straight ahead and knocks over the first rider it meets", c: "#cfd8e2" },
   homing: { name: "Golden Spin", text: "A ball that follows the trail and curves into the rider ahead", c: "#ffd23d" },
   trap: { name: "Caltrops", text: "Drop them behind you", c: "#a99ad0" },
-  carrot: { name: "Carrot", text: "A burst of speed and some stamina", c: "#ff9430" },
+  carrot: { name: "Carrot", text: "A burst of speed", c: "#ff9430" },
   carrot3: { name: "Carrot Bundle", text: "Three carrots, one press each", c: "#ff7a1e" },
   star: { name: "Spirit Gallop", text: "Nothing can stop you for a few seconds", c: "#7dffea" },
   storm: { name: "Storm", text: "Slows everyone ahead of you", c: "#8fb4e8" },
@@ -73,7 +73,7 @@ export class Items {
   act(m) {
     const R = this.R, T = R.T, r = R.by(m.id); if (!r) return; R.ev("use", r, m); const own = R.owns(r), pw = m.pw ?? 0.5;
     // in the lead: carrot ×1.2 for 1.1 s, Spirit Gallop 5 s, storm 2.3 s, hits spin 0.8 s; in last place ×1.34 for 2 s, 8.5 s, 4.2 s, 1.4 s
-    if (m.it === "carrot") { if (own) { r.addBoost(1.2 + 0.14 * pw, 1.1 + 0.9 * pw, "carrot"); r.st = Math.min(1, r.st + 0.12 + 0.18 * pw); } }
+    if (m.it === "carrot") { if (own) { r.addBoost(1.2 + 0.14 * pw, 1.1 + 0.9 * pw, "carrot"); } }
     else if (m.it === "star") { r.star = 5 + 3.5 * pw; r.starPw = pw; r.spin = 0; }
     else if (m.it === "storm") { for (const o of R.riders) if (o !== r && o.prog > r.prog && !o.done && !(o.star > 0) && R.owns(o)) { o.slow = 2.3 + 1.9 * pw; R.ev("stormed", o, { from: r }); } }
     else if (m.it === "trap") { const p = T.at(m.p - 4.5, clamp(m.d, -T.w[T.at(m.p).j] - 2, T.w[T.at(m.p).j] + 2)), g = prop("Caltrops") || join2([part(ico(0.6), "#a99ad0")]); g.position.set(m.x - Math.sin(m.hd) * 4.5, 0, m.z - Math.cos(m.hd) * 4.5); const N = T.nearest(g.position.x, g.position.z); g.position.y = T.height(g.position.x, g.position.z, N); g.scale.setScalar(1.5); R.scene.add(g); this.traps.push({ g, x: g.position.x, z: g.position.z, s: N.s, d: N.d, t: 0, by: r, pw, id: `${m.id}:${Math.round(m.p)}` }); void p; }

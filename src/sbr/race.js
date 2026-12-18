@@ -56,7 +56,19 @@ export class SbrRace {
     this.game.clearUI?.(); this.hud = new Hud(this); const ui = this.hud.el; ui.prepend(this.J.el); ui.append(h("button", { class: "rx-pausebtn", "aria-label": "Pause", onclick: () => this.setPaused(!this.menu) }, h("i"), h("i")), this.menuEl = h("div", { class: "rx-menu", hidden: true }), this.intro = h("div", { class: "rx-intro" }, h("small", {}, this.o.title || this.T.S.no), h("b", {}, this.T.S.name), h("span", {}, `${this.T.S.from} to ${this.T.S.to}`)), this.hint = h("div", { class: "rx-hint", hidden: true }, this.C.touch ? "Touch the screen as GO appears for a rocket start" : `Press ${this.keyNames.gas} right as GO appears for a rocket start`));
     if (this.C.touch) ui.append(this.C.buildPad()); this.game.ui.append(ui); this.hb = () => { if (document.hidden && !this.o.net && !this.over && this.t > 0) this.setPaused(true); }; document.addEventListener("visibilitychange", this.hb);
     if (!this.C.touch) { const I = this.game.input; I.setWantLock(true); I.onLockChange = (on) => { if (!on && I.wantLock && !I.altHeld && !this.over) { this.lockLost = performance.now(); this.setPaused(true); } }; }   // Esc frees the mouse = pause, like a match
+    if (this.o.saved) return this.watchSaved();
     if (this.o.net) { this.off = this.o.net.on((m) => this.onNet(m)); this.o.net.send({ k: "rdy", id: this.o.me }); this.rdy = new Set([this.o.me]); this.holdT = 0; if (this.o.early) for (const m of this.o.early) this.onNet(m); }
+  }
+  // a saved replay (store.js saveReplay): the race is rebuilt from its map + riders, then goes straight to the results and the replay
+  watchSaved() {
+    const S = this.o.saved; Object.assign(this.rec, { f: S.f, e: S.e, stop: true }); this.rows = S.rows; this.over = true; this.t = 0; this.intro.remove(); this.hint.remove(); this.hud.el.classList.add("finishing");
+    const F = this.fin = Object.assign(Object.create(Finale.prototype), { R: this, t: 0, stamp: h("i") }); F.toPodium(); F.replay();
+  }
+  // what saveReplay keeps: enough to rebuild this race, plus the recording
+  packReplay() {
+    const o = this.o, rows = JSON.parse(JSON.stringify(this.rows || this.table())), me = rows.find((r) => r.me) || {};
+    return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), stage: o.stage, format: o.format, laps: o.laps, cls: o.cls, level: o.level, seed: this.seed, bump: o.bump, title: o.title || "", name: this.T.S.name,
+      me: o.me, players: o.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, look: p.look })), rows, place: me.place || 0, of: rows.length, t: me.t || 0, f: this.rec.f, e: this.rec.e };
   }
   // ---- small helpers other files use
   near(x, z) { return this.world.near(x, z); }

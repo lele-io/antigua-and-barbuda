@@ -5,13 +5,14 @@ import { clamp, sm } from "./track.js";
 export const DRIFT_T = [0.8, 1.6, 2.6];               // seconds of charge for a blue / orange / violet drift
 const SLIP = 3.8;   // ice: how fast the way you travel turns to the way the horse points (per second)
 const DRIFT_B = [[1.2, 0.75], [1.26, 1.5], [1.32, 2.3]];   // [speed, seconds] of the boost each one gives
+const HOP_WIN = 0.45;   // after a plain hop, steering within this long (Space still held) turns it into a drift
 export const COINS = 10, COIN_K = 0.0065, G = 24, DRAFT_T = 1.15, RESPAWN = 1.5;
 const wrap = (d, L) => ((d % L) + L * 1.5) % L - L / 2;
 export const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Rider {
   constructor(race, pl, i, s, d) {
-    const p = race.T.at(s, d); Object.assign(this, { ...pl, race, i, x: p.x, z: p.z, hd: Math.atan2(p.tx, p.tz), sp: 0, vy: 0, vg: 0, air: 0, yaw: 0, steer: 0, px: 0, pz: 0, drift: null, boost: null, st: 1, coins: 0, item: null, roll: 0, count: 0,
+    const p = race.T.at(s, d); Object.assign(this, { ...pl, race, i, x: p.x, z: p.z, hd: Math.atan2(p.tx, p.tz), sp: 0, vy: 0, vg: 0, air: 0, yaw: 0, steer: 0, px: 0, pz: 0, drift: null, boost: null, coins: 0, item: null, roll: 0, count: 0,
       spin: 0, inv: 0, star: 0, slow: 0, dead: 0, draft: 0, sling: 0, prog: s > race.T.L / 2 ? s - race.T.L : s, pen: 0, off: 0, gain: 0, lost: 0, wrong: 0, done: false, t: 0, lead: 0, dist: 0, net: null });
     this.vd = this.hd; this.slick = 0;   // vd = the direction it really travels (= hd, except on ice), slick = 0..1 how much ice is under the hooves
     this.N = race.T.nearest(this.x, this.z); this.y = this.gy = race.T.height(this.x, this.z, this.N); this.surf = race.T.surface(this.x, this.z, this.N); this.safe = this.prog;
@@ -47,19 +48,21 @@ export class Rider {
       }
     } else {
       this.hd -= this.steer * (2.15 - 1.15 * sm(0.15, 0.9, v)) * grip * dt * (this.air ? 0.45 : 1) * Math.min(1, Math.abs(this.sp) / 5) * Math.sign(this.sp || 1); this.yaw *= Math.exp(-dt * 9);
-      if (I.drift && !this.held && !this.air && !spin) { if (Math.abs(want) > 0.15 && this.sp > top0 * 0.42) { this.drift = { dir: Math.sign(want), t: 0, tier: 0 }; this.vy = 1.7; this.air = 0.001; this.small = true; R.ev("drift", this); } else if (this.sp > 4) { this.vy = 4.6; this.air = 0.001; this.small = true; R.ev("hop", this); } }
+      // drift: Space with a direction, or Space first and the direction while still holding it (owner 2026-12-17: "press space before left/right")
+      if (I.drift && !this.held && !this.air && !spin) { if (Math.abs(want) > 0.15 && this.sp > top0 * 0.42) { this.drift = { dir: Math.sign(want), t: 0, tier: 0 }; this.vy = 1.7; this.air = 0.001; this.small = true; R.ev("drift", this); } else if (this.sp > 4) { this.vy = 4.6; this.air = 0.001; this.small = true; this.hopT = HOP_WIN; R.ev("hop", this); } }
+      else if (this.hopT > 0 && I.drift && Math.abs(want) > 0.15 && this.sp > top0 * 0.42 && !spin) { this.hopT = 0; this.drift = { dir: Math.sign(want), t: 0, tier: 0 }; R.ev("drift", this); }
     }
+    if (this.hopT > 0) this.hopT = I.drift ? this.hopT - dt : 0;
     if (I.drift && !this.held && this.air > 0.05 && !this.trick && !this.small && !spin) { this.trick = 1 + (this.steer < -0.3 ? 1 : this.steer > 0.3 ? 2 : 0); R.ev("trick", this, { n: this.trick }); }
     this.held = !!I.drift;
     // ---- speed
     const fx = Math.sin(this.hd), fz = Math.cos(this.hd), slope = this.air ? 0 : this.slope || 0; let k = 1;
-    if (!boost && !star) k *= S.k; if (this.slow > 0 && !star) k *= 0.66; k *= 1 + Math.min(COINS, this.coins) * COIN_K; k *= clamp(1 - slope * 0.75, 0.8, 1.14); if (this.st < 0.25) k *= 0.955; if (this.draft > 0.15) k *= 1.04; k *= this.lv || 1; if (this.pit) k *= 0.6; if (this.drift) k *= 0.985; if (star) k *= 1.16; if (boost) k *= this.boost.k;
+    if (!boost && !star) k *= S.k; if (this.slow > 0 && !star) k *= 0.66; k *= 1 + Math.min(COINS, this.coins) * COIN_K; k *= clamp(1 - slope * 0.75, 0.8, 1.14); if (this.draft > 0.15) k *= 1.04; k *= this.lv || 1; if (this.drift) k *= 0.985; if (star) k *= 1.16; if (boost) k *= this.boost.k;
     const top = top0 * k;
     if (spin) this.sp += (top0 * 0.22 - this.sp) * Math.min(1, dt * 2.6);
     else if (I.brake && this.sp > 0.5) this.sp = Math.max(0, this.sp - (25 - 11 * this.slick) * dt); else if (I.brake && !I.gas) this.sp = Math.max(-5, this.sp - 8 * dt);
     else if (this.sp > top) this.sp = Math.max(top, this.sp - (S.off && !boost ? 26 : 9) * dt); else if (I.gas || boost) this.sp = Math.min(top, this.sp + ((boost ? 46 : 15.5) * (1 - this.sp / top) + (boost ? 14 : 1.8)) * (boost ? 1 : 1 - 0.25 * this.slick) * dt); else this.sp -= Math.sign(this.sp) * Math.min(Math.abs(this.sp), (4.5 - 2.4 * this.slick) * dt);
     if (this.boost && (this.boost.t -= dt) <= 0) this.boost = null;
-    if (!this.bot) this.st = clamp(this.st + (this.pit ? 0.42 : -0.0042 - (boost ? 0.012 : 0) - (this.drift ? 0.006 : 0)) * dt * Math.min(1, v * 1.4), 0, 1);
     // ---- move
     // ice: the horse turns, but keeps sliding the way it was going for a moment, and loses a little speed going sideways
     if (!this.air) this.slick = clamp(this.slick + (S.slick && !star ? 5 : -4) * dt, 0, 1); const gl = this.slick; let mx = fx, mz = fz;
@@ -88,7 +91,6 @@ export class Rider {
     if (e > 52 && !this.surf.cut && !T.nearCut(nx, nz, 0, 196)) return this.respawn("out"); if (this.air && !this.surf.cut && this.y < T.at(N.s).y - 13) return this.respawn("cliff");
     this.wet = sea != null && !T.S.ice && this.y < sea + 0.2 && !T.bridge[N.j];
     for (const h of R.hazards) { const d = Math.hypot(h.x - nx, h.z - nz); if (d > h.r || this.air > 0.12 && h.kind !== "tornado") continue; if (h.kind === "tornado") { if (d < h.r * 0.55 && !this.star && !(this.inv > 0)) { this.hit("tornado"); this.vy = 11; this.air = 0.01; this.small = true; } else { const q = 7 * (1 - d / h.r); this.px += (h.x - nx) / d * q * dt * 5; this.pz += (h.z - nz) / d * q * dt * 5; } } else if (!(this.hzT > R.t)) { this.hzT = R.t + 2; this.hit(h.kind); } }
-    const P = R.world?.pit; this.pit = !!P && !this.air && N.s > P.s0 && N.s < P.s1 && Math.sign(N.d) === P.side && T.w[N.j] - Math.abs(N.d) < 3.2 && this.st < 0.97 && !star;
     this.progress(dt, false);
   }
   progress(dt, still) {

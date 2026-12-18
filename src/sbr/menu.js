@@ -3,7 +3,7 @@
 import "./race.css";
 import { h } from "../ui.js";
 import { STAGES, SPEED, LEVELS, FORMATS, timeOf } from "./stages.js";
-import { raceSet, setRaceSet, recOf, CAMS } from "./store.js";
+import { raceSet, setRaceSet, recOf, CAMS, listReplays, deleteReplay } from "./store.js";
 
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
 // the course from above over the stage's own sky and ground colours
@@ -25,12 +25,19 @@ export const setting = (name, body, hint) => h("div", { class: "rs-opt" }, h("b"
 export const pic = (S) => { const e = h("div", { class: "rs-pic" }); e.innerHTML = art(S); return e; };
 // the nine maps as picture cards; on = the picked one (-1 = none), fn null = only to look at, info(i) = [line under the name, badge]
 export const maps = (on, fn, info) => h("div", { class: "rs-maps" }, ...STAGES.map((s, i) => { const [line, got] = info(i); return h(fn ? "button" : "div", { class: "rs-map" + (fn ? "" : " fix") + (on === i ? " on" : ""), title: s.text, ...(fn ? { "aria-pressed": String(on === i), onclick: () => fn(i) } : {}) }, pic(s), h("div", {}, h("b", {}, `${i + 1}. ${s.name}`), h("span", {}, line)), got ? h("em", {}, got) : null); }));
+// Saved replays (results card → Save replay): watch or delete; filled once the list comes out of IndexedDB
+function savedList(o) {
+  const box = h("section", { class: "rs-part rs-reps" }), fill = () => listReplays().then((list) => {
+    box.replaceChildren(h("h3", {}, h("i", {}, "▶"), "Saved replays", h("small", {}, list.length ? "On this device. The newest 25 are kept." : null)), list.length ? h("ul", {}, ...list.map((r) => h("li", {}, h("div", {}, h("b", {}, r.name || STAGES[r.stage]?.name || "Race"), h("span", {}, [r.of > 1 ? `${o.ord(r.place)} of ${r.of}` : "Time Trial", r.t ? fmt(r.t) : "", new Date(r.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })].filter(Boolean).join(" · "))),
+      h("button", { class: "btn start", onclick: () => o.watch?.(r.id) }, "Watch"), h("button", { class: "btn", onclick: () => deleteReplay(r.id).then(fill) }, "Delete")))) : h("p", {}, "After a race, press Save replay on the results card to keep it here."));
+  }, () => box.replaceChildren(h("p", {}, "Replays can't be saved in this browser."))); fill(); return box;
+}
 const part = (n, name, note, body) => h("section", { class: "rs-part" }, h("h3", {}, h("i", {}, String(n)), name, note ? h("small", {}, note) : null), body);
 export function raceMenu(o) {
   const S = raceSet(), c = { stage: S.map, format: FORMATS.some((f) => f.id === S.format) ? S.format : "gp", cls: S.cls, level: S.level, laps: S.laps, bump: S.bump !== false, cam: S.cam || 0 }, el = h("div", { class: "rs" });
   const save = () => setRaceSet({ map: c.stage, format: c.format, cls: c.cls, level: c.level, laps: c.laps, bump: c.bump, cam: c.cam }), set = (k, v) => { c[k] = v; save(); draw(); };
   const opt = (name, k, list, hint) => setting(name, seg(list, c[k], (v) => set(k, v)), hint);
-  const draw = () => {
+  let draw = () => {
     const full = c.format === "full", tt = c.format === "tt", M = STAGES[c.stage], best = recOf(c.stage, c.cls).lap, lap = timeOf(c.stage, c.cls), legs = STAGES.map((_, i) => timeOf(i, c.cls, true)), sum = legs.reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]), tot = full ? `${Math.round(sum[0] / 60)} to ${Math.round(sum[1] / 60) + 2} min` : range([lap[0] * c.laps, lap[1] * c.laps]);
     const keep = el.parentElement?.scrollTop, fact = (k, v) => h("div", {}, h("span", {}, k), h("b", {}, v));
     const about = full ? null : h("div", { class: "rs-about" }, pic(M), h("div", {}, h("h4", {}, M.name), h("p", {}, `${M.from} to ${M.to}`), h("div", { class: "rs-facts" }, fact("One lap", range(lap)), fact("Your record lap", best ? fmt(best) : "None yet"), fact("Your best place", o.best[c.stage] ? o.ord(o.best[c.stage]) : "Not raced yet"))));
@@ -42,5 +49,6 @@ export function raceMenu(o) {
         h("div", { class: "rs-solo" }, h("div", { class: "rs-sum" }, h("b", {}, full ? "Full Race, all nine maps" : `${FORMATS.find((f) => f.id === c.format).name} on ${M.name}`), h("span", {}, full ? `Takes ${tot}.` : `${c.laps === 1 ? "1 lap" : c.laps + " laps"}, takes ${tot.toLowerCase()}.${tt ? " No rivals, no items." : ""}`)), h("button", { class: "btn start", onclick: () => o.start({ ...c }) }, "Start race")),
         h("div", { class: "rs-room" }, h("b", {}, "Ride with friends"), h("button", { class: "btn", onclick: o.room }, "Make a room"), h("span", {}, "or"), o.code, h("button", { class: "btn", onclick: o.join }, "Join room")))); if (keep) el.parentElement.scrollTop = keep;
   };
+  const reps = savedList(o), draw0 = draw; draw = () => { draw0(); el.append(reps); };
   draw(); return el;
 }

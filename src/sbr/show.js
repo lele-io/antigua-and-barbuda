@@ -8,7 +8,7 @@ import { Mount } from "./mount.js";
 import { angle } from "./rider.js";
 import { fmt, ord, COL } from "./hud.js";
 import { TIER } from "./juice.js";
-import { loadGhost, saveGhost } from "./store.js";
+import { loadGhost, saveGhost, saveReplay } from "./store.js";
 
 const STEP = 0.1, W = 9, _v = new THREE.Vector3(), _a = new THREE.Vector3();
 const CLIP = { takeoff: ["jump_takeoff", { hold: true }], land: ["landing_squash", { speed: 1.5, fade: 0.04 }], hit: ["stumble_spinout", { fade: 0.04 }], drop: ["landing_squash", { speed: 1.2 }] };
@@ -53,7 +53,7 @@ export class Finale {
     const R = this.R, o = R.o, A = R.A, me = this.rows.find((r) => r.me), solo = this.rows.length < 2, lead = this.rows[0].t, tot = o.totals, body = h("div", { class: "rx-rows" }); this.body = body; const G = this.gain = !me.dnf && o.reward ? o.reward(this.rows) : null, rec = G?.rec || {};
     const lines = [["Time", fmt(me.t)], ...(me.best && o.format !== "rally" ? [["Best lap", fmt(me.best), me.fastest && !solo ? "Fastest lap" : rec.lap ? "New record" : ""]] : []), ...(o.format === "rally" && rec.rally ? [["Stage record", fmt(me.t), "New record"]] : []), ...(me.pen ? [["Penalties", "+" + me.pen.toFixed(1) + " s"]] : [])];
     const xp = G && h("div", { class: "rx-xp" }, h("div", {}, h("b", {}, "Rally Pass"), h("span", {}, "+0 XP")), h("div", { class: "bar" }, h("i")), h("small", {}, ""));
-    const btn = h("div", { class: "rx-btns" }, o.onNext ? h("button", { class: "btn start", onclick: () => this.next() }, o.nextLabel || "Continue") : null, o.onAgain && !o.net ? h("button", { class: "btn", onclick: () => o.onAgain() }, "Race again") : null, h("button", { class: "btn", onclick: () => this.replay() }, "Watch replay"));
+    const btn = h("div", { class: "rx-btns" }, o.onNext ? h("button", { class: "btn start", onclick: () => this.next() }, o.nextLabel || "Continue") : null, o.onAgain && !o.net ? h("button", { class: "btn", onclick: () => o.onAgain() }, "Race again") : null, h("button", { class: "btn", onclick: () => this.replay() }, "Watch replay"), o.saved || R.rec.f.length < 20 ? null : h("button", { class: "btn", onclick: (e) => this.keep(e.currentTarget) }, "Save replay"));
     this.el = h("div", { class: "rx-res" }, h("h2", {}, solo ? "Time Trial" : me.place === 1 ? "Victory!" : `${ord(me.place)} place`), h("p", {}, `${R.T.S.name}${o.title ? " · " + o.title : ""}`), solo ? null : body, h("div", { class: "rx-sum" }, ...lines.map(([a, b, c]) => h("div", {}, h("span", {}, a), h("b", {}, b), c ? h("em", {}, c) : null))), G?.give?.length ? h("div", { class: "rx-give" }, ...G.give) : null, xp, btn); R.hud.el.append(this.el); this.fill(lead, tot, true);
     if (xp) { const bar = xp.querySelector("i"), n = xp.querySelector("span"), s = xp.querySelector("small"), tier = (x) => Math.floor(x / 400), f0 = G.from % 400 / 4; bar.style.width = f0 + "%"; s.textContent = `Tier ${tier(G.from)}`; setTimeout(() => { if (R.dead) return; let last = tier(G.from), tk = 0; const run = (k) => { const e = 1 - (1 - k) ** 2, x = G.from + G.xp * e, c = tier(x); bar.style.width = (x % 400) / 4 + "%"; n.textContent = `+${Math.round(G.xp * e)} XP`; if (++tk % 5 === 0 && k < 1) A.play("num", { n: tk / 5 }); if (c > last) { last = c; s.textContent = `Tier ${c}`; A.play("got"); xp.classList.remove("pop"); xp.offsetWidth; xp.classList.add("pop"); } }; R.J.tween(1.5, run); }, 1500 + this.rows.length * 70); }
   }
@@ -62,6 +62,8 @@ export class Finale {
   }
   refresh() { if (!this.podium || !this.body) return; this.rows = this.R.rows || this.R.table(); this.fill(this.rows[0].t, this.R.o.totals, false); }
   next() { if (this.gone) return; this.gone = true; const rows = this.R.rows || this.R.table(); if (this.R.o.host) this.R.send({ k: "res", rows }); this.R.o.onNext(rows); }
+  // Save replay: kept on this device, listed on the race setup page (Saved replays)
+  keep(b) { if (b.disabled) return; b.disabled = true; b.textContent = "Saving…"; saveReplay(this.R.packReplay()).then(() => { b.textContent = "Replay saved"; this.R.A.play("got"); }, (e) => { console.error("replay", e); b.disabled = false; b.textContent = "Could not save: try again"; }); }
   // ---- replay: trackside cameras that cut as the rider goes by
   replay() {
     const R = this.R, f = R.rec.f; if (f.length < 20) return; this.podium = false; this.el.hidden = true; this.p.visible = false; R.replay = true; this.rt = 0; this.rate = 1; this.ei = 0; this.fi = 0; this.foc = R.me.i; this.tv = true; R.hud.el.classList.add("replaying"); this.fake = R.riders.map((r) => ({ i: r.i, sp: 0, yaw: 0, steer: 0, inv: 0, air: 0, vy: 0, x: r.x, y: r.y, z: r.z, hd: 0, surf: { name: r.surf.name }, m: r.m, prog: 0 })); for (const r of R.riders) { r.m.one?.a.stop(); r.m.one = null; }

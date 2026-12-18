@@ -12,7 +12,7 @@ import { SbrRace, RIVALS } from "./race.js";
 import { STAGES, SPEED, FORMATS, timeOf } from "./stages.js";
 import { loadSbrModels } from "./models.js";
 import { loadProps } from "./props.js";
-import { raceSet, saveRec, setRaceSet, CAMS } from "./store.js";
+import { raceSet, saveRec, setRaceSet, CAMS, getReplay } from "./store.js";
 import { ord } from "./hud.js";
 import { LAPS, ONOFF, CAMHINT, seg, setting, maps, pic, range } from "./menu.js";
 export { STAGES, SPEED, LEVELS, FORMATS } from "./stages.js";
@@ -43,6 +43,11 @@ const orderOf = (rows) => [...rows].sort((a, b) => a.place - b.place).map(gkey);
 // records + event rewards + pass XP for one finished race
 const reward = (c) => (rows) => { const R = G().view, me = rows.find((r) => r.me), rec = saveRec(c.stage, c.cls, { lap: me.best && c.format !== "rally" ? me.best : 0, rally: c.format === "rally" ? me.t : 0, sec: R.me?.bs }); return { rec, ...raceResult({ stage: c.stage, place: me.place, of: rows.length, cls: c.cls, level: c.level, format: c.format, laps: c.format === "rally" ? 1 : c.laps, fastest: me.fastest && rows.length > 1, clean: !me.pen && !(R.me?.falls > 0), record: rec.lap || rec.rally }) }; };
 
+// a saved replay (store.js): rebuild its race, then results + replay; Continue goes back to the race page
+export async function watchReplay(id) {
+  const rep = await getReplay(id).catch(() => null); if (!rep) { G().toast("That replay could not be opened."); return null; }
+  return open({ stage: rep.stage, format: rep.format, laps: rep.laps, cls: rep.cls, level: rep.level, seed: rep.seed, bump: rep.bump, players: rep.players, me: rep.me, title: (rep.title ? rep.title + " · " : "") + "Replay", saved: rep, onRows: () => {}, onNext: home, nextLabel: "Back", onQuit: home });
+}
 // { stage, format: gp | rally | full | tt, laps, cls, level }
 export function raceOffline(c) {
   const me = { id: profile().id || "me", name: profile().name || "You", look: meLook() }; if (c.format === "full") return fullRace(c, me);

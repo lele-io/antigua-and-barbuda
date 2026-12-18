@@ -835,3 +835,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   identically). assets.js `BUILDS` = width k + morph weights (slim / athletic / strong / chubby / feminine / curvy / petite). avatar.glb
   2.2 -> 3.5 MB from the morphs. Curve "Details" (tank straps, seams, drawstrings) and the jacket Zip are shrinkwrapped onto the body
   (fit_outfit) instead of island-snapped (they used to fly off). In-game lineup test: `.playwright-mcp/lineup.js` (`lineup(looks, opts)`).
+- Steel Ball Run 2026-12-17: stamina removed (`st`, the pit / water stop, HUD bar, carrot refill). Drift also starts from a plain hop: Space with no
+  direction hops and opens `HOP_WIN` 0.45 s (`hopT`, Space still held) where steering turns it into a drift. Saved replays: results card "Save replay"
+  -> `race.packReplay()` (map, riders, seed, rows + the Recorder's frames / events) -> IndexedDB "rallyriot-races" (store.js `saveReplay` / `listReplays`,
+  newest 25 kept, this device only); setup page section "Saved replays" (menu.js `savedList`, `o.watch`) -> play.js `watchReplay(id)` rebuilds the race with
+  `o.saved` -> `SbrRace.watchSaved` goes straight to the podium + replay.

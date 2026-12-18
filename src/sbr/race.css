@@ -107,3 +107,8 @@
 .rx-card .row { display: flex; gap: 10px; } .rx-card .row .btn { flex: 1; white-space: nowrap; }
 
 .racevol { display: flex; align-items: center; gap: 12px; } .racevol input { flex: 1; min-width: 120px; }
+/* saved replays on the setup page */
+.rs-reps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.rs-reps li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; background: #ffffff0d; border-radius: 8px; padding: 6px 8px 6px 12px; }
+.rs-reps li div { display: grid; min-width: 0; } .rs-reps li b { font-weight: 800; } .rs-reps li span { font-size: 13px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-reps li .btn { padding: 6px 14px; font-size: 14px; } .rs-reps p { margin: 0; font-size: 14px; opacity: .8; }

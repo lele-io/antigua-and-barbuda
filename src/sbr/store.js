@@ -15,3 +15,18 @@ export function saveRec(map, cls, o) {
 const GK = (m, c) => `rallyriot.ghost.${m}.${c}`;
 export function loadGhost(m, c) { try { return JSON.parse(localStorage.getItem(GK(m, c)) || "null"); } catch (e) { return null; } }
 export function saveGhost(m, c, g) { try { localStorage.setItem(GK(m, c), JSON.stringify(g)); } catch (e) { /* storage full: no ghost next time */ } }
+
+// Saved replays (owner 2026-12-17: "make it so you can save the replays"): the recorder's frames + one-off moves and what the race needs to be
+// rebuilt (map, riders, seed), kept in IndexedDB on this device (a 3-lap race is ~0.5-1 MB, too big for localStorage). Newest first, KEEP at most.
+const DB = "rallyriot-races", OS = "replays", KEEP = 25;
+const db = () => new Promise((ok, no) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore(OS, { keyPath: "id" }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(OS, mode), s = t.objectStore(OS), r = fn(s); t.oncomplete = () => { d.close(); ok(r?.result); }; t.onerror = t.onabort = () => { d.close(); no(t.error); }; }); };
+// summaries only (no frames): [{ id, at, stage, title, place, of, t }]
+export async function listReplays() {
+  const all = await tx("readonly", (s) => s.getAll()); return (all || []).map(({ f, e, players, rows, ...m }) => m).sort((a, b) => b.at - a.at);
+}
+export const getReplay = (id) => tx("readonly", (s) => s.get(id));
+export const deleteReplay = (id) => tx("readwrite", (s) => s.delete(id));
+export async function saveReplay(rep) {
+  await tx("readwrite", (s) => s.put(rep)); const old = (await listReplays()).slice(KEEP); for (const r of old) await deleteReplay(r.id); return rep.id;
+}
