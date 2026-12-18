@@ -145,6 +145,14 @@ const UPD = [
       "Fixes": ["A shortcut in Michigan stopped counting halfway and dropped you back before it, over and over. Shortcuts keep counting until their far end, and a fall on one puts you back on it",
         "The grey New York buildings no longer stand on the course, and the ones beside it are solid",
         "Hit messages say what happened: \"Gyro spiked you!\", \"Hot Pants hit you with a Steel Ball!\", \"You trampled Sandman!\""] } },
+  { d: "Dec 17", t: "Body types & faces", c: "#ff9ec7",
+    s: { "New": ["Chubby, Feminine, Curvy, Petite builds", "5 new eyes, 4 brows, 4 mouths, 3 face details"], "Fixes": ["No more double eyebrows", "Tank top straps", "The Wall no longer says first to 11"] },
+    x: { "Customize": ["Four new body types: Chubby, Feminine, Curvy and Petite. Every outfit reshapes with the body",
+        "New eyes: Dot, Sparkle, Lashes, Happy and Wink. Sharp, Calm and Fierce look more different from each other",
+        "New brows: Thin, Worried, Bushy and Dots. New mouths: Surprised, Cat, Frown and Cheeky. New face details: Beauty Mark, Whiskers and Star Sticker"],
+      "Fixes": ["The line over each eye sat so high it looked like a second eyebrow, and the real brow hid under the hair. The line now hugs the eye and fringes stop above the brows",
+        "The tank top's straps lie flat on the shoulders, and the track jacket's zip and drawstrings stay on the jacket",
+        "The Wall's intro says THE WALL instead of FIRST TO 11"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)

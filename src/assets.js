@@ -146,7 +146,9 @@ export function fxGeometry(name) {
 // and the chosen "<slot>_<id>__*" pieces, recolor by material name. Bones: Hips Spine Chest Neck Head, Arm/Forearm/Hand,
 // Leg/Shin/Foot (+L/R) — driven by anim.js.
 const SLOT_KEY = { outfit: "outfit", hair: "hair", eyes: "eyeStyle", brows: "brows", mouth: "mouth", hat: "hat", face: "face", eyewear: "eyewear", neck: "neck", wrist: "wrist" };
-const BUILD_K = { slim: 0.93, athletic: 1, strong: 1.07 };
+// body types: k = width (x / z) scale of the whole rig, fat / fem = morph target weights (blender/avatar_face.py BODY_MORPHS)
+export const BUILDS = { slim: { k: 0.93 }, athletic: { k: 1 }, strong: { k: 1.07 }, chubby: { k: 1.1, fat: 1 }, feminine: { k: 0.97, fem: 1 },
+  curvy: { k: 1.02, fem: 1, fat: 0.4 }, petite: { k: 0.92, fem: 0.85 } };
 export function makeAvatar(look, teamColor) {
   const L = normalizeLook(look);
   const root = cloneSkinned(models.avatar);
@@ -173,8 +175,14 @@ export function makeAvatar(look, teamColor) {
     m.material = cache[n] || (cache[n] = m.material.clone());
     m.material.color.set(c);
   });
-  // build: a touch wider / narrower body, head kept as is
-  const k = BUILD_K[L.build] || 1;
+  // build: a touch wider / narrower body (head kept as is) + body-shape morphs on the body and every garment (outlines share the geometry,
+  // so their hulls get the same weights)
+  const B = BUILDS[L.build] || BUILDS.athletic, k = B.k;
+  root.traverse((m) => {
+    const d = m.morphTargetDictionary; if (!d || !m.morphTargetInfluences) return;
+    if (d.Fat != null) m.morphTargetInfluences[d.Fat] = B.fat || 0;
+    if (d.Fem != null) m.morphTargetInfluences[d.Fem] = B.fem || 0;
+  });
   if (k !== 1) { root.scale.set(k, 1, k); const head = root.getObjectByName("Head"); if (head) head.scale.set(1 / k, 1, 1 / k); }
   root.userData.look = L;
   return root;

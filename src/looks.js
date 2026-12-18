@@ -3,11 +3,18 @@
 export const HAIR = [["spiky", "Spiky"], ["messy", "Messy"], ["middle", "Middle Part"], ["crew", "Crew Cut"], ["long", "Long"], ["bob", "Bob"], ["ponytail", "Ponytail"], ["buns", "Buns"]];
 export const OUTFIT = [["tee", "T-Shirt & Shorts"], ["polo", "Polo & Shorts"], ["tank", "Tank Top"], ["hoodie", "Hoodie & Joggers"], ["dress", "Tennis Dress"],
   ["jacket", "Track Jacket"], ["cloak", "Wanderer Cloak"], ["gown", "Gown"]];
-export const EYES = [["sharp", "Sharp"], ["round", "Round"], ["narrow", "Calm"], ["fierce", "Fierce"]];
-export const BROWS = [["thick", "Thick"], ["soft", "Soft"], ["angry", "Angry"], ["raised", "Raised"]];
-export const MOUTH = [["smile", "Smile"], ["grin", "Grin"], ["neutral", "Neutral"], ["smirk", "Smirk"]];
-export const FACE = [["none", "None"], ["scar", "Scar"], ["blush", "Blush"], ["freckles", "Freckles"], ["bandaid", "Band-Aid"], ["eyeblack", "Eye Black"]];
-export const BUILD = [["slim", "Slim"], ["athletic", "Athletic"], ["strong", "Strong"]];
+// faces v2 (owner 2026-12-17): blender/avatar_face.py builds every id below (the lid line no longer reads as a second brow)
+export const EYES = [["sharp", "Sharp"], ["round", "Round"], ["narrow", "Calm"], ["fierce", "Fierce"], ["dot", "Dot"], ["sparkle", "Sparkle"],
+  ["lashes", "Lashes"], ["happy", "Happy"], ["wink", "Wink"]];
+export const BROWS = [["thick", "Thick"], ["soft", "Soft"], ["angry", "Angry"], ["raised", "Raised"], ["thin", "Thin"], ["worried", "Worried"],
+  ["bushy", "Bushy"], ["dots", "Dots"]];
+export const MOUTH = [["smile", "Smile"], ["grin", "Grin"], ["neutral", "Neutral"], ["smirk", "Smirk"], ["open", "Surprised"], ["cat", "Cat"],
+  ["frown", "Frown"], ["tongue", "Cheeky"]];
+export const FACE = [["none", "None"], ["scar", "Scar"], ["blush", "Blush"], ["freckles", "Freckles"], ["bandaid", "Band-Aid"], ["eyeblack", "Eye Black"],
+  ["mole", "Beauty Mark"], ["whiskers", "Whiskers"], ["star", "Star Sticker"]];
+// body types: width scale + the avatar's "Fat" / "Fem" morph targets (assets.js BUILDS)
+export const BUILD = [["slim", "Slim"], ["athletic", "Athletic"], ["strong", "Strong"], ["chubby", "Chubby"], ["feminine", "Feminine"],
+  ["curvy", "Curvy"], ["petite", "Petite"]];
 // accessory slots (Roblox-style: one item per slot, all slots combine)
 export const HAT = [["none", "None"], ["cap", "Cap"], ["backcap", "Backwards Cap"], ["visor", "Visor"], ["headband", "Headband"], ["beanie", "Beanie"],
   ["bandana", "Bandana"], ["hood", "Hood"], ["ears", "Cat Ears"], ["halo", "Halo"], ["crown", "Crown"]];

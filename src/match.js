@@ -352,7 +352,7 @@ export class Match {
   setState(st, data) {
     this.state = st; this.stateT = 0;
     if (st === "serve") { this.resetPositions(); if (this.server) this.server.locked = true; this.ui?.serve(this.server === this.local, this.server?.name, this.server ? "#" + this.server.accent.getHexString() : "#fff"); }
-    if (st === "intro") this.ui?.banner(this.opts.endless ? "ENDLESS" : "FIRST TO " + this.pointsToWin, "#fff", 1.4);
+    if (st === "intro") this.ui?.banner(this.opts.endless ? "ENDLESS" : this.opts.oneRally ? "THE WALL" : "FIRST TO " + this.pointsToWin, "#fff", 1.4);
     this.ui?.score(this.score, this.serveTeam);
   }
 
