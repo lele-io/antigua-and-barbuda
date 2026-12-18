@@ -500,7 +500,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Pass XP cut (owner, 2026-12-06: tiers 30 -> 50 in a day): match XP × `PASS_XP_K` 0.35 (recordMatch), daily missions 60 / weekly 220,
   event steps 120, Simulation XP rewards ~35% (numbers in modes.js tables). `XP_PER_TIER` 400 and saved `p.pass.xp` untouched (no progress lost).
 - 2026-12-06 batch 2: Rally Pass redo (`redoPass`, `REDO_TOK` 1000 tokens at tier 50: pays unclaimed, resets tiers, keeps Gold); match XP
-  `PASS_XP_K` 0.6, daily 100 / weekly 380 / event steps 220. Thousand Gates: floor bots ramp (0.4 → 0.85 → 1), bosses ×1.06 except
+  `PASS_XP_K` 0.66 (2026-12-17, was 0.6), daily 110 / weekly 420 / event steps 220. Thousand Gates: floor bots ramp (0.4 → 0.85 → 1), bosses ×1.06 except
   ironclad (owner never asked to weaken them). Perona `GHOST_CD` 1 s; Mini Hollows = model `perona_ghost` (her pack's ghost head + a
   tail, local-bosses, upload it) with a sprite fallback. Colossal awakening grows to 2.4×. Endless mode (`endless.js` `EndlessAdapter`,
   Play → Casual next to The Wall, `cfg.endless`): never ends (Menu ends it with results, `stats.endlessBest`), the bot steps level/stats
