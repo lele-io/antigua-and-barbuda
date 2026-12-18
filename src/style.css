@@ -1468,7 +1468,7 @@ body:has(.clash[data-mode="slice"]:not(.ready)) #c { filter: blur(7px) brightnes
 .tg-pick { justify-self: start; width: max-content; }
 /* prankconvene.js */
 .prank { background: #000; }
-.prank-txt { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; display: flex; align-items: center; justify-content: center; color: #fff; font: 400 clamp(36px, 7vw, 96px) 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', 'Comic Neue', cursive; opacity: 0; pointer-events: none; }
+.prank-txt { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; display: flex; align-items: center; justify-content: center; color: #fff; font: 400 clamp(36px, 7vw, 96px) 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', 'Comic Neue', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', cursive; opacity: 0; pointer-events: none; }
 /* clip trimmer (trim.js): match clips + Steel Ball Run replays */
 .trim { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(920px, calc(100vw - 32px)); z-index: 9000; pointer-events: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; border-radius: 14px; background: rgba(16, 13, 22, .93); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); color: #fff; font-family: 'RR Body', system-ui, sans-serif; }
 .tr-top { display: flex; align-items: baseline; gap: 14px; } .tr-top b { font-size: 16px; letter-spacing: .04em; } .tr-info { font-size: 13px; opacity: .75; font-variant-numeric: tabular-nums; }

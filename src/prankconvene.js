@@ -12,7 +12,7 @@ const seg = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 export function playPrankConvene() {
   return new Promise((res) => {
     const cv = h("canvas", { class: "hzc-cv" });
-    const txt = h("div", { class: "prank-txt" }, "get pranked lol");
+    const txt = h("div", { class: "prank-txt" }, "get pranked lol 😂");
     const el = h("div", { class: "hzc prank" }, cv, txt); document.body.append(el);
     const g = cv.getContext("2d"), played = new Set(), bits = [];
     // confetti: two cannons from the bottom corners plus a rain from the top, all thrown at once when the text lands
