@@ -1468,4 +1468,4 @@ body:has(.clash[data-mode="slice"]:not(.ready)) #c { filter: blur(7px) brightnes
 .tg-pick { justify-self: start; width: max-content; }
 /* prankconvene.js */
 .prank { background: #000; }
-.prank-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font: 400 clamp(36px, 7vw, 96px) 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', 'Comic Neue', cursive; opacity: 0; pointer-events: none; }
+.prank-txt { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; display: flex; align-items: center; justify-content: center; color: #fff; font: 400 clamp(36px, 7vw, 96px) 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', 'Comic Neue', cursive; opacity: 0; pointer-events: none; }

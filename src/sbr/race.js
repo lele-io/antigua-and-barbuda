@@ -31,12 +31,16 @@ export class SbrRace {
   // o: { game, stage, format, laps, cls, level, seed, players, me, net, host, title, reward(rows), onNext, onAgain, onQuit, nextLabel, totals }
   constructor(o) {
     this.o = o; this.game = o.game; this.seed = o.seed | 0; this.set = raceSet(); this.T = new Track(o.stage); this.world = new World(this.T, this.set.gfx); this.scene = this.world.scene;
-    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 2600); this.top = SPEED[o.cls].top; this.t = INTRO; this.hold = !!o.net; this.paused = false; this.over = false; this.useItems = o.format !== "tt";
+    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 2600); this.top = SPEED[o.cls].top; this.t = o.spec && o.t0 != null ? Math.max(INTRO, o.t0) : INTRO; this.hold = !!o.net && !(o.spec && o.t0 != null); this.went = this.t >= 0.9; this.paused = false; this.over = false; this.useItems = o.format !== "tt";
   }
   // builds in steps (step(name, 0..1) moves the loading bar), never blocking for long
   static async load(o, step) {
     const R = new SbrRace(o); let i = 0; for (const n of R.world.build()) { step(n, ++i / 10); await new Promise((r) => setTimeout(r, 0)); } R.begin(); step("Riders", 0.95); try { const s = R.world.cells.flatMap((c) => c.ms).filter((m) => !m.visible); for (const m of s) m.visible = true; R.game.renderer.compile(R.scene, R.camera); } catch (e) { /* compiles while racing instead */ } await new Promise((r) => setTimeout(r, 0)); return R;
   }
+  get eye() { return this.me || this.watch; }
+  // spectating: next / previous rider still in the race
+  cycle(d) { const L = this.order.filter((r) => !r.gone), live = L.filter((r) => !r.done), pool = live.length ? live : L; if (!pool.length) return; const i = pool.indexOf(this.watch); this.watch = pool[(i + d + pool.length) % pool.length]; this.cam.yaw = this.watch.hd; this.specName(); }
+  specName() { if (this.specEl) this.specEl.querySelector("b").textContent = this.watch?.name || ""; }
   get bloomK() { return this.set.gfx ? 0.16 : 0; }
   get maxPR() { return [0.85, 1.25, 2][this.set.gfx]; }
   begin() {
@@ -45,7 +49,7 @@ export class SbrRace {
     this.C = new Controls((c) => this.key(c)); this.keyNames = this.C.names; const K = this.keyNames; this.help = [[K.gas, "gallop"], [K.left + " " + K.right, "steer"], ["Space", "hold to drift, trick in the air"], ...(this.useItems ? [["Shift", "use item"], ["Q", "swap items"]] : []), ["C", "camera"], [K.pause, "pause"]];
     const R = this.rec0 = recOf(o.stage, o.cls); this.record = o.format === "rally" ? R.rally : R.lap;
     const N = o.players.length; this.riders = o.players.map((pl, i) => { const row = Math.floor(i / 3), c = i % 3, r = new Rider(this, pl, i, L - 5 - row * 6.5 - c * 1.6, (c - 1) * Math.min(3.4, T.at(L - 5 - row * 6.5).w - 2)); r.mine = pl.id === o.me; r.lap = 1; r.lapAt = 0; r.sec = 0; r.secAt = 0; r.net = { x: r.x, z: r.z, y: r.y, hd: r.hd, sp: 0, p: r.prog, age: 0 }; return r; });
-    this.me = this.riders.find((r) => r.mine) || null; this.order = [...this.riders]; this.items = new Items(this);
+    this.me = this.riders.find((r) => r.mine) || null; this.watch = o.spec ? this.riders.find((r) => !r.bot) || this.riders[0] : null;   // spectating (joined a room mid-race): the camera rides with `watch` this.order = [...this.riders]; this.items = new Items(this);
     const lv = LEVELS[o.level ?? 1].k; for (const r of this.riders) { r.m = new Mount(this.scene, r, r.i, r.mine ? null : nameTag(r.name, !r.bot)); if (r.bot) r.brain = new Brain(this, r, clamp(lv + (Math.sin(r.i * 7.3 + this.seed) * 0.018), 0.85, 1.05)); r.m.update(0.01, r); }
     this.bestSec = [0, 1, 2].map(() => 1e9); this.rec = new Recorder(this); this.ghost = o.format === "tt" ? new Ghost(this) : null; this.marks = this.checkpoints();
     this.cam = { yaw: this.me ? this.me.hd : 0, pos: new THREE.Vector3(), fov: 62, mode: this.set.cam || 0, y: 0 }; this.pos0 = this.me ? this.order.indexOf(this.me) + 1 : 0; this.posT = 0; this.nearT = 0; this.sendT = 0; this.dustT = 0;
@@ -55,7 +59,8 @@ export class SbrRace {
   mountHud() {
     this.game.clearUI?.(); this.hud = new Hud(this); const ui = this.hud.el; ui.prepend(this.J.el); ui.append(h("button", { class: "rx-pausebtn", "aria-label": "Pause", onclick: () => this.setPaused(!this.menu) }, h("i"), h("i")), this.menuEl = h("div", { class: "rx-menu", hidden: true }), this.intro = h("div", { class: "rx-intro" }, h("small", {}, this.o.title || this.T.S.no), h("b", {}, this.T.S.name), h("span", {}, `${this.T.S.from} to ${this.T.S.to}`)), this.hint = h("div", { class: "rx-hint", hidden: true }, this.C.touch ? "Touch the screen as GO appears for a rocket start" : `Press ${this.keyNames.gas} right as GO appears for a rocket start`));
     if (this.C.touch) ui.append(this.C.buildPad()); this.game.ui.append(ui); this.hb = () => { if (document.hidden && !this.o.net && !this.over && this.t > 0) this.setPaused(true); }; document.addEventListener("visibilitychange", this.hb);
-    if (!this.C.touch) { const I = this.game.input; I.setWantLock(true); I.onLockChange = (on) => { if (!on && I.wantLock && !I.altHeld && !this.over) { this.lockLost = performance.now(); this.setPaused(true); } }; }   // Esc frees the mouse = pause, like a match
+    if (this.o.spec) { ui.append(this.specEl = h("div", { class: "rx-spec" }, h("small", {}, "Spectating"), h("div", {}, h("button", { class: "btn", onclick: () => this.cycle(-1) }, "◀"), h("b"), h("button", { class: "btn", onclick: () => this.cycle(1) }, "▶")), h("span", {}, "A / D or ← / → to switch riders. You join the next race."), h("button", { class: "btn", onclick: () => this.quit() }, "Back to the room"))); this.specName(); }
+    if (!this.C.touch && !this.o.spec) { const I = this.game.input; I.setWantLock(true); I.onLockChange = (on) => { if (!on && I.wantLock && !I.altHeld && !this.over) { this.lockLost = performance.now(); this.setPaused(true); } }; }   // Esc frees the mouse = pause, like a match
     if (this.o.saved) return this.watchSaved();
     if (this.o.net) { this.off = this.o.net.on((m) => this.onNet(m)); this.o.net.send({ k: "rdy", id: this.o.me }); this.rdy = new Set([this.o.me]); this.holdT = 0; if (this.o.early) for (const m of this.o.early) this.onNet(m); }
   }
@@ -154,9 +159,14 @@ export class SbrRace {
     const sdt = dt * this.J.scale(dt); this.holdNet(dt); if (!this.hold) this.t += sdt; const t = this.t, I = this.C.read(); if (t < GRID && !this.o.net && (I.gas || I.item || this.C.k.has("Enter")) && t > INTRO + 0.6) this.t = GRID;
     this.countdown(I); const n = Math.max(1, Math.ceil(sdt / 0.0175)), d = sdt / n; if (t >= 0) for (let i = 0; i < n; i++) this.sim(d, I, i === 0); else for (const r of this.riders) r.draft = 0;
     this.sort(sdt); for (const r of this.riders) { this.trail(r, sdt); r.m.update(sdt, r, this.camera.position); } this.items.update(sdt, t < 0 ? t + 9 : t); this.rec.tick(sdt); this.ghost?.update(sdt);
-    if (this.fin) this.fin.update(dt); this.look(dt, sdt); this.world.update(sdt, this.camera.position, this.me ? _v.set(this.me.x, this.me.y, this.me.z) : this.camera.position); this.J.update(dt, sdt, this.me); if (!this.fin) this.hud.update(dt, t);
-    const crowd = this.crowd(); uCheer.value += ((0.25 + crowd * 0.75) - uCheer.value) * Math.min(1, dt * 3); this.A.update(dt, this.me, this.me?.m.phase, crowd, t > -0.2 && !this.fin?.quiet);
-    this.tell(dt, t);
+    if (this.fin) this.fin.update(dt); this.look(dt, sdt); this.world.update(sdt, this.camera.position, this.eye ? _v.set(this.eye.x, this.eye.y, this.eye.z) : this.camera.position); this.J.update(dt, sdt, this.eye); if (!this.fin) this.hud.update(dt, t);
+    const crowd = this.crowd(); uCheer.value += ((0.25 + crowd * 0.75) - uCheer.value) * Math.min(1, dt * 3); this.A.update(dt, this.eye, this.eye?.m.phase, crowd, t > -0.2 && !this.fin?.quiet);
+    this.tell(dt, t); if (this.o.spec) this.specStep();
+  }
+  // spectating: follow somebody still racing; once everyone is home (or the host sent the results) go back to the room
+  specStep() {
+    if (this.watch && (this.watch.done || this.watch.gone) && this.riders.some((r) => !r.done && !r.gone)) this.cycle(1);
+    if (!this.specOut && (this.rows || this.riders.every((r) => r.done || r.gone))) { this.specOut = true; this.J.word("Race over. You ride in the next one!", "pop gold", 2400); setTimeout(() => { if (!this.dead) this.o.onSpecEnd?.(); }, 2600); }
   }
   // online, host on the podium: the rivals ride on (unseen here) for friends who are still racing; once all are home everyone gets the final table
   rideOn(dt) {
@@ -208,7 +218,7 @@ export class SbrRace {
   }
   // ---------------------------------------------------------------- cameras
   look(dt, sdt) {
-    const C = this.camera, K = this.cam, me = this.me, J = this.J; if (this.fin?.cam(dt)) return; if (!me) return;
+    const C = this.camera, K = this.cam, me = this.eye, J = this.J; if (this.fin?.cam(dt)) return; if (!me) return;
     if (this.t < GRID) {   // fly over the course, then down behind the grid
       const k = clamp((this.t - INTRO) / (GRID - INTRO), 0, 1), s = 120 - k * 150, p = this.T.at(s, 0), q = this.T.at(s - 60, 0); C.position.set(p.x - p.tz * 9 * (1 - k), p.y + 13 - k * 8, p.z + p.tx * 9 * (1 - k)); C.lookAt(q.x, q.y + 3, q.z); C.fov = 55; C.updateProjectionMatrix(); K.yaw = me.hd; K.y = 0; return;
     }
@@ -221,12 +231,12 @@ export class SbrRace {
   ground(x, z) { const N = this.T.nearest(x, z, this.camN ?? -1); this.camN = N.j; return this.T.height(x, z, N); }
   // ---------------------------------------------------------------- keys, pause, leaving
   key(c) {
-    const B = this.C.B; if (this.replay) return this.fin.key(c); if (c === "KeyC" && !this.fin) { this.setCam(this.cam.mode + 1); this.J.word(CAMS[this.cam.mode], "top", 900); }
+    const B = this.C.B; if (this.replay) return this.fin.key(c); if (this.o.spec && /^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(c)) return this.cycle(/Right|D$/.test(c) ? 1 : -1); if (c === "KeyC" && !this.fin) { this.setCam(this.cam.mode + 1); this.J.word(CAMS[this.cam.mode], "top", 900); }
     else if (c === "Escape" && performance.now() - (this.lockLost || -9e9) < 400) return; else if ((c === B.pause || c === "Escape") && !this.fin) this.setPaused(!this.menu); else if (c === B.menu && !this.fin) { if (performance.now() - (this.mAt || -9e9) < 1500) this.quit(); else { this.mAt = performance.now(); this.J.word(`Press ${this.keyNames.menu} again to leave`, "top", 1500); } }
   }
   setCam(i) { this.cam.mode = i % CAMS.length; this.cam.on = false; setRaceSet({ cam: this.cam.mode }); }
   setPaused(on) {
-    if (this.over || this.t < GRID) return; this.menu = on; if (!this.C.touch) this.game.input.setWantLock(!on); this.paused = on && !this.o.net; const M = this.menuEl; M.hidden = !on; M.replaceChildren(); this.A.c?.[this.paused ? "suspend" : "resume"]?.(); if (!on) return;
+    if (this.over || this.t < GRID) return; this.menu = on; if (!this.C.touch && !this.o.spec) this.game.input.setWantLock(!on); this.paused = on && !this.o.net; const M = this.menuEl; M.hidden = !on; M.replaceChildren(); this.A.c?.[this.paused ? "suspend" : "resume"]?.(); if (!on) return;
     const redo = () => { const C = M.firstChild; if (C) C.replaceWith(card()); }, net = !!this.o.net, card = () => h("div", { class: "rx-card" }, h("h2", {}, net ? "Menu" : "Paused"), net ? h("p", {}, "The race goes on while this is open.") : null, h("button", { class: "btn start", onclick: () => this.setPaused(false) }, "Resume"),
       setting("Camera", seg(CAMS.map((n, i) => [i, n]), this.cam.mode, (i) => { this.setCam(i); redo(); })), this.o.format !== "tt" && !net ? setting("Collisions", seg(ONOFF, this.o.bump !== false, (v) => { this.o.bump = v; setRaceSet({ bump: v }); redo(); }), BUMP(this.o.bump !== false)) : null,
       h("div", { class: "row" }, this.o.onAgain && !net ? h("button", { class: "btn", onclick: () => this.o.onAgain() }, "Restart race") : null, h("button", { class: "btn", onclick: () => this.quit() }, "Leave race"))); M.append(card());
