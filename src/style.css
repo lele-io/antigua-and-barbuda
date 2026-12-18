@@ -1466,3 +1466,6 @@ body:has(.clash[data-mode="slice"]:not(.ready)) #c { filter: blur(7px) brightnes
 .tg-chap button:hover { background: color-mix(in srgb, var(--sk) 14%, transparent); }
 .tg-chap button.on { background: var(--sk); border-color: var(--sk); color: #1c0a1e; }
 .tg-pick { justify-self: start; width: max-content; }
+/* prankconvene.js */
+.prank { background: #000; }
+.prank-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font: 400 clamp(36px, 7vw, 96px) 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', 'Comic Neue', cursive; opacity: 0; pointer-events: none; }
