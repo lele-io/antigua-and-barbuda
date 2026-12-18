@@ -2,6 +2,7 @@
 -- Every map: its light, its painted sky, and a function that builds the scenery around the court. Metres; the net stands at x = 0 and
 -- the usual view looks along +X, so the main set piece of each map stands at +X. Keep x beyond 33 or z beyond 16 clear of the camera.
 local K = require(script.Parent.MapKit)
+local Mesh = require(script.Parent.LobbyMesh)
 local MAT, V, rad, pi = K.MAT, Vector3.new, math.rad, math.pi
 local box, cyl, blob, wedge, yaw, r, pick, shade = K.box, K.cyl, K.blob, K.wedge, K.yaw, K.r, K.pick, K.shade
 local ZERO = Vector3.zero
@@ -26,27 +27,38 @@ local function slabs(x1, x2, z1, z2, color, gap, skip)
 	end
 	if gap then box(V(x2 - x1, 1, z2 - z1), V((x1 + x2) / 2, -0.78, (z1 + z2) / 2), gap, MAT.Grass) end
 end
-local function island(x, y, z, s, ruin)
-	blob(V(s, s * 0.22, s * 0.8), V(x, y, z), "#8fa65a", MAT.Grass, nil, { shadow = false })
-	for i = 0, 5 do blob(V(s * (0.82 - i * 0.13), s * 0.3, s * (0.66 - i * 0.1)), V(x + r(-0.04, 0.04) * s, y - s * (0.1 + i * 0.13), z), shade("#8a7f92", r(-0.1, 0.1)), MAT.Slate, nil, { shadow = false }) end
-	for _ = 1, 4 do blob(V(1, 0.9, 1) * s * r(0.1, 0.18), V(x + r(-0.34, 0.34) * s, y + s * 0.14, z + r(-0.26, 0.26) * s), "#5f8a3e", MAT.Grass, nil, { shadow = false }) end
-	if ruin then
-		for _, q in { -1, 1 } do cyl(s * 0.05, s * 0.3, V(x, y + s * 0.24, z + q * s * 0.11), "#e0d2bc", nil, nil, { shadow = false }) end
-		box(V(s * 0.07, s * 0.05, s * 0.32), V(x, y + s * 0.4, z), "#e0d2bc", nil, nil, { shadow = false })
+local ISLANDS = { "IslandArch", "IslandSpire", "IslandPebble", "IslandTerrace" }
+local SIZE = { IslandArch = 16, IslandSpire = 18, IslandPebble = 9, IslandTerrace = 17 } -- widths in metres (Blender models)
+-- A floating island made in Blender (models/lobby_islands.py), turned so its waterfall side faces the usual view (+Z), plus
+-- floating rubble around it. kind: one of ISLANDS, or a number to pick one.
+local function island(x, y, z, s, kind, turn)
+	local name = if type(kind) == "string" then kind else ISLANDS[(math.floor(math.abs(x + z)) % #ISLANDS) + 1]
+	local k = s / SIZE[name]
+	Mesh.place(name, CFrame.new(x, y, z) * CFrame.Angles(0, turn or K.r(-0.4, 0.4), 0), k, K.root)
+	for i = 1, 3 do
+		local a = K.r(0, pi * 2)
+		local at = V(x + math.cos(a) * s * K.r(0.65, 0.9), y - s * K.r(0.15, 0.6), z + math.sin(a) * s * K.r(0.5, 0.8))
+		Mesh.place("Rubble" .. i, CFrame.new(at) * CFrame.Angles(0, K.r(0, 6), 0), k * K.r(0.8, 1.5), K.root)
 	end
-	K.waterfall(x - math.sign(x) * s * 0.42, z, s * 0.1, y, s * 0.9, K.toward(V(x, 0, z), ZERO))
 end
 local function cloudSea(colors, y)
 	for i = 1, 70 do
 		local a, d = i / 70 * pi * 8 + r(-0.2, 0.2), 38 + (i / 70) ^ 0.8 * 95
-		K.cloud(V(math.cos(a) * d, (y or -15) + r(-3, 3) - d * 0.02, math.sin(a) * d), r(16, 30), pick(colors), 3)
+		Mesh.place("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, (y or -15) + r(-3, 3) - d * 0.02, math.sin(a) * d) * yaw(r(0, 6)), r(16, 30) / 5.5, K.root)
 	end
 end
-local function mountain(az, dist, h, color)
+local function skyClouds(n, r1, r2, y1, y2, size) -- puffy clouds around the horizon (Blender models)
+	for i = 1, n do
+		local a, d = i / n * pi * 2 + r(-0.2, 0.2), r(r1, r2)
+		Mesh.place("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, r(y1, y2), math.sin(a) * d) * yaw(r(0, 6)), size * r(0.6, 1.4) / 4, K.root)
+	end
+end
+local function mountain(az, dist, h) -- a cluster of stepped rock spires far out in the cloud sea
 	local c = K.dir(az, 0) * dist
 	for i = 1, 4 do
-		local k = if i == 1 then 1.15 else r(0.5, 0.85)
-		K.peak(c + V(r(-0.3, 0.3) * h, -8, if i == 1 then 0 else r(-0.9, 0.9) * h), h * k * 1.3, h * k, shade(color, r(-0.08, 0.08)), MAT.Slate, r(0, 1.5))
+		local k = if i == 1 then 1.15 else K.r(0.5, 0.85)
+		local at = c + V(K.r(-0.3, 0.3) * h, -10, if i == 1 then 0 else K.r(-0.9, 0.9) * h)
+		Mesh.place("Spire" .. ((i - 1) % 3 + 1), CFrame.new(at) * CFrame.Angles(0, K.r(0, 6), 0), V(h * k * 0.5, h * k * 0.55, h * k * 0.5), K.root)
 	end
 end
 local DAWN = { -- warm sun on one side, blue on the other
@@ -109,7 +121,7 @@ M.court = { clock = 17.1, bright = 2.5, ambient = "#6a5a78", out = "#8a7896", to
 		island(88, 12, 26, 19, true); island(104, 7, -2, 9, true); island(82, 13, 64, 16, true); island(-90, 10, -40, 18, true); island(-70, 8, 74, 14, true); island(10, 11, 100, 17, true); island(0, 9, -96, 15, true)
 		for _, q in { { -0.28, 120, 26 }, { 0.42, 124, 22 }, { 2.4, 120, 24 }, { 3.6, 124, 28 }, { 1.4, 126, 22 }, { -1.7, 122, 24 } } do mountain(q[1], q[2], q[3], "#9a8fc4") end
 		cloudSea(PUFFS)
-		K.clouds(16, 115, 135, 34, 66, 15, { "#ffd2c0", "#ffe4d2", "#f4c4e0" }, 3)
+		skyClouds(16, 115, 135, 34, 66, 15)
 		K.particles(V(50, 1, 36), V(0, 7, 0), { tex = "spark", rate = 6, life = 7, speed = 0.4, size = 0.12, color = "#fff0c0", glow = 0.6, spread = 180 })
 	end }
 
@@ -131,51 +143,30 @@ local function crystal(pos, h)
 	K.light(blob(V(w * 0.6, h * 0.7, w * 0.6), pos, "#4fb4f0", MAT.Neon), "#6ad0ff", 14, 1.4)
 end
 -- Lobby hub: shrine with a portal on a floating island, a cherry tree and a small practice court (seen from the title screen)
-M.lobby = { clock = 17.1, bright = 2.5, ambient = "#6f5f80", out = "#8f7c9c", top = "#4a2c14", noCourt = true, haze = 0.03, air = "#f0c0c8",
-	sky = { stops = DAWN.stops, warm = DAWN.warm, below = DAWN.below, az = -1.02, sun = { 9, 15, "#ffd877" } },
+M.lobby = { clock = 17.1, bright = 2.1, exposure = -0.35, ambient = "#4e4060", out = "#6c5a7e", top = "#4a2c14", noCourt = true, haze = 0.025, air = "#f4d6c8",
+	bloom = 0.18, bloomAt = 2.4, contrast = 0.14, sat = 0.18, grade = "#fff2e4", -- the Blender models carry light stone: keep it from burning white
+	-- golden hour over a cloud sea (mood of docs/refs/LOBBY_26): blue sky overhead, peach and gold toward the sun, a warm cream sea below
+	sky = { stops = { { 0, "#f6dccb" }, { 0.07, "#cfc8e4" }, { 0.22, "#98b4e8" }, { 0.55, "#6890dc" }, { 1, "#4268c4" } },
+		warm = { { 0, "#ffe6a8" }, { 0.07, "#ffc47c" }, { 0.2, "#f6a890" }, { 0.45, "#aeb0e0" }, { 1, "#4a6cc6" } }, below = "#f2dccb", az = -1.02, sun = { 9, 15, "#ffd877" } },
 	build = function()
 		slabs(-17, 17, -12, 12, "#c4aeb2", nil, function(x, z) return (x / 18) ^ 2 + (z / 13) ^ 2 > 1.06 end)
-		for i = 0, 8 do blob(V(37 - i * 3.6, 6, 27 - i * 2.6), V(-i * 0.4, -3.2 - i * 2.5, 0), shade("#8d8296", -i * 0.04), MAT.Slate) end
-		for i = 0, 39 do -- rim blocks with gold carvings and hanging vines
+		Mesh.place("MainIsland", CFrame.new(0, -0.36, 0), 1, K.root) -- grass lip, strata, underside, spikes, roots, waterfalls
+		for i = 0, 39 do -- rim blocks with gold carvings and hanging moss (Blender models, carving faces outward)
 			local a = i / 40 * pi * 2
-			local p, h = V(math.cos(a) * 17.6, 0, math.sin(a) * 12.8), r(0.5, 1.1)
+			local p = V(math.cos(a) * 17.6, -0.1, math.sin(a) * 12.8)
 			if not (a > 3.5 and a < 5.2) then
-				box(V(2.4, h, 1.2), p + V(0, h / 2 - 0.1, 0), shade(STONE, r(-0.14, 0.08)), nil, K.toward(p, ZERO))
-				box(V(2.5, 1.2, 1.1), p + V(0, -0.8, 0), shade("#a397a0", r(-0.1, 0.05)), nil, K.toward(p, ZERO))
-				if i % 3 == 0 then box(V(1.6, 0.14, 0.1), p * 1.035 + V(0, -0.7, 0), "#d9a048", nil, K.toward(p, ZERO)) end
-				if i % 2 == 0 then for k = 0, 3 do blob(V(r(0.8, 1.6), 0.8, 0.8), p * 1.04 + V(r(-0.5, 0.5), -0.1 - k * 0.8, 0), pick(MOSS), MAT.Grass) end end
+				Mesh.place(if i % 3 == 0 then "RimBlockGold" else "RimBlock", CFrame.new(p) * K.toward(p, ZERO) * CFrame.Angles(0, pi, 0), V(1, r(0.7, 1.05), 1), K.root)
 			end
 		end
-		-- shrine at the back (-Z): steps, portal ring, arch, columns, banners, lanterns, crystals
-		for i = 0, 8 do box(V(9 - i * 0.16, 0.36, 0.8), V(-6, 0.18 + i * 0.36, -7.2 - i * 0.62), shade("#b8a9a4", r(-0.08, 0.08))) end
-		box(V(19, 3.3, 7), V(-6, 1.5, -15.4), shade(STONE, -0.12), MAT.Slate)
+		-- shrine at the back (-Z): one Blender model (steps, masonry, gate, arch, columns, banners, lanterns, crystals); lights and the swirl stay here
+		Mesh.place("Shrine", CFrame.identity, 1, K.root)
+		local function glowAt(pos, color, range, k) K.light(box(V(0.2, 0.2, 0.2), pos, color, nil, nil, { t = 1, shadow = false }), color, range, k) end
 		for _, q in { -1, 1 } do
-			box(V(1.1, 3.9, 6), V(-6 + q * 5, 1.4, -9.6), shade(STONE, -0.05))
-			box(V(1.8, 1.5, 1.8), V(-6 + q * 5.4, 0.75, -6.4), STONE)
-			local lamp = box(V(1, 1.3, 1), V(-6 + q * 5.4, 2.3, -6.4), "#ffcc66", MAT.Neon)
-			K.light(lamp, "#ffc060", 12, 1.2)
-			for _, u in { -1, 1 } do for _, w in { -1, 1 } do box(V(0.14, 1.4, 0.14), V(-6 + q * 5.4 + u * 0.52, 2.3, -6.4 + w * 0.52), "#a8742c", MAT.Metal) end end
-			box(V(1.9, 0.25, 1.9), V(-6 + q * 5.4, 3.1, -6.4), "#c48a38", MAT.Metal); box(V(1.1, 0.35, 1.1), V(-6 + q * 5.4, 3.4, -6.4), "#d9a048", MAT.Metal)
-			box(V(1.7, 7, 2), V(-6 + q * 4.3, 6.4, -14), shade(STONE, r(-0.05, 0.08)))
-			box(V(2.1, 0.6, 2.4), V(-6 + q * 4.3, 10.1, -14), shade(STONE, 0.12))
-			K.column(-6 + q * 8.2, -14.5, 3, 10 + q, 1.6, STONE, { ivy = 12 })
-			local bx = -6 + q * 6.4
-			box(V(2.4, 0.2, 0.2), V(bx, 10.6, -12.9), "#c48a38", MAT.Metal)
-			box(V(1.5, 4.6, 0.12), V(bx, 8.2, -12.9), "#7a3fb4", MAT.Fabric)
-			box(V(1.1, 0.1, 0.14), V(bx, 6.3, -12.84), "#e8b850"); box(V(0.9, 0.9, 0.14), V(bx, 8.6, -12.84), "#e8b850", nil, CFrame.Angles(0, 0, rad(45)))
-			wedge(V(0.12, 0.8, 0.75), V(bx + 0.37, 5.5, -12.9), "#7a3fb4", MAT.Fabric, yaw(rad(90)) * CFrame.Angles(pi, 0, 0))
-			wedge(V(0.12, 0.8, 0.75), V(bx - 0.37, 5.5, -12.9), "#7a3fb4", MAT.Fabric, yaw(rad(-90)) * CFrame.Angles(pi, 0, 0))
-			crystal(V(-6 + q * 4.3, 11.4, -14), 2)
+			glowAt(V(-6 + q * 5.4, 2.3, -6.4), "#ffc060", 12, 1.2)
+			glowAt(V(-6 + q * 4.3, 11.6, -14), "#6ad0ff", 8.4, 0.63)
 		end
-		box(V(14, 1.4, 1.6), V(1.5, 14.6, -14.5), shade(STONE, 0.05), nil, CFrame.Angles(0, 0, rad(3)))
-		K.column(8.4, -12.5, 0, 11.4, 1.6, STONE, { ivy = 14 })
+		glowAt(V(-6, 15.4, -13.6), "#6ad0ff", 12, 0.72)
 		local pc = V(-6, 6.6, -13.6)
-		for i = 0, 27 do -- arch stones and the gold ring
-			local a = i / 28 * pi * 2
-			local d = V(math.cos(a), math.sin(a), 0)
-			if d.Y > -0.2 then box(V(1.5, 1.1, 2.2), pc + d * 4.3, shade(STONE, r(-0.1, 0.12)), nil, CFrame.Angles(0, 0, a)) end
-			box(V(0.5, 0.86, 0.5), pc + d * 3.35 + V(0, 0, 0.5), if i % 4 == 0 then "#fff0b0" else "#e0a640", if i % 4 == 0 then MAT.Neon else MAT.Metal, CFrame.Angles(0, 0, a))
-		end
 		local face = CFrame.Angles(rad(90), 0, 0)
 		for i, c in { "#5a1fb0", "#7c34d8", "#a050f0", "#d88af8", "#ffe0f4" } do
 			cyl(6.4 * (1 - (i - 1) * 0.2), 0.12, pc + V((i - 1) * 0.12, (i - 1) * 0.1, 0.1 + i * 0.07), c, MAT.Neon, face, { t = 0.1 + i * 0.04 })
@@ -184,15 +175,13 @@ M.lobby = { clock = 17.1, bright = 2.5, ambient = "#6f5f80", out = "#8f7c9c", to
 			local a, d = i * 0.42, 0.5 + i * 0.073
 			blob(V(0.9, 0.22, 0.1), pc + V(math.cos(a) * d, math.sin(a) * d, 0.6), pick({ "#ffd9a0", "#ffc0f0", "#e8a8ff" }), MAT.Neon, CFrame.Angles(0, 0, a + 1.3))
 		end
-		K.light(box(V(0.2, 0.2, 0.2), pc + V(0, 0, 2), "#b060ff", nil, nil, { t = 1 }), "#b878ff", 26, 2)
+		K.light(box(V(0.2, 0.2, 0.2), pc + V(0, 0, 2), "#b060ff", nil, nil, { t = 1 }), "#b878ff", 12, 0.8) -- stronger washed the shrine and plaza out
 		K.particles(V(5, 5, 0.4), pc + V(0, 0, 0.8), { rate = 14, life = 2.5, speed = 1, size = 0.2, color = "#e0a8ff", glow = 1, spread = 180 })
-		for _, q in { -1, 0, 1 } do wedge(V(0.9, 3 - math.abs(q), 1.2), pc + V(q * 1.3, 5.6, 0), shade(STONE, 0.05), nil, yaw(if q < 0 then rad(90) else rad(-90))) end
-		crystal(V(-6, 15.4, -13.6), 6.4)
 		for i = 0, 23 do local a = i / 24 * pi * 2; box(V(0.16, 0.1, 0.9), V(-6 + math.cos(a) * 3.2, 15.2 + math.sin(a) * 0.4, -13.6 + math.sin(a) * 3.2), "#bfe8ff", MAT.Neon, yaw(-a)) end
-		cherry(-16.5, -8.5, 0.6, 1.35)
-		for _ = 1, 12 do local s = r(1, 2.8); K.rock(V(-16 + r(-2.5, 2.5), s * 0.3, -8 + r(-3, 3)), s, "#9a90a0") end
-		for _ = 1, 26 do blob(V(1, 0.75, 1) * r(0.7, 1.8), V(pick({ r(-17, -10), r(3, 13) }), 0.3, r(-12.5, -10)), pick({ "#6f9440", "#86a544", "#5a8238" }), MAT.Grass) end
-		for _ = 1, 40 do blob(V(0.24, 0.16, 0.24), V(pick({ r(-16, -10), r(3, 13) }), r(0.5, 1), r(-11.6, -9.4)), pick({ "#ffffff", "#ffd6ea" }), nil, nil, { shadow = false }) end
+		Mesh.place("CherryTree", CFrame.new(-16.5, 0.6, -8.5), 1, K.root)
+		K.particles(V(12, 1, 12), V(-16.5, 8.7, -8.5), { tex = "spark", rate = 14, life = 8, speed = 0.8, size = 0.16, color = "#ffb0d4", dir = Enum.NormalId.Bottom, spread = 50, acc = V(0.25, -0.05, 0.1) })
+		for i = 1, 12 do local s = r(0.5, 1.4); Mesh.place("Boulder" .. (i % 3 + 1), CFrame.new(-16 + r(-2.5, 2.5), s * 0.35, -8 + r(-3, 3)) * CFrame.Angles(0, r(0, 6), 0), s, K.root) end
+		for i = 1, 26 do Mesh.place("Bush" .. (i % 2 + 1), CFrame.new(pick({ r(-17, -10), r(3, 13) }), 0, r(-12.5, -10)) * yaw(r(0, 6)), r(0.8, 1.9), K.root) end
 		for _ = 1, 60 do blob(V(0.3, 0.05, 0.2), V(r(-15, 14), 0, r(-8, 10)), pick({ "#ffb3d2", "#ffd0e2" }), nil, yaw(r(0, 6)), { shadow = false }) end
 		-- small practice court on the left
 		box(V(9, 0.06, 5), V(-8.6, -0.01, 1.6), "#a887b4")
@@ -202,11 +191,10 @@ M.lobby = { clock = 17.1, bright = 2.5, ambient = "#6f5f80", out = "#8f7c9c", to
 			box(V(0.06, 0.9, 0.5), V(-8.75, 1.3, 1.6 + q * 2.75), "#7a3fb4", MAT.Fabric)
 		end
 		box(V(0.04, 0.8, 5.4), V(-8.6, 1.25, 1.6), "#ffffff", nil, nil, { t = 0.55 }); box(V(0.08, 0.1, 5.5), V(-8.6, 1.66, 1.6), "#ffffff")
-		K.waterfall(-13, 11.6, 2.2, -0.4, 16); K.waterfall(-5.5, 13.2, 3, -0.4, 18); K.waterfall(-17.6, 4, 1.8, -0.4, 14, yaw(pi / 2))
-		island(40, 9, -64, 15, true); island(96, 12, -6, 15, true); island(66, 3, -46, 9, true); island(-70, 10, -70, 16, true)
-		for _, q in { { -0.72, 124, 17 }, { -0.4, 128, 14 }, { -1.36, 130, 12 }, { -1.95, 128, 18 } } do mountain(q[1], q[2], q[3], "#a596cc") end
+		island(40, 9, -64, 16, "IslandArch", -0.6); island(96, 12, -6, 18, "IslandSpire", 1.75); island(66, 3, -46, 9, "IslandPebble", 0.5); island(-70, 10, -70, 17, "IslandTerrace", -0.05)
+		for _, q in { { -0.72, 124, 17 }, { -0.4, 128, 14 }, { -1.36, 130, 12 }, { -1.95, 128, 18 } } do mountain(q[1], q[2], q[3]) end
 		cloudSea(PUFFS, -19)
-		K.clouds(16, 115, 135, 30, 64, 16, { "#ffd2c0", "#ffe4d2", "#f4c4e0" }, 3)
+		skyClouds(16, 115, 135, 30, 64, 16)
 	end }
 
 -- ------------------------------------------------------------------ Adam Smasher: rooftop over a neon city at night

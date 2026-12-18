@@ -4,5 +4,5 @@
 return {
 	NAME = "Feathers", -- plural, used after numbers: "250 Feathers"
 	ONE = "Feather",
-	ICON = "", -- rbxassetid of the feather icon, set when the UI art is uploaded
+	ICON = "rbxassetid://109476501686461", -- the feather icon (tools/ui_art/currency_art.py, uploaded 2026-12-18)
 }

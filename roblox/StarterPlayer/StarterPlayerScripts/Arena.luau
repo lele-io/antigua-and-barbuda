@@ -113,14 +113,14 @@ end
 function M.tint(L)
 	local night = L.night == true
 	Lighting.ClockTime, Lighting.GeographicLatitude = L.clock, 32
-	Lighting.Brightness, Lighting.ExposureCompensation = L.bright, if night then 0.25 else 0
+	Lighting.Brightness, Lighting.ExposureCompensation = L.bright, L.exposure or (if night then 0.25 else 0)
 	Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = rgb(L.ambient), rgb(L.out), rgb(L.top)
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.35, 0.4
 	Lighting.ShadowSoftness, Lighting.GlobalShadows = 0.25, true
 	local air = rgb(L.air)
 	effect("Atmosphere", "RallyAir", { Density = L.haze, Offset = 0, Color = air, Decay = air, Glare = 0, Haze = 0 })
-	effect("BloomEffect", "RallyBloom", { Intensity = 0.3, Size = 22, Threshold = 1.8 })
-	effect("ColorCorrectionEffect", "RallyGrade", { Saturation = 0.02, Contrast = 0.04, TintColor = Color3.new(1, 1, 1) })
+	effect("BloomEffect", "RallyBloom", { Intensity = L.bloom or 0.3, Size = 22, Threshold = L.bloomAt or 1.8 })
+	effect("ColorCorrectionEffect", "RallyGrade", { Saturation = L.sat or 0.02, Contrast = L.contrast or 0.04, TintColor = if L.grade then rgb(L.grade) else Color3.new(1, 1, 1) })
 end
 
 -- A coloured wash over the world while an awakening runs

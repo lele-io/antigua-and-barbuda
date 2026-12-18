@@ -101,7 +101,7 @@ local FILE = { jump = "action_jump.mp3", land = "action_jump_land.mp3", boom = "
 local CUE = {
 	hit = { "land", 2.3, 0.8 }, power = { "land", 1.7, 1 }, smash = { "boom", 2.6, 0.5, 0, 0.7 }, smash2 = { "land", 1.2, 1 }, serve = { "land", 2.6, 0.6 }, perfect = { "tick", 2.2, 0.8 }, swing = { "jump", 2.4, 0.25 },
 	dash = { "jump", 1.7, 0.4 }, jump = { "jump", 1.15, 0.35 }, land = { "land", 1, 0.3 }, floor = { "land", 0.8, 0.6 }, ui = { "tick", 1.4, 0.5 }, win = { "tick", 1, 0.9 }, lose = { "tick", 0.55, 0.9 },
-	skill = { "water", 1.9, 0.45, 0, 0.8 }, awaken = { "boom", 0.75, 0.7 }, rally = { "tick", 1, 0.35 }, summon = { "water", 1.2, 0.5 }, rare = { "boom", 1.5, 0.4 },
+	skill = { "water", 1.9, 0.45, 0, 0.8 }, awaken = { "boom", 0.75, 0.7 }, rally = { "tick", 1, 0.35 }, summon = { "water", 1.2, 0.5 }, rare = { "boom", 1.5, 0.4 }, coin = { "tick", 2.6, 0.55 },
 }
 local pool = {}
 function M.sound(name, pitch, vol)

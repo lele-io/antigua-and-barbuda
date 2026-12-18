@@ -124,9 +124,17 @@ for i, q in TABS do tabBtn[q[3]] = Kit.iconTab(q[2], q[1], function() M.open(q[3
 -- currencies, then small buttons
 local topRight = scaled(make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY, BackgroundTransparency = 1, Parent = title },
 	{ Kit.list("y", 8, Enum.HorizontalAlignment.Right) }))
-local pills = make("Frame", { Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 1, Parent = topRight }, { Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
-local pill = {}
-for i, q in { { "yen", "feather" }, { "spins", "spin" }, { "lucky", "lucky" }, { "tok", "token" } } do pill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = pills }) end
+-- currency chips: a column under the logo (a row at the top right ran into the tab bar)
+local pills = scaled(make("Frame", { Position = UDim2.fromOffset(22, 146), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY, BackgroundTransparency = 1, Parent = title },
+	{ Kit.list("y", 8, Enum.HorizontalAlignment.Left) }))
+local pill, purseChip = {}, {}
+-- one chip per currency (key in the profile, icon, name); Feathers get a "+" to the Summon page, where tickets are bought
+local CHIPS = { { "yen", "feather", Currency.NAME }, { "spins", "spin", "Spins" }, { "lucky", "lucky", "Lucky" }, { "scrolls", "scroll", "Scrolls" }, { "tok", "token", "Tokens" } }
+local function shop() M.open("summon") end
+for i, q in CHIPS do
+	pill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = pills }, q[3], if i == 1 then shop else nil)
+	make("UISizeConstraint", { MinSize = Vector2.new(184, 58), Parent = pill[q[1]] })
+end
 local small = make("Frame", { Size = UDim2.fromOffset(0, 52), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 2, Parent = topRight }, { Kit.list("x", 8, nil, Enum.VerticalAlignment.Center) })
 for i, q in { { "techniques", "techs", "Techniques" }, { "howto", "help", "How to play" }, { "settings", "settings", "Settings" } } do
 	local b = Kit.roundButton(q[1], nil, 52, T.aqua, { LayoutOrder = i, Parent = small })
@@ -166,7 +174,7 @@ local walkHud = make("Frame", { Name = "WalkView", Size = UDim2.fromScale(1, 1),
 local walkPills = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = walkHud },
 	{ Kit.list("x", 6, nil, Enum.VerticalAlignment.Center), make("UIScale", { Scale = 0.85 }) })
 local walkPill = {}
-for i, q in { { "yen", "feather" }, { "spins", "spin" } } do walkPill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = walkPills }) end
+for i, q in { CHIPS[1], CHIPS[2] } do walkPill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = walkPills }, q[3], if i == 1 then shop else nil) end
 local menuBtn = button("Menu", "dark", function() M.setView("menu") end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -22), Size = UDim2.fromOffset(150, 52), Parent = walkHud })
 Kit.icon("menu", 28, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = menuBtn.Face })
 button("Play", "go", function() M.open("play") end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22), Size = UDim2.fromOffset(170, 60), TextSize = 28, Parent = walkHud })
@@ -187,8 +195,9 @@ end
 
 -- What the HUD shows from the profile; "!" only when something can really be claimed
 local function hud(p)
-	for k, o in pill do o.Value.Text = Kit.num(p[k] or 0) end
-	for k, o in walkPill do o.Value.Text = Kit.num(p[k] or 0) end
+	for k, o in pill do Kit.setPill(o, p[k] or 0) end
+	for k, o in walkPill do Kit.setPill(o, p[k] or 0) end
+	for k, o in purseChip do Kit.setPill(o, p[k] or 0) end
 	local r = Rackets.BY_ID[p.racket]
 	racketLbl.Text = if r then r.name .. "  R" .. ((p.ranks[p.racket] or 0) + 1) else ""
 	if r then racketLbl.TextColor3 = rcolor(r.rarity) end
@@ -214,7 +223,10 @@ end
 local window = Kit.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -20, 1, -16), AutomaticSize = AUTO.None, BackgroundTransparency = 0.08, Visible = false, Active = true, ZIndex = 5, Parent = gui },
 	{ make("UISizeConstraint", { MaxSize = Vector2.new(1180, 800) }) })
 local head = text("", 28, COL.chalk, Kit.HEAD, { Position = UDim2.fromOffset(22, 10), Size = UDim2.new(0.45, 0, 0, 40), AutomaticSize = AUTO.None, TextWrapped = false, Parent = window })
-local purse = text("", 14, COL.sun, Kit.BOLD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -70, 0, 10), Size = UDim2.new(0.55, -70, 0, 40), AutomaticSize = AUTO.None, TextXAlignment = Enum.TextXAlignment.Right, Parent = window })
+-- the same currency chips on every menu page (top right, left of the close button)
+local purse = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 6), Size = UDim2.fromOffset(0, 58), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = window },
+	{ Kit.list("x", 8, nil, Enum.VerticalAlignment.Center), make("UIScale", { Scale = 0.72 }) })
+for i, q in CHIPS do purseChip[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = purse }, q[3], if i == 1 then shop else nil) end
 local closeBtn = make("ImageButton", { Image = Kit.Theme.art("close"), BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(46, 46), Parent = window })
 closeBtn.Activated:Connect(function() Kit.click(); M.close() end)
 local tabsRow = make("ScrollingFrame", { Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -36, 0, 52), BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = AUTO.X, ScrollingDirection = Enum.ScrollingDirection.X, Parent = window }, { Kit.list("x", 8) })
@@ -1013,10 +1025,7 @@ end }
 local drawn = nil
 function draw()
 	local p = P()
-	if p then
-		hud(p)
-		purse.Text = `{Kit.num(p.yen)} {Currency.NAME}   {p.spins} Spins   {p.lucky} Lucky   {p.scrolls} Scrolls   {p.tok} Tokens`
-	end
+	if p then hud(p) end
 	if not page or not p then return end
 	local Q = Pages[page]
 	local t = tab[page] or Q[2][1]

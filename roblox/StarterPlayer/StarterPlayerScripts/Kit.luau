@@ -145,16 +145,65 @@ function M.stripes(parent, alpha)
 	return make("ImageLabel", { Name = "Stripes", Image = Theme.art("stripes"), ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(48, 48), ImageColor3 = Color3.new(1, 1, 1),
 		ImageTransparency = alpha or 0.88, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = parent })
 end
--- Currency pill: icon, number in display letters
-function M.pill(iconName, value, props)
-	local o = make("Frame", { BackgroundColor3 = T.base, BackgroundTransparency = 0.1, Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X },
-		{ M.round(20), M.stroke(T.navy, 2), M.list("x", 6, nil, Enum.VerticalAlignment.Center), M.pad(6, 0) })
-	M.icon(iconName, 34, { LayoutOrder = 1, Parent = o })
-	local t = make("TextLabel", { Name = "Value", Text = value, FontFace = M.HEAD, TextSize = SZ.button, TextColor3 = T.text, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 40), LayoutOrder = 2, Parent = o })
-	M.ink(1.5).Parent = t
-	make("UIPadding", { PaddingRight = UDim.new(0, 8), Parent = t })
+-- Currency chip: real icon on the left (overhangs the chip), the number big and bold, the name small under it.
+-- onPlus adds a green "+" (Feathers: opens where they are spent). M.setPill pops the chip, counts up and plays a coin sound.
+M.coin = function() end -- set by Main to the coin sound
+function M.pill(iconName, value, props, name, onPlus)
+	local o = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X },
+		{ M.round(14), M.stroke(T.navy, 2.5), M.list("x", 4, nil, Enum.VerticalAlignment.Center), make("UIPadding", { PaddingLeft = UDim.new(0, 56), PaddingRight = UDim.new(0, if onPlus then 5 else 12) }) })
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(T.base2, T.base), Parent = o })
+	local ic = M.icon("cur_" .. iconName, 62, { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -6, 0.5, 0), ZIndex = 3, Parent = o })
+	make("UIScale", { Parent = ic })
+	local col = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 54), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, Parent = o },
+		{ M.list("y", -3, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center) })
+	local t = make("TextLabel", { Name = "Value", Text = value, FontFace = M.HEAD, TextSize = 32, TextColor3 = T.text, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 32),
+		TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, Parent = col })
+	M.ink(2).Parent = t
+	if name then
+		make("TextLabel", { Name = "Name", Text = name, FontFace = M.BOLD, TextSize = 15, TextColor3 = T.gold, TextTransparency = 0.1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 16),
+			TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = col })
+	end
+	if onPlus then
+		local b = make("TextButton", { Name = "Plus", Text = "+", FontFace = M.HEAD, TextSize = 30, TextColor3 = T.text, AutoButtonColor = false, BackgroundColor3 = T.lead, Size = UDim2.fromOffset(40, 40), LayoutOrder = 3, Parent = o },
+			{ M.round(10), M.stroke(T.navy, 2) })
+		M.ink(2).Parent = b
+		make("UIPadding", { PaddingBottom = UDim.new(0, 3), Parent = b })
+		b.Activated:Connect(function() M.click(); squash(b); onPlus() end)
+	end
+	o:SetAttribute("n", tonumber((string.gsub(value, ",", ""))) or 0)
 	for k, v in props or {} do o[k] = v end
 	return o
+end
+-- Shows a new amount on a chip: pop + count up (down without the pop) + coin sound when it grows
+function M.setPill(o, n)
+	local from = o:GetAttribute("n") or 0
+	o:SetAttribute("n", n)
+	local lbl = o:FindFirstChild("Value", true)
+	if n == from or not o:GetAttribute("shown") then
+		o:SetAttribute("shown", true)
+		lbl.Text = M.num(n)
+		return
+	end
+	local id = (o:GetAttribute("run") or 0) + 1
+	o:SetAttribute("run", id)
+	local up = n > from
+	if up then
+		M.coin()
+		local sc = o.Icon.UIScale
+		sc.Scale = 1.35
+		tween(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+		lbl.TextColor3 = T.gold
+		tween(lbl, 0.6, { TextColor3 = T.text })
+	end
+	task.spawn(function()
+		local t0, dur = os.clock(), math.clamp(math.abs(n - from) / 400, 0.35, 0.9)
+		while o:GetAttribute("run") == id do
+			local k = math.min(1, (os.clock() - t0) / dur)
+			lbl.Text = M.num(from + (n - from) * (1 - (1 - k) ^ 3))
+			if k >= 1 then break end
+			task.wait()
+		end
+	end)
 end
 -- Big object icon with its label under it, no box (menu tabs). Wiggles on hover; a "!" only when something can really be claimed.
 function M.iconTab(iconName, label, fn, props)

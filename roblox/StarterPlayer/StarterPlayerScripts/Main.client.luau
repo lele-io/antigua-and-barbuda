@@ -24,6 +24,7 @@ game:GetService("UserInputService").InputBegan:Connect(function(input, used)
 	Menu.setView(if Menu.view == "menu" then "walk" else "menu")
 end)
 Kit.click = function() Fx.sound("ui") end
+Kit.coin = function() Fx.sound("coin") end
 Arena.build("lobby")
 
 local over = false -- the result card is up
