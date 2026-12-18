@@ -435,7 +435,7 @@ export function openSummon(host, lobby, hud) {
     hud && hud();
     wrap.style.display = "none";
     const go = () => reveal(host, lobby, results, () => { pullsShown(); wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
-    if (Math.random() < PRANK_CHANCE) playPrankConvene().then(go); else go();   // fake Cupidium opening, then the real pull
+    if (Math.random() < 1 - (1 - PRANK_CHANCE) ** results.length) playPrankConvene().then(go); else go();   // fake Cupidium opening, then the real pull: 1 in 10,000 per racket pulled (a 10x or Spin all rolls once for every racket in it)
   }
   function goSkill(n) {
     const results = [];
