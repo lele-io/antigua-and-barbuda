@@ -825,6 +825,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   and the pause menu. Title screen poll = `TITLE_POLL` ("next-pass", idea board) in poll.js, drawn in `.polls` by main.goTitle; closed polls are only on dev.html.
   2026-12-16 batch 4: ice about half as slippery (`SLIP` 3.8, brake / start / coast losses cut). Menus: shared pieces in sbr/menu.js (`seg`, `setting`, `maps`, `pic`), used by the setup page (numbered `.rs-part` panels),
   the race room (play.js `draw`: rider cards left, race right; the host's whole `pick` goes out in every `hi` so guests see it) and the pause menu. `nameTag(name, human)` = plate, green for people.
+- Races leaderboard (owner 2026-12-17: "did races in a party, says no lap yet"): party rooms pass `reward: recOnly(c)` (play.js: saves records, no Yen / XP;
+  show.js only draws the XP bar when `G.xp` exists). Card keys `rl0-8` (best lap) + `rs0-8` (best Full Race stage time, relay BOARD_KEYS); the board ranks
+  laps first, then "Stage m:ss" entries. Gallop class (`:1`) only.
 - 2026-12-16 party lobby: the host is always ready (`ready = isHost`, no READY badge on the host's row); Start replaces the Ready button in the host's `.plhead`, guests keep Ready.
 - Faces v2 + body types (owner 2026-12-17): `blender/avatar_face.py` (exec'd after avatar_toy.py) overrides build_eyes / build_brows /
   build_mouth / build_face_option and the EYES / BROWS / MOUTHS / FACES lists (ids must match looks.js). The "double eyebrow" was the eye's

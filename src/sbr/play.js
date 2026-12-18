@@ -43,6 +43,8 @@ const orderOf = (rows) => [...rows].sort((a, b) => a.place - b.place).map(gkey);
 // records + event rewards + pass XP for one finished race
 const reward = (c) => (rows) => { const R = G().view, me = rows.find((r) => r.me), rec = saveRec(c.stage, c.cls, { lap: me.best && c.format !== "rally" ? me.best : 0, rally: c.format === "rally" ? me.t : 0, sec: R.me?.bs }); return { rec, ...raceResult({ stage: c.stage, place: me.place, of: rows.length, cls: c.cls, level: c.level, format: c.format, laps: c.format === "rally" ? 1 : c.laps, fastest: me.fastest && rows.length > 1, clean: !me.pen && !(R.me?.falls > 0), record: rec.lap || rec.rally }) }; };
 
+// party rooms pay nothing but still keep your records (best lap / stage time, so the Races leaderboard sees them)
+const recOnly = (c) => (rows) => { const me = rows.find((r) => r.me); return { rec: saveRec(c.stage, c.cls, { lap: me.best && c.format !== "rally" ? me.best : 0, rally: c.format === "rally" ? me.t : 0, sec: G().view?.me?.bs }) }; };
 // a saved replay (store.js): rebuild its race, then results + replay; Continue goes back to the race page
 export async function watchReplay(id) {
   const rep = await getReplay(id).catch(() => null); if (!rep) { G().toast("That replay could not be opened."); return null; }
@@ -92,7 +94,7 @@ export async function raceRoom(joinCode = null) {
   const back = (rows, c) => { racing = false; home(); draw(); if (c.full && rows) { const tot = { ...c.totals }; for (const r of rows) tot[r.id] = (tot[r.id] || 0) + r.pts; standings(table(c.players, tot), me); } };
   const run = async (c) => {
     racing = true; box?.remove(); const last = !c.full || c.at >= STAGES.length - 1; early = []; const ev = early; while (busy) await new Promise((r) => setTimeout(r, 60));
-    await open({ stage: c.stage, format: c.format, laps: c.laps, cls: c.cls, level: c.level, bump: c.bump !== false, seed: c.seed, players: c.players, me, net: conn, host, hostId, early: ev, onRows: (rows) => { order = orderOf(rows); }, title: (c.full ? `Full Race, stage ${c.at + 1} of ${STAGES.length}` : FORMATS.find((f) => f.id === c.format).name) + ` · Room ${code}`, totals: c.full ? c.totals : null, nextLabel: !last && host ? "Next stage" : last && c.full ? "Final standings" : "Back to the room", dead: () => closed, onQuit: () => { closed = true; conn.close(); home(); },
+    await open({ stage: c.stage, format: c.format, laps: c.laps, cls: c.cls, level: c.level, bump: c.bump !== false, seed: c.seed, players: c.players, me, net: conn, host, hostId, early: ev, onRows: (rows) => { order = orderOf(rows); }, reward: recOnly(c), title: (c.full ? `Full Race, stage ${c.at + 1} of ${STAGES.length}` : FORMATS.find((f) => f.id === c.format).name) + ` · Room ${code}`, totals: c.full ? c.totals : null, nextLabel: !last && host ? "Next stage" : last && c.full ? "Final standings" : "Back to the room", dead: () => closed, onQuit: () => { closed = true; conn.close(); home(); },
       onNext: !last && !host ? null : (rows) => { if (!last) { const tot = { ...c.totals }; for (const r of rows) tot[r.id] = (tot[r.id] || 0) + r.pts; const n = { ...c, at: c.at + 1, stage: c.at + 1, seed: seed(), totals: tot, players: byLast(c.players, orderOf(rows)) }; conn.send(n); return run(n); } back(rows, c); } }); if (early === ev) early = null;
   };
   conn.ready.then(draw).catch(() => { conn.close(); G().toast("Could not reach the server."); });

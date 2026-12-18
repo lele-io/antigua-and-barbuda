@@ -50,7 +50,7 @@ const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, "0")).join(
 const enc = new TextEncoder();
 const cat = (parts) => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 
-const BOARD_KEYS = { w: 1, m: 1, sm: 1, br: 1, c: 1, rk: 2, rr: 1, tr: 1, pt: 1, sk: 2, bw: 1, nw: 1, pf: 1, sw: 1, wl: 1, ti: 2, rl0: 1, rl1: 1, rl2: 1, rl3: 1, rl4: 1, rl5: 1, rl6: 1, rl7: 1, rl8: 1 };   // ti = equipped title id (leaderboard shows it next to the name); rl0-8 = best race lap per Steel Ball Run map in ms
+const BOARD_KEYS = { w: 1, m: 1, sm: 1, br: 1, c: 1, rk: 2, rr: 1, tr: 1, pt: 1, sk: 2, bw: 1, nw: 1, pf: 1, sw: 1, wl: 1, ti: 2, rl0: 1, rl1: 1, rl2: 1, rl3: 1, rl4: 1, rl5: 1, rl6: 1, rl7: 1, rl8: 1, rs0: 1, rs1: 1, rs2: 1, rs3: 1, rs4: 1, rs5: 1, rs6: 1, rs7: 1, rs8: 1 };   // ti = equipped title id (leaderboard shows it next to the name); rl0-8 = best race lap per Steel Ball Run map in ms
 function cleanPub(raw) {
   let j; try { j = JSON.parse(decodeURIComponent(raw || "")); } catch (e) { return null; }
   if (!j || typeof j !== "object") return null;

@@ -32,8 +32,9 @@ async function pack() {
   return await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
 }
 
-// best race laps for the leaderboards: rl0..rl8 = ms per map at Gallop, the default speed class (src/sbr/store.js keeps p.races)
-const raceCard = (p) => Object.fromEntries(Array.from({ length: 9 }, (_, i) => ["rl" + i, Math.round((p.races?.[`${i}:1`]?.lap || 0) * 1000)]).filter(([, v]) => v));
+// best race laps for the leaderboards: rl0..rl8 = ms per map at Gallop, the default speed class (src/sbr/store.js keeps p.races);
+// rs0..rs8 = best Full Race stage time on that map (shown when there is no lap)
+const raceCard = (p) => Object.fromEntries(Array.from({ length: 9 }, (_, i) => [["rl" + i, Math.round((p.races?.[`${i}:1`]?.lap || 0) * 1000)], ["rs" + i, Math.round((p.races?.[`${i}:1`]?.rally || 0) * 1000)]]).flat().filter(([, v]) => v));
 // public stats card for the leaderboard (sent with every save, relay store.js cleanPub)
 export function publicCard(p = profile()) {
   const inv = p.inv || {}, st = p.stats || {};

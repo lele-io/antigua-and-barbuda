@@ -27,7 +27,8 @@ const BOARDS = [
   ["pass", "Pass tier", (e) => e.pt || 0, (e) => String(e.pt || 0)],
   ["wall", "The Wall", (e) => e.wl || 0, (e) => String(e.wl || 0)],   // best rally vs The Wall (replaced Adam Smasher wins)
   ["night", "Nightmare", (e) => e.nw || 0, (e) => String(e.nw || 0)],
-  ["race", "Races", (e) => -(e["rl" + raceMap] || 1e9), (e) => (e["rl" + raceMap] ? lapTime(e["rl" + raceMap]) : "No lap yet")],   // best lap per Steel Ball Run map (Gallop class)
+  // best lap per Steel Ball Run map (Gallop class); players with only a Full Race stage time on that map come after them
+  ["race", "Races", (e) => (e["rl" + raceMap] ? -e["rl" + raceMap] : e["rs" + raceMap] ? -1e9 - e["rs" + raceMap] : -3e9), (e) => (e["rl" + raceMap] ? lapTime(e["rl" + raceMap]) : e["rs" + raceMap] ? "Stage " + lapTime(e["rs" + raceMap]) : "No lap yet")],
 ];
 const ago = (t) => { const s = (Date.now() - (t || 0)) / 1000; return s < 3600 ? "online recently" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"; };
 
