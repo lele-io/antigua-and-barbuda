@@ -66,7 +66,7 @@ function M.start(side)
 	M.stop()
 	M.on, M.side, part = true, side, 0
 	folder = Instance.new("Folder")
-	folder.Name = "Rumbling"
+	folder.Name = "GiantsMarch"
 	MK.begin(folder, 5)
 	for i = 1, T.N do walkers[i] = titan(); walkers[i].alpha = if i <= T.ON_DUTY then 1 else 0 end
 	statue(side)

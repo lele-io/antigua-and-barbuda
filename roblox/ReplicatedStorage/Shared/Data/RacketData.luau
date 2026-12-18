@@ -1,5 +1,6 @@
 --!strict
 -- Generated from the web game's source. Edit the web data and regenerate, or edit here by hand.
+local Currency = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Currency"))
 return {
 	rarities = {
 		{ id = "common", name = "Common", color = "#b8c0cc", weight = 50.4, lucky = 0, daily = 0 },
@@ -243,21 +244,21 @@ return {
 		},
 		{
 			id = "edgerunner",
-			name = "Edgerunner Chrome",
+			name = "Ironclad's Alloy",
 			rarity = "mythical",
 			model = "celestial",
 			frame = "#ffe600",
 			accent = "#00f0ff",
-			blurb = "Chrome, neon and a reflex chip. Stay preem, choom.",
+			blurb = "Chrome, neon and a reflex chip. Stay sharp.",
 			stats = { movement = 9, dash = 9, jump = 8, power = 10, speed = 9, reach = 8, spin = 7 },
 			exclusive = "ironclad",
-			perk = { id = "kiroshi", name = "Kiroshi Optics", text = "the landing marker shows for every enemy shot, not just smashes." },
+			perk = { id = "kiroshi", name = "Hawk Optics", text = "the landing marker shows for every enemy shot, not just smashes." },
 			frame2 = "#ff2d6e",
 			pattern = "split",
 		},
 		{
 			id = "murakumo",
-			name = "Murakumogiri",
+			name = "Faultline Glaive",
 			rarity = "mythical",
 			model = "bisento",
 			frame = "#2a2a30",
@@ -276,7 +277,7 @@ return {
 			model = "gavel",
 			frame = "#6a3e22",
 			accent = "#e8c35a",
-			blurb = "Order in the court. Awakened, it becomes the Executioner's Sword.",
+			blurb = "Order in the court. Awakened, it becomes the Blade of the Verdict.",
 			stats = { movement = 9, dash = 8, jump = 8, power = 10, speed = 9, reach = 9, spin = 7 },
 			exclusive = "higuruma",
 			awakenModel = "execsword",
@@ -285,7 +286,7 @@ return {
 		},
 		{
 			id = "kamutoke",
-			name = "Kamutoke",
+			name = "Thunder Staff",
 			rarity = "mythical",
 			model = "kamutoke",
 			frame = "#1f1b24",
@@ -298,12 +299,12 @@ return {
 		},
 		{
 			id = "gunbai",
-			name = "Uchiha Gunbai",
+			name = "Warlord's Fan",
 			rarity = "mythical",
 			model = "gunbai",
 			frame = "#7a1e1e",
 			accent = "#f2f0ec",
-			blurb = "The war fan that turns any jutsu right back at its owner.",
+			blurb = "Whatever flies at it flies straight back.",
 			stats = { movement = 9, dash = 9, jump = 8, power = 9, speed = 10, reach = 9, spin = 7 },
 			exclusive = "madara",
 			frame2 = "#f2f0ec",
@@ -311,7 +312,7 @@ return {
 		},
 		{
 			id = "kyoka",
-			name = "Kyoka Suigetsu",
+			name = "False Image",
 			rarity = "mythical",
 			model = "katana",
 			frame = "#2a2440",
@@ -324,7 +325,7 @@ return {
 		},
 		{
 			id = "joker",
-			name = "Joker's Card",
+			name = "Rook's Wild Card",
 			rarity = "mythical",
 			model = "card",
 			frame = "#f4f0ec",
@@ -337,21 +338,21 @@ return {
 		},
 		{
 			id = "monowire",
-			name = "Lucy's Monowire",
+			name = "Live Wire",
 			rarity = "mythical",
 			model = "monowire",
 			frame = "#1a1a24",
 			accent = "#ffa11f",
-			blurb = "Lucy's monowire: one glowing filament that whips out of the wrist. The shuttle never sees it coming.",
+			blurb = "One glowing filament that whips out of the wrist. The shuttle never sees it coming.",
 			stats = { movement = 10, dash = 9, jump = 9, power = 9, speed = 10, reach = 10, spin = 8 },
 			exclusive = "pass",
-			perk = { id = "lash", name = "Netrunner Lash", text = "+10% reach: the wire snaps out a little further than any racket." },
+			perk = { id = "lash", name = "Code Runner Lash", text = "+10% reach: the wire snaps out a little further than any racket." },
 			frame2 = "#ffa11f",
 			pattern = "solid",
 		},
 		{
 			id = "mantis",
-			name = "Mantis Blades",
+			name = "Reaper Arms",
 			rarity = "mythical",
 			model = "mantis",
 			frame = "#2a2a30",
@@ -364,7 +365,7 @@ return {
 		},
 		{
 			id = "gorilla",
-			name = "Gorilla Arms",
+			name = "Piston Fists",
 			rarity = "mythical",
 			model = "gorilla",
 			frame = "#3a3d46",
@@ -378,7 +379,7 @@ return {
 		},
 		{
 			id = "guts",
-			name = "Rebecca's Guts",
+			name = "Boomstick",
 			rarity = "mythical",
 			model = "guts",
 			frame = "#2bd6c9",
@@ -439,7 +440,7 @@ return {
 			perk = {
 				id = "jackpot",
 				name = "Jackpot",
-				text = "3x Yen from every match you play with it, +1x per fuse rank (7x at R5). Each fuse rank also adds +1 to every stat.",
+				text = `3x {Currency.NAME} from every match you play with it, +1x per fuse rank (7x at R5). Each fuse rank also adds +1 to every stat.`,
 			},
 			frame2 = "#fff1a8",
 			pattern = "prism",

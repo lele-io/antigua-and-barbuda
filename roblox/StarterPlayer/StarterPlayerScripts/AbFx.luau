@@ -237,7 +237,7 @@ function on.start(m, id, skill, extra)
 	local s = { skill = skill, t = 0 }
 	M.st[id] = s
 	if START[skill] then START[skill](m, s, id, extra) end
-	if (skill == "domain" or skill == "infinity") and m.q.actors[id].team ~= m.team then s.flood = true end -- once the cutscene is over
+	if skill == "domain" and m.q.actors[id].team ~= m.team then s.flood = true end -- once the cutscene is over
 end
 on["end"] = function(_, id) if M.st[id] then drop(M.st[id]); M.st[id] = nil end end
 function on.after(m, id, x, z)
@@ -272,9 +272,6 @@ function on.zone(_, kind, x, z, life, a)
 		Z.parts[2][1].Size += V(0.06, 0, 0)
 		for i = 1, 8 do local q = i / 8 * 6.28; MK.root = folder; add(MK.rock(V(x + math.cos(q) * 1.35, 0.06, z + math.sin(q) * 1.35), 0.14 + math.random() * 0.1, "#4a3a2e")) end
 		Fx.burst(V(x, 0.3, z) * S, hex("#8a6a4a"), 40, 18, 1.2, 0.8); Fx.sound("smash")
-	elseif kind == "decay" then
-		add(disc(1.35, x, z, "#6b6f78", 0.35)).Material = Enum.Material.CrackedLava
-		Fx.burst(V(x, 0.2, z) * S, hex("#9aa3ad"), 40, 10, 1.2, 1)
 	elseif kind == "slash" then
 		add(box(V(14, 0.03, 0.18), V(x, 0.05, z), "#ff1a3a", nil, CFrame.Angles(0, a, 0)))
 		add(box(V(14, 0.02, 0.34), V(x, 0.04, z), "#2a0008", nil, CFrame.Angles(0, a, 0), 0.4))
@@ -329,7 +326,7 @@ function M.jump(m, T, x, y, z)
 		Fx.sound("skill", 1.4)
 	else
 		burst(b, "#ffd23d", 50); Fx.shock(b * S, hex("#ffd23d"), 9); Fx.kick(0.4); Fx.sound("awaken", 1.7, 0.6)
-		require(script.Parent.Hud).pop("THE WORLD!", "#ffd23d", 30)
+		require(script.Parent.Hud).pop("STOPPED CLOCK!", "#ffd23d", 30)
 	end
 end
 -- Chemical Reaction: the whole path of a shot coming at you is drawn

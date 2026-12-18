@@ -1,5 +1,6 @@
 --!nonstrict
 -- Title screen, menu pages, results, pop-ups. Everything shown here comes from the server's copy of the profile.
+local Currency = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Currency"))
 local GuiService = game:GetService("GuiService")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -164,7 +165,7 @@ Pages.play = { "Play", { "Casual", "Online", "Bosses", "Special" }, function(t)
 		h("Play against bots")
 		add(choose(SIZES, pick("size", 1), function(v) sel.size = v end))
 		add(choose(LEVEL, pick("level", 0.3), function(v) sel.level = v end, 120))
-		para(if sel.size == 1 then "First to 11, win by 2. Harder bots pay more Yen." else "First to 15, win by 2. Bots fill your team and theirs.")
+		para(if sel.size == 1 then `First to 11, win by 2. Harder bots pay more {Currency.NAME}.` else "First to 15, win by 2. Bots fill your team and theirs.")
 		add(button("Start match", "gold", function() play({ kind = "bot", size = sel.size, level = sel.level }) end, { Size = UDim2.fromOffset(240, 54), TextSize = 20 }))
 	elseif t == "Online" then
 		h("Play with people in this server")
@@ -183,7 +184,7 @@ Pages.play = { "Play", { "Casual", "Online", "Bosses", "Special" }, function(t)
 		end
 		local F, p = B.bosses.founder, P() -- not in the order: the other modes never roll him
 		local claim = p.bossBeat.founder and not p.bossClaimed.founder
-		table.insert(kids, tile(236, "Founding Titan", { F.blurb, "You serve every point. Reward: " .. Tech.BY_ID[F.skill].name }, if claim then "Claim rewards" else "Fight", if claim then "gold" else "main",
+		table.insert(kids, tile(236, "The World Colossus", { F.blurb, "You serve every point. Reward: " .. Tech.BY_ID[F.skill].name }, if claim then "Claim rewards" else "Fight", if claim then "gold" else "main",
 			function() if claim then act("claimBoss", "founder") else play({ kind = "boss", boss = "founder" }) end end, Kit.hex(F.color)))
 		add(row(kids, 10))
 	else
@@ -235,7 +236,7 @@ Pages.rank = { "Ranked and leagues", { "Ranked", "Weekly league", "This server" 
 				card({ LayoutOrder = i, Parent = holder, BackgroundColor3 = if r.you then COL.clay:Lerp(COL.bg, 0.5) else COL.card }, { text(`{i}.  {r.name}{if r.bot then " (bot)" else ""}`, 16), text(tostring(r.pts), 16, COL.sun, Kit.BOLD, { TextXAlignment = Enum.TextXAlignment.Right }) })
 			end
 		end)
-		para("Your seven rivals are bots. Finish the week near the top to move up a division and earn Yen and Spins.")
+		para(`Your seven rivals are bots. Finish the week near the top to move up a division and earn {Currency.NAME} and Spins.`)
 	else
 		local holder = add(col({}, 4))
 		task.spawn(function()
@@ -251,7 +252,7 @@ end }
 -- ------------------------------------------------------------------ loadout
 local STAT = { movement = "Movement", dash = "Dash", jump = "Jump", power = "Power", speed = "Swing speed", reach = "Reach", spin = "Spin" }
 local function tier(r) return Rackets.RARITY[r.rarity].tier end
-Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands", "Trails", "Titles" }, function(t)
+Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Phantoms", "Trails", "Titles" }, function(t)
 	local p = P()
 	if t == "Rackets" then
 		local id = pick("racket", p.racket)
@@ -264,10 +265,10 @@ Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands", "Trails", "Tit
 		local equip = button(if id == p.racket then "Equipped" else "Equip", "main", function() act("equip", "racket", id) end, { Size = UDim2.fromOffset(140, 42) })
 		if id == p.racket then Kit.disable(equip) end
 		local cost = Rackets.fuseCost(id, rank)
-		local fuse = button(if rank >= 4 then "Max rank" else `Fuse to R{rank + 2} ({Kit.num(cost)} Yen)`, "gold", function() act("fuse", id) end, { Size = UDim2.fromOffset(220, 42) })
+		local fuse = button(if rank >= 4 then "Max rank" else `Fuse to R{rank + 2} ({Kit.num(cost)} {Currency.NAME})`, "gold", function() act("fuse", id) end, { Size = UDim2.fromOffset(220, 42) })
 		if rank >= 4 or n < 2 then Kit.disable(fuse, if rank < 4 then "Fuse needs a duplicate" else nil) end
 		local btns = { equip, fuse }
-		if rank >= 4 and n > 1 then table.insert(btns, button(`Sell one ({Rackets.SELL[r.rarity] or 0} Yen)`, "dark", function() act("sell", id) end, { Size = UDim2.fromOffset(170, 42) })) end
+		if rank >= 4 and n > 1 then table.insert(btns, button(`Sell one ({Rackets.SELL[r.rarity] or 0} {Currency.NAME})`, "dark", function() act("sell", id) end, { Size = UDim2.fromOffset(170, 42) })) end
 		local powers = {}
 		for _, q in Info.POWERS[id] or {} do
 			local on = rank >= q.rank
@@ -305,19 +306,19 @@ Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands", "Trails", "Tit
 		table.sort(ids, function(a, b) local x, y = p.cos[slot .. "s"][a] == true, p.cos[slot .. "s"][b] == true; if x ~= y then return x end; return list[a].name < list[b].name end)
 		for _, id in ids do
 			local own, on = p.cos[slot .. "s"][id], p.cos[slot] == id
-			table.insert(kids, tile(232, list[id].name, { list[id].text or (if slot == "trail" then "JoJo pass trail." else "Name title.") }, if not own then "Not owned" elseif on then "Take off" else "Use", if on then "dark" else "main", if own then function() act("equip", slot, if on then "" else id) end else nil, Kit.hex(list[id].color)))
+			table.insert(kids, tile(232, list[id].name, { list[id].text or (if slot == "trail" then "Phantom Season trail." else "Name title.") }, if not own then "Not owned" elseif on then "Take off" else "Use", if on then "dark" else "main", if own then function() act("equip", slot, if on then "" else id) end else nil, Kit.hex(list[id].color)))
 		end
 		add(row(kids, 10))
 	else
-		para("A Stand fights beside you. Some take the technique slot. They come from the Rally Pass.")
+		para("A Phantom fights beside you. Some take the technique slot. They come from the Rally Pass.")
 		local kids = {}
 		for id in p.stands do
 			local S, on = Tech.STANDS[id], p.stand == id
 			local moves = {}
 			for _, k in S.kit do table.insert(moves, ({ rush = `Rush [{Controls.label("rush")}]`, duo = `Partner [{Controls.label("duo")}]`, guard = "Guard", range = "Longer reach", zone = "Zone return" })[k] or k) end
-			table.insert(kids, tile(312, S.name, { "User: " .. S.user, table.concat(moves, ", "), if S.tech then "Takes the technique slot: " .. Tech.BY_ID[S.tech].name else "Keeps your own technique" }, if on then "Send away" else "Call", if on then "dark" else "main", function() act("equip", "stand", if on then "" else id) end, Kit.hex(S.color)))
+			table.insert(kids, tile(312, S.name, { "Called by " .. S.user, table.concat(moves, ", "), if S.tech then "Takes the technique slot: " .. Tech.BY_ID[S.tech].name else "Keeps your own technique" }, if on then "Send away" else "Call", if on then "dark" else "main", function() act("equip", "stand", if on then "" else id) end, Kit.hex(S.color)))
 		end
-		if #kids == 0 then para("You have no Stands yet.") end
+		if #kids == 0 then para("You have no Phantoms yet.") end
 		add(row(kids, 10))
 	end
 end }
@@ -330,7 +331,7 @@ local function reveal(list, skills)
 		local o = if skills then Tech.BY_ID[q.id] else Rackets.BY_ID[q.id]
 		best = math.max(best, tier(o))
 		table.insert(kids, card({ Size = UDim2.fromOffset(172, 0) }, { col({ text(Rackets.RARITY[o.rarity].name, 12, rcolor(o.rarity), Kit.BOLD, { TextXAlignment = CENTER }), text(o.name, 16, COL.chalk, Kit.BOLD, { TextXAlignment = CENTER }),
-			text(if q.new then "NEW" else `Duplicate, +{q.yen} Yen`, 12, if q.new then COL.win else COL.dim, nil, { TextXAlignment = CENTER }) }, 4), Kit.stroke(rcolor(o.rarity), 2) }))
+			text(if q.new then "NEW" else `Duplicate, +{q.yen} {Currency.NAME}`, 12, if q.new then COL.win else COL.dim, nil, { TextXAlignment = CENTER }) }, 4), Kit.stroke(rcolor(o.rarity), 2) }))
 	end
 	local scroller = Kit.scroll({ Size = UDim2.new(1, 0, 0, if #list > 1 then math.min(300, gui.AbsoluteSize.Y - 190) else 110) })
 	local r = row(kids, 10)
@@ -366,7 +367,7 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 		return tile(300, name, { note, `You have {have}`, row({ one, ten }) })
 	end
 	local function buy(label, what)
-		local b = button(`{label}: {Kit.num(C.PRICES[what])} Yen`, "dark", function() act("buy", what) end, { Size = UDim2.fromOffset(230, 44), TextSize = 15 })
+		local b = button(`{label}: {Kit.num(C.PRICES[what])} {Currency.NAME}`, "dark", function() act("buy", what) end, { Size = UDim2.fromOffset(230, 44), TextSize = 15 })
 		if p.yen < C.PRICES[what] then Kit.disable(b) end
 		return b
 	end
@@ -386,14 +387,14 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 		end
 		add(card({}, { text("Event Horizon: 1 in 137,500 on every racket ticket", 15, rcolor("singular"), Kit.BOLD) }))
 		add(card({}, { text("Cupidium: 1 in 1,562,500 on every racket ticket", 15, rcolor("cupidium"), Kit.BOLD) }))
-		para("All tickets are earned in the game or bought with Yen, which you earn by playing. A duplicate pays Yen and can be fused.")
+		para(`All tickets are earned in the game or bought with {Currency.NAME}, which you earn by playing. A duplicate pays {Currency.NAME} and can be fused.`)
 	else
 		add(row({ ticket("Technique Scroll", "One random technique", p.scrolls, "scroll") }))
 		add(row({ buy("1 Scroll", "scroll"), buy("10 Scrolls", "scroll10") }))
 		h("Drop rates")
 		for _, r in Rackets.RARITIES do
 			local w = SkillData.rates[r.id]
-			if w then add(card({}, { text(r.name, 15, rcolor(r.id), Kit.BOLD), text(`{pct(w)}    duplicate pays {SkillData.dupeYen[r.id]} Yen`, 15, COL.text, nil, { TextXAlignment = Enum.TextXAlignment.Right }) })) end
+			if w then add(card({}, { text(r.name, 15, rcolor(r.id), Kit.BOLD), text(`{pct(w)}    duplicate pays {SkillData.dupeYen[r.id]} {Currency.NAME}`, 15, COL.text, nil, { TextXAlignment = Enum.TextXAlignment.Right }) })) end
 		end
 		para("Every technique of a rarity has the same chance. Boss techniques are not in this pool: beat the boss.")
 	end
@@ -435,7 +436,7 @@ Pages.pass = { "Rally Pass", { "Rewards", "Missions", "Past passes" }, function(
 			local l = math.min(50, Q.xp // 400)
 			add(card({}, { col({ text(`Tier {l} of 50`, 22, COL.chalk, Kit.HEAD), Kit.bar(if l >= 50 then 1 else Q.xp % 400 / 400), text(if p.arcOn == th then "Match XP goes to this pass too." else "Switch it on to earn match XP for it.", 14, COL.dim) }, 6) }))
 			local on = button(if p.arcOn == th then "Earning XP" else "Earn XP here", "main", function() act("arcPlay", if p.arcOn == th then "" else th) end, { Size = UDim2.fromOffset(160, 44) })
-			local gold = button("Gold track: 10,000 Yen", "gold", function() act("arcGold", th) end, { Size = UDim2.fromOffset(230, 44) })
+			local gold = button(`Gold track: 10,000 {Currency.NAME}`, "gold", function() act("arcGold", th) end, { Size = UDim2.fromOffset(230, 44) })
 			if Q.gold then Kit.disable(gold, "Gold track unlocked") end
 			local r = { button("Claim all", "main", function() act("arcClaim", th) end, { Size = UDim2.fromOffset(150, 44) }), on, gold }
 			if l >= 50 then table.insert(r, button("Redo: 1,000 Tokens", "dark", function() confirm("Go back to tier 0 and earn every reward again for 1,000 Tokens? Unclaimed rewards are paid first.", function() act("arcRedo", th) end) end, { Size = UDim2.fromOffset(200, 44) })) end
@@ -447,7 +448,7 @@ Pages.pass = { "Rally Pass", { "Rewards", "Missions", "Past passes" }, function(
 	end
 	add(card({}, { col({ text(`Tier {math.min(50, lvl)} of 50`, 24, COL.chalk, Kit.HEAD), Kit.bar(S.xp % Pass.XP / Pass.XP), text(`{S.xp % Pass.XP} of {Pass.XP} XP to the next tier. Season ends in {left(Calendar.seasonEnds(now()))}.`, 14, COL.dim) }, 6) }))
 	if t == "Rewards" then
-		local gold = button("Gold track: 10,000 Yen", "gold", function() act("goldPass") end, { Size = UDim2.fromOffset(230, 44) })
+		local gold = button(`Gold track: 10,000 {Currency.NAME}`, "gold", function() act("goldPass") end, { Size = UDim2.fromOffset(230, 44) })
 		if S.gold then Kit.disable(gold, "Gold track unlocked") end
 		add(row({ button("Claim all", "main", function() act("claimPass") end, { Size = UDim2.fromOffset(150, 44) }), gold, button(`Buy a tier: {Pass.tierPrice(S.xp)} Tokens`, "dark", function() act("buyTier") end, { Size = UDim2.fromOffset(230, 44) }) }))
 		if lvl >= 50 then add(button("Redo the pass: 1,000 Tokens", "dark", function() confirm("Go back to tier 0 and earn every reward again for 1,000 Tokens? Unclaimed rewards are paid first, Gold stays unlocked.", function() act("redoPass") end) end, { Size = UDim2.fromOffset(270, 44) })) end
@@ -459,7 +460,7 @@ Pages.pass = { "Rally Pass", { "Rewards", "Missions", "Past passes" }, function(
 			h(if kind == "daily" then "Daily" else "Weekly")
 			local pay = PassData[kind]
 			for _, q in p.quests[kind] do
-				add(card({}, { col({ text(Pass.missionText(q.id, q.need) .. (if q.got then "  (claimed)" else ""), 15, if q.got then COL.dim else COL.text, Kit.BOLD), Kit.bar(q.n / q.need), text(`{math.min(q.n, q.need)} of {q.need}. Pays {pay.xp} XP and {pay.yen} Yen.`, 13, COL.dim) }, 5) }))
+				add(card({}, { col({ text(Pass.missionText(q.id, q.need) .. (if q.got then "  (claimed)" else ""), 15, if q.got then COL.dim else COL.text, Kit.BOLD), Kit.bar(q.n / q.need), text(`{math.min(q.n, q.need)} of {q.need}. Pays {pay.xp} XP and {pay.yen} {Currency.NAME}.`, 13, COL.dim) }, 5) }))
 			end
 		end
 		local E = PassData.events[p.event.week % #PassData.events + 1]
@@ -526,7 +527,7 @@ local function runButtons(mode, kind, can)
 	if not can then Kit.disable(go) end
 	add(row({ go, button("End this run", "dark", function() act("endRun", mode) end, { Size = UDim2.fromOffset(150, 50) }) }))
 end
-Pages.sim = { "Simulation", { "Holograms", "Virtual Crisis", "Thousand Gates", "Matrix", "Rush", "Objectives", "Stamps", "Tower", "Moon", "Stardust" }, function(t)
+Pages.sim = { "Simulation", { "Holograms", "Danger Dial", "Fifteen Doors", "Matrix", "Rush", "Objectives", "Stamps", "Tower", "Moon", "Stardust" }, function(t)
 	local S = P().sim
 	if t == "Holograms" then
 		para("Every boss at six strengths. First clears pay. Level VI also gives the boss's weapon.")
@@ -541,8 +542,8 @@ Pages.sim = { "Simulation", { "Holograms", "Virtual Crisis", "Thousand Gates", "
 			table.insert(kids, tile(220, "Level " .. H.n, { `Boss stats x{H.mul}, first to {H.pts}`, rw(H.r), if i <= done then "Cleared" else "" }, if open then "Start" else "Locked", "main", if open then function() play({ kind = "holo", boss = id, lv = i }) end else nil))
 		end
 		add(row(kids, 10))
-	elseif t == "Virtual Crisis" then
-		para(`Pick modifiers. Harder ones raise the Yen and your Crisis score. Season best: {S.crisis.best}`)
+	elseif t == "Danger Dial" then
+		para(`Pick modifiers. Harder ones raise the {Currency.NAME} and your Crisis score. Season best: {S.crisis.best}`)
 		add(choose(LEVEL, pick("level", 0.3), function(v) sel.level = v end, 120))
 		local mods, k, sc, kids = pick("mods", {}), 1, 0, {}
 		for _, m in D.mods do
@@ -552,7 +553,7 @@ Pages.sim = { "Simulation", { "Holograms", "Virtual Crisis", "Thousand Gates", "
 		end
 		add(row(kids))
 		add(button(`Start: rewards x{string.format("%.2f", math.max(0.2, k))}, score {math.round(sc * 100)}`, "gold", function() play({ kind = "crisis", level = sel.level, mods = mods }) end, { Size = UDim2.fromOffset(330, 50) }))
-	elseif t == "Thousand Gates" then
+	elseif t == "Fifteen Doors" then
 		local G = S.gate
 		local run = G.run
 		para(`15 floors, first to 5. Pick a sigil after every floor. 3 lives. Best floor: {G.best}`)
@@ -623,15 +624,15 @@ Pages.sim = { "Simulation", { "Holograms", "Virtual Crisis", "Thousand Gates", "
 	elseif t == "Tower" then
 		local T = S.tower
 		local run = T.run
-		para(`Eight floors. Pick an implant before each one; they cost Humanity. At 0 Humanity you get +15% to everything, but the run ends after that floor. Best: {T.best}F`)
+		para(`Eight floors. Pick an implant before each one; they cost Control. At 0 Control you get +15% to everything, but the run ends after that floor. Best: {T.best}F`)
 		if not run then
 			add(button("Enter the tower", "gold", function() act("towerStart") end, { Size = UDim2.fromOffset(230, 50) }))
 		else
 			local F = D.tower[run.floor]
-			para(`{run.floor}F, {F.name}: {F.foe}, first to {F.pts}. Humanity {run.hum}. Lives {run.lives}.`, COL.text)
+			para(`{run.floor}F, {F.name}: {F.foe}, first to {F.pts}. Control {run.hum}. Lives {run.lives}.`, COL.text)
 			if run.offer then
 				local kids = {}
-				for _, id in run.offer do local q = byId(D.chrome, id); table.insert(kids, tile(270, q.name, { q.text, `Humanity {if q.hum >= 0 then "-" else "+"}{math.abs(q.hum)}` }, "Install", "gold", function() act("towerPick", id) end)) end
+				for _, id in run.offer do local q = byId(D.chrome, id); table.insert(kids, tile(270, q.name, { q.text, `Control {if q.hum >= 0 then "-" else "+"}{math.abs(q.hum)}` }, "Install", "gold", function() act("towerPick", id) end)) end
 				add(row(kids, 10))
 			end
 			runButtons("tower", "tower", not run.offer)
@@ -707,7 +708,7 @@ local function partyTab()
 		elseif Y.mode == "boss" then
 			local names = {}
 			for _, id in B.order do table.insert(names, { B.bosses[id].name, id }) end
-			table.insert(names, { "Founding Titan", "founder" })
+			table.insert(names, { "The World Colossus", "founder" })
 			add(choose(names, Y.boss, set("boss"), 164))
 		else add(choose(RACES, Y.map, set("map"), 200)) end
 		add(choose({ { "Public", true }, { "Private", false } }, Y.public, set("public"), 110))
@@ -766,7 +767,7 @@ local function tradeTab()
 		if not T.to then M.toast("Pick a player first"); return end
 		if act("tradeNew", T.to, T.give, T.want) then sel.trade = nil; draw(); M.toast("Offer sent", "#74d38f") end
 	end, { Size = UDim2.fromOffset(200, 48) }), button("Clear", "dark", function() sel.trade = nil; draw() end, { Size = UDim2.fromOffset(100, 48) }) }))
-	para("Up to 4 things per side. Asking for nothing makes it a gift. Nothing moves until they accept. A technique you already own pays 1,500 Yen instead.")
+	para(`Up to 4 things per side. Asking for nothing makes it a gift. Nothing moves until they accept. A technique you already own pays 1,500 {Currency.NAME} instead.`)
 	add(row(kids))
 end
 local function clipsTab()
@@ -869,7 +870,7 @@ Pages.help = { "How to play", {}, function()
 		{ "Serve", "You have 15 seconds, then it is served for you." },
 		{ "Racket powers", "Event Horizon and Cupidium have powers that unlock with every fuse rank. Loadout lists them with their keys." },
 		{ "Parties, trades and clips", "All under Social, with the people in this server. After a match you can save it as a clip and watch it again." },
-		{ "Yen", "Every match pays, win or lose. Spend it on Spins and fusing duplicates." },
+		{ `{Currency.NAME}`, "Every match pays, win or lose. Spend it on Spins and fusing duplicates." },
 	} do add(card({}, { col({ text(q[1], 17, COL.sun, Kit.BOLD), text(q[2], 15) }, 4) })) end
 end }
 
@@ -878,8 +879,8 @@ local drawn = nil
 function draw()
 	local p = P()
 	if p then
-		wallet.Text = `{Kit.num(p.yen)} Yen   {p.spins} Spins   {Ranks.rankOf(p.rating).name} {p.rating}`
-		purse.Text = `{Kit.num(p.yen)} Yen   {p.spins} Spins   {p.lucky} Lucky   {p.scrolls} Scrolls   {p.tok} Tokens`
+		wallet.Text = `{Kit.num(p.yen)} {Currency.NAME}   {p.spins} Spins   {Ranks.rankOf(p.rating).name} {p.rating}`
+		purse.Text = `{Kit.num(p.yen)} {Currency.NAME}   {p.spins} Spins   {p.lucky} Lucky   {p.scrolls} Scrolls   {p.tok} Tokens`
 	end
 	if not page or not p then return end
 	local Q = Pages[page]
@@ -952,7 +953,7 @@ function M.over(q)
 	local s, kids = q.stats, {}
 	local function line(str, size, color) table.insert(kids, text(str, size, color, Kit.BOLD, { TextXAlignment = CENTER })) end
 	if q.wall then line(`{s.longest}-shot rally`, 34, COL.chalk) else line(`{q.score[q.team]} - {q.score[3 - q.team]}`, 40, COL.chalk) end
-	line(`+{Kit.num(q.yen)} Yen   +{math.floor(q.xp)} Pass XP`, 18, COL.sun)
+	line(`+{Kit.num(q.yen)} {Currency.NAME}   +{math.floor(q.xp)} Pass XP`, 18, COL.sun)
 	if q.change then line(`Rating {q.rating} ({if q.change >= 0 then "+" else ""}{q.change})`, 18, if q.change >= 0 then COL.win else COL.lose) end
 	line(`{s.hits} hits   {s.smashes} smashes   {s.perfects} perfects   longest rally {s.longest}`, 14, COL.dim)
 	for _, l in q.lines do line(l, 15, COL.text) end

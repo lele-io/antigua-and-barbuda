@@ -1,5 +1,6 @@
 --!nonstrict
 -- Small UI helpers shared by the HUD and the menus
+local Currency = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Currency"))
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local Cos = require(game:GetService("ReplicatedStorage").Shared.Cosmetics)
@@ -100,7 +101,7 @@ function M.num(n)
 	repeat s, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2") until k == 0
 	return s
 end
-local NAMES = { yen = "Yen", spins = "Spin", lucky = "Lucky Spin", dspins = "Daily Spin", scrolls = "Technique Scroll", tok = "Token", xp = "Pass XP" }
+local NAMES = { yen = `{Currency.NAME}`, spins = "Spin", lucky = "Lucky Spin", dspins = "Daily Spin", scrolls = "Technique Scroll", tok = "Token", xp = "Pass XP" }
 local ORDER = { "yen", "xp", "tok", "spins", "lucky", "dspins", "scrolls" }
 -- "500 Yen, 2 Spins"
 function M.reward(r, Rackets, Tech)
@@ -111,7 +112,7 @@ function M.reward(r, Rackets, Tech)
 	end
 	if r.racket then table.insert(out, Rackets.BY_ID[r.racket].name) end
 	if r.skill then table.insert(out, Tech.BY_ID[r.skill].name) end
-	if r.stand then table.insert(out, "Stand: " .. Tech.STANDS[r.stand].name) end
+	if r.stand then table.insert(out, "Phantom: " .. Tech.STANDS[r.stand].name) end
 	if r.trail then table.insert(out, "Trail: " .. Cos.TRAILS[r.trail].name) end
 	if r.title then table.insert(out, "Title: " .. Cos.TITLES[r.title].name) end
 	return table.concat(out, ", ")

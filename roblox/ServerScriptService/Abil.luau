@@ -15,9 +15,9 @@ local SAVE = {
 	armored = { cd = 2.8, r = 1.9, low = 2.3 }, flame = { cd = 2.2, r = 1.9, low = 2.6 }, asura = { cd = 4, r = 2.6, low = 2.4 }, thorns = { cd = 4.5, r = 1.3, low = 0.8 },
 	demon = { cd = 5, r = 2.4, low = 2.2 }, susanoo = { cd = 3, r = 2.8, low = 2.6 },
 }
-local POP = { blink = "AFTERIMAGE!", wall = "READ BLOCK!", thunder = "THUNDERCLAP!", bolt = "YO-YO!", titan = "MIKASA!", armored = "HARDENED!", flame = "SALAMANDER!", asura = "ASURA!", thorns = "THORNY BIND!", demon = "LIEBE!", susanoo = "SUSANOO!" }
+local POP = { blink = "AFTERIMAGE!", wall = "PERFECT BLOCK!", thunder = "LIGHTNING DRAW!", bolt = "YO-YO!", titan = "WIRE SCOUT!", armored = "HARDENED!", flame = "EMBER LION!", asura = "NINE BLADES!", thorns = "BRAMBLE BIND!", demon = "LITTLE IMP!", susanoo = "VIOLET GUARDIAN!" }
 local KEEP = { frost = "iced", rubber = "rubbered", haki = "cracked" }
-local ZONE = { crater = "zslow", tornado = "zslow", decay = "zslow", slash = "zcut" }
+local ZONE = { crater = "zslow", tornado = "zslow", slash = "zcut" }
 local NO_STEAL = { overclock = true, rumbling = true, wheel = true, anti = true }
 
 local function on(p, id) return p.ab ~= nil and p.skill == id and p.buffs.awaken ~= nil end
@@ -141,7 +141,6 @@ function M.tick(m, dt)
 				local dir = if mz >= 0 then 1 else -1
 				for _, o in F do if not immune(o) then o.sim.z = clamp(o.sim.z + dir * 2.6, -C.HALF_W + 0.4, C.HALF_W - 0.4); m:pop("SWEPT AWAY!", "#5fc8ff", o) end end
 				m:emit("ab", { "wave", p.id, dir })
-			elseif id == "decay" and ready(p, "decay", 3, t) then zone(m, p, "decay", q.sim.x, q.sim.z, 4)
 			elseif id == "shrine" and ready(p, "slash", 3, t) then zone(m, p, "slash", q.sim.x, q.sim.z, 3, rng:NextNumber() * math.pi)
 			elseif id == "berserk" and p.sim.dashT > 0 and abs(p.sim.x) < 3.4 and ready(p, "shove", 4, t) then
 				for _, o in F do
@@ -247,7 +246,7 @@ function M.shot(m, p, h)
 	elseif id == "deathbeam" then m.pierce = p.team
 	elseif id == "spark" then
 		p.ab.bf = if h.pf then p.ab.bf + 1 else 0
-		if p.ab.bf > 1 then m:pop("BLACK FLASH ×" .. p.ab.bf, "#ff1a3a", p) end
+		if p.ab.bf > 1 then m:pop("DARK SPARK ×" .. p.ab.bf, "#ff1a3a", p) end
 		h.bf = if h.pf then p.ab.bf else nil
 	elseif id == "mirage" and h.kind ~= "smash" then h.dc = -st.vz + (if abs(st.vz) < 2 then (if st.vz >= 0 then -4 else 4) else 0) -- a decoy peels off on a mirrored line
 	elseif id == "cyclone" and h.kind ~= "smash" then -- Triple Counter: every other shot dies right past the tape

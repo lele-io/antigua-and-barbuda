@@ -1,5 +1,6 @@
 --!nonstrict
 -- Currency, rewards, payouts, shop, gacha, Rally Pass, missions, events, leagues (src/economy.js, src/pass.js, src/events.js)
+local Currency = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Currency"))
 local Shared = game:GetService("ReplicatedStorage").Shared
 local C = require(Shared.Config)
 local Rackets = require(Shared.Rackets)
@@ -199,7 +200,7 @@ function A.buy(d, what)
 	local item = ({ spin = { "spins", 1 }, spin10 = { "spins", 10 }, lucky = { "lucky", 1 }, scroll = { "scrolls", 1 }, scroll10 = { "scrolls", 10 } })[what]
 	local cost = type(what) == "string" and C.PRICES[what]
 	if not item or not cost then return "Unknown item" end
-	if d.yen < cost then return "Not enough Yen" end
+	if d.yen < cost then return `Not enough {Currency.NAME}` end
 	d.yen -= cost
 	d[item[1]] += item[2]
 	return {}
@@ -260,7 +261,7 @@ function A.fuse(d, id)
 	local rank = d.ranks[id] or 0
 	if rank >= 4 then return "Already at R5" end
 	local cost = Rackets.fuseCost(id, rank)
-	if d.yen < cost then return "Not enough Yen" end
+	if d.yen < cost then return `Not enough {Currency.NAME}` end
 	d.yen -= cost
 	d.inv[id] -= 1
 	d.ranks[id] = rank + 1
@@ -316,7 +317,7 @@ function A.arcPlay(d, th) if type(th) ~= "string" or (th ~= "" and not d.arc[th]
 function A.arcGold(d, th)
 	local Q = type(th) == "string" and d.arc[th]
 	if not Q or Q.gold then return "Nothing to unlock" end
-	if d.yen < 10000 then return "Not enough Yen" end
+	if d.yen < 10000 then return `Not enough {Currency.NAME}` end
 	d.yen -= 10000
 	Q.gold = true
 	return {}
@@ -338,7 +339,7 @@ end
 function A.goldPass(d)
 	M.refresh(d)
 	if d.pass.gold then return "Already unlocked" end
-	if d.yen < 10000 then return "Not enough Yen" end
+	if d.yen < 10000 then return `Not enough {Currency.NAME}` end
 	d.yen -= 10000
 	d.pass.gold = true
 	return {}

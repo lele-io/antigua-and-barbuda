@@ -1,5 +1,6 @@
 --!nonstrict
 -- Server entry: players, matches, the match queue, and the one remote clients may ask things through.
+local Currency = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Currency"))
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -274,7 +275,7 @@ PlayerData.onLoad = function(p, d)
 	Modes.state(d)
 	if not Rackets.BY_ID[d.racket] then d.racket = "practice" end
 	local result = Progress.league(d, p.UserId, p.DisplayName)
-	if result then Net.Event:FireClient(p, "toast", { `League week over: you placed #{result.place}. +{result.reward.yen} Yen, +{result.reward.spins} Spins`, "#ffd23d" }) end
+	if result then Net.Event:FireClient(p, "toast", { `League week over: you placed #{result.place}. +{result.reward.yen} {Currency.NAME}, +{result.reward.spins} Spins`, "#ffd23d" }) end
 end
 local function join(p)
 	if buckets[p] then return end

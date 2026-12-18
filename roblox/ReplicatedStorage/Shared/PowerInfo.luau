@@ -15,7 +15,7 @@ M.POWERS = {
 		{ rank = 3, name = "Time Dilation Field", text = "For 1.5 s your opponents' shots move 40% slower while they are on your side of the net. 18 s cooldown.", key = "power2" },
 		{ rank = 3, name = "Mass", text = "Every hit you make in a rally adds a stack (5 at most). Every other shot plunges harder past the net with each stack, and still lands where you aimed." },
 		{ rank = 4, name = "Galactic Core", text = "The shots between your Mass shots fly 2% faster for every hit you made this rally (20% at most). The black hole in your racket grows with it." },
-		{ rank = 4, name = "Schwarzschild Throne", text = "Domain expansion. Hits, black holes and photon catches fill it. For 10 s of rally time your black hole recharges in 2 s, Photon Sphere has no limit (1 s apart), and opponents are 25% slower with 15% weaker shots that bend toward you. Afterwards your Event Horizon powers are off for 8 s and you are 30% slower for 3 s.", key = "throne" },
+		{ rank = 4, name = "Schwarzschild Throne", text = "Open Realm. Hits, black holes and photon catches fill it. For 10 s of rally time your black hole recharges in 2 s, Photon Sphere has no limit (1 s apart), and opponents are 25% slower with 15% weaker shots that bend toward you. Afterwards your Event Horizon powers are off for 8 s and you are 30% slower for 3 s.", key = "throne" },
 	},
 	cupidium = {
 		{ rank = 0, name = "Rose Garden", text = "Every second smash plants a thorn rose where it lands, for 5 s. Opponents within 0.8 m of it are 30% slower." },

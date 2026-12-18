@@ -17,7 +17,7 @@ local function state(P)
 		local d = PlayerData.get(p)
 		local r, S = Rackets.BY_ID[d.racket], Tech.STANDS[d.stand]
 		local skill = if S and S.tech then S.tech else d.skill
-		rows[i] = { id = p.UserId, name = p.DisplayName, host = p == P.host, ready = P.ready[p] == true, gear = `{r.name} R{(d.ranks[d.racket] or 0) + 1}, {if Tech.BY_ID[skill] then Tech.BY_ID[skill].name else "no technique"}{if S then ", Stand: " .. S.name else ""}` }
+		rows[i] = { id = p.UserId, name = p.DisplayName, host = p == P.host, ready = P.ready[p] == true, gear = `{r.name} R{(d.ranks[d.racket] or 0) + 1}, {if Tech.BY_ID[skill] then Tech.BY_ID[skill].name else "no technique"}{if S then ", Phantom: " .. S.name else ""}` }
 	end
 	for i, p in P.specs do specs[i] = p.DisplayName end
 	return { code = P.code, public = P.public, mode = P.mode, size = P.size, boss = P.boss, map = P.map, members = rows, specs = specs, playing = P.match ~= nil, host = P.host.UserId }

@@ -86,7 +86,7 @@ function M.start(m, q)
 	left.BackgroundColor3, right.BackgroundColor3 = domainColor(if flip then q.tb else q.ta), domainColor(if flip then q.ta else q.tb)
 	nL.Text = `{if flip then B.name else A.name}\n{if flip then q.names[2] else q.names[1]}`
 	nR.Text = `{if flip then A.name else B.name}\n{if flip then q.names[1] else q.names[2]}`
-	mode.Text, how.Text, big.Text, big.TextColor3, clock.Text = "DOMAIN CLASH", (if m.watch then "" else NAME[q.mode] .. ". " .. HOW[q.mode]), "", COL.chalk, ""
+	mode.Text, how.Text, big.Text, big.TextColor3, clock.Text = "REALM CLASH", (if m.watch then "" else NAME[q.mode] .. ". " .. HOW[q.mode]), "", COL.chalk, ""
 	keyBox.Visible, pad.Visible = false, false
 	gui.Enabled = true
 	Controls.hold = true
@@ -119,7 +119,7 @@ function M.finish(q)
 	mode.Text, how.Text, clock.Text = "", "", ""
 	local w = q.win
 	local team = if w then c.teams[w] else nil
-	big.Text = if not w then "BOTH DOMAINS SHATTER" elseif c.watch then c.names[w]:upper() .. " WINS THE CLASH" elseif team == c.team then "CLASH WON" else "CLASH LOST"
+	big.Text = if not w then "BOTH REALMS SHATTER" elseif c.watch then c.names[w]:upper() .. " WINS THE CLASH" elseif team == c.team then "CLASH WON" else "CLASH LOST"
 	big.TextColor3 = if not w then COL.chalk elseif team == c.team then COL.win else COL.lose
 	Controls.hold = false
 	Fx.sound("awaken"); Fx.kick(1)

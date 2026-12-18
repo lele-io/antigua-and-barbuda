@@ -221,15 +221,6 @@ function M.quake(sx)
 	f.box(14, 16, 14, "#d8d4cc", 0, 8, 0); f.box(8, 10, 8, "#d8d4cc", 0, 21, 0); peak(f.cf * V(0, 26, 0), 11, 6, "#2d4a9e")
 	for _, x in { -8, 8 } do f.cyl(4.4, 20, "#d8d4cc", x, 10, 8); peak(f.cf * V(x, 20, 8), 5, 4, "#2d4a9e") end
 end
-function M.ruins()
-	around(26, 18, 34, function(x, z)
-		local w, h, rot = r(3, 6), r(6, 20), A(r(-0.12, 0.12), r(0, 3), r(-0.12, 0.12))
-		box(V(w, h, w), V(x, h / 2 - 0.5, z), pick({ "#8a8a90", "#6a6a72", "#9a9286" }), MAT.Concrete, rot)
-		for k = 1, math.floor(h / 4) do box(V(w * 0.7, 0.8, w + 0.08), V(x, k * 3.4, z), "#2a2a30", nil, rot, FLAT) end
-		box(V(w * 0.6, r(1, 3), w * 0.5), V(x + r(-1, 1), h, z), "#8a8a90", MAT.Concrete, rot * A(0, 0, r(-0.6, 0.6)))
-	end)
-	around(44, 12, 26, function(x, z) K.rock(V(x, 0.3, z), r(0.6, 2), "#7a7470", MAT.Concrete) end)
-end
 function M.mirror(sx)
 	local p = group(sx * 50, 0, 0)
 	p.ball(44, 20, 44, "#f2f0ec", 0, 0, 0)

@@ -137,7 +137,7 @@ function M.serve(q)
 	rally.Text = ""
 	hint.Text = if q.by == cur.me then (if Controls.isTouch() then "Your serve: tap SWING" else `Your serve: press {Controls.label("swing")}`) else cur.q.actors[q.by].name .. " serves"
 end
-local SK = { requiem = "Return to Zero", kcrimson = "Time erased!", guard = "GUARDED", web = "Caught in the web", zone = "Zone return", duo = "Partner return", hollow = "Ghost return" }
+local SK = { requiem = "Never Happened", kcrimson = "Time erased!", guard = "GUARDED", web = "Caught in the web", zone = "Zone return", duo = "Partner return", hollow = "Ghost return" }
 function M.hit(h, mine)
 	hint.Text = ""
 	rally.Text = if h.rally >= 2 and not cur.q.wall then h.rally .. " rally" else ""
@@ -150,7 +150,7 @@ end
 function M.point(q)
 	draw(cur)
 	hint.Text = ""
-	if q.team == 0 then M.pop("BITES THE DUST: point erased", "#ff8ad8"); return end
+	if q.team == 0 then M.pop("ONE MORE TRY: point erased", "#ff8ad8"); return end
 	if cur.q.wall then return end
 	if cur.watch then
 		M.pop("POINT: " .. names(cur, q.team), if q.team == 1 then "#6fa8ff" else "#ff8098", 30)

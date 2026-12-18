@@ -668,8 +668,8 @@ function M:useSkill(p, f)
 	if not S or (p.skillCd > 0 and not stolen) then return end
 	if p.ab and Abil.reroute(self, p) then return end
 	if p.buffs.burnout then self:pop("Burnt out!", "#8a8a92", p); return end
-	if p.buffs.confiscated then self:pop("Confiscated!", "#e8c35a", p); return end
-	if self:wheelTurns(p) >= 3 then self:pop("Mahoraga adapted to it!", "#f2d27a", p); return end
+	if p.buffs.confiscated then self:pop("Locked!", "#e8c35a", p); return end
+	if self:wheelTurns(p) >= 3 then self:pop("The Wheelbearer adapted to it!", "#f2d27a", p); return end
 	local k = Tech.strength(p.boss ~= nil, S.boss)
 	local stand = p.stand and Tech.STANDS[p.stand]
 	if stolen then p.stolen = nil

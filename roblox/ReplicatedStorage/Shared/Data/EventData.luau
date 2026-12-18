@@ -19,19 +19,19 @@ return {
 		{
 			id = "t4",
 			name = "Iron Curtain",
-			text = "Adam Smasher with a Nightmare brain (+10% stats), first to 9. Every shot is a smash.",
+			text = "Ironclad with a Nightmare brain (+10% stats), first to 9. Every shot is a smash.",
 			cfg = { size = 1, boss = "ironclad", level = 1, points = 9, k = 1.1 },
 		},
 		{
 			id = "t5",
 			name = "Sticky Situation",
-			text = "Hisoka with a Nightmare brain (+15% stats), first to 9. Watch the gum.",
+			text = "Jester Rook with a Nightmare brain (+15% stats), first to 9. Watch the gum.",
 			cfg = { size = 1, boss = "hisoka", level = 1, points = 9, k = 1.15 },
 		},
 		{
 			id = "t6",
 			name = "Trial by Verdict",
-			text = "Higuruma with a Nightmare brain (+20% stats), first to 11. Use your technique before he confiscates it.",
+			text = "The Magistrate with a Nightmare brain (+20% stats), first to 11. Use your technique before he locks it.",
 			cfg = { size = 1, boss = "higuruma", level = 1, points = 11, k = 1.2 },
 		},
 		{
@@ -42,8 +42,8 @@ return {
 		},
 		{
 			id = "t8",
-			name = "Know Your Place",
-			text = "Sukuna with a Nightmare brain (+35% stats), first to 11. Good luck.",
+			name = "Crown of Blades",
+			text = "Razakh with a Nightmare brain (+35% stats), first to 11. Good luck.",
 			cfg = { size = 1, boss = "sukuna", level = 1, points = 11, k = 1.35 },
 		},
 	},

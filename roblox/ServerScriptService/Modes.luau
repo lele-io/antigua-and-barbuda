@@ -14,7 +14,7 @@ local M = {}
 local rng = Random.new()
 local NAMES = { "Shuttlebug", "Lobzilla", "Dropkick", "Feathers", "Smashley", "Rallycat", "Topspinner", "Clearwater", "Backhand Bo", "Drop Shot Dot", "Sir Smashalot", "Net Ninja", "Lobster", "Captain Clear",
 	"Feather Fury", "Shuttle Puff", "Wristy", "Hairpin Hana", "Jump Smash Jo", "Corner Kid", "Spin Doctor", "Baseline Bea", "Rally Ricky", "Sweet Spot", "Bounce Castle", "Racket Rascal", "Flick Fox", "Mr. Lob",
-	"Nettie", "Lineout Lou", "Birdbrain", "Double Fault", "Drive Thru", "Sky Lift", "Grip Tape", "Pocket Rocket", "Feather Duster", "Cross Court Cass", "Sling Shot", "Volley Polly", "Overhead Ollie", "Swerve Sully",
+	"Nettie", "Lineout Lou", "Birdbrain", "Double Fault", "Drive Thru", "Sky Lift", "Grip Tape", "Pocket Rocket", "Feather Duster", "Cross Court Cass", "Sling Shot", "Volley Polly", "Overhead Ollie", "Swerve Sully", "Net Sprinter", "Kit Kourt", "Sliceopath", "Deuce Wild", "Ace Adventure", "Smash Badger", "Courtney", "Gutstring Gus", "Dink Dynasty", "Shuttlecraft",
 	"Tiny Tornado", "Whiffy", "Kiwi Kick" }
 local SKINS = { "#f1c7a3", "#d99f76", "#a86b45", "#7a4a2e", "#ffdcc2" }
 local LEVELS = { 0.2, 0.3, 0.4, 0.85, 1 }
@@ -75,7 +75,7 @@ local function solo(p, d, o)
 		local q
 		if o.bosses then q = bossActor(o.bosses[i]) elseif o.boss and i == 1 then q = bossActor(o.boss, o.bossLevel) else q = bot(2, level, o) end
 		if o.wall then q.wall, q.name, q.mul, q.skin = true, "The Wall", nil, "#8d8a86" end
-		if o.endless then q.name, q.racket, q.skill, q.noAwaken, q.mul, q.scale, q.skin = "Mahoraga", "storm", "wheel", true, nil, 1.35, "#e9e2d2" end
+		if o.endless then q.name, q.racket, q.skill, q.noAwaken, q.mul, q.scale, q.skin = "The Wheelbearer", "storm", "wheel", true, nil, 1.35, "#e9e2d2" end
 		if o.foeName and i == 1 then q.name = o.foeName end
 		table.insert(list, q)
 	end
@@ -225,7 +225,7 @@ function R.crisis(p, d, q)
 		seen[id] = true
 		table.insert(clean, id)
 	end
-	return solo(p, d, { level = if q.boss then nil else q.level, boss = q.boss, mods = clean, crisis = true, label = "Virtual Crisis" })
+	return solo(p, d, { level = if q.boss then nil else q.level, boss = q.boss, mods = clean, crisis = true, label = "Danger Dial" })
 end
 function R.holo(p, d, q)
 	local S = M.state(d)
@@ -277,7 +277,7 @@ function R.tower(p, d)
 	for _, id in run.chrome do my = merge(my, CHROME[id].mul); foe = merge(foe, CHROME[id].foe) end
 	if run.psycho then my = merge(my, { move = 1.15, reach = 1.15, shot = 1.15, cd = 0.7 }) end
 	return solo(p, d, { level = F.level, boss = F.boss, bossLevel = F.boss and F.level, points = F.pts, myMul = my, foeMul = foe, mods = F.mods, hawk = table.find(run.chrome, "kiroshi") ~= nil, arena = "cyber",
-		sim = { mode = "tower" }, label = `Arasaka Tower {run.floor}F` })
+		sim = { mode = "tower" }, label = `Chrome Tower {run.floor}F` })
 end
 function R.moon(p, d, q)
 	if not int(q.i, 1, #D.moon) or q.i > M.state(d).moon.best + 1 then return "Clear the leg before it first" end
@@ -291,7 +291,7 @@ function R.dust(p, d, q)
 end
 function R.rush(p, d, q)
 	if not (q.level == 0.4 or q.level == 0.85 or q.level == 1) then return "Unknown match" end
-	return solo(p, d, { level = q.level, points = 999, timeLimit = 120, sim = { mode = "rush", level = q.level }, label = "Wasteland Rush" })
+	return solo(p, d, { level = q.level, points = 999, timeLimit = 120, sim = { mode = "rush", level = q.level }, label = "Two-Minute Rush" })
 end
 function R.simu(p, d, q)
 	local S = M.state(d)
@@ -474,7 +474,7 @@ function M.finish(d, r, cfg)
 				say("You made it out of the tower.")
 				T.run = nil
 			elseif run.psycho then
-				say("Cyberpsychosis: your chrome burns you out. The run ends here.")
+				say("Meltdown: your chrome burns you out. The run ends here.")
 				T.run = nil
 			else
 				run.floor += 1
@@ -483,7 +483,7 @@ function M.finish(d, r, cfg)
 		else
 			run.lives -= 1
 			if run.lives > 0 then
-				say("Trauma Team pulls you out: one more try")
+				say("First Aid pulls you out: one more try")
 				local i = table.find(run.chrome, "trauma")
 				if i then table.remove(run.chrome, i) end
 			else

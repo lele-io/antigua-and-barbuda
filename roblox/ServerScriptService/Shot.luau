@@ -36,7 +36,7 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 	local bot, g = p.kind == "bot", match.g
 	local ox = -p.side
 	local smashBoss = p.smashOnly and not serving
-	local flow = buffs.flow or buffs.infinity or buffs.asura
+	local flow = buffs.flow or buffs.asura
 	local c = if serving then 0 elseif smashBoss then 1 else p.sim.power
 	local smash = not serving and (smashBoss or arm.splitter or arm.verdict or (c >= 0.5 and fy >= (if arm.meteor then 1.9 else 2.15))) and true or false
 	local camping = not serving and not p.boss and abs(p.sim.x) < C.CAMP_DIST and rng:NextNumber() < C.NET_RULE
@@ -89,7 +89,6 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 	if cyc then speed *= 1.1; sk = sk or "cyclone" end
 	local hidden = take("phantom")
 	if hidden then sk = sk or "phantom" end
-	if take("darkness") then hidden = true; speed *= 1.15; sk = sk or "darkness" end
 	boost("quake", 1.15); boost("deathbeam", 1.45)
 	local hyp = take("hypnosis")
 	if hyp then hidden = true; sk = sk or "hypnosis" end
@@ -215,7 +214,7 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 		end
 		p.swerveDue = not juke and not forced
 	end
-	if flow and not sk then sk = if buffs.infinity then "infinity" elseif buffs.asura then "asura" else "flow" end
+	if flow and not sk then sk = if buffs.asura then "asura" else "flow" end
 	return {
 		by = p.id, team = p.team, shuttle = Phys.new(fx, fy, fz, sol.vx, sol.vy, sol.vz, s, top, dv, g, juke),
 		kind = if smash then "smash" elseif drop or grav or feather then "drop" elseif serving then "serve" elseif c > 0.4 or sk == "thunder" then "power" else "hit",

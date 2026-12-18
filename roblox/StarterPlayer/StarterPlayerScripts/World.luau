@@ -46,7 +46,7 @@ local PART = { -- particles of each world: texture, speed, size, fall
 local function build(theme, sx, keep)
 	local T = if theme == "throne" then THRONE else Cine.THEME[theme] or Cine.THEME.void
 	local root = Instance.new("Folder")
-	root.Name = "Domain"
+	root.Name = "Realm"
 	local seed = 1
 	for i = 1, #theme do seed += string.byte(theme, i) * 97 end
 	K.begin(root, seed)

@@ -69,7 +69,7 @@ function M.clash(m, a, b)
 		info = c.orbs
 	end
 	m.clash = c
-	m:emit("clash", { a = a.id, b = b.id, ta = m.domain.theme, tb = M.theme(b), hz = m.domain.hz, mode = c.mode, ready = READY, dur = c.dur, info = info, names = { (Tech.AWAKEN[a.skill] or { name = "Domain" }).name, (Tech.AWAKEN[b.skill] or { name = "Domain" }).name } })
+	m:emit("clash", { a = a.id, b = b.id, ta = m.domain.theme, tb = M.theme(b), hz = m.domain.hz, mode = c.mode, ready = READY, dur = c.dur, info = info, names = { (Tech.AWAKEN[a.skill] or { name = "Realm" }).name, (Tech.AWAKEN[b.skill] or { name = "Realm" }).name } })
 end
 local function keyPoints(c, q, good)
 	local s = c.st[q.id]

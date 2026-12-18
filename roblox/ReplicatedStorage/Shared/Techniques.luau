@@ -20,7 +20,7 @@ M.DEBUFF.cracked = { name = "Cracked Racket", color = "#b0102a", dur = 10, fx = 
 M.DEBUFF.fainted = { name = "Fainted", color = "#ff1f3d", dur = 1.8, fx = "out cold: can't move" }
 M.DEBUFF.iced = { name = "Ice Rink", color = "#bfefff", dur = 10, fx = "slippery floor: slow to start and stop" }
 M.DEBUFF.rubbered = { name = "Rubber Court", color = "#ffffff", dur = 10, fx = "you bounce when you land" }
-M.DEBUFF.warped = { name = "Slowed", color = "#3dff8a", dur = 3.5, fx = "the world crawls" }
+M.DEBUFF.warped = { name = "Slowed", color = "#3dff8a", dur = 3.5, fx = "everything crawls" }
 
 -- Multipliers while a buff or debuff is active
 M.EFFECT = {
@@ -29,7 +29,7 @@ M.EFFECT = {
 	asura = { reach = 1.4, shot = 1.12 }, demon = { move = 1.2, jump = 1.15, reach = 1.15, shot = 1.1 }, pressed = { move = 0.15, jump = 0.5, dashCd = 4 },
 	domain = { reach = 0.7, chargeTime = 1.6 }, confiscated = { reach = 0.85 }, gummed = { move = 0.65, dashCd = 1.5 }, infinity = { reach = 1.6 }, scorched = { move = 0.65 },
 	rooted = { move = 0.75, dashCd = 4 }, cleaved = { move = 0.8, reach = 0.8 }, valkyrie = { reach = 1.3, move = 1.15 }, zephyr = { move = 1.2, jump = 1.12, dashCd = 0.5 },
-	timestop = { move = 0.3, jump = 0.5, dashCd = 2.5 }, quaked = { move = 0.5, jump = 0.4, dashCd = 3 }, decayed = { reach = 0.75, shot = 0.85 }, trampled = { move = 0.6, dashCd = 3 },
+	timestop = { move = 0.3, jump = 0.5, dashCd = 2.5 }, quaked = { move = 0.5, jump = 0.4, dashCd = 3 }, trampled = { move = 0.6, dashCd = 3 },
 	susanoo = { reach = 1.5, shot = 1.12 }, compass = { move = 1.25, reach = 1.2, chargeTime = 0.5 }, titan = { reach = 1.6, jump = 1.15, shot = 1.1, move = 0.9 },
 	dilated = { move = 0.75, shot = 0.85 }, spent = { move = 0.7 }, thorned = { move = 0.7 }, bloomrush = { move = 1.15 }, cubound = { move = 0, jump = 0, dashSpeed = 0 },
 	zslow = { move = 0.6 }, zcut = { shot = 0.8, move = 0.85 }, cracked = { shot = 0.9 }, fainted = { move = 0.05, jump = 0, reach = 0.4, dashCd = 20 },
