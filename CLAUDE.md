@@ -838,7 +838,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   pockets are `_hug`ged onto the layer below. Chubby arms hang out: Rig `spread` (anim.js, `root.userData.armSpread`) adds z to ArmL / ArmR
   (more spread tears shirts skinned to the arms). Model URLs carry `?v=MODEL_V` (assets.js): BUMP IT whenever a .glb changes (Pages caches
   10 min, an old avatar.glb = invisible new eyes, no body types). avatar.glb
-  2.2 -> 3.5 MB from the morphs. Curve "Details" (tank straps, seams, drawstrings) and the jacket Zip are shrinkwrapped onto the body
+  2.2 -> 3.5 MB from the morphs. Tearing fix (owner 2026-12-17): `_sleeve_split` (per island, Dijkstra from arm seeds) gives sleeve parts of
+  torso garments the body's arm weights and moves every other arm weight to Chest; `_body_torso_lock` does the same for body verts with a little arm
+  weight. The body and garments sample ONE smoothed displacement field; inner layers (`INNER_LAYERS`: tank Torso skin, shorts...) grow ×`INNER_K` 0.68 so
+  they stay under the shirt. Chubby `spread` 0.24 (arms clear the belly), strong 0.08. Sharp eyes have no lid line (read as eyeshadow). Curve "Details" (tank straps, seams, drawstrings) and the jacket Zip are shrinkwrapped onto the body
   (fit_outfit) instead of island-snapped (they used to fly off). In-game lineup test: `.playwright-mcp/lineup.js` (`lineup(looks, opts)`).
 - Steel Ball Run 2026-12-17: stamina removed (`st`, the pit / water stop, HUD bar, carrot refill). Drift also starts from a plain hop: Space with no
   direction hops and opens `HOP_WIN` 0.45 s (`hopT`, Space still held) where steering turns it into a drift. Saved replays: results card "Save replay"

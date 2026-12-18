@@ -84,7 +84,7 @@ function addOutlines(root, skip = () => false) {
 }
 
 // bump when a model in public/models changes: the host caches them by name (an old avatar.glb had no new eyes / body morphs, 2026-12-17)
-const MODEL_V = "2026-12-17b";
+const MODEL_V = "2026-12-17c";
 export async function loadAssets(onProgress) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // models are meshopt-compressed (blender/build_models.py)
   const base = import.meta.env.BASE_URL + "models/";
@@ -150,7 +150,7 @@ export function fxGeometry(name) {
 const SLOT_KEY = { outfit: "outfit", hair: "hair", eyes: "eyeStyle", brows: "brows", mouth: "mouth", hat: "hat", face: "face", eyewear: "eyewear", neck: "neck", wrist: "wrist" };
 // body types: k = width (x / z) scale of the whole rig, fat / fem / buff = morph target weights (blender/avatar_face.py BODY_MORPHS; keep them at
 // most 1: the shapes are sized in Blender, pushing past 1 bent the belly into a wedge)
-export const BUILDS = { slim: { k: 0.84 }, athletic: { k: 1 }, strong: { k: 1.04, buff: 1 }, chubby: { k: 1.06, fat: 1, spread: 0.1 }, feminine: { k: 0.96, fem: 1 } };
+export const BUILDS = { slim: { k: 0.84 }, athletic: { k: 1 }, strong: { k: 1.04, buff: 1, spread: 0.08 }, chubby: { k: 1.06, fat: 1, spread: 0.24 }, feminine: { k: 0.96, fem: 1 } };
 export function makeAvatar(look, teamColor) {
   const L = normalizeLook(look);
   const root = cloneSkinned(models.avatar);

@@ -146,16 +146,18 @@ const UPD = [
         "The grey New York buildings no longer stand on the course, and the ones beside it are solid",
         "Hit messages say what happened: \"Gyro spiked you!\", \"Hot Pants hit you with a Steel Ball!\", \"You trampled Sandman!\""] } },
   { d: "Dec 17", t: "Body types & faces", c: "#ff9ec7",
-    s: { "New": ["Strong, Chubby and Feminine builds", "5 new eyes, 4 brows, 4 mouths, 3 face details"], "Changed": ["Rally Pass levels a little faster"], "Fixes": ["No more double eyebrows", "New eyes and builds show up", "Hoodie hood", "Tank top straps", "The Wall no longer says first to 11"],
+    s: { "New": ["Strong, Chubby and Feminine builds", "5 new eyes, 4 brows, 4 mouths, 3 face details"], "Changed": ["Rally Pass levels a little faster"], "Fixes": ["No more double eyebrows", "New eyes and builds show up", "Hoodie hood", "Tank top straps", "Shirts no longer tear when you swing", "Star sticker", "The Wall no longer says first to 11"],
       "Steel Ball Run": { when: jojoLive, l: ["Save race replays", "Space then left / right drifts", "No more stamina", "6 new item box items"] } },
-    x: { "Customize": ["Body types are really different now: Slim (narrow), Athletic, Strong (broad shoulders, big arms and legs), Chubby (round belly, thick arms and legs, arms held a bit out) and Feminine (narrow waist, wider hips). Every outfit reshapes with the body. Curvy and Petite were folded into Feminine and Slim",
-        "New eyes: Dot, Sparkle, Lashes, Happy and Wink. Sharp, Calm and Fierce look more different from each other",
+    x: { "Customize": ["Body types are really different now: Slim (narrow), Athletic, Strong (broad shoulders, big arms and legs), Chubby (big round belly, thick arms and legs, arms held out past the belly) and Feminine (narrow waist, wider hips). Every outfit reshapes with the body.",
+        "New eyes: Dot, Sparkle, Lashes, Happy and Wink. Sharp, Calm and Fierce look more different from each other. Sharp (the default) is a clean eye with no lid line, and Dot eyes are bigger",
         "New brows: Thin, Worried, Bushy and Dots. New mouths: Surprised, Cat, Frown and Cheeky. New face details: Beauty Mark, Whiskers and Star Sticker"],
       "Fixes": ["The line over each eye sat so high it looked like a second eyebrow, and the real brow hid under the hair. The line now hugs the eye and fringes stop above the brows",
         "The tank top's straps lie flat on the shoulders, and the track jacket's zip and drawstrings stay on the jacket",
         "The Wall's intro says THE WALL instead of FIRST TO 11",
         "The new eyes (Happy, Wink, Lashes, Sparkle, Dot) and body types showed nothing on some devices because the browser kept the old character file. The game now always loads the new one",
-        "The hoodie's hood no longer sticks out behind the neck"],
+        "The hoodie's hood no longer sticks out behind the neck",
+        "Shirts, tank tops and jackets no longer tear or hang down like curtains from the arm when you charge or swing, and nothing pokes through them on any body type",
+        "The Star Sticker sits on the cheek instead of sinking into it"],
       "Rally Pass": ["Matches give 10% more pass XP, daily missions 110 XP (was 100), weekly missions 420 XP (was 380)"],
       "Steel Ball Run": { when: jojoLive, l: ["Save replay on the results card keeps the race on this device. Saved replays sit at the bottom of the race setup page: Watch or Delete (the newest 25 are kept)",
         "Drift by pressing Space first and then left or right while you still hold it, not only both at once",
@@ -164,7 +166,7 @@ const UPD = [
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
-const lines = (u) => Object.values(u.x).reduce((t, l) => t + l.length, 0) + Object.values(u.s).reduce((t, l) => t + l.length, 0);
+const lines = (u) => Object.values(u.x).reduce((t, l) => t + (l.l || l).length, 0) + Object.values(u.s).reduce((t, l) => t + (l.l || l).length, 0);
 const ver = () => { const u = live()[0]; return "p" + u.n + "." + lines(u); };
 const vid = (u) => u.n + "." + lines(u);
 const sect = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Array.isArray(v) ? v : v.when() ? v.l : null]).filter(([, l]) => l));
