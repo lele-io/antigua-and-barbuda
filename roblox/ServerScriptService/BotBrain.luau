@@ -65,7 +65,7 @@ function B:think(dt)
 			self.power = if self.level < 0.3 then rnd:NextNumber() * 0.35 elseif T.steady then 0.42 + 0.08 * rnd:NextNumber() else 0.3 + 0.7 * rnd:NextNumber() * self.level
 		end
 		local j = sh.st.j
-		if j and sh.st.jt > j.at and self.jukeSeen ~= sh.hitId then self.jukeSeen = sh.hitId; self.replanT = max(self.replanT, self.react * 0.8) end
+		if ((j and sh.st.jt > j.at) or sh.jumped == sh.hitId) and self.jukeSeen ~= sh.hitId then self.jukeSeen = sh.hitId; self.replanT = max(self.replanT, self.react * 0.8) end
 		self.replanT -= dt
 		if self.replanT <= 0 then self.plan = self:intercept(); self.replanT = 0.12 end
 		local pl = self.plan

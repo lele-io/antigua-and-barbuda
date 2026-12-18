@@ -2,8 +2,8 @@
 -- Rally Pass reward tables. The theme alternates content: Edgerunners before the JoJo season, JoJo from 2026-12-14.
 local D = require(script.Parent.Data.PassData) :: any
 local Calendar = require(script.Parent.Calendar)
-local M = { TIERS = 50, XP = 400 }
 local JOJO = Calendar.season(1797206400) -- 2026-12-14 00:00 UTC
+local M = { TIERS = 50, XP = 400, JOJO = JOJO, NAME = { cyber = "Edgerunners", jojo = "JoJo's Bizarre Adventure" } :: { [string]: string } }
 function M.theme(season: number): string return if season >= JOJO then "jojo" else "cyber" end
 function M.free(t: number, theme: string): any return (if theme == "jojo" then D.jojoFree else D.free)[t] end
 function M.gold(t: number, theme: string): any return (if theme == "jojo" then D.jojoGold else D.gold)[t] end

@@ -9,10 +9,16 @@ local Rackets = require(Shared.Rackets)
 local PlayerData = require(script.Parent.PlayerData)
 local Progress = require(script.Parent.Progress)
 local Modes = require(script.Parent.Modes)
+local Domain = require(script.Parent.Domain)
 local Match = require(script.Parent.Match)
+local Trades = require(script.Parent.Trades)
+local Parties = require(script.Parent.Parties)
+local Clips = require(script.Parent.Clips)
+local Boards = require(script.Parent.Boards)
 
 local matches = {} -- [Player] = match
 local running = {} -- set of matches
+local watching = {} -- [Player] = match they spectate
 local queue = {} -- { p, d, size, ranked, t }
 local buckets = {} -- rate limits
 
@@ -70,11 +76,22 @@ local function settle(m, p, r, cfg)
 		kind = cfg.kind, wall = cfg.wall, endless = cfg.endless ~= nil, req = cfg.req, run = cfg.sim ~= nil and RUNS[cfg.sim.mode] == true, label = cfg.label,
 	})
 end
+-- Everyone still looking at a match that is going away
+local function close(m)
+	Parties.ended(m)
+	for p, x in table.clone(watching) do if x == m then watching[p] = nil; Net.Event:FireClient(p, "gone", { "The match is over." }) end end
+	running[m] = nil
+	m:destroy()
+end
 local function onEnd(m, results)
 	running[m] = nil
+	Clips.keep(m)
+	Parties.ended(m)
+	for p, x in watching do if x == m then Net.Event:FireClient(p, "over", { watch = true, won = m.score[1] > m.score[2], team = 1, score = { m.score[1], m.score[2] }, kind = "watch", label = m.cfg.label, stats = { longest = m.longest, dur = m.playT } }) end end
 	for p, r in results do task.spawn(settle, m, p, r, m.cfg) end
 	task.delay(90, function()
 		for p, x in table.clone(matches) do if x == m then matches[p] = nil end end
+		for p, x in table.clone(watching) do if x == m then watching[p] = nil end end
 		m:destroy()
 	end)
 end
@@ -95,20 +112,23 @@ local function leaveMatch(p, gone)
 		end
 	end
 	m:leave(p)
-	if #m.humans == 0 then
-		running[m] = nil
-		m:destroy()
-	end
+	if #m.humans == 0 then close(m) end
+end
+local function stopWatching(p)
+	local m = watching[p]
+	if m then watching[p] = nil; m:unwatch(p) end
 end
 local function launch(cfg, players)
 	local m = Match.new(cfg, onEnd)
 	for _, p in players do
+		stopWatching(p)
 		leaveMatch(p)
 		matches[p] = m
 		for i = #queue, 1, -1 do if queue[i].p == p then table.remove(queue, i) end end
 	end
 	running[m] = true
 	task.spawn(m.start, m)
+	return m
 end
 
 -- ------------------------------------------------------------------ queue (this server only)
@@ -152,12 +172,14 @@ function Ask.queue(p, d, size, ranked)
 	local m = matches[p]
 	if m and m.state ~= "over" then return "You are in a match" end
 	unqueue(p)
+	Parties.leave(p)
+	stopWatching(p)
 	table.insert(queue, { p = p, d = d, size = size, ranked = ranked == true, t = os.clock() })
 	tellQueue()
 	return {}
 end
 function Ask.unqueue(p) unqueue(p); return {} end
-function Ask.leave(p) leaveMatch(p); return {} end
+function Ask.leave(p) stopWatching(p); leaveMatch(p); return {} end
 function Ask.pause(p, _, on)
 	local m = matches[p]
 	if not m or #m.humans ~= 1 or m.cfg.online then return "This match cannot be paused" end
@@ -172,7 +194,7 @@ function Ask.players()
 	local rows = {}
 	for _, q in Players:GetPlayers() do
 		local d = PlayerData.get(q)
-		if d then table.insert(rows, { name = q.DisplayName, rating = d.rating, wins = d.stats.wins, wall = d.stats.wall, racket = d.racket }) end
+		if d then table.insert(rows, { name = q.DisplayName, rating = d.rating, wins = d.stats.wins, wall = d.stats.wall, racket = d.racket, skill = d.skill, title = d.cos.title, smashes = d.stats.smashes, longest = d.stats.longest, played = d.stats.matches, pass = d.pass.xp // 400, races = d.races }) end
 	end
 	table.sort(rows, function(a, b) return a.rating > b.rating end)
 	return { rows = rows }
@@ -187,9 +209,16 @@ Net.Action.OnServerInvoke = function(p, name, ...)
 	local out
 	if Ask[name] then
 		out = Ask[name](p, d, ...)
+	elseif Trades.actions[name] then out = Trades.actions[name](p, d, ...)
+	elseif Boards.actions[name] then out = Boards.actions[name](p, d, ...)
+	elseif Parties.actions[name] then out = Parties.actions[name](p, d, ...)
+	elseif Clips.actions[name] then
+		if not spend(p, "clips", 0.5, 6) then return { error = "Too fast, try again" } end
+		out = Clips.actions[name](p, d, ...)
 	elseif Progress.actions[name] then
 		out = Progress.actions[name](d, ...)
 		if type(out) == "table" then out.profile = d; PlayerData.leaderstats(p) end
+		if name == "equip" then Parties.unready(p) end
 	else
 		out = "Unknown request"
 	end
@@ -201,6 +230,42 @@ Net.Input.OnServerEvent:Connect(function(p, b)
 	local frames = Net.unpackInputs(b)
 	if not frames then return end
 	for _, h in m.humans do if h.player == p then m:onInputs(h, frames) end end
+end)
+
+Net.Event.OnServerEvent:Connect(function(p, name, v)
+	local m = matches[p]
+	if name == "clash" and m and spend(p, "clash", 25, 12) then Domain.press(m, p, v) end
+end)
+
+-- ------------------------------------------------------------------ parties and spectators
+function Parties.inMatch(p) local m = matches[p]; return m ~= nil and m.state ~= "over" end
+function Parties.watch(p, m)
+	if m.dead or Parties.inMatch(p) then return end
+	stopWatching(p)
+	leaveMatch(p)
+	watching[p] = m
+	m:watch(p)
+end
+function Parties.start(P)
+	local entries = {}
+	for i, p in P.members do
+		local d = PlayerData.get(p)
+		if not d then return "Someone is still loading" end
+		if P.mode == "boss" and i > 4 then return "A boss fight takes four players at most" end
+		entries[i] = { p = p, d = d }
+	end
+	local m = launch(Modes.party(entries, P.mode, P.size, P.boss), P.members)
+	P.match = m
+	for _, p in P.specs do Parties.watch(p, m) end
+	return nil
+end
+Net.Ghost.OnServerEvent:Connect(function(p, x, y, z)
+	local m = watching[p]
+	if not m or not spend(p, "ghost", 14, 6) then return end
+	for _, v in { x, y, z } do if type(v) ~= "number" or v ~= v or math.abs(v) > 200 then return end end
+	if not (x and y and z) then return end
+	for _, h in m.humans do Net.Ghost:FireClient(h.player, p.UserId, p.DisplayName, x, y, z) end
+	for _, q in m.specs do if q ~= p then Net.Ghost:FireClient(q, p.UserId, p.DisplayName, x, y, z) end end
 end)
 
 -- ------------------------------------------------------------------ lifecycle
@@ -221,7 +286,11 @@ Players.PlayerAdded:Connect(join)
 for _, p in Players:GetPlayers() do task.spawn(join, p) end
 Players.PlayerRemoving:Connect(function(p)
 	unqueue(p)
+	stopWatching(p)
 	leaveMatch(p, true)
+	Parties.leave(p)
+	Trades.leave(p)
+	Clips.leave(p)
 	PlayerData.leave(p)
 	buckets[p] = nil
 end)
@@ -235,7 +304,7 @@ RunService.Heartbeat:Connect(function(dt)
 		for p, x in table.clone(matches) do
 			if x == m then matches[p] = nil; Net.Event:FireClient(p, "gone", { "The match hit an error and was closed." }) end
 		end
-		m:destroy()
+		close(m)
 	end
 end)
 task.spawn(function()

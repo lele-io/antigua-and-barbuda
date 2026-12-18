@@ -2,6 +2,7 @@
 -- Small UI helpers shared by the HUD and the menus
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
+local Cos = require(game:GetService("ReplicatedStorage").Shared.Cosmetics)
 local M = {}
 local function hex(s) return Color3.fromHex(s) end
 M.hex = hex
@@ -111,8 +112,8 @@ function M.reward(r, Rackets, Tech)
 	if r.racket then table.insert(out, Rackets.BY_ID[r.racket].name) end
 	if r.skill then table.insert(out, Tech.BY_ID[r.skill].name) end
 	if r.stand then table.insert(out, "Stand: " .. Tech.STANDS[r.stand].name) end
-	if r.trail then table.insert(out, "1,000 Yen") end
-	if r.title then table.insert(out, "500 Yen") end
+	if r.trail then table.insert(out, "Trail: " .. Cos.TRAILS[r.trail].name) end
+	if r.title then table.insert(out, "Title: " .. Cos.TITLES[r.title].name) end
 	return table.concat(out, ", ")
 end
 function M.sum(list)

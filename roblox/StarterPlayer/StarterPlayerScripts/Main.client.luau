@@ -5,7 +5,7 @@ local StarterGui = game:GetService("StarterGui")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
-for _, n in { "Kit", "Controls", "MapKit", "Maps", "Arena", "Bodies", "Fx", "Hud", "Play", "Menu" } do script.Parent:WaitForChild(n) end -- scripts are copied in one by one
+for _, n in { "Kit", "Controls", "MapKit", "Maps", "Arena", "Bodies", "Fx", "DomainProps", "World", "Cine", "Clash", "PowerFx", "AbFx", "TitanFx", "Intro", "Ghosts", "Clip", "Race", "Hud", "Play", "Menu" } do script.Parent:WaitForChild(n) end -- scripts are copied in one by one
 local Kit = require(script.Parent.Kit)
 local Controls = require(script.Parent.Controls)
 local Arena = require(script.Parent.Arena)
@@ -13,6 +13,7 @@ local Fx = require(script.Parent.Fx)
 local Hud = require(script.Parent.Hud)
 local Play = require(script.Parent.Play)
 local Menu = require(script.Parent.Menu)
+local Clip = require(script.Parent.Clip)
 
 Players.LocalPlayer:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 for _, k in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu } do StarterGui:SetCoreGuiEnabled(k, false) end
@@ -24,6 +25,7 @@ local function settings(s)
 	Play.settings = s
 	Fx.volume, Fx.shakeK, Fx.amount = s.volume or 0.7, s.shake or 1, s.fx or 1
 	Controls.dist = s.zoom or 9
+	Controls.bind(s.keys)
 end
 Menu.onSettings = settings
 local paused = false
@@ -39,6 +41,7 @@ end
 local function pause()
 	local m = Play.m
 	if not m or over then return end
+	if m.clip then Clip.pause(); return end
 	if paused then Menu.closePopup(); resume(); return end
 	paused = true
 	Controls.set(true, true)
@@ -46,7 +49,7 @@ local function pause()
 		m.paused = true
 		task.spawn(Net.Action.InvokeServer, Net.Action, "pause", true)
 	end
-	Menu.pause(m.q.solo, resume, if m.q.endless then "endless" else m.q.kind)
+	Menu.pause(m.q.solo, resume, if m.watch then "watch" elseif m.q.endless then "endless" else m.q.kind)
 end
 Controls.onMenu, Hud.onPause = pause, pause
 local function toTitle()
@@ -65,7 +68,21 @@ Menu.onLeave = function()
 	if not endless then toTitle() end -- an Endless run shows its result card first
 end
 
+function Menu.onClip(v)
+	over, paused = false, false
+	Menu.match(true)
+	Play.playClip(v)
+	Controls.set(true, false)
+end
+function Clip.onClose()
+	toTitle()
+	task.spawn(Net.Action.InvokeServer, Net.Action, "clipStop")
+	Menu.open("social", "Clips")
+end
+
 local on = {}
+function on.party(q) Menu.setParty(q) end
+function on.trades(q) Menu.setTrades(q) end
 function on.profile(d)
 	settings(d.settings)
 	Menu.setProfile(d)
@@ -89,7 +106,7 @@ function on.start(q)
 	Controls.set(true, false)
 end
 Net.Event.OnClientEvent:Connect(function(name, data)
-	if on[name] then on[name](data) else Play.event(name, data) end
+	if on[name] then on[name](data) elseif not (Play.m and Play.m.clip) then Play.event(name, data) end
 end)
 GuiService.MenuOpened:Connect(function() if Play.m and Play.m.q.solo and not paused and not over then pause() end end)
 RunService:BindToRenderStep("RallyRiot", Enum.RenderPriority.Camera.Value, Play.frame)

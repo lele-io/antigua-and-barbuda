@@ -26,8 +26,9 @@ function M.stats(id: string, rank: number?): Stats
 	local n = math.clamp(rank or 0, 0, 4)
 	local s: any = {}
 	if r.id == "jackpot" then for _, k in ORDER do s[k] = 1 + n end; return s end
+	if r.id == "cupidium" then for _, k in ORDER do s[k] = 17 + 0.5 * n end; return s end -- its own cap
 	local adj = Data.patch.adjust[r.id] or {}
-	for _, k in ORDER do s[k] = math.clamp(r.stats[k] + (adj[k] or 0), 1, 12) end
+	for _, k in ORDER do s[k] = math.clamp(r.stats[k] + (adj[k] or 0), 1, if r.rarity == "singular" then 14 else 12) end
 	if n == 0 then return s end
 	local best = table.clone(ORDER)
 	table.sort(best, function(a, b)
@@ -60,6 +61,8 @@ end
 
 -- kind: "weight" (Spin), "lucky" or "daily". Returns the racket and the new pity count.
 function M.summon(rng: Random, kind: string, pity: number): (any, number)
+	if rng:NextInteger(1, 1562500) == 1 then return M.BY_ID.cupidium, pity end -- never touches the pity count
+	if rng:NextInteger(1, 137500) == 1 then return M.BY_ID.horizon, 0 end -- same odds on every ticket
 	local id = "common"
 	if pity + 1 >= 40 then
 		id = if rng:NextNumber() < 0.8 then "legendary" else "mythical"
@@ -81,6 +84,6 @@ function M.random(rng: Random, maxTier: number): string
 end
 function M.fuseCost(id: string, rank: number): number return 100 * (M.RARITY[M.BY_ID[id].rarity].tier + 1) * (1 + rank) end
 -- Yen for a spare copy of an R5 racket
-M.SELL = { common = 10, uncommon = 20, rare = 40, epic = 75, legendary = 150, mythical = 250, transcendent = 500 }
-M.DUPE = { 20, 40, 80, 160, 400, 1000, 2000 }
+M.SELL = { common = 10, uncommon = 20, rare = 40, epic = 75, legendary = 150, mythical = 250, transcendent = 500, singular = 1000, cupidium = 2000 }
+M.DUPE = { 20, 40, 80, 160, 400, 1000, 2000, 4000, 8000 }
 return M

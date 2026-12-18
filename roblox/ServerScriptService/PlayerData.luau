@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Net = require(Shared.Net)
 local Ranks = require(Shared.Ranks)
+local Cos = require(Shared.Cosmetics)
 
 local M = { changed = nil }
 local AUTOSAVE, STALE = 60, 180
@@ -22,8 +23,9 @@ local function fresh()
 		v = 1, yen = 0, spins = 3, lucky = 1, dspins = 0, scrolls = 0, tok = 0, pity = 0,
 		inv = { practice = 1 }, ranks = {}, racket = "practice", skills = {}, skill = "", stands = {}, stand = "",
 		rating = 1000, peak = 1000, ranked = { w = 0, l = 0 }, league = { season = -1, pts = 0, w = 0, l = 0, div = 0 },
-		stats = { matches = 0, wins = 0, hits = 0, smashes = 0, perfects = 0, longest = 0, wall = 0, endless = 0 }, endless = { k = 1, lv = 0.4 },
-		bossBeat = {}, bossClaimed = {}, shards = {}, settings = {}, sim = {}, seenHelp = false,
+		stats = { matches = 0, wins = 0, hits = 0, smashes = 0, perfects = 0, longest = 0, wall = 0, endless = 0, night = 0 }, endless = { k = 1, lv = 0.4 },
+		bossBeat = {}, bossClaimed = {}, shards = {}, settings = { keys = {} }, sim = {}, seenHelp = false,
+		cos = { trails = {}, titles = {}, trail = "", title = "" }, clips = {}, arc = {}, arcSave = {}, arcOn = "", races = {}, raceSet = {},
 	}
 end
 local function fill(d, base)
@@ -79,7 +81,7 @@ local function write(p, entry, release)
 			return { data = entry.data, lock = if release then nil else { job = JOB, t = os.time() } }, { p.UserId }
 		end)
 	end)
-	if lost then entry.save = false end
+	if lost then entry.save = false elseif good then task.spawn(M.saved, p, entry.data) end
 	if not good then warn("[Rally Riot] Could not save", p.UserId, err) end
 	return good and not lost
 end
@@ -98,19 +100,24 @@ function M.load(p)
 	M.onLoad(p, entry.data)
 	return entry.data
 end
+function M.saved(_p, _d) end -- set by Boards
 function M.onLoad(_p, _d) end -- set by Main (weekly rollovers)
 function M.get(p) return live[p] and live[p].data end
+function M.saving(p) return live[p] ~= nil and live[p].save end
+function M.saveNow(p) if live[p] then task.spawn(write, p, live[p], false) end end
 function M.leaderstats(p)
 	local d = M.get(p)
 	if not d then return end
 	local ls = p:FindFirstChild("leaderstats")
 	if not ls then
 		ls = Instance.new("Folder"); ls.Name = "leaderstats"
-		for _, n in { "Rank", "Wins" } do local v = Instance.new(if n == "Rank" then "StringValue" else "IntValue"); v.Name = n; v.Parent = ls end
+		for _, n in { "Rank", "Wins", "Title" } do local v = Instance.new(if n == "Wins" then "IntValue" else "StringValue"); v.Name = n; v.Parent = ls end
 		ls.Parent = p
 	end
 	ls.Rank.Value = Ranks.rankOf(d.rating).name .. " " .. d.rating
 	ls.Wins.Value = d.stats.wins
+	local T = Cos.TITLES[d.cos.title]
+	ls.Title.Value = if T then T.name else "-"
 end
 -- Send the profile to its owner
 function M.push(p)

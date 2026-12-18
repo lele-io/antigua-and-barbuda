@@ -18,13 +18,14 @@ local function remote(class: string, name: string): any
 end
 M.Input = remote("UnreliableRemoteEvent", "Input") :: UnreliableRemoteEvent
 M.Snapshot = remote("UnreliableRemoteEvent", "Snapshot") :: UnreliableRemoteEvent
+M.Ghost = remote("UnreliableRemoteEvent", "Ghost") :: UnreliableRemoteEvent -- where spectators fly
 M.Event = remote("RemoteEvent", "Event") :: RemoteEvent
 M.Action = remote("RemoteFunction", "Action") :: RemoteFunction
 
 -- input: 14 bytes each, newest last
-export type Frame = { seq: number, mx: number, mz: number, jump: boolean, dash: boolean, swing: boolean, tap: boolean, rel: boolean, skill: boolean, awaken: boolean, rush: boolean, duo: boolean,
+export type Frame = { seq: number, mx: number, mz: number, jump: boolean, dash: boolean, swing: boolean, tap: boolean, rel: boolean, skill: boolean, awaken: boolean, rush: boolean, duo: boolean, power1: boolean, power2: boolean, throne: boolean,
 	ax: number, az: number, fx: number, fz: number, hitId: number, ft: number }
-local FLAGS = { "jump", "dash", "swing", "tap", "rel", "skill", "awaken", "rush", "duo" }
+local FLAGS = { "jump", "dash", "swing", "tap", "rel", "skill", "awaken", "rush", "duo", "power1", "power2", "throne" }
 local SIZE = 14
 function M.packInputs(list: { Frame }): buffer
 	local b = buffer.create(5 + #list * SIZE)

@@ -7,6 +7,7 @@ local Tech = require(Shared.Techniques)
 local Ranks = require(Shared.Ranks)
 local Calendar = require(Shared.Calendar)
 local Pass = require(Shared.PassInfo)
+local Keys = require(Shared.Keys)
 local Events = require(Shared.Data.EventData)
 local PassData = require(Shared.Data.PassData)
 local Bosses = require(Shared.Data.BossData)
@@ -19,8 +20,13 @@ local NUM = { "yen", "spins", "lucky", "dspins", "scrolls", "tok" }
 function M.grant(d, r, got)
 	local out = {}
 	for _, k in NUM do if r[k] then d[k] += r[k]; out[k] = r[k] end end
-	if r.trail then d.yen += 1000; out.yen = (out.yen or 0) + 1000 end -- trails and titles are not in this version
-	if r.title then d.yen += 500; out.yen = (out.yen or 0) + 500 end
+	for kind, pay in { trail = 1000, title = 500 } do -- one you already own pays Yen
+		local id, own = r[kind], d.cos[kind .. "s"]
+		if not id then continue end
+		if own[id] then d.yen += pay; out.yen = (out.yen or 0) + pay; continue end
+		own[id], out[kind] = true, id
+		if d.cos[kind] == "" then d.cos[kind] = id end
+	end
 	if r.xp then M.addXp(d, r.xp); out.xp = r.xp end
 	if r.racket then d.inv[r.racket] = (d.inv[r.racket] or 0) + 1; out.racket = r.racket end
 	if r.skill then
@@ -51,6 +57,8 @@ function M.refresh(d)
 				if not table.find(d.pass.claimed, t) then M.grant(d, Pass.free(t, theme)) end
 				if d.pass.gold and not table.find(d.pass.claimedGold, t) then M.grant(d, Pass.gold(t, theme)) end
 			end
+			local old = d.arcSave[theme] -- an ended pass can be unlocked again later and carries on from here
+			if theme ~= Pass.theme(season) then d.arcSave[theme] = { xp = math.max(old and old.xp or 0, math.min(d.pass.xp, 20000)), gold = d.pass.gold or (old ~= nil and old.gold) } end
 		end
 		d.pass = { season = season, xp = 0, gold = false, claimed = {}, claimedGold = {}, bonus = 0 }
 	end
@@ -70,6 +78,11 @@ function M.addXp(d, xp)
 	d.pass.xp += xp
 	return xp
 end
+-- Match XP also goes to the past pass the player is playing again (up to tier 50)
+function M.arcXp(d, xp)
+	local A = d.arc[d.arcOn]
+	if A and d.arcOn ~= Pass.theme(d.pass.season) then A.xp = math.min(20000, A.xp + xp) end
+end
 local function eventDef(d) return PassData.events[d.event.week % #PassData.events + 1] end
 -- inc(id) -> amount for this mission type
 local function bump(d, inc)
@@ -87,13 +100,13 @@ function M.questEvent(d, id, n) M.refresh(d); bump(d, function(k) return if k ==
 local KIND = { ranked = 2, rankedBot = 1.3, league = 1.6 }
 function M.difficulty(cfg)
 	if KIND[cfg.kind] then return KIND[cfg.kind] end
-	if cfg.online then return 1.5 end
 	if cfg.bosses and #cfg.bosses > 1 then
 		local s = 0
 		for _, id in cfg.bosses do s += Bosses.bosses[id].mult end
 		return math.round(s / #cfg.bosses * 15) / 10
 	end
 	if cfg.boss then return Bosses.bosses[cfg.boss].mult end
+	if cfg.online then return 1.5 end
 	local l = cfg.level or 0.3
 	return if l >= 0.95 then 5 elseif l >= 0.85 then 2.5 elseif l >= 0.4 then 1.6 elseif l >= 0.3 then 1 else 0.6
 end
@@ -122,13 +135,14 @@ function M.record(d, r, cfg)
 	elseif cfg.endless then st.endless = math.max(st.endless, r.mine)
 	else
 		st.matches += 1
-		if r.won then st.wins += 1 end
+		if r.won then st.wins += 1; if (cfg.level or 0) >= 0.95 then st.night += 1 end end
 		st.longest = math.max(st.longest, s.longest)
 	end
 	local online, boss = cfg.online, cfg.boss ~= nil or cfg.bosses ~= nil
 	local xp = 60 + (if r.won then 50 else 0) + (if level >= 0.95 then 100 elseif level >= 0.85 then 60 elseif level >= 0.4 then 30 else 0) + (if online then 40 else 0) + (if boss then 80 else 0)
 	xp += if cfg.wall then s.longest * 0.5 else math.min(250, s.hits) + math.min(100, r.mine) * 4
 	xp = M.addXp(d, math.round(xp * math.max(0.2, cfg.rewardK or 1) * 0.6))
+	M.arcXp(d, xp)
 	local won, rare = r.won, Rackets.RARITY[(Rackets.BY_ID[r.racket] or Rackets.BY_ID.practice).rarity].tier
 	local function b(x) return if x then 1 else 0 end
 	bump(d, function(id)
@@ -236,6 +250,7 @@ function A.equip(d, slot, id)
 		d.skill = id
 		local S = Tech.STANDS[d.stand]
 		if S and S.tech then d.stand = "" end -- a technique Stand uses the technique slot
+	elseif (slot == "trail" or slot == "title") and (id == "" or d.cos[slot .. "s"][id]) then d.cos[slot] = id
 	elseif slot == "stand" and (id == "" or d.stands[id]) then d.stand = id
 	else return "You do not own that" end
 	return {}
@@ -268,6 +283,57 @@ function A.claimPass(d)
 	end
 	for k = P.bonus + 1, P.xp // 400 - 50 do P.bonus = k; M.grant(d, Pass.bonus(k), got) end
 	return if #got > 0 then { got = got } else "Nothing to claim yet"
+end
+-- Start a pass over at tier 0: what was not claimed yet is paid first, Gold stays
+local function redo(d, Q, theme)
+	if Q.xp < 20000 then return "Reach tier 50 first" end
+	if d.tok < 1000 then return "Not enough tokens" end
+	d.tok -= 1000
+	local got = {}
+	for t = 1, 50 do
+		if not table.find(Q.claimed, t) then M.grant(d, Pass.free(t, theme), got) end
+		if Q.gold and not table.find(Q.claimedGold, t) then M.grant(d, Pass.gold(t, theme), got) end
+	end
+	if Q.bonus then for k = Q.bonus + 1, Q.xp // 400 - 50 do M.grant(d, Pass.bonus(k), got) end; Q.bonus = 0 end
+	Q.xp, Q.claimed, Q.claimedGold, Q.redo = 0, {}, {}, (Q.redo or 0) + 1
+	return { got = got }
+end
+function A.redoPass(d) M.refresh(d); return redo(d, d.pass, Pass.theme(d.pass.season)) end
+local function past(d, th) return (th == "cyber" or th == "jojo") and th ~= Pass.theme(d.pass.season) and (th == "cyber" or d.pass.season > Pass.JOJO) end
+function A.arcUnlock(d, th)
+	M.refresh(d)
+	if not past(d, th) then return "That pass is not over yet" end
+	if d.arc[th] then return "Already unlocked" end
+	if d.tok < 1200 then return "Not enough tokens" end
+	d.tok -= 1200
+	local sv, done = d.arcSave[th], {}
+	for t = 1, if sv then math.min(50, sv.xp // 400) else 0 do done[t] = t end -- paid when that season ended
+	d.arc[th] = { xp = sv and sv.xp or 0, claimed = done, claimedGold = if sv and sv.gold then table.clone(done) else {}, gold = sv ~= nil and sv.gold == true }
+	d.arcOn = th
+	return {}
+end
+function A.arcPlay(d, th) if type(th) ~= "string" or (th ~= "" and not d.arc[th]) then return "Unlock it first" end; d.arcOn = th; return {} end
+function A.arcGold(d, th)
+	local Q = type(th) == "string" and d.arc[th]
+	if not Q or Q.gold then return "Nothing to unlock" end
+	if d.yen < 10000 then return "Not enough Yen" end
+	d.yen -= 10000
+	Q.gold = true
+	return {}
+end
+function A.arcClaim(d, th)
+	local Q, got = type(th) == "string" and d.arc[th], {}
+	if not Q or not past(d, th) then return "Nothing to claim yet" end
+	for t = 1, math.min(50, Q.xp // 400) do
+		if not table.find(Q.claimed, t) then table.insert(Q.claimed, t); M.grant(d, Pass.free(t, th), got) end
+		if Q.gold and not table.find(Q.claimedGold, t) then table.insert(Q.claimedGold, t); M.grant(d, Pass.gold(t, th), got) end
+	end
+	return if #got > 0 then { got = got } else "Nothing to claim yet"
+end
+function A.arcRedo(d, th)
+	local Q = type(th) == "string" and d.arc[th]
+	if not Q or not past(d, th) then return "Unlock it first" end
+	return redo(d, Q, th)
 end
 function A.goldPass(d)
 	M.refresh(d)
@@ -354,6 +420,12 @@ function A.setting(d, k, v)
 	local R = type(k) == "string" and SETTINGS[k]
 	if not R or type(v) ~= "number" or v ~= v then return "Unknown setting" end
 	d.settings[k] = math.clamp(v, R[1], R[2])
+	return {}
+end
+function A.bindKey(d, action, key)
+	if action == "reset" then d.settings.keys = {}; return {} end
+	if type(action) ~= "string" or not Keys.DEFAULT[action] or not Keys.ok(key) then return "That key cannot be used" end
+	Keys.set(d.settings.keys, action, key)
 	return {}
 end
 function A.helpSeen(d) d.seenHelp = true; return {} end

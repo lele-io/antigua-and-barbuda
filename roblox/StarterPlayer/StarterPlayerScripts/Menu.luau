@@ -17,11 +17,15 @@ local D = require(Shared.Data.ModeData)
 local Events = require(Shared.Data.EventData)
 local PassData = require(Shared.Data.PassData)
 local SkillData = require(Shared.Data.SkillData)
+local Cos = require(Shared.Cosmetics)
+local Info = require(Shared.PowerInfo)
+local Keys = require(Shared.Keys)
 local Controls = require(script.Parent.Controls)
+local Convene = require(script.Parent.Convene)
 local Fx = require(script.Parent.Fx)
 local Kit = require(script.Parent.Kit)
 local make, COL, text, button, card, row, col = Kit.make, Kit.COL, Kit.text, Kit.button, Kit.card, Kit.row, Kit.col
-local M = { profile = nil, clock = 0, onSettings = function() end, onLeave = function() end }
+local M = { profile = nil, clock = 0, onSettings = function() end, onLeave = function() end, onClip = function() end }
 local CENTER, AUTO = Enum.TextXAlignment.Center, Enum.AutomaticSize
 
 local gui = Kit.gui("Menu", 10)
@@ -105,7 +109,7 @@ text("Badminton meets tennis. 1v1, 2v2, 3v3.", 17, COL.chalk, Kit.BOLD, { TextSt
 local wallet = text("Loading your progress...", 16, COL.sun, Kit.BOLD, { TextStrokeTransparency = 0.4, LayoutOrder = 1, Parent = box })
 local playBtn = button("PLAY", "main", function() M.open("play") end, { Size = UDim2.new(1, 0, 0, 66), TextSize = 30, FontFace = Kit.HEAD, LayoutOrder = 2, Parent = box })
 local grid = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, LayoutOrder = 3, Parent = box }, { make("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 46), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
-for i, q in { { "Simulation", "sim" }, { "Summon", "summon" }, { "Loadout", "loadout" }, { "Rally Pass", "pass" }, { "Events", "events" }, { "Ranked", "rank" }, { "How to play", "help" }, { "Settings", "settings" } } do
+for i, q in { { "Simulation", "sim" }, { "Summon", "summon" }, { "Loadout", "loadout" }, { "Rally Pass", "pass" }, { "Events", "events" }, { "Ranked", "rank" }, { "Social", "social" }, { "How to play", "help" }, { "Settings", "settings" }, { "Races", "race" } } do
 	button(q[1], "dark", function() M.open(q[2]) end, { LayoutOrder = i, Parent = grid })
 end
 local queueBar = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(430, 54), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 20, Parent = gui }, { Kit.round(12), Kit.stroke(COL.clay, 2) })
@@ -177,6 +181,10 @@ Pages.play = { "Play", { "Casual", "Online", "Bosses", "Special" }, function(t)
 				if beat and not claimed then "Claim rewards" else "Fight", if beat and not claimed then "gold" else "main", function() if beat and not claimed then act("claimBoss", id) else play({ kind = "boss", boss = id }) end end, Kit.hex(X.color))
 			table.insert(kids, c)
 		end
+		local F, p = B.bosses.founder, P() -- not in the order: the other modes never roll him
+		local claim = p.bossBeat.founder and not p.bossClaimed.founder
+		table.insert(kids, tile(236, "Founding Titan", { F.blurb, "You serve every point. Reward: " .. Tech.BY_ID[F.skill].name }, if claim then "Claim rewards" else "Fight", if claim then "gold" else "main",
+			function() if claim then act("claimBoss", "founder") else play({ kind = "boss", boss = "founder" }) end end, Kit.hex(F.color)))
 		add(row(kids, 10))
 	else
 		local p, chosen = P(), pick("brawl", {})
@@ -243,7 +251,7 @@ end }
 -- ------------------------------------------------------------------ loadout
 local STAT = { movement = "Movement", dash = "Dash", jump = "Jump", power = "Power", speed = "Swing speed", reach = "Reach", spin = "Spin" }
 local function tier(r) return Rackets.RARITY[r.rarity].tier end
-Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands" }, function(t)
+Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands", "Trails", "Titles" }, function(t)
 	local p = P()
 	if t == "Rackets" then
 		local id = pick("racket", p.racket)
@@ -252,7 +260,7 @@ Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands" }, function(t)
 		local s, juke = Rackets.stats(id, rank), Rackets.juke(id, rank)
 		local bars = {}
 		for _, k in Rackets.STATS do table.insert(bars, make("Frame", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1 }, { text(`{STAT[k]}  {s[k]}`, 14, COL.text, nil, { Size = UDim2.fromOffset(150, 18) }),
-			make("Frame", { Position = UDim2.new(0, 150, 0, 4), Size = UDim2.new(1, -150, 0, 10), BackgroundTransparency = 1 }, { Kit.bar(s[k] / 14, rcolor(r.rarity)) }) })) end
+			make("Frame", { Position = UDim2.new(0, 150, 0, 4), Size = UDim2.new(1, -150, 0, 10), BackgroundTransparency = 1 }, { Kit.bar(math.min(1, s[k] / (if r.rarity == "singular" or r.rarity == "cupidium" then 19 else 14)), rcolor(r.rarity)) }) })) end
 		local equip = button(if id == p.racket then "Equipped" else "Equip", "main", function() act("equip", "racket", id) end, { Size = UDim2.fromOffset(140, 42) })
 		if id == p.racket then Kit.disable(equip) end
 		local cost = Rackets.fuseCost(id, rank)
@@ -260,7 +268,13 @@ Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands" }, function(t)
 		if rank >= 4 or n < 2 then Kit.disable(fuse, if rank < 4 then "Fuse needs a duplicate" else nil) end
 		local btns = { equip, fuse }
 		if rank >= 4 and n > 1 then table.insert(btns, button(`Sell one ({Rackets.SELL[r.rarity] or 0} Yen)`, "dark", function() act("sell", id) end, { Size = UDim2.fromOffset(170, 42) })) end
-		add(card({}, { col({ text(`{r.name}  R{rank + 1}`, 24, rcolor(r.rarity), Kit.HEAD), text(`{(Rackets.RARITY[r.rarity] or r).name}. {r.blurb or ""} You own {n}. Swerve chance {math.round(juke.chance * 100)}%.`, 14, COL.dim), col(bars, 3), row(btns) }, 8) }))
+		local powers = {}
+		for _, q in Info.POWERS[id] or {} do
+			local on = rank >= q.rank
+			table.insert(powers, text(`R{q.rank + 1}  {q.name}{if q.key then " [" .. Controls.label(q.key) .. "]" else ""}{if on then "" else "  (fuse to R" .. q.rank + 1 .. ")"}`, 15, if on then rcolor(r.rarity) else COL.dim, Kit.BOLD))
+			table.insert(powers, text(q.text, 13, if on then COL.text else COL.dim))
+		end
+		add(card({}, { col({ text(`{r.name}  R{rank + 1}`, 24, rcolor(r.rarity), Kit.HEAD), text(`{(Rackets.RARITY[r.rarity] or r).name}. {r.blurb or ""} You own {n}. Swerve chance {math.round(juke.chance * 100)}%.`, 14, COL.dim), col(bars, 3), row(btns), col(powers, 4) }, 8) }))
 		local list = {}
 		for k, c in p.inv do if c > 0 and Rackets.BY_ID[k] then table.insert(list, Rackets.BY_ID[k]) end end
 		table.sort(list, function(a, b) if tier(a) ~= tier(b) then return tier(a) > tier(b) end; return a.name < b.name end)
@@ -281,6 +295,18 @@ Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Stands" }, function(t)
 			table.insert(kids, tile(312, s.name, { `{s.text} Cooldown {s.cd} s.`, if A then `Awakening, {A.name}: {A.text}` else "No awakening." }, if on then "Unequip" else "Equip", if on then "dark" else "main", function() act("equip", "skill", if on then "" else s.id) end, Kit.hex(s.color)))
 		end
 		if #list == 0 then para("You have no techniques yet. Summon them with Technique Scrolls, or beat a boss.") end
+		add(row(kids, 10))
+	elseif t == "Trails" or t == "Titles" then
+		local slot = if t == "Trails" then "trail" else "title"
+		local list, kids = if t == "Trails" then Cos.TRAILS else Cos.TITLES, {}
+		para(if t == "Trails" then "The colour your own shots leave behind. A technique or a swerve keeps its own colour. They come from the Rally Pass." else "Shown under your name in a match and on the player list. They come from the Rally Pass.")
+		local ids = {}
+		for id in list do table.insert(ids, id) end
+		table.sort(ids, function(a, b) local x, y = p.cos[slot .. "s"][a] == true, p.cos[slot .. "s"][b] == true; if x ~= y then return x end; return list[a].name < list[b].name end)
+		for _, id in ids do
+			local own, on = p.cos[slot .. "s"][id], p.cos[slot] == id
+			table.insert(kids, tile(232, list[id].name, { list[id].text or (if slot == "trail" then "JoJo pass trail." else "Name title.") }, if not own then "Not owned" elseif on then "Take off" else "Use", if on then "dark" else "main", if own then function() act("equip", slot, if on then "" else id) end else nil, Kit.hex(list[id].color)))
+		end
 		add(row(kids, 10))
 	else
 		para("A Stand fights beside you. Some take the technique slot. They come from the Rally Pass.")
@@ -325,7 +351,12 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 	local function pull(kind, n)
 		return function()
 			local out = if kind == "scroll" then ask("scroll", n) else ask("summon", kind, n)
-			if out then draw(); reveal(out.rackets or out.skills, kind == "scroll") end
+			if not out then return end
+			for _, q in out.rackets or {} do -- the two rarest rackets have their own scene
+				if q.id == "horizon" or q.id == "cupidium" then closeOverlay(); gui.Enabled = false; Convene.play(q.id); gui.Enabled = true end
+			end
+			draw()
+			reveal(out.rackets or out.skills, kind == "scroll")
 		end
 	end
 	local function ticket(name, note, have, kind)
@@ -353,6 +384,8 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 			local function o(k) return pct(r[k] / total[k] * 100) end
 			add(card({}, { text(`{r.name}  ({pool[r.id] or 0} rackets, equal chance each)`, 15, rcolor(r.id), Kit.BOLD), text(`Spin {o("weight")}    Lucky {o("lucky")}    Daily {o("daily")}`, 15, COL.text, nil, { TextXAlignment = Enum.TextXAlignment.Right }) }))
 		end
+		add(card({}, { text("Event Horizon: 1 in 137,500 on every racket ticket", 15, rcolor("singular"), Kit.BOLD) }))
+		add(card({}, { text("Cupidium: 1 in 1,562,500 on every racket ticket", 15, rcolor("cupidium"), Kit.BOLD) }))
 		para("All tickets are earned in the game or bought with Yen, which you earn by playing. A duplicate pays Yen and can be fused.")
 	else
 		add(row({ ticket("Technique Scroll", "One random technique", p.scrolls, "scroll") }))
@@ -367,20 +400,58 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 end }
 
 -- ------------------------------------------------------------------ pass
-Pages.pass = { "Rally Pass", { "Rewards", "Missions" }, function(t)
+-- Two taps for anything that cannot be undone
+local function confirm(str, fn)
+	local ok = button("Yes", "gold", function() closeOverlay(); fn() end, { Size = UDim2.fromOffset(180, 46) })
+	popup("Are you sure?", { text(str, 16, COL.text, nil, { TextXAlignment = CENTER }), ok, button("No", "dark", closeOverlay, { Size = UDim2.fromOffset(180, 46) }) })
+	focus(ok)
+end
+local function rewards(Q, theme, lvl)
+	for i = 1, 50 do
+		local got, gotG = table.find(Q.claimed, i), table.find(Q.claimedGold, i)
+		local function state(g, open) return if g then " (claimed)" elseif open then " (ready)" else "" end
+		add(card({ BackgroundColor3 = if lvl >= i then COL.card else COL.panel }, { col({ text(`Tier {i}`, 15, if lvl >= i then COL.sun else COL.dim, Kit.BOLD), text("Free: " .. rw(Pass.free(i, theme)) .. state(got, lvl >= i), 14), text("Gold: " .. rw(Pass.gold(i, theme)) .. state(gotG, lvl >= i and Q.gold), 14, COL.sun) }, 3) }))
+	end
+end
+Pages.pass = { "Rally Pass", { "Rewards", "Missions", "Past passes" }, function(t)
 	local p = P()
 	local S, theme = p.pass, Pass.theme(p.pass.season)
 	local lvl = S.xp // Pass.XP
+	if t == "Past passes" then
+		local any = false
+		for _, th in { "cyber", "jojo" } do
+			if th == theme or (th == "jojo" and p.pass.season <= Pass.JOJO) then continue end
+			any = true
+			local Q = p.arc[th]
+			h(Pass.NAME[th])
+			if not Q then
+				local sv = p.arcSave[th]
+				para(`Unlock an ended pass to play it again. {if sv then "You carry on from tier " .. math.min(50, sv.xp // 400) .. "." else ""}`)
+				local b = add(button("Unlock: 1,200 Tokens", "gold", function() confirm("Unlock the " .. Pass.NAME[th] .. " pass for 1,200 Tokens?", function() act("arcUnlock", th) end) end, { Size = UDim2.fromOffset(250, 46) }))
+				if p.tok < 1200 then Kit.disable(b) end
+				rewards({ claimed = {}, claimedGold = {} }, th, 0)
+				continue
+			end
+			local l = math.min(50, Q.xp // 400)
+			add(card({}, { col({ text(`Tier {l} of 50`, 22, COL.chalk, Kit.HEAD), Kit.bar(if l >= 50 then 1 else Q.xp % 400 / 400), text(if p.arcOn == th then "Match XP goes to this pass too." else "Switch it on to earn match XP for it.", 14, COL.dim) }, 6) }))
+			local on = button(if p.arcOn == th then "Earning XP" else "Earn XP here", "main", function() act("arcPlay", if p.arcOn == th then "" else th) end, { Size = UDim2.fromOffset(160, 44) })
+			local gold = button("Gold track: 10,000 Yen", "gold", function() act("arcGold", th) end, { Size = UDim2.fromOffset(230, 44) })
+			if Q.gold then Kit.disable(gold, "Gold track unlocked") end
+			local r = { button("Claim all", "main", function() act("arcClaim", th) end, { Size = UDim2.fromOffset(150, 44) }), on, gold }
+			if l >= 50 then table.insert(r, button("Redo: 1,000 Tokens", "dark", function() confirm("Go back to tier 0 and earn every reward again for 1,000 Tokens? Unclaimed rewards are paid first.", function() act("arcRedo", th) end) end, { Size = UDim2.fromOffset(200, 44) })) end
+			add(row(r))
+			rewards(Q, th, l)
+		end
+		if not any then para("No pass has ended yet.") end
+		return
+	end
 	add(card({}, { col({ text(`Tier {math.min(50, lvl)} of 50`, 24, COL.chalk, Kit.HEAD), Kit.bar(S.xp % Pass.XP / Pass.XP), text(`{S.xp % Pass.XP} of {Pass.XP} XP to the next tier. Season ends in {left(Calendar.seasonEnds(now()))}.`, 14, COL.dim) }, 6) }))
 	if t == "Rewards" then
 		local gold = button("Gold track: 10,000 Yen", "gold", function() act("goldPass") end, { Size = UDim2.fromOffset(230, 44) })
 		if S.gold then Kit.disable(gold, "Gold track unlocked") end
 		add(row({ button("Claim all", "main", function() act("claimPass") end, { Size = UDim2.fromOffset(150, 44) }), gold, button(`Buy a tier: {Pass.tierPrice(S.xp)} Tokens`, "dark", function() act("buyTier") end, { Size = UDim2.fromOffset(230, 44) }) }))
-		for i = 1, 50 do
-			local got, gotG = table.find(S.claimed, i), table.find(S.claimedGold, i)
-			local function state(g, open) return if g then " (claimed)" elseif open then " (ready)" else "" end
-			add(card({ BackgroundColor3 = if lvl >= i then COL.card else COL.panel }, { col({ text(`Tier {i}`, 15, if lvl >= i then COL.sun else COL.dim, Kit.BOLD), text("Free: " .. rw(Pass.free(i, theme)) .. state(got, lvl >= i), 14), text("Gold: " .. rw(Pass.gold(i, theme)) .. state(gotG, lvl >= i and S.gold), 14, COL.sun) }, 3) }))
-		end
+		if lvl >= 50 then add(button("Redo the pass: 1,000 Tokens", "dark", function() confirm("Go back to tier 0 and earn every reward again for 1,000 Tokens? Unclaimed rewards are paid first, Gold stays unlocked.", function() act("redoPass") end) end, { Size = UDim2.fromOffset(270, 44) })) end
+		rewards(S, theme, lvl)
 		para("Every 400 XP past tier 50 pays a bonus reward.")
 	else
 		add(button("Claim finished missions", "main", function() act("claimMissions") end, { Size = UDim2.fromOffset(250, 44) }))
@@ -431,6 +502,7 @@ Pages.events = { "Events", { "Check-in", "Court Trials", "Token Exchange" }, fun
 			local n = s.stock - (p.event.shop[s.id] or 0)
 			table.insert(kids, tile(220, rw(s.r), { `{n} left this week` }, if n > 0 then `{s.cost} Tokens` else "Sold out", "gold", if n > 0 and p.tok >= s.cost then function() act("exchange", s.id) end else nil))
 		end
+		table.insert(kids, tile(220, "Rally Pass tier", { "One tier up right away" }, `{Pass.tierPrice(p.pass.xp)} Tokens`, "gold", if p.tok >= Pass.tierPrice(p.pass.xp) then function() act("buyTier") end else nil))
 		add(row(kids, 10))
 		para("Tokens come from trials, the Rally Pass and Simulation.")
 	end
@@ -577,6 +649,170 @@ Pages.sim = { "Simulation", { "Holograms", "Virtual Crisis", "Thousand Gates", "
 	end
 end }
 
+-- ------------------------------------------------------------------ social: party, trade, clips, leaderboards
+local social = { party = nil, parties = {}, trades = nil, people = {}, posted = nil }
+local function dash(s, d) return if s == nil or s == "" then d else s end
+local function refresh(what) -- ask once when the tab opens, then draw again
+	if sel.asked == what then return end
+	sel.asked = what
+	task.spawn(function()
+		local out = ask(what)
+		if not out then return end
+		if what == "parties" then social.parties, social.party = out.list, out.party
+		elseif what == "trades" then social.trades, social.people = out.offers, out.people
+		else social.posted = out.posted end
+		if page == "social" then draw() end
+	end)
+end
+function M.setParty(q) social.party = q; if page == "social" then draw() end end
+function M.setTrades(q) social.trades = q; if page == "social" then draw() end end
+local function items(s)
+	local out = {}
+	for _, id in s.rk do table.insert(out, Rackets.BY_ID[id].name) end
+	for _, id in s.sk do table.insert(out, Tech.BY_ID[id].name) end
+	return if #out > 0 then table.concat(out, ", ") else "nothing"
+end
+local RACES = { { "Course 1", 1 }, { "Course 2", 2 }, { "Course 3", 3 }, { "Course 4", 4 }, { "Course 5", 5 }, { "Course 6", 6 }, { "Course 7", 7 }, { "Course 8", 8 }, { "Course 9", 9 } }
+M.RACES = RACES
+local function partyTab()
+	local Y, me = social.party, game.Players.LocalPlayer.UserId
+	if not Y then
+		refresh("parties")
+		local code = make("TextBox", { PlaceholderText = "Code", Text = "", TextSize = 18, FontFace = Kit.BOLD, ClearTextOnFocus = false, BackgroundTransparency = 0, BackgroundColor3 = COL.card, Size = UDim2.fromOffset(150, 46) }, { Kit.round(10), Kit.stroke(COL.line) })
+		add(row({ button("Create a party", "gold", function() ask("partyNew") end, { Size = UDim2.fromOffset(200, 46) }), code, button("Join", "main", function() ask("partyJoin", code.Text) end, { Size = UDim2.fromOffset(100, 46) }),
+			button("Refresh", "dark", function() sel.asked = nil; draw() end, { Size = UDim2.fromOffset(110, 46) }) }))
+		h("Open parties in this server")
+		if #social.parties == 0 then para("None right now.") end
+		local kids = {}
+		for _, q in social.parties do
+			local what = if q.mode == "boss" then "vs " .. B.bosses[q.boss].name elseif q.mode == "race" then "Race" else `{q.size}v{q.size}`
+			table.insert(kids, tile(260, q.host .. "'s party", { `{what}. {q.n} of 6 players{if q.specs > 0 then ", " .. q.specs .. " watching" else ""}`, if q.playing then "Playing now" .. (if q.score then `: {q.score[1]} - {q.score[2]}` else "") else "Code " .. q.code },
+				if q.playing then "Watch" else "Join", "main", function() ask("partyJoin", q.code, q.playing) end))
+		end
+		add(row(kids, 10))
+		return
+	end
+	local host, ready, all, member = Y.host == me, false, true, false
+	h("Party code: " .. Y.code)
+	for i, q in Y.members do
+		if q.id == me then ready, member = q.ready, true end
+		all = all and q.ready
+		add(card({}, { text(`{i}.  {q.name}{if q.host then " (host)" else ""}`, 17, if q.ready then COL.win else COL.text, Kit.BOLD), text(`{q.gear}   {if q.ready then "READY" else "not ready"}`, 14, COL.dim, nil, { TextXAlignment = Enum.TextXAlignment.Right }) }))
+	end
+	if #Y.specs > 0 then para("Watching: " .. table.concat(Y.specs, ", ")) end
+	local function set(k) return function(v) task.spawn(ask, "partySet", k, v) end end
+	if host then
+		add(choose({ { "Teams", "teams" }, { "vs Boss", "boss" }, { "Horse race", "race" } }, Y.mode, set("mode"), 130))
+		if Y.mode == "teams" then add(choose(SIZES, Y.size, set("size")))
+		elseif Y.mode == "boss" then
+			local names = {}
+			for _, id in B.order do table.insert(names, { B.bosses[id].name, id }) end
+			table.insert(names, { "Founding Titan", "founder" })
+			add(choose(names, Y.boss, set("boss"), 164))
+		else add(choose(RACES, Y.map, set("map"), 200)) end
+		add(choose({ { "Public", true }, { "Private", false } }, Y.public, set("public"), 110))
+	else
+		para("Mode: " .. (if Y.mode == "teams" then `{Y.size}v{Y.size}` elseif Y.mode == "boss" then "everyone vs " .. B.bosses[Y.boss].name else "horse race, " .. RACES[Y.map][1]) .. ". The host picks it.")
+	end
+	para(if Y.mode == "boss" then "Up to 4 players against one boss. With 3 or 4 the court is bigger." elseif Y.mode == "race" then "Everyone rides. Rivals fill the grid." else "Teams alternate in the order people joined. Bots take the empty seats.")
+	local btns = {}
+	if member then table.insert(btns, button(if ready then "Not ready" else "Ready", if ready then "dark" else "main", function() ask("partyReady", not ready) end, { Size = UDim2.fromOffset(150, 50) })) end
+	if host then
+		local go = button("Start", "gold", function() if ask("partyStart") then M.close() end end, { Size = UDim2.fromOffset(170, 50) })
+		if not all or Y.playing then Kit.disable(go, if Y.playing then "Playing" else "Waiting for Ready") end
+		table.insert(btns, go)
+	end
+	table.insert(btns, button("Change loadout", "dark", function() M.open("loadout") end, { Size = UDim2.fromOffset(170, 50) }))
+	table.insert(btns, button("Leave the party", "dark", function() sel.asked = nil; ask("partyLeave") end, { Size = UDim2.fromOffset(170, 50) }))
+	add(row(btns))
+end
+local function tradeTab()
+	local p = P()
+	refresh("trades")
+	local T = pick("trade", { to = nil, give = { rk = {}, sk = {} }, want = { rk = {}, sk = {} }, side = "give" })
+	for _, o in social.trades or {} do
+		local btns = if o.mine then { button("Cancel", "dark", function() act("tradeAct", o.id, "cancel") end, { Size = UDim2.fromOffset(110, 42) }) }
+			else { button("Accept", "gold", function() confirm(`Give {items(o.want)} and get {items(o.give)}?`, function() act("tradeAct", o.id, "accept") end) end, { Size = UDim2.fromOffset(110, 42) }), button("Decline", "dark", function() act("tradeAct", o.id, "decline") end, { Size = UDim2.fromOffset(110, 42) }) }
+		add(card({}, { col({ text(if o.mine then "Your offer to " .. o.name else o.name .. " offers you a trade", 17, COL.sun, Kit.BOLD), text(`{if o.mine then "You give" else "You get"}: {items(o.give)}\n{if o.mine then "You get" else "You give"}: {items(o.want)}`, 15), row(btns) }, 6) }))
+	end
+	h("New offer")
+	if #social.people == 0 then para("Nobody else is in this server."); add(button("Refresh", "dark", function() sel.asked = nil; draw() end, { Size = UDim2.fromOffset(120, 42) })); return end
+	local names = {}
+	for _, q in social.people do table.insert(names, { q.name, q.id }) end
+	add(choose(names, T.to, function(v) T.to = v end, 170))
+	para(`You give: {items(T.give)}\nYou get: {items(T.want)}`, COL.text)
+	add(choose({ { "Pick what you give", "give" }, { "Pick what you get", "want" } }, T.side, function(v) T.side = v end, 190))
+	local S, list = T[T.side], {}
+	if T.side == "give" then
+		for id, n in p.inv do if n > 0 and Rackets.BY_ID[id] then table.insert(list, { "rk", Rackets.BY_ID[id], n }) end end
+		for id in p.skills do if Tech.BY_ID[id] then table.insert(list, { "sk", Tech.BY_ID[id], 1 }) end end
+	else
+		for _, r in Rackets.LIST do table.insert(list, { "rk", r, 4 }) end
+		for _, s in Tech.BY_ID do table.insert(list, { "sk", s, 1 }) end
+	end
+	local function rank(o) local R = Rackets.RARITY[o.rarity]; return if R then R.tier else 3.5 end
+	table.sort(list, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end; if rank(a[2]) ~= rank(b[2]) then return rank(a[2]) > rank(b[2]) end; return a[2].name < b[2].name end)
+	local kids = {}
+	for _, q in list do
+		local n = 0
+		for _, id in S[q[1]] do if id == q[2].id then n += 1 end end
+		table.insert(kids, button(q[2].name .. (if n > 0 then `  ({n})` elseif T.side == "give" and q[3] > 1 then `  x{q[3]}` else ""), if n > 0 then "main" else "dark", function()
+			if n >= q[3] or #S.rk + #S.sk >= 4 then for i = #S[q[1]], 1, -1 do if S[q[1]][i] == q[2].id then table.remove(S[q[1]], i) end end -- one more tap clears it
+			else table.insert(S[q[1]], q[2].id) end
+			draw()
+		end, { Size = UDim2.fromOffset(188, 46), TextSize = 14 }))
+	end
+	add(row({ button("Send the offer", "gold", function()
+		if not T.to then M.toast("Pick a player first"); return end
+		if act("tradeNew", T.to, T.give, T.want) then sel.trade = nil; draw(); M.toast("Offer sent", "#74d38f") end
+	end, { Size = UDim2.fromOffset(200, 48) }), button("Clear", "dark", function() sel.trade = nil; draw() end, { Size = UDim2.fromOffset(100, 48) }) }))
+	para("Up to 4 things per side. Asking for nothing makes it a gift. Nothing moves until they accept. A technique you already own pays 1,500 Yen instead.")
+	add(row(kids))
+end
+local function clipsTab()
+	refresh("clips")
+	local which = pick("clips", "mine")
+	add(choose({ { "My clips", "mine" }, { "Posted", "posted" } }, which, function(v) sel.clips = v; sel.asked = nil end, 140))
+	local list, kids = if which == "mine" then P().clips else social.posted or {}, {}
+	if #list == 0 then para(if which == "mine" then "No clips yet. Press Save clip after a match." else "Nobody has posted a clip yet.") end
+	for _, c in list do
+		local d = os.date("*t", c.at)
+		local lines = { `{c.names[1]} vs {c.names[2]}`, `{if c.wall then c.rally .. "-shot rally" else c.score[1] .. " - " .. c.score[2]}   {c.dur // 60}:{string.format("%02d", c.dur % 60)}`, `By {c.by}, {d.day}/{d.month}/{d.year}` }
+		local btns = { button("Watch", "main", function()
+			M.toast("Loading the clip...")
+			local out = ask("clipWatch", c.id)
+			if out then M.onClip(out.clip) end
+		end, { Size = UDim2.new(1, 0, 0, 40) }) }
+		local function does(what, label) table.insert(btns, button(label, "dark", function()
+			local function go() local out = act("clipAct", c.id, what); if out then social.posted = out.posted; draw() end end
+			if what == "delete" then confirm("Delete this clip for good?", go) else go() end
+		end, { Size = UDim2.new(0.5, -4, 0, 38), TextSize = 14 })) end
+		if which == "mine" then does(if c.posted then "unpost" else "post", if c.posted then "Unpost" else "Post"); does("delete", "Delete") end
+		table.insert(kids, card({ Size = UDim2.fromOffset(300, 0) }, { col({ text(c.mode, 17, COL.sun, Kit.BOLD), text(table.concat(lines, "\n"), 14, COL.dim), row(btns) }, 7) }))
+	end
+	add(row(kids, 10))
+end
+local function lapText(ms) return string.format("%d:%06.3f", ms // 60000, ms % 60000 / 1000) end
+M.lapText = lapText
+local BOARDS = { { "Wins", "wins" }, { "Rating", "rating" }, { "Win rate", "rate" }, { "Smashes", "smash" }, { "Best rally", "rally" }, { "Collection", "coll" }, { "Pass tier", "pass" }, { "The Wall", "wall" }, { "Nightmare", "night" }, { "Races", "race" } }
+local function boardTab()
+	local id = pick("board", "wins")
+	add(choose(BOARDS, id, function(v) sel.board = v end, 120))
+	if id == "race" then add(choose(RACES, pick("boardMap", 1), function(v) sel.boardMap = v end, 200)) end
+	local holder = add(col({}, 4))
+	task.spawn(function()
+		local out = ask("board", if id == "race" then "race" .. sel.boardMap else id)
+		if not out or not holder.Parent then return end
+		for i, r in out.rows do
+			card({ LayoutOrder = i, Parent = holder, BackgroundColor3 = if r.you then COL.clay:Lerp(COL.bg, 0.5) else COL.card }, { text(`{i}.  {r.name}`, 16), text(if id == "race" then lapText(600000 - r.v) elseif id == "rate" then r.v .. "%" else Kit.num(r.v), 16, COL.sun, Kit.BOLD, { TextXAlignment = Enum.TextXAlignment.Right }) })
+		end
+		text(if #out.rows == 0 then "Nobody is on this board yet." elseif out.all then "Every player. Updates when progress saves." else "Players in this server.", 14, COL.dim, nil, { LayoutOrder = 99, Parent = holder })
+	end)
+end
+Pages.social = { "Social", { "Party", "Trade", "Clips", "Leaderboards" }, function(t)
+	if t == "Party" then partyTab() elseif t == "Trade" then tradeTab() elseif t == "Clips" then clipsTab() else boardTab() end
+end }
+
 -- ------------------------------------------------------------------ settings and help
 local function setting(k, v)
 	P().settings[k] = v
@@ -584,8 +820,32 @@ local function setting(k, v)
 	draw()
 	task.spawn(Net.Action.InvokeServer, Net.Action, "setting", k, v)
 end
-Pages.settings = { "Settings", {}, function()
+local MOUSE = { [Enum.UserInputType.MouseButton1] = "MouseLeftButton", [Enum.UserInputType.MouseButton2] = "MouseRightButton", [Enum.UserInputType.MouseButton3] = "MouseMiddleButton" }
+local function rebind(q)
+	popup("Press a key", { text(`{q[2]}\nEscape cancels. A key that is already in use swaps places.`, 16, COL.text, nil, { TextXAlignment = CENTER }) })
+	task.wait(0.15)
+	local c
+	c = UIS.InputBegan:Connect(function(i)
+		local key = MOUSE[i.UserInputType] or (if i.UserInputType == Enum.UserInputType.Keyboard then i.KeyCode.Name else nil)
+		if not key then return end
+		c:Disconnect()
+		closeOverlay()
+		if key == "Escape" then return end
+		if act("bindKey", q[1], key) then M.onSettings(P().settings) end
+	end)
+end
+Pages.settings = { "Settings", { "General", "Keys" }, function(t)
 	local s = P().settings
+	if t == "Keys" then
+		para("Keyboard and mouse. Gamepad and touch buttons stay as they are.")
+		for _, q in Keys.LIST do
+			local k = Enum.KeyCode[Keys.of(s.keys, q[1])]
+			local str = UIS:GetStringForKeyCode(k)
+			add(card({}, { text(q[2], 16, COL.text, nil, { Size = UDim2.new(1, -190, 0, 40), AutomaticSize = AUTO.None }), button(if str:match("%g") then str:upper() else (k.Name:gsub("(%l)(%u)", "%1 %2")), "dark", function() rebind(q) end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(180, 40) }) }))
+		end
+		add(button("Back to the default keys", "dark", function() if act("bindKey", "reset") then M.onSettings(P().settings) end end, { Size = UDim2.fromOffset(250, 44) }))
+		return
+	end
 	local function choice(name, k, default, list)
 		add(text(name, 16, COL.text, Kit.BOLD))
 		add(choose(list, if s[k] == nil then default else s[k], function(v) setting(k, v) end, 100))
@@ -607,6 +867,8 @@ Pages.help = { "How to play", {}, function()
 		{ "Technique" .. key("skill") .. " and awakening" .. key("awaken"), "Equip one in Loadout. Hits fill the awakening bar." },
 		{ "Swerve", "Some shots bend to the far side. Better rackets swerve more often." },
 		{ "Serve", "You have 15 seconds, then it is served for you." },
+		{ "Racket powers", "Event Horizon and Cupidium have powers that unlock with every fuse rank. Loadout lists them with their keys." },
+		{ "Parties, trades and clips", "All under Social, with the people in this server. After a match you can save it as a clip and watch it again." },
 		{ "Yen", "Every match pays, win or lose. Spend it on Spins and fusing duplicates." },
 	} do add(card({}, { col({ text(q[1], 17, COL.sun, Kit.BOLD), text(q[2], 15) }, 4) })) end
 end }
@@ -630,7 +892,7 @@ function draw()
 	order = 0
 	head.Text = Q[1]
 	for i, name in Q[2] do
-		button(name, if name == t then "main" else "dark", function() tab[page] = name; draw() end, { LayoutOrder = i, Size = UDim2.fromOffset(0, 38), AutomaticSize = AUTO.X, TextWrapped = false, TextSize = 15, Parent = tabsRow })
+		button(name, if name == t then "main" else "dark", function() tab[page] = name; sel.asked = nil; draw() end, { LayoutOrder = i, Size = UDim2.fromOffset(0, 38), AutomaticSize = AUTO.X, TextWrapped = false, TextSize = 15, Parent = tabsRow })
 	end
 	tabsRow.Visible = #Q[2] > 0
 	body.Position, body.Size = UDim2.fromOffset(18, if #Q[2] > 0 then 104 else 60), UDim2.new(1, -30, 1, if #Q[2] > 0 then -116 else -72)
@@ -647,6 +909,7 @@ function M.open(name, t)
 	chatWindow(false)
 	page = name
 	if t then tab[name] = t end
+	sel.asked = nil
 	window.Visible, title.Visible = true, false
 	draw()
 	focus(closeBtn)
@@ -673,13 +936,19 @@ function M.hasOverlay() return overlay ~= nil end
 function M.pause(solo, onResume, kind)
 	local go = button("Resume", "main", function() closeOverlay(); onResume() end, { Size = UDim2.fromOffset(260, 50) })
 	popup(if solo then "Paused" else "Menu", { text(if solo then "The match is waiting for you." else "The match goes on while this is open.", 15, COL.dim, nil, { TextXAlignment = CENTER }), go,
-		button(if kind == "endless" then "End the run" elseif kind == "ranked" then "Leave (counts as a loss)" else "Leave the match", "dark", function() closeOverlay(); M.onLeave() end, { Size = UDim2.fromOffset(260, 50) }) })
+		button(if kind == "endless" then "End the run" elseif kind == "watch" then "Stop watching" elseif kind == "ranked" then "Leave (counts as a loss)" else "Leave the match", "dark", function() closeOverlay(); M.onLeave() end, { Size = UDim2.fromOffset(260, 50) }) })
 	focus(go)
 end
 M.closePopup = closeOverlay
 
 -- ------------------------------------------------------------------ results
 function M.over(q)
+	if q.watch then
+		local go = button("Leave", "dark", function() closeOverlay(); M.onLeave() end, { Size = UDim2.fromOffset(160, 50) })
+		popup(`{q.score[1]} - {q.score[2]}`, { text(`Match over. Longest rally {q.stats.longest}. If the host starts a rematch you keep watching.`, 16, COL.text, nil, { TextXAlignment = CENTER }), go })
+		focus(go)
+		return
+	end
 	local s, kids = q.stats, {}
 	local function line(str, size, color) table.insert(kids, text(str, size, color, Kit.BOLD, { TextXAlignment = CENTER })) end
 	if q.wall then line(`{s.longest}-shot rally`, 34, COL.chalk) else line(`{q.score[q.team]} - {q.score[3 - q.team]}`, 40, COL.chalk) end
@@ -692,11 +961,15 @@ function M.over(q)
 	local function leave(fn) return function() closeOverlay(); M.onLeave(); if fn then fn() end end end
 	local function again(req) return function()
 		closeOverlay()
-		if req.kind == "queue" then M.onLeave(); ask("queue", req.size, req.ranked) else ask("play", req) end
+		if req.kind == "party" then if ask("partyStart") and social.party and social.party.host ~= game.Players.LocalPlayer.UserId then M.toast("The host sees that you want a rematch"); M.over(q) end
+		elseif req.kind == "queue" then M.onLeave(); ask("queue", req.size, req.ranked) else ask("play", req) end
 	end end
 	if q.next then table.insert(btns, button("Next", "gold", again(q.next), { Size = UDim2.fromOffset(150, 50) })) end
 	if q.run then table.insert(btns, button("Continue the run", "gold", leave(function() M.open("sim") end), { Size = UDim2.fromOffset(190, 50) }))
-	elseif q.req then table.insert(btns, button(if q.req.kind == "queue" then "Find another" else "Play again", "main", again(q.req), { Size = UDim2.fromOffset(160, 50) })) end
+	elseif q.req then table.insert(btns, button(if q.req.kind == "queue" then "Find another" elseif q.req.kind == "party" then "Rematch" else "Play again", "main", again(q.req), { Size = UDim2.fromOffset(160, 50) })) end
+	local save
+	save = button("Save clip", "dark", function() if ask("clipSave") then Kit.disable(save, "Saved"); M.toast("Saved. Watch it under Social, Clips", "#74d38f") end end, { Size = UDim2.fromOffset(130, 50) })
+	table.insert(btns, save)
 	table.insert(btns, button("Menu", "dark", leave(), { Size = UDim2.fromOffset(120, 50) }))
 	local r = row(btns, 10)
 	r.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center

@@ -45,7 +45,7 @@ local function human(p, d, o)
 	local racket = o.racket or d.racket
 	local stand = if o.noStand or d.stand == "" then nil else d.stand
 	local S = stand and Tech.STANDS[stand]
-	return { kind = "human", player = p, name = p.DisplayName, racket = racket, rank = d.ranks[racket] or 0, skill = o.skill or (S and S.tech) or d.skill, stand = stand, mul = o.myMul, awk = math.min(1, o.startAwk or 0) }
+	return { kind = "human", player = p, name = p.DisplayName, racket = racket, rank = d.ranks[racket] or 0, skill = o.skill or (S and S.tech) or d.skill, stand = stand, mul = o.myMul, awk = math.min(1, o.startAwk or 0), trail = d.cos.trail, title = d.cos.title }
 end
 local function bot(team, level, o)
 	return { kind = "bot", team = team, name = o.names(), racket = Rackets.random(rng, Shot.tier(level).rackets), level = level, skin = SKINS[rng:NextInteger(1, #SKINS)],
@@ -117,7 +117,7 @@ local function solo(p, d, o)
 	return {
 		kind = o.kind or "bot", size = size, list = list, points = o.points or (if size == 1 then 11 else 15), level = if o.boss then o.bossLevel or B.bosses[o.boss].level else level,
 		pace = (Shot.tier(level).pace or 1) * pace, g = o.g, timeLimit = o.timeLimit, startScore = start, noMarker = mods.blind, hawk = o.hawk or mods.hawk, wall = o.wall, endless = o.endless,
-		arena = arena, boss = bossId, bosses = o.bosses, label = o.label, rewardK = rewardK, sim = o.sim, mods = o.mods, crisis = o.crisis, trial = o.trial,
+		court = bossId and B.bosses[bossId].court, arena = arena, boss = bossId, bosses = o.bosses, label = o.label, rewardK = rewardK, sim = o.sim, mods = o.mods, crisis = o.crisis, trial = o.trial,
 	}
 end
 
@@ -189,7 +189,7 @@ function R.bot(p, d, q)
 	if not oneOf(LEVELS, q.level) or not int(q.size, 1, 3) then return "Unknown match" end
 	return solo(p, d, { level = q.level, size = q.size, casual = true })
 end
-function R.boss(p, d, q) return if isBoss(q.boss) then solo(p, d, { boss = q.boss }) else "Unknown boss" end
+function R.boss(p, d, q) return if isBoss(q.boss) or q.boss == "founder" then solo(p, d, { boss = q.boss }) else "Unknown boss" end
 function R.omni(p, d) return solo(p, d, { boss = "omni", label = "Final Challenge" }) end
 function R.brawl(p, d, q)
 	local l = q.bosses
@@ -331,6 +331,35 @@ function M.online(entries, size, ranked)
 		end
 	end
 	return { kind = if ranked then "ranked" else "online", size = size, list = list, points = if size == 1 then 11 else 15, level = level, online = #entries > 1, label = if ranked then "Ranked" else "Online" }
+end
+
+-- Party match (src/online.js): teams take turns in the order people joined, or everyone (4 at most) against one boss
+function M.party(entries, mode, size, boss)
+	local list, o, label = {}, { names = namer() }, nil
+	local cfg = { kind = "online", online = #entries > 1, size = size, list = list, req = { kind = "party" } }
+	if mode == "boss" then
+		local X, k = B.bosses[boss], ({ 1, 1, 1.2, 1.35 })[#entries]
+		for _, e in entries do local q = human(e.p, e.d, {}); q.team = 1; table.insert(list, q) end
+		local b = bossActor(boss)
+		if k > 1 then b.mul = { move = k, reach = k, dashCd = 1 / k } end
+		table.insert(list, b)
+		cfg.boss, cfg.level, cfg.court, cfg.arena, cfg.size = boss, X.level, math.max(k, X.court or 1), if X.arena == "random" then ARENAS[rng:NextInteger(1, #ARENAS)] else X.arena, math.min(3, #entries)
+		cfg.points, label = if #entries == 1 then 11 else 15, "Party vs " .. X.name
+	else
+		local n, sum = { 0, 0 }, 0
+		for i, e in entries do
+			local q = human(e.p, e.d, {})
+			q.team = (i - 1) % 2 + 1
+			n[q.team] += 1
+			sum += e.d.rating
+			table.insert(list, q)
+		end
+		cfg.level = Ranks.botLevel(sum / #entries)
+		for t = 1, 2 do for _ = n[t] + 1, size do table.insert(list, bot(t, cfg.level, o)) end end
+		cfg.points, label = if size == 1 then 11 else 15, `Party {size}v{size}`
+	end
+	cfg.label = label
+	return cfg
 end
 
 -- ------------------------------------------------------------------ results: lines for the end screen, rewards into d, and the next stage

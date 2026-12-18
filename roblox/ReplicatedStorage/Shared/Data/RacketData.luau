@@ -9,6 +9,8 @@ return {
 		{ id = "legendary", name = "Legendary", color = "#ffc23d", weight = 2.1, lucky = 14, daily = 4 },
 		{ id = "mythical", name = "Mythical", color = "#ff3d6e", weight = 1.2, lucky = 4, daily = 2.2 },
 		{ id = "transcendent", name = "Transcendent", color = "#8ffcff", weight = 0.8, lucky = 1.6, daily = 0.8, prism = true },
+		{ id = "singular", name = "Singular", color = "#c77dff", weight = 0, lucky = 0, daily = 0, odds = 137500 },
+		{ id = "cupidium", name = "Cupidium", color = "#ff5c9a", weight = 0, lucky = 0, daily = 0, odds = 1562500 },
 	},
 	rackets = {
 		{
@@ -412,6 +414,20 @@ return {
 			pattern = "prism",
 		},
 		{
+			id = "horizon", name = "Event Horizon", rarity = "singular", model = "horizon", frame = "#050208", accent = "#c77dff",
+			blurb = "A racket with a black hole where the strings should be. Nothing that falls in comes back the same.",
+			stats = { movement = 14, dash = 14, jump = 14, power = 14, speed = 14, reach = 14, spin = 14 },
+			perk = { id = "horizon", name = "Event Horizon", text = "new powers at every rank, R1 to R5." },
+			frame2 = "#c77dff", pattern = "stars",
+		},
+		{
+			id = "cupidium", name = "Cupidium", rarity = "cupidium", model = "cupidium", frame = "#ff5c9a", accent = "#ff7cb5",
+			blurb = "A bow that only shoots hearts. Nothing it hits plays the same again.",
+			stats = { movement = 17, dash = 17, jump = 17, power = 17, speed = 17, reach = 17, spin = 17 },
+			perk = { id = "cupidium", name = "Cupidium", text = "a new power at every rank, R1 to R5." },
+			frame2 = "#ffd25c", pattern = "solid",
+		},
+		{
 			id = "jackpot",
 			name = "Penny Pincher",
 			rarity = "transcendent",
@@ -440,6 +456,8 @@ return {
 		adjust = { gale = { movement = 1 }, thunderhook = { dash = -1 }, venom = { spin = 1, reach = 1 }, starfall = { power = -1 } },
 	},
 	juke = {
+		singular = { chance = 0.55, dist = 3.5, late = 0 },
+		cupidium = { chance = 0.55, dist = 3.5, late = 0 },
 		common = { chance = 0.1, dist = 1.2, late = 0.06 },
 		uncommon = { chance = 0.15, dist = 1.6, late = 0.05 },
 		rare = { chance = 0.21, dist = 2, late = 0.04 },

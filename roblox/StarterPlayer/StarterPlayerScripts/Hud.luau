@@ -46,6 +46,27 @@ local function meter(order, color)
 	end }
 end
 local mPower, mDash, mSkill, mAwk, mRush, mDuo = meter(1, COL.clay), meter(2, Kit.hex("#5aa8c8")), meter(3, COL.sun), meter(4, Kit.hex("#b45cff")), meter(5, COL.win), meter(6, COL.win)
+local powers = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -14), Size = UDim2.fromOffset(190, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = gui }, { Kit.list("y", 4) })
+local rows = {}
+-- Event Horizon / Cupidium: one bar per power (what the server sent: { name, fill, text, key? })
+function M.powers(list)
+	local touch = Controls.isTouch()
+	powers.Position, powers.AnchorPoint = if touch then UDim2.new(0, 14, 0, 70) else UDim2.new(0, 14, 1, -14), Vector2.new(0, if touch then 0 else 1)
+	for i, q in list do
+		local w = rows[i]
+		if not w then
+			local fill = make("Frame", { BackgroundColor3 = COL.win, Size = UDim2.fromScale(0, 1) }, { Kit.round(6) })
+			local name = Kit.text("", 13, COL.chalk, Kit.BOLD, { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), AutomaticSize = Enum.AutomaticSize.None, TextStrokeTransparency = 0.5, ZIndex = 3 })
+			local val = Kit.text("", 13, COL.chalk, Kit.BOLD, { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), AutomaticSize = Enum.AutomaticSize.None, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.5, ZIndex = 3 })
+			w = { f = make("Frame", { LayoutOrder = i, Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.15, ClipsDescendants = true, Parent = powers }, { Kit.round(6), fill, name, val }), fill = fill, name = name, val = val }
+			rows[i] = w
+		end
+		w.f.Visible = true
+		w.fill.Size, w.name.Text, w.val.Text = UDim2.fromScale(q[2], 1), if q[4] and not touch then `{q[1]} [{Controls.label(q[4])}]` else q[1], q[3]
+		w.fill.BackgroundColor3 = (if M.cupid then Kit.hex("#d8407a") else Kit.hex("#7a3ad0")):Lerp(COL.bg, if q[2] >= 1 then 0 else 0.35)
+	end
+	for i = #list + 1, #rows do rows[i].f.Visible = false end
+end
 local chips = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -50), Size = UDim2.fromOffset(700, 24), BackgroundTransparency = 1, Parent = gui }, { Kit.list("x", 6, Enum.HorizontalAlignment.Center) })
 local hint = Kit.text("", 18, COL.chalk, Kit.BOLD, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -84), Size = UDim2.fromOffset(520, 24), TextXAlignment = CENTER, TextStrokeTransparency = 0.4, Parent = gui })
 local rally = Kit.text("", 24, COL.sun, Kit.HEAD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0.2, 0), Size = UDim2.fromOffset(160, 30), TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.5, Parent = gui })
@@ -93,11 +114,14 @@ function M.start(m)
 	gui.Enabled, full.Enabled = true, true
 	nameL.Text, nameR.Text = names(m, m.team), names(m, 3 - m.team)
 	dotL.BackgroundColor3, dotR.BackgroundColor3 = C.TEAM[m.team], C.TEAM[3 - m.team]
-	local a = m.q.actors[m.me]
+	local a = m.mine
+	meters.Visible, chips.Visible, cross.Visible, menu.Visible = not m.watch, not m.watch, not m.watch, not m.clip
 	mSkill.f.Visible, mAwk.f.Visible = a.skill ~= "", Tech.AWAKEN[a.skill] ~= nil
 	local S = a.stand and Tech.STANDS[a.stand]
 	mRush.f.Visible, mDuo.f.Visible = S ~= nil and table.find(S.kit, "rush") ~= nil, S ~= nil and table.find(S.kit, "duo") ~= nil
 	hint.Text, rally.Text, sub.Text = "", "", m.q.label or ""
+	M.cupid = a.racket == "cupidium"
+	M.powers({})
 	frame.Edge.Transparency = 1
 	draw(m)
 	M.buffs({}, {})
@@ -119,6 +143,7 @@ function M.hit(h, mine)
 	rally.Text = if h.rally >= 2 and not cur.q.wall then h.rally .. " rally" else ""
 	if cur.q.wall then draw(cur) end
 	if h.rally % 5 == 0 and h.rally > 0 and (h.rally <= 20 or h.rally % 10 == 0) then M.pop(h.rally .. "-SHOT RALLY!", "#ffcf5c") end
+	if h.titan and not (cur.team == h.team) then M.pop("SENT BACK!", "#e8d8b8") end
 	if SK[h.sk] then M.pop(SK[h.sk], "#8fd3ff") end
 	if h.st.j then M.pop("SWERVE!", if h.team == 1 then "#3df5c8" else "#ff7ae0") elseif h.kind == "smash" and mine then M.pop("SMASH!", "#ff6a4a", 32) elseif h.pf and mine then M.pop("PERFECT", "#ffcf5c", 22) end
 end
@@ -127,6 +152,11 @@ function M.point(q)
 	hint.Text = ""
 	if q.team == 0 then M.pop("BITES THE DUST: point erased", "#ff8ad8"); return end
 	if cur.q.wall then return end
+	if cur.watch then
+		M.pop("POINT: " .. names(cur, q.team), if q.team == 1 then "#6fa8ff" else "#ff8098", 30)
+		if q.matchPoint then M.pop("MATCH POINT: " .. names(cur, q.matchPoint), "#ffcf5c", 22) end
+		return
+	end
 	local won = q.team == cur.team
 	M.pop((if won then "POINT!" else "POINT LOST") .. (if q.reason == "out" then " OUT" else ""), if won then "#74d38f" else "#ff8070", 36)
 	if q.streak >= 3 then M.pop(q.streak .. " in a row" .. (if won then "!" else " for them"), if won then "#74d38f" else "#ff8070", 20) end
@@ -146,7 +176,7 @@ function M.buffs(list, was)
 		if D and not was[k] then bad = D end
 	end
 	if bad then M.pop(bad.name .. "!", "#ff8070", 28) end
-	local a = cur and cur.q.actors[cur.me]
+	local a = cur and cur.mine
 	local glow = if list.awaken and a then Tech.BY_ID[a.skill].color else nil
 	if glow then frame.Edge.Color = Kit.hex(glow) end
 	TweenService:Create(frame.Edge, TweenInfo.new(0.4), { Transparency = if glow then 0.45 else 1 }):Play()
@@ -160,7 +190,7 @@ function M.frame(m, dt)
 	local p = if s.sw == 1 then s.charge else 0
 	mPower.set(p, "Power", if p >= 1 then Kit.hex("#ff5ca8") elseif p >= 0.66 then COL.clay elseif p >= 0.33 then COL.sun else Kit.hex("#6fb6ff"))
 	mDash.set(1 - s.dashCd / d.dashCd, cd(0, "Dash", if touch then "" else Controls.label("dash")))
-	local a = m.q.actors[m.me]
+	local a = m.mine
 	if a.skill ~= "" then
 		local S = Tech.BY_ID[a.skill]
 		mSkill.set(1 - m.cds[1] / S.cd, cd(m.cds[1], S.name, if touch then "" else Controls.label("skill")), Kit.hex(S.color):Lerp(Color3.new(), 0.25))

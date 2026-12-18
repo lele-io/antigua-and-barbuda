@@ -6,7 +6,18 @@ local Net = require(Shared.Net)
 local Phys = require(Shared.ShuttlePhysics)
 local Sim = require(Shared.PlayerSim)
 local Tech = require(Shared.Techniques)
+local Info = require(Shared.PowerInfo)
 local Controls = require(script.Parent.Controls)
+local World = require(script.Parent.World)
+local Cine = require(script.Parent.Cine)
+local Clash = require(script.Parent.Clash)
+local PowerFx = require(script.Parent.PowerFx)
+local AbFx = require(script.Parent.AbFx)
+local Cos = require(Shared.Cosmetics)
+local TitanFx = require(script.Parent.TitanFx)
+local Intro = require(script.Parent.Intro)
+local Ghosts = require(script.Parent.Ghosts)
+local Clip = require(script.Parent.Clip)
 local Bodies = require(script.Parent.Bodies)
 local Fx = require(script.Parent.Fx)
 local Arena = require(script.Parent.Arena)
@@ -25,21 +36,31 @@ local function skillColor(id) return Color3.fromHex((Tech.BY_ID[id] or { color =
 -- ------------------------------------------------------------------ start / stop
 function M.start(q)
 	M.stop()
-	local me = q.actors[q.me]
+	C.court(q.court or 1)
+	local watch = q.me == 0 -- a spectator, or a clip
+	local me = if watch then { team = 1, skill = "", racket = "practice", rank = 0, name = "" } else q.actors[q.me]
 	local side = if me.team == 1 then -1 else 1
-	local m = { q = q, me = q.me, team = me.team, side = side, bodies = {}, poses = {}, buffs = {}, sim = Sim.new(side), d = nil, iced = false, hist = {}, acc = 0, sendN = 0, ex = 0, ey = 0, ez = 0,
+	local m = { mine = me, watch = watch, clip = q.clip, titanT = q.titanT or 0, titanN = 9, q = q, me = q.me, team = me.team, side = side, bodies = {}, poses = {}, buffs = {}, sim = Sim.new(side), d = nil, iced = false, hist = {}, acc = 0, sendN = 0, ex = 0, ey = 0, ez = 0,
 		state = "intro", fl = { on = false, hitId = 0, n = 0, st = Phys.new(0, 1.15, 0, 0, 0, 0), lastTeam = 0, netted = false, ts = 1, hist = {}, down = false, lead = 0 }, cds = { 0, 0, 0, 0 }, decoys = {}, score = q.score, t = 0, aimX = -side * 6, aimZ = 0, sx = 0, sy = 0, sz = 0 }
 	m.ball = Fx.newShuttle()
 	for i = 1, #q.actors do m.buffs[i] = {} end
+	m.buffs[q.me] = {}
 	M.m = m
-	if M.pendingD then m.d, m.iced = M.pendingD[1], M.pendingD[2] ~= nil and M.pendingD[2] end
+	if M.pendingD and not watch then m.d, m.iced = M.pendingD[1], M.pendingD[2] ~= nil and M.pendingD[2] end
 	Arena.build(q.arena)
+	Controls.watching, Controls.clip = watch, q.clip
+	if q.boss == "founder" then TitanFx.start(if q.actors[#q.actors].team == 1 then -1 else 1) end
 	Controls.yaw, Controls.pitch = if side < 0 then 0 else math.pi, 0.3
 	local S1 = me.stand and Tech.STANDS[me.stand]
-	Controls.layout({ skill = me.skill, rush = S1 ~= nil and table.find(S1.kit, "rush") ~= nil, duo = S1 ~= nil and table.find(S1.kit, "duo") ~= nil })
+	local P, rk = {}, me.rank or 0
+	if me.racket == "horizon" then P = { power1 = if rk >= 2 then "SLING" else nil, power2 = if rk >= 3 then "DILATE" else nil, throne = if rk >= 4 then "THRONE" else nil }
+	elseif me.racket == "cupidium" then P = { power1 = if rk >= 2 then "KISS" else nil, power2 = "BLOOM" } end
+	Controls.layout({ powers = P, skill = me.skill, rush = S1 ~= nil and table.find(S1.kit, "rush") ~= nil, duo = S1 ~= nil and table.find(S1.kit, "duo") ~= nil })
+	if watch then Ghosts.reset(); Ghosts.mode = "ghost" end
 	for i, a in q.actors do
+		if a.boss == "founder" then continue end
 		task.spawn(function()
-			local b = Bodies.new(a.rig, { team = a.team, name = a.name, me = i == q.me })
+			local b = Bodies.new(a.rig, { team = a.team, name = a.name, title = a.title, me = i == q.me })
 			if M.m ~= m then if b then b:destroy() end else m.bodies[i] = b end
 		end)
 	end
@@ -53,7 +74,9 @@ function M.stop()
 	for _, d in m.decoys do d.ball.destroy() end
 	m.ball.destroy()
 	Fx.place(Fx.shadow, 0, 0, false); Fx.place(Fx.marker, 0, 0, false); Fx.place(Fx.markerDot, 0, 0, false)
-	Arena.wash(nil)
+	World.close(); Cine.stop(); Cine.thr = nil; Cine.hideCard(); Clash.stop(); PowerFx.clear(); AbFx.clear(); TitanFx.stop(); Intro.stop(); Ghosts.clear(); Clip.stop()
+	Controls.watching, Controls.clip = false, false
+	C.court(1); Phys.cut(false)
 	Hud.stop()
 end
 
@@ -62,13 +85,33 @@ local function clearDecoys(m)
 	for _, d in m.decoys do d.ball.destroy() end
 	table.clear(m.decoys)
 end
-local function fly(m, st, hitId, lastTeam, ts)
+local function fly(m, st, hitId, lastTeam, ts, orb, dil, tp, ln)
 	local f = m.fl
+	f.orb, f.dil, f.tp, f.ln, f.hold = orb, dil, tp, ln, 0
+	Phys.cut(ln)
 	f.on, f.st, f.hitId, f.lastTeam, f.ts, f.n, f.netted, f.down, f.lead, f.slip = true, st, hitId, lastTeam, ts or 1, 0, false, false, 0, 0
 	f.hist = { [0] = { st.px, st.py, st.pz, sqrt(st.vx ^ 2 + st.vy ^ 2 + st.vz ^ 2) } }
 	clearDecoys(m)
 end
 local function stepShuttle(f, dt)
+	if f.orb then -- Photon Sphere: circling its holder
+		f.orb.n += 1
+		if f.orb.n >= Info.HZ.ORBIT then f.orb = nil end
+		return
+	end
+	if f.tp then -- a portal or a moment of stopped time (the server counts the same ticks)
+		f.tp.n -= 1
+		if f.tp.n <= 0 then
+			local T, o = f.tp, f.st
+			f.tp, f.st, f.hold = nil, T.st, T.hold
+			AbFx.jump(M.m, T, o.px, o.py, o.pz)
+			M.m.sx, M.m.sy, M.m.sz = 0, 0, 0
+		end
+	elseif f.hold > 0 then f.hold -= 1; return end
+	if f.dil then -- Time Dilation Field
+		f.dil.n -= 1
+		if f.dil.n < 0 then f.dil = nil elseif f.st.px * f.dil.side > 0 then dt *= Info.HZ.DIL_K end
+	end
 	for _ = 1, 2 do
 		if f.down then break end
 		local ev = Phys.advance(f.st, dt / 2 * f.ts, f.netted)
@@ -82,13 +125,15 @@ local function easeFrom(m, x, y, z)
 end
 local function landing(m)
 	local f = m.fl
-	m.land = Phys.simulate(table.clone(f.st), 6)
+	m.land = Phys.simulate(table.clone(f.tp and f.tp.st or f.st), 6)
 end
 local function hitFx(m, h, mine)
 	local st = h.st
 	local pos = v3(st.px, st.py, st.pz)
 	local col = if h.sk and Tech.BY_ID[h.sk] then skillColor(h.sk) elseif h.kind == "smash" then Color3.fromHex("#ff5a3a") else Color3.fromHex("#ffcf5c")
-	m.ball.color(if st.j then SWERVE[h.team] elseif h.sk then col elseif h.kind == "smash" then Color3.fromHex("#ff5a3a") else Color3.fromHex("#ff9a4d"))
+	local by = m.q.actors[h.by]
+	local trail = by and Cos.TRAILS[by.trail or ""]
+	m.ball.color(if st.j then SWERVE[h.team] elseif h.sk then col elseif trail then Color3.fromHex(trail.color) elseif h.kind == "smash" then Color3.fromHex("#ff5a3a") else Color3.fromHex("#ff9a4d"))
 	Fx.burst(pos, col, if h.kind == "smash" then 30 else 10 + 12 * (h.c or 0), if h.kind == "smash" then 34 else 18, if h.kind == "smash" then 1.3 else 0.8)
 	if h.kind == "smash" then
 		Fx.shock(pos, col, 7)
@@ -106,8 +151,18 @@ function on.d(q)
 	M.pendingD = q
 	if M.m then M.m.d, M.m.iced = q[1], q[2] end
 end
-function on.intro(_, m) m.state = "intro"; Hud.intro() end
+function on.intro(_, m)
+	m.state = "intro"
+	if m.q.boss then Hud.show(false); Intro.start(m) else Hud.intro() end
+end
+function on.titans(q, m) m.titanT, m.titanN = q[1], q[2] end
+function on.heat(q, m)
+	TitanFx.heat(q[1], q[2])
+	if not m.watch and (m.sim.x - q[1]) ^ 2 + (m.sim.z - q[2]) ^ 2 < 6 then Hud.pop("HEAT! Get out of the circle", "#ff6a2a") end
+end
 function on.serve(q, m)
+	if Intro.cur then Intro.stop(); Hud.show(true) end
+	m.titanT = q.tt or m.titanT
 	m.state, m.server, m.score, m.serveTeam = "serve", q.by, q.score, q.serveTeam
 	m.fl.on, m.fl.hitId, m.land, m.rally = false, q.hitId, nil, 0
 	m.ball.trail:Clear()
@@ -120,18 +175,28 @@ function on.hit(h, m)
 	local ox, oy, oz = f.st.px + m.sx, f.st.py + m.sy, f.st.pz + m.sz
 	local pred = m.pred
 	local seen = if mine and pred then min(f.n, 45) else 0
-	m.pred, m.state, m.lastKind, m.rally, m.hidden = nil, "rally", h.kind, h.rally, h.hidden and h.team ~= m.team
-	fly(m, h.st, h.hitId, h.team, h.ts)
+	m.pred, m.state, m.lastKind, m.rally, m.hidden = nil, "rally", h.kind, h.rally, h.hidden and h.team ~= m.team and not m.watch
+	m.titanT = h.tt or m.titanT
+	if h.titan then TitanFx.swat(h.titan) end
+	fly(m, h.st, h.hitId, h.team, h.ts, h.orb, h.dil, h.tp, h.ln)
+	m.god = h.cu ~= nil and h.cu.god == true
 	landing(m)
 	if seen > 0 then
 		-- the swing was already shown: catch the real flight up, then slip back into server time during the flight
-		hitFx(m, { st = table.clone(h.st), kind = h.kind, c = h.c, sk = h.sk, team = h.team }, mine)
+		hitFx(m, { by = h.by, st = table.clone(h.st), kind = h.kind, c = h.c, sk = h.sk, team = h.team }, mine)
 		for _ = 1, seen do stepShuttle(f, TICK) end
 		f.lead = seen
 	else
 		hitFx(m, h, mine)
 	end
-	easeFrom(m, ox, oy, oz)
+	if h.orb then m.sx, m.sy, m.sz = 0, 0, 0 else easeFrom(m, ox, oy, oz) end
+	PowerFx.hit(m, h)
+	AbFx.hit(m, h)
+	if h.dc then -- Drive Tiger Twin Shot: a false shuttle peels off
+		local st = table.clone(h.st)
+		st.vz, st.s = h.dc, 0
+		table.insert(m.decoys, { st = st, ball = Fx.newShuttle(true), life = max(0.4, (m.land and m.land.time or 1.2) * 0.6) })
+	end
 	if h.decoys then
 		for i = 1, 3 do
 			local st = table.clone(h.st)
@@ -149,7 +214,7 @@ end
 function on.turn(q, m)
 	local f = m.fl
 	local ox, oy, oz = f.st.px + m.sx, f.st.py + m.sy, f.st.pz + m.sz
-	fly(m, q.st, q.hitId, f.lastTeam, q.ts)
+	fly(m, q.st, q.hitId, f.lastTeam, q.ts, nil, q.dil, nil, q.ln)
 	landing(m)
 	easeFrom(m, ox, oy, oz)
 	if q.why == "cord" then Hud.pop("NET CORD!", "#fff2b0") elseif q.why == "crazyd" then Hud.pop("Restored!", "#ff8ad8") end
@@ -163,7 +228,7 @@ function on.point(q, m)
 		Fx.shock(v3(q.x, 0.05, q.z), C.TEAM[q.team], 6, true)
 	end
 	f.down = true
-	if q.team == m.team then Fx.sound("win") elseif q.team ~= 0 then Fx.sound("lose") end
+	if m.watch then Fx.sound("win") elseif q.team == m.team then Fx.sound("win") elseif q.team ~= 0 then Fx.sound("lose") end
 	Hud.point(q)
 end
 function on.buffs(q, m)
@@ -175,7 +240,6 @@ function on.buffs(q, m)
 	if list.awaken then color = skillColor(m.q.actors[id].skill) else for k in list do if Tech.BY_ID[k] then color = skillColor(k) end end end
 	if b then b:glow(color) end
 	if id == m.me then
-		if list.awaken and not was.awaken then Arena.wash(color) elseif was.awaken and not list.awaken then Arena.wash(nil) end
 		Hud.buffs(list, was)
 	end
 end
@@ -195,8 +259,44 @@ function on.awaken(q, m)
 	Fx.pillar(v3(p.x, p.y, p.z), Color3.fromHex(s.color))
 	Fx.kick(0.7)
 	Fx.sound("awaken")
-	Hud.cut(m.q.actors[q[1]], A.name, s.color, true)
 end
+local function still(m, t) m.freeze = t; m.acc = 0; Hud.show(false) end
+function on.cine(q, m)
+	local p = if q[1] == m.me then m.sim else m.poses[q[1]]
+	still(m, q[3])
+	if p then Cine.start(p, m.bodies[q[1]], if m.q.actors[q[1]].team == 1 then -1 else 1, q[2], m.q.actors[q[1]].name, q[3]) end
+end
+function on.domain(q, m)
+	if Clash.cur then return end
+	local p = if q[3] == m.me then m.sim else m.poses[q[3]]
+	World.open(q[1], q[2], if p then v3(p.x, p.y + 1, p.z) else nil, if Cine.cur then Cine.reveal(Cine.cur.skill) elseif q[1] == "throne" then 0.9 else 0.1)
+end
+function on.domainOff() if not Clash.cur then World.close() end end
+function on.clash(q, m)
+	Cine.stop()
+	Hud.show(false)
+	local sa, sb = if m.q.actors[q.a].team == 1 then -1 else 1, if m.q.actors[q.b].team == 1 then -1 else 1
+	World.split(q.ta, sa, q.tb, sb)
+	Clash.start(m, q)
+end
+function on.clashPush(q) Clash.push(q) end
+function on.clashGo() Clash.go() end
+function on.clashRound(q) Clash.round(q) end
+function on.clashSkip(i) Clash.skip(i) end
+function on.clashEnd(q, m)
+	Clash.finish(q)
+	m.freeze, m.find = q.after, q.after
+	if q.win then World.open(q.theme, q.side) else World.close() end
+end
+function on.pw(q, m)
+	if q[1] == "throne" then
+		local p = if q[2] == m.me then m.sim else m.poses[q[2]]
+		still(m, q[3])
+		if p then Cine.throne(p, m.bodies[q[2]], m.q.actors[q[2]].name, q[3]) end
+	else PowerFx.event(m, q) end
+end
+function on.ab(q, m) AbFx.event(m, q) end
+function on.pwhud(list) Hud.powers(list) end
 function on.stand(q, m)
 	local st = Tech.STANDS[q[2]]
 	local p = m.poses[q[1]] or m.sim
@@ -214,7 +314,7 @@ end
 -- ------------------------------------------------------------------ server snapshots
 Net.Snapshot.OnClientEvent:Connect(function(b)
 	local m = M.m
-	if not m then return end
+	if not m or m.clip then return end
 	local tick, poses, ack, own, cds = Net.unpackSnapshot(b)
 	if m.tick and tick <= m.tick then return end -- an older packet arrived late
 	m.tick = tick
@@ -224,6 +324,7 @@ Net.Snapshot.OnClientEvent:Connect(function(b)
 		if not o then m.poses[i] = p; p.age = 0; p.tx, p.ty, p.tz = p.x, p.y, p.z
 		else o.tx, o.ty, o.tz, o.vx, o.vz, o.fx, o.fz, o.sw, o.charge, o.age = p.x, p.y, p.z, p.vx, p.vz, p.fx, p.fz, p.sw, p.charge, 0 end
 	end
+	if m.watch then return end
 	m.cds = cds
 	-- own player: take the server's state, then replay the inputs it has not seen yet
 	while m.hist[1] and m.hist[1].seq <= ack do table.remove(m.hist, 1) end
@@ -244,7 +345,7 @@ local function atRacket(m, k)
 	if not b then return nil end
 	local cx, cy, cz = Sim.hitCenter(m.sim)
 	local d, x, y, z = Sim.closest(cx, cy, cz, a[1], a[2], a[3], b[1], b[2], b[3])
-	if x * m.side > 0 and y >= 0.15 and d <= Sim.reach(m.d, b[4]) * k then return x, y, z end
+	if x * m.side > 0 and y >= 0.15 and d <= ((if m.god then m.d.reach else Sim.reach(m.d, b[4])) + (if (m.slingT or 0) > 0 then Info.HZ.SLING_REACH else 0)) * k then return x, y, z end
 	return nil
 end
 -- Show your own hit at once. The server decides the real one; this copy has no luck in it and is replaced a moment later.
@@ -257,7 +358,7 @@ local function predictHit(m, x, y, z)
 	if smash then tx = ox * (2 + (abs(tx) - 0.9) / (C.HALF_L - 1.15) * 3) end
 	local sol = Phys.solveShot(x, y, z, tx, tz, 0.9 * d.shot * (1 + 0.62 * c), 0, if smash then 0.6 else 0, { clear = 0.3, dive = if smash then C.SMASH_DIVE else nil, g = m.q.g, coarse = true })
 	local f = m.fl
-	m.pred = { st = f.st, n = f.n, hist = f.hist, hitId = f.hitId, lastTeam = f.lastTeam, ts = f.ts, t = 0 }
+	m.pred = { st = f.st, n = f.n, hist = f.hist, hitId = f.hitId, lastTeam = f.lastTeam, ts = f.ts, t = 0, orb = f.orb, dil = f.dil, tp = f.tp, ln = f.ln, hold = f.hold }
 	fly(m, Phys.new(x, y, z, sol.vx, sol.vy, sol.vz, 0, if smash then 0.6 else 0, if smash then C.SMASH_DIVE else 0, m.q.g), f.hitId, m.team, 1)
 	m.land = nil
 end
@@ -270,20 +371,29 @@ local function tick(m)
 		if f.lead > 0 then local k = min(0.2, f.lead); f.lead -= k; dt *= 1 - k end
 		if not f.down then stepShuttle(f, dt) end
 		local st = f.st
-		f.hist[f.n] = { st.px, st.py, st.pz, sqrt(st.vx ^ 2 + st.vy ^ 2 + st.vz ^ 2) }
-		for _, d in m.decoys do Phys.step(d.st, TICK / 2); Phys.step(d.st, TICK / 2) end
+		if f.orb then
+			local x, y, z = Info.orbit(f.orb, st.px, st.py, st.pz, f.orb.n / Info.HZ.ORBIT)
+			f.hist[f.n] = { x, y, z, 5 }
+		else f.hist[f.n] = { st.px, st.py, st.pz, sqrt(st.vx ^ 2 + st.vy ^ 2 + st.vz ^ 2) } end
+		for i = #m.decoys, 1, -1 do
+			local d = m.decoys[i]
+			Phys.step(d.st, TICK / 2); Phys.step(d.st, TICK / 2)
+			if d.life then d.life -= TICK; if d.life <= 0 then d.ball.destroy(); table.remove(m.decoys, i) end end
+		end
 	end
 	if m.pred then
 		m.pred.t += TICK
 		if m.pred.t > 0.5 then -- the server did not agree: go back to the flight it knows
 			local p = m.pred
 			m.pred = nil
-			fly(m, p.st, p.hitId, p.lastTeam, p.ts)
-			f.n, f.hist = p.n, p.hist
+			fly(m, p.st, p.hitId, p.lastTeam, p.ts, p.orb, p.dil, p.tp, p.ln)
+			f.n, f.hist, f.hold = p.n, p.hist, p.hold
 			for _ = 1, math.floor(p.t * 60) do f.n += 1; stepShuttle(f, TICK); f.hist[f.n] = { f.st.px, f.st.py, f.st.pz, 5 } end
 		end
 	end
-	if not m.d then return end
+	m.titanT += TICK
+	m.slingT = max(0, (m.slingT or 0) - TICK)
+	if not m.d or m.watch then return end
 	local i = Controls.frame()
 	local s = m.sim
 	i.fx, i.fz = m.aimX - s.x, m.aimZ - s.z
@@ -338,7 +448,16 @@ function M.frame(dt)
 		cam.CFrame = CFrame.lookAt(v3(-3 + a * 30, 8.4 + math.sin(idleT * 0.21) * 0.3, 27), v3(1.5 + a * 6, 4.4, -8))
 		return
 	end
-	if not m.paused then
+	local real = dt
+	if m.clip then -- a clip runs on its own clock: paused, slow or fast
+		dt = Clip.frame(dt, m.poses)
+		if M.m ~= m then return end
+		m.paused = dt == 0
+	end
+	if m.freeze and not m.paused then
+		m.freeze -= dt
+		if m.freeze <= 0 then m.freeze, m.find = nil, nil; Hud.show(true) end
+	elseif not m.paused and not Clash.cur then
 		m.t += dt
 		m.acc = min(m.acc + dt, 0.2)
 		while m.acc >= TICK do
@@ -353,6 +472,7 @@ function M.frame(dt)
 	local mine = m.bodies[m.me]
 	if mine then mine:pose({ x = mx, y = my, z = mz, vx = s.vx + s.dx, vz = s.vz + s.dz, fx = s.fx, fz = s.fz, sw = s.sw, charge = s.charge }, dt) end
 	for i, p in m.poses do
+		if m.clip then if m.bodies[i] then m.bodies[i]:pose(p, dt) end; continue end
 		p.age += dt
 		local lead, e = min(p.age, 0.1), 1 - exp(-18 * dt)
 		local gx, gz = p.tx + p.vx * lead, p.tz + p.vz * lead
@@ -364,9 +484,13 @@ function M.frame(dt)
 	local st = f.st
 	if f.on then
 		local x, y, z = st.px + st.vx * k * f.ts + m.sx, st.py + st.vy * k * f.ts + m.sy, st.pz + st.vz * k * f.ts + m.sz
+		if f.orb then x, y, z = Info.orbit(f.orb, st.px, st.py, st.pz, (f.orb.n + k * 60) / Info.HZ.ORBIT) end
+		if f.hold > 0 then x, y, z = st.px, st.py, st.pz end
 		if f.down then x, y, z = st.px + m.sx, max(0.08, st.py), st.pz + m.sz end
 		m.ball.set(v3(x, y, z), Vector3.new(st.vx, st.vy, st.vz), if m.hidden then 0.96 else nil)
 		Fx.place(Fx.shadow, x, z, not m.q.noMarker)
+		PowerFx.shuttle(m, v3(x, y, z))
+		if m.find and math.random() < 0.3 then Fx.shock(v3(x, y, z), Color3.fromHex("#ffe36b"), 2 + m.find * 4) end -- after a clash: here is the shuttle
 		for _, d in m.decoys do d.ball.set(v3(d.st.px, max(0.1, d.st.py), d.st.pz), Vector3.new(d.st.vx, d.st.vy, d.st.vz)) end
 	elseif m.server then
 		local p = if m.server == m.me then { x = mx, z = mz, fx = s.fx, fz = s.fz } else m.poses[m.server]
@@ -379,10 +503,30 @@ function M.frame(dt)
 	else m.ball.set(Vector3.new(0, -300, 0), Vector3.zero) end
 	local b = m.buffs[m.me]
 	local show = m.land and f.on and not f.down and f.lastTeam ~= m.team and not m.q.noMarker and m.state == "rally"
-		and (m.lastKind == "smash" or m.q.hawk or b.vision or (b.awaken and (m.q.actors[m.me].skill == "vision" or m.q.actors[m.me].skill == "kcrimson")))
+		and (m.lastKind == "smash" or m.q.hawk or b.vision or (b.awaken and (m.mine.skill == "vision" or m.mine.skill == "kcrimson")))
 	Fx.place(Fx.marker, if show then m.land.x else 0, if show then m.land.z else 0, show)
 	Fx.place(Fx.markerDot, if show then m.land.x else 0, if show then m.land.z else 0, show)
+	if not m.paused then PowerFx.frame(dt); AbFx.frame(m, dt) end
+	World.frame(os.clock())
 	-- camera
+	local ccf, cfov = Cine.frame(dt)
+	Bodies.tags(m.freeze == nil and not Clash.cur)
+	if not ccf then ccf, cfov = Cine.throneFrame(dt) end
+	if not ccf then ccf, cfov = Clash.frame(dt, cam) end
+	local aside
+	if not ccf then ccf, cfov, aside = Intro.frame(dt) end
+	TitanFx.frame(m.titanT, if m.q.boss == "founder" then m.titanN else 0, dt, aside)
+	Ghosts.frame(real)
+	if not ccf and m.watch then ccf, cfov = Ghosts.camera(real, Vector3.new(st.px, st.py, st.pz), not m.clip) end
+	if ccf then
+		if mine then mine:hide(false) end
+		Fx.shake = max(0, Fx.shake - dt * 2.4)
+		local q = Fx.shake ^ 2 * 0.9
+		cam.CFrame, cam.FieldOfView = ccf * CFrame.new((math.random() - 0.5) * q, (math.random() - 0.5) * q, 0), cfov
+		cam.Focus = if m.watch then ccf else CFrame.new(v3(mx, my, mz))
+		camAt = v3(mx, my + 3, mz)
+		return
+	end
 	local first = (M.settings.first or 0) > 0.5
 	if mine then mine:hide(first) end
 	local cy, sy, cp, sp = math.cos(Controls.yaw), math.sin(Controls.yaw), math.cos(Controls.pitch), math.sin(Controls.pitch)
@@ -400,5 +544,20 @@ function M.frame(dt)
 	cam.Focus = CFrame.new(head)
 	aim(m)
 	Hud.frame(m, dt)
+end
+-- ------------------------------------------------------------------ clips
+function M.playClip(v)
+	v.start.me, v.start.clip = 0, true
+	M.start(v.start)
+	Clip.start(v)
+end
+Clip.dispatch = M.event
+function Clip.rewind()
+	local m = M.m
+	World.close(); Cine.stop(); Cine.thr = nil; Cine.hideCard(); Clash.stop(); PowerFx.clear(); AbFx.clear(); Intro.stop()
+	clearDecoys(m)
+	m.freeze, m.find, m.land, m.rally, m.fl.on, m.titanN = nil, nil, nil, 0, false, 9
+	for i, b in m.buffs do M.event("buffs", { i, {} }) end
+	Hud.show(true)
 end
 return M

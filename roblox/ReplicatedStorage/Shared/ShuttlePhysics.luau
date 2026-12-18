@@ -7,6 +7,7 @@ local sqrt, exp, sin, cos, abs, sign, pi, max, min = math.sqrt, math.exp, math.s
 local DRAG, MAGNUS, DECAY = C.DRAG, C.MAGNUS, C.SPIN_DECAY
 local NET_H, NET_W, AX, AZ, CEIL = C.NET_H, C.HALF_W + 0.4, C.ARENA_X, C.ARENA_Z, C.CEILING
 
+local NET = NET_H -- changes while Mugetsu has cut the net
 export type Juke = { at: number, dur: number, a: number }
 export type Shuttle = { px: number, py: number, pz: number, vx: number, vy: number, vz: number, s: number, t: number, dv: number, g: number, j: Juke?, jt: number }
 export type Result = { x: number, z: number, time: number, netY: number?, hitNet: boolean, apex: number }
@@ -14,6 +15,7 @@ export type Solved = { vx: number, vy: number, vz: number, err: number, time: nu
 export type Opts = { clear: number?, high: boolean?, maxApex: number?, dive: number?, g: number?, coarse: boolean? }
 
 local M = {}
+function M.cut(on: boolean?): number NET, NET_W = if on then NET_H * 0.62 else NET_H, C.HALF_W + 0.4; return NET end
 
 function M.step(st: Shuttle, dt: number)
 	local vx, vy, vz = st.vx, st.vy, st.vz
@@ -70,7 +72,7 @@ local function fly(px: number, py: number, pz: number, vx: number, vy: number, v
 		if sample and sample(px, py, pz, t) then break end
 		if netY == -1e9 and ox ~= 0 and (px > 0) ~= (ox > 0) then
 			netY = py - vy * dt * (1 - ox / (ox - px))
-			if netY < NET_H and abs(pz) < NET_W then return px, pz, t, netY, true, apex end
+			if netY < NET and abs(pz) < NET_W then return px, pz, t, netY, true, apex end
 		end
 		if py <= 0 or px > AX or px < -AX or pz > AZ or pz < -AZ or py > CEIL then break end
 	end
@@ -100,7 +102,7 @@ local function solveAt(fx: number, fy: number, fz: number, tx: number, tz: numbe
 		local function shoot(p: number): (number, boolean, number, number, number)
 			local c = cos(p) * speed
 			local x, z, t, netY, hit, apex = fly(fx, fy, fz, c * ux, sin(p) * speed, c * uz, spin, top, dive, g, 6, dt, 0, 0, 1, 0, nil)
-			local ok = apex <= maxApex and not hit and not (netY ~= -1e9 and netY < NET_H + clear) and (x > 0) ~= (fx > 0)
+			local ok = apex <= maxApex and not hit and not (netY ~= -1e9 and netY < NET + clear) and (x > 0) ~= (fx > 0)
 			return (x - fx) * ux + (z - fz) * uz - dist, ok, x, z, t
 		end
 		local rootP, rootX, rootZ, rootT, found = 0, 0, 0, 0, false
@@ -178,7 +180,7 @@ end
 function M.advance(st: Shuttle, dt: number, netted: boolean): (string?, boolean)
 	local ox = st.px
 	M.step(st, dt)
-	if not netted and (st.px > 0) ~= (ox > 0) and st.py < NET_H and abs(st.pz) < NET_W then
+	if not netted and (st.px > 0) ~= (ox > 0) and st.py < NET and abs(st.pz) < NET_W then
 		st.px = if ox > 0 then 0.08 else -0.08
 		st.vx, st.vy, st.vz = -st.vx * 0.15, min(0, st.vy) * 0.2, st.vz * 0.2
 		st.s, st.t, st.dv, st.j = 0, 0, 0, nil

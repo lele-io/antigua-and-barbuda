@@ -4,7 +4,7 @@
 local C = require(script.Parent.Config)
 local clamp, sqrt, abs = math.clamp, math.sqrt, math.abs
 
-export type Derived = { move: number, dashSpeed: number, dashCd: number, jump: number, shot: number, chargeTime: number, recover: number, reach: number, spin: number }
+export type Derived = { move: number, dashSpeed: number, dashCd: number, jump: number, shot: number, chargeTime: number, recover: number, reach: number, spin: number, sx: number?, sz: number?, wx: number?, wz: number?, bounce: number? }
 export type Sim = { x: number, y: number, z: number, vx: number, vy: number, vz: number, dx: number, dz: number, dashT: number, dashCd: number,
 	airDash: boolean, ground: boolean, fx: number, fz: number, sw: number, swT: number, charge: number, power: number, hit: boolean, tapOnly: boolean, tapBuf: number, locked: boolean }
 -- rel: let go now (the client or bot decided the shuttle is at the racket). sw: 0 idle, 1 charge, 2 swing, 3 recover
@@ -51,6 +51,11 @@ function M.step(s: Sim, d: Derived, i: Input, side: number, dt: number, iced: bo
 	if ml > 1 then mx /= ml; mz /= ml end
 	if s.locked then mx, mz = 0, 0 end
 	local sp = d.move * (if s.sw == 1 then 0.72 else 1)
+	if d.sx and d.sz and ml > 0.1 then -- Red String of Fate: faster toward the spot it is tied to
+		local ux, uz = d.sx - s.x, d.sz - s.z
+		local l = sqrt(ux * ux + uz * uz)
+		if l > 0.25 and (ux * mx + uz * mz) / (l * math.min(1, ml)) > 0.5 then sp *= 1.25 end
+	end
 	local acc = (if s.ground then (if iced then 11 else 70) else 22) * dt
 	s.vx += clamp(mx * sp - s.vx, -acc, acc)
 	s.vz += clamp(mz * sp - s.vz, -acc, acc)
@@ -71,9 +76,15 @@ function M.step(s: Sim, d: Derived, i: Input, side: number, dt: number, iced: bo
 	s.x += (s.vx + s.dx) * dt
 	s.y += s.vy * dt
 	s.z += (s.vz + s.dz) * dt
+	if d.wx and d.wz then -- the tornado pulls
+		local ux, uz = d.wx - s.x, d.wz - s.z
+		local l = math.max(1, sqrt(ux * ux + uz * uz))
+		s.x += ux / l * 2.4 * dt; s.z += uz / l * 2.4 * dt
+	end
 	if s.y <= 0 then
+		local up = if d.bounce and not s.ground and s.vy < -3 then math.min(6, -s.vy * 0.6) else 0
 		if not s.ground then ev.landed = true end
-		s.y, s.vy, s.ground = 0, 0, true
+		s.y, s.vy, s.ground = 0, up, up == 0
 	end
 	-- net barrier and arena walls
 	s.x = side * clamp(s.x * side, 0.12 + C.BODY_R, C.ARENA_X - C.BODY_R)

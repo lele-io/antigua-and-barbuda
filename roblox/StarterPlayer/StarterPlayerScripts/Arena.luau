@@ -6,15 +6,17 @@ local C = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Kit = require(script.Parent.MapKit)
 local Maps = require(script.Parent.Maps)
 local M = {}
-local folder, current
+local folder, current, scene, hidden
+local net = {} -- the mesh and the tape: { part, size, position }
 
 local function rgb(hex) return Color3.fromHex(hex) end
 local box, at = Kit.box, Vector3.new
 
 -- Court, net and floor: the same size and place on every map
-local function court(L)
+local function court(L, root)
 	local AX, AZ, HL, HW, N = C.ARENA_X, C.ARENA_Z, C.HALF_L, C.HALF_W, C.NET_H
 	local flat, mat = { shadow = false }, Enum.Material.SmoothPlastic
+	Kit.root = scene
 	if L.ground then
 		local ground = rgb(L.ground)
 		box(at(AX * 2 + 2, 1.6, AZ * 2 + 2), at(0, -0.84, 0), ground, L.floorMat or mat, nil, { refl = L.refl })
@@ -34,6 +36,7 @@ local function court(L)
 			end
 		end
 	end
+	Kit.root = root
 	for _, s in { -1, 1 } do box(at(HL + 1, 0.06, HW * 2 + 2), at(s * (HL + 1) / 2, -0.032, 0), if s < 0 then L.a else L.b, mat) end
 	local line, w, post = L.line or "#fcf5e0", 0.08, L.post or "#4a3f3a"
 	local function ln(x, z, sx, sz) box(at(sx, 0.02, sz), at(x, 0.006, z), line, mat, nil, flat) end
@@ -47,10 +50,13 @@ local function court(L)
 			Kit.cyl(0.28, 0.12, at(0, 1.1, s * (HW + 0.3)), post, Enum.Material.Metal); Kit.blob(at(0.3, 0.46, 0.3), at(0, N + 0.28, s * (HW + 0.3)), "#f0b850", Enum.Material.Metal)
 		end
 	end
-	box(at(0.03, 0.82, HW * 2 + 0.5), at(0, N - 0.45, 0), "#f7f0db", mat, nil, { t = 0.68 })
-	box(at(0.06, 0.09, HW * 2 + 0.6), at(0, N - 0.04, 0), "#fffdf4", mat)
-	for i = 0, 40 do box(at(0.03, 0.8, 0.014), at(0, N - 0.45, -HW + i * HW / 20), "#f4ecd8", mat, nil, { t = 0.35, shadow = false }) end
-	for i = 1, 5 do box(at(0.03, 0.014, HW * 2 + 0.5), at(0, N - 0.06 - i * 0.14, 0), "#f4ecd8", mat, nil, { t = 0.35, shadow = false }) end
+	net = {}
+	local function strand(...) local p = Kit.box(...); table.insert(net, { p, p.Size, p.Position }); return p end
+	strand(at(0.03, 0.82, HW * 2 + 0.5), at(0, N - 0.45, 0), "#f7f0db", mat, nil, { t = 0.68 })
+	strand(at(0.06, 0.09, HW * 2 + 0.6), at(0, N - 0.04, 0), "#fffdf4", mat)
+	for i = 0, 40 do strand(at(0.03, 0.8, 0.014), at(0, N - 0.45, -HW + i * HW / 20), "#f4ecd8", mat, nil, { t = 0.35, shadow = false }) end
+	for i = 1, 5 do strand(at(0.03, 0.014, HW * 2 + 0.5), at(0, N - 0.06 - i * 0.14, 0), "#f4ecd8", mat, nil, { t = 0.35, shadow = false }) end
+	Kit.root = scene
 	if L.night or L.floods then
 		for _, x in { -1, 1 } do for _, z in { -1, 1 } do
 			local pos = at(x * 12, 11, z * 15.6)
@@ -64,20 +70,40 @@ end
 
 function M.build(name)
 	name = if Maps[name or ""] then name else "court"
-	if current == name then return end
-	current = name
+	local key = name .. C.COURT
+	if current == key then return end
+	current = key
 	if folder then folder:Destroy() end
 	local L = Maps[name]
 	local root = Instance.new("Folder")
 	root.Name = "Arena"
-	Kit.begin(root, 7)
-	if not L.noCourt then court(L) end
+	scene, hidden = Instance.new("Folder"), false
+	scene.Name = "Scene"
+	Kit.begin(scene, 7)
+	if not L.noCourt then court(L, root) end
+	Kit.root = scene
 	if L.sky then Kit.sky(L.sky) end
 	L.build()
+	scene.Parent = root
 	root.Parent = workspace
 	folder = root
 	M.tint(L)
 end
+-- A domain covers the map: everything but the court and the net goes away
+function M.hide(on)
+	if hidden == on or not scene then return end
+	hidden = on
+	scene.Parent = if on then nil else folder
+end
+-- Mugetsu cuts the net down to 62% of its height
+function M.cutNet(on)
+	local k = if on then 0.62 else 1
+	for _, q in net do
+		q[1].Size = if q[2].Y > 1 then Vector3.new(q[2].X, q[2].Y * k, q[2].Z) else q[2]
+		q[1].Position = Vector3.new(q[3].X, q[3].Y * k, q[3].Z)
+	end
+end
+function M.retint() M.tint(Maps[current]) end
 local function effect(class, name, props)
 	local o = Lighting:FindFirstChild(name) or Instance.new(class)
 	o.Name = name

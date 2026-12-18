@@ -4,6 +4,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local C = require(Shared.Config)
 local Phys = require(Shared.ShuttlePhysics)
 local Tech = require(Shared.Techniques)
+local Powers = require(script.Parent.Powers)
+local Abil = require(script.Parent.Abil)
 local Tiers = require(Shared.Data.BotTiers)
 local clamp, abs, max, min, sqrt = math.clamp, math.abs, math.max, math.min, math.sqrt
 local M = {}
@@ -27,7 +29,10 @@ end
 -- fx, fy, fz: contact point. closeness: 0 = centre of the racket, 1 = edge of reach
 function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 	local rng: Random, arm, buffs, d = match.rng, p.arm, p.buffs, p.d
+	local NET = Phys.cut(not serving and Abil.netCut(p))
 	local function take(k) if not serving and arm[k] then arm[k] = nil; return true end; return false end
+	local W = not serving and match.pw.any and Powers.tidal(match, p)
+	if W then aimX, aimZ = aimX * 0.72, aimZ + (W.z - aimZ) * 0.5 end
 	local bot, g = p.kind == "bot", match.g
 	local ox = -p.side
 	local smashBoss = p.smashOnly and not serving
@@ -48,17 +53,24 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 		else 0.03 + 0.12 * closeness ^ 2 + (if dashing then 0.06 else 0) + (if smash then 0.04 else 0)
 	local a, r = rng:NextNumber() * math.pi * 2, rng:NextNumber() * err
 	tx += math.cos(a) * r; tz += math.sin(a) * r
+	local TF = not serving and match.pw.any and Powers.throneFoe(match, p)
+	if TF then -- every shot bends toward the owner of the throne
+		tx += (TF.sim.x - tx) * 0.4; tz += (TF.sim.z - tz) * 0.4
+		tx = (if tx ~= 0 then math.sign(tx) else ox) * max(0.9, abs(tx))
+	end
 	local drop = c == 0 and abs(tx) < 3.2 and not camping
 	local T = M.tier(p.level or 0.5)
 	local speed = 0.9 * d.shot * (1 + 0.62 * c) * (if smash then 1.06 else 1) * (if drop then 0.72 else 1)
 	if smash and bot then speed *= T.smashSpeed * (if smashBoss then 0.94 else 1) end
 	if camping and not smash then speed *= 1 - (1 - C.CAMP_SPEED) * C.NET_RULE end
+	if p.behind then speed *= 0.7 end -- wall titans swat softly: point-blank returns could not be reached
 	if p.wall then
 		local n = match.rally
 		speed *= min(1.6 + 0.15 * M.wallStage(n), 2.6, 0.75 + min(n, 57) * 0.007 + max(0, n - 57) * 0.0005)
 	end
 	local function boost(id, k) if take(id) then speed *= k; sk = sk or id end end
 	boost("flame", 1.25); boost("thunder", 1.18)
+	if not serving then speed *= Abil.speed(match, p) end
 	if spark then speed *= 1.3; sk = "spark" end
 	if smash then
 		if arm.meteor then boost("meteor", 1.25); buffs.meteor = nil; match:refresh(p) end
@@ -66,6 +78,11 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 		if match:wheelTurns(p) >= 2 then speed *= 0.82 end
 	end
 	if p.rushT > 0 and not serving then speed *= 1.25; sk = sk or "rush" end
+	local core = 1
+	if not serving and match.pw.any then
+		core = Powers.core(p)
+		speed *= (p.fling or 1) * core * Powers.heartSpeed(match, p)
+	end
 	local ora = take("ora")
 	if ora then speed *= 1.25; sk = "ora" end
 	local cyc = take("cyclone")
@@ -136,7 +153,7 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 			if up > 0 then
 				local deep = ox * (abs(tx) + max(0, C.HALF_L - 1.4 - abs(tx)) * C.NET_RULE)
 				for _, k in { 1, 1.2, 1.4 } do
-					local lob = solve(deep, tz, speed * k, spin, { clear = max(0.3, (up - C.NET_H) * C.NET_RULE) })
+					local lob = solve(deep, tz, speed * k, spin, { clear = max(0.3, (up - NET) * C.NET_RULE) })
 					if lob.err <= 50 then
 						local L = check(lob, spin, 0)
 						if L.x * ox >= C.CAMP_DIST + 2.3 * C.NET_RULE and abs(L.x) <= C.HALF_L - 0.1 and abs(L.z) <= C.HALF_W - 0.2 then sol = lob; break end
@@ -173,6 +190,11 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 			if lands(alt) then sol = alt else tx = ox * max(3, abs(tx)); sol = solve(tx, tz, speed, spin, { clear = 0.3, high = high }); dv = 0 end
 		end
 	end
+	local mass = if not smash and not serving and not grav and not feather and not netLob and not p.wall then Powers.mass(p) else 0
+	if mass > 0 then -- heavier past the net, and still on target
+		local alt = solve(tx, tz, speed, spin, { clear = 0.3, high = high, dive = mass * 1.5 })
+		if alt.err < 0.6 then sol, dv = alt, mass * 1.5 else mass = 0 end
+	end
 	local s = spin * sqrt(sol.frac)
 
 	-- swerve away from the receiver, always inside the court. A roll that cannot be used carries over to the next shot.
@@ -180,7 +202,7 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 	if bungee then sk = sk or "bungee" end
 	local mirage = take("mirage")
 	if mirage then sk = sk or "mirage" end
-	local forced = mirage or bungee or hyp or ora
+	local forced = mirage or bungee or hyp or ora or (not serving and Abil.gust(p))
 	local juke = nil
 	if not serving and sol.err < 50 and sol.time > 0.35 and match:wheelTurns(p) < 1 and (p.swerveDue or forced or rng:NextNumber() < p.juke.chance) then
 		local q = receiver(match, p.team, sol.x, sol.z)
@@ -198,6 +220,7 @@ function M.compute(match, p, fx, fy, fz, aimX, aimZ, serving, closeness)
 		by = p.id, team = p.team, shuttle = Phys.new(fx, fy, fz, sol.vx, sol.vy, sol.vz, s, top, dv, g, juke),
 		kind = if smash then "smash" elseif drop or grav or feather then "drop" elseif serving then "serve" elseif c > 0.4 or sk == "thunder" then "power" else "hit",
 		c = c, pf = not serving and closeness < 0.55, sk = sk, hidden = hidden or nil, decoys = decoys or nil, time = sol.time,
+		mass = mass > 0 and mass or nil, core = core > 1 and core or nil,
 	}
 end
 return M
