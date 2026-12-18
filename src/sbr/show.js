@@ -21,13 +21,30 @@ export class Recorder {
   ev(n, r, d) { if (!this.stop && this.R.t >= 0 && (CLIP[n] || n === "trick" || n === "start")) this.e.push([this.t, r.i, n, d.n || d.q || 0]); }
 }
 
+// Time Trial ghost (owner 2026-12-18, like Driving Empire): your fastest whole run, replayed on the race clock with the exact route and speed
+// you rode (20 samples a second, smooth curve between them, gait / drift / boost / jumps as recorded). Always shown: on the grid before
+// the start, the whole race, and parked at the finish once it is done. A faster finish replaces it.
+const GW = 9, GSTEP = 0.05;
 export class Ghost {
-  constructor(R) { this.R = R; this.g = loadGhost(R.o.stage, R.o.cls); this.now = []; this.acc = 9; this.m = new Mount(R.scene, { name: "Ghost", look: R.me.look, color: "#bfe6ff" }, R.me.i, null); this.m.g.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshBasicMaterial({ color: "#9fd8ff", transparent: true, opacity: 0.28, depthWrite: false }); o.castShadow = false; o.renderOrder = 3; } }); this.r = { sp: 0, yaw: 0, steer: 0, inv: 0 }; this.m.g.visible = false; }
-  update(dt) {
-    const R = this.R, me = R.me, t = R.t - me.lapAt; if (R.t < 0 || me.done) { this.on = false; this.m.g.visible = false; return; } this.acc += dt; if (this.acc > 0.2) { this.acc = 0; this.now.push(...[t, me.x, me.y, me.z, me.hd].map((v) => Math.round(v * 100) / 100)); }
-    const G = this.g?.f, n = G ? G.length / 5 : 0; let i = this.i || 0; if (n < 3) return; if (G[i * 5] > t) i = 0; while (i < n - 2 && G[(i + 1) * 5] < t) i++; this.i = i; const a = i * 5, b = a + 5, k = clamp((t - G[a]) / (G[b] - G[a] || 1), 0, 1), L = (o) => G[a + o] + (G[b + o] - G[a + o]) * k, r = this.r; r.sp = Math.hypot(G[b + 1] - G[a + 1], G[b + 3] - G[a + 3]) / (G[b] - G[a] || 1); Object.assign(r, { x: L(1), y: L(2), z: L(3), hd: G[a + 4] + angle(G[b + 4] - G[a + 4]) * k }); this.x = r.x; this.z = r.z; this.on = t < this.g.t; const d = Math.hypot(r.x - me.x, r.z - me.z); this.m.update(dt, r, R.camera.position); this.m.g.visible = this.on && d > 3.5;
+  constructor(R) {
+    const o = R.o; this.R = R; this.key = [o.stage, o.cls, o.laps]; this.g = null; this.now = []; this.last = -1; this.i = 0; this.saved = false; loadGhost(...this.key).then((g) => { if (g?.v === 2 && !R.dead) this.g = g; });
+    this.m = new Mount(R.scene, { name: "Ghost", look: R.me.look, color: "#bfe6ff" }, R.me.i, null); this.m.g.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshBasicMaterial({ color: "#9fd8ff", transparent: true, opacity: 0.32, depthWrite: false }); o.castShadow = false; o.renderOrder = 3; } });
+    this.r = { sp: 0, yaw: 0, steer: 0, inv: 0, air: 0, vy: 0, slope: 0, drift: null, boost: null }; this.m.g.visible = false;
   }
-  lap(t) { if (!this.g || t < this.g.t) { this.g = { t: Math.round(t * 1000) / 1000, f: this.now }; saveGhost(this.R.o.stage, this.R.o.cls, this.g); } this.now = []; this.i = 0; this.acc = 9; }
+  rec(t) { const me = this.R.me, fl = (me.drift ? (me.drift.dir > 0 ? 1 : 2) : 0) | (me.boost ? 4 : 0) | (me.air ? 8 : 0) | (me.drift?.tier || 0) << 6; this.now.push(...[t, me.x, me.y, me.z, me.hd, me.yaw || 0, me.sp, me.steer || 0].map((v) => Math.round(v * 1000) / 1000), fl); this.last = t; }
+  update(dt) {
+    const R = this.R, me = R.me, t = R.t;
+    if (t >= 0 && !this.saved) { if (!me.done) { if (t - this.last >= GSTEP) this.rec(t); } else { this.rec(me.t); this.saved = true; const s = me.t + (me.pen || 0); if (!this.g || s < this.g.s) { const g = { v: 2, t: me.t, s, f: this.now }; saveGhost(...this.key, g); } } }
+    const G = this.g?.f, n = G ? G.length / GW : 0; if (n < 2) { this.m.g.visible = false; return; }
+    const at = clamp(t, 0, G[(n - 1) * GW]); let i = this.i; if (G[i * GW] > at) i = 0; while (i < n - 2 && G[(i + 1) * GW] <= at) i++; this.i = i;
+    const a = i * GW, b = a + GW, A = Math.max(0, i - 1) * GW, B = Math.min(n - 1, i + 2) * GW, k = clamp((at - G[a]) / (G[b] - G[a] || 1), 0, 1), r = this.r, py = r.y;
+    const hop = Math.hypot(G[b + 1] - G[a + 1], G[b + 3] - G[a + 3]) > 14;   // a respawn: jump, don't slide across the map
+    const cr = (o) => { if (hop) return G[a + o]; const p0 = G[A + o], p1 = G[a + o], p2 = G[b + o], p3 = G[B + o], k2 = k * k, k3 = k2 * k; return 0.5 * (2 * p1 + (p2 - p0) * k + (2 * p0 - 5 * p1 + 4 * p2 - p3) * k2 + (3 * p1 - p0 - 3 * p2 + p3) * k3); };
+    const L = (o) => (hop ? G[a + o] : G[a + o] + (G[b + o] - G[a + o]) * k), done = t >= G[(n - 1) * GW], fl = G[a + 8];
+    Object.assign(r, { x: cr(1), y: cr(2), z: cr(3), hd: G[a + 4] + (hop ? 0 : angle(G[b + 4] - G[a + 4]) * k), yaw: L(5), sp: done || t < 0 ? 0 : L(6), steer: done ? 0 : L(7) });
+    r.drift = !done && fl & 3 ? { dir: fl & 1 ? 1 : -1, tier: fl >> 6 } : null; r.boost = !done && fl & 4 ? { k: 1.2 } : null; r.air = !done && fl & 8 ? 1 : 0; r.vy = r.air && py != null ? (r.y - py) / Math.max(0.001, dt) : 0; r.slope = 0;
+    this.x = r.x; this.z = r.z; this.on = true; this.m.update(dt, r, R.camera.position); this.m.g.visible = true;
+  }
 }
 
 export class Finale {

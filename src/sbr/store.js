@@ -12,9 +12,11 @@ export const recOf = (map, cls) => profile().races?.[`${map}:${cls}`] || {};
 export function saveRec(map, cls, o) {
   const was = recOf(map, cls), out = {}; update((p) => { const R = ((p.races ||= {})[`${map}:${cls}`] ||= {}); for (const k of ["lap", "rally"]) if (o[k] && !(R[k] <= o[k])) { R[k] = Math.round(o[k] * 1000) / 1000; out[k] = true; } if (o.sec) R.sec = [0, 1, 2].map((i) => Math.min(R.sec?.[i] ?? 1e9, o.sec[i] ?? 1e9)).map((v) => (v < 1e9 ? Math.round(v * 1000) / 1000 : undefined)); }); return { ...out, was };
 }
-const GK = (m, c) => `rallyriot.ghost.${m}.${c}`;
-export function loadGhost(m, c) { try { return JSON.parse(localStorage.getItem(GK(m, c)) || "null"); } catch (e) { return null; } }
-export function saveGhost(m, c, g) { try { localStorage.setItem(GK(m, c), JSON.stringify(g)); } catch (e) { /* storage full: no ghost next time */ } }
+// Time Trial ghost = your fastest whole run on a map / speed class / lap count (owner 2026-12-18), IndexedDB on this device
+const GDB = "rallyriot-ghosts", GOS = "ghosts", GK = (m, c, l) => `${m}.${c}.${l}`;
+const gdb = () => new Promise((ok, no) => { const q = indexedDB.open(GDB, 1); q.onupgradeneeded = () => q.result.createObjectStore(GOS, { keyPath: "id" }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+export async function loadGhost(m, c, l) { try { const d = await gdb(); return await new Promise((ok) => { const q = d.transaction(GOS).objectStore(GOS).get(GK(m, c, l)); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
+export async function saveGhost(m, c, l, g) { try { const d = await gdb(); d.transaction(GOS, "readwrite").objectStore(GOS).put({ id: GK(m, c, l), ...g }); } catch (e) { /* no storage: no ghost next time */ } }
 
 // Saved replays (owner 2026-12-17: "make it so you can save the replays"): the recorder's frames + one-off moves and what the race needs to be
 // rebuilt (map, riders, seed), kept in IndexedDB on this device (a 3-lap race is ~0.5-1 MB, too big for localStorage). Newest first, KEEP at most.
