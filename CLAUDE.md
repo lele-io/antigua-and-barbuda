@@ -832,7 +832,12 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   brows sit at `BROW_Z`, and `post_hair` squashes front hair tips above `FRINGE_MIN_Z`. Body types = morph targets "Fat" / "Fem" on the body,
   socks, cuffs and every outfit / neck / wrist piece (`post_rig`, called by build_avatar_rig before export: one displacement field per type,
   `BODY_MORPHS`, blended by bone region; multi-bone garments take the BODY's weights at their nearest body vertices so cloth layers move
-  identically). assets.js `BUILDS` = width k + morph weights (slim / athletic / strong / chubby / feminine / curvy / petite). avatar.glb
+  identically). assets.js `BUILDS` = width k + morph weights + `spread` (slim / athletic / strong / chubby / feminine; curvy / petite map to
+  feminine / slim in normalizeLook). v2 (owner: "no difference besides a millimeter"): morph keys Fat / Fem / Buff, smoothstep tables, garments
+  are MOVED by the body's displacement at the nearest body vertices of the same region (scaling them made pockets / hems stick out), hood +
+  pockets are `_hug`ged onto the layer below. Chubby arms hang out: Rig `spread` (anim.js, `root.userData.armSpread`) adds z to ArmL / ArmR
+  (more spread tears shirts skinned to the arms). Model URLs carry `?v=MODEL_V` (assets.js): BUMP IT whenever a .glb changes (Pages caches
+  10 min, an old avatar.glb = invisible new eyes, no body types). avatar.glb
   2.2 -> 3.5 MB from the morphs. Curve "Details" (tank straps, seams, drawstrings) and the jacket Zip are shrinkwrapped onto the body
   (fit_outfit) instead of island-snapped (they used to fly off). In-game lineup test: `.playwright-mcp/lineup.js` (`lineup(looks, opts)`).
 - Steel Ball Run 2026-12-17: stamina removed (`st`, the pit / water stop, HUD bar, carrot refill). Drift also starts from a plain hop: Space with no
@@ -840,3 +845,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   -> `race.packReplay()` (map, riders, seed, rows + the Recorder's frames / events) -> IndexedDB "rallyriot-races" (store.js `saveReplay` / `listReplays`,
   newest 25 kept, this device only); setup page section "Saved replays" (menu.js `savedList`, `o.watch`) -> play.js `watchReplay(id)` rebuilds the race with
   `o.saved` -> `SbrRace.watchSaved` goes straight to the podium + replay.
+  Items added 2026-12-17 (Mario Kart / Smash Karts style, items.js `ITEMS` / `ODDS`): lasso (rope to the rider ahead within `LASSO`: you boost,
+  they slow), dyn (thrown leading the rider ahead; explodes on landing if anyone is within `DYN_R`, else a `FUSE` mine; thrower immune), veil
+  (`r.veil` on riders ahead: `.rx-veil` sand on your screen, bots wobble), charm (`r.charm` 12 s, `useCharm` blocks the next hit), sugar (stays
+  in the slot `SUGAR` s, sends carrot boosts), pick (steals the marked rider's item or rolls one). Events veiled / roped / robbed / charmed / dynLand.

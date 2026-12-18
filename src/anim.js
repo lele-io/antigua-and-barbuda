@@ -20,10 +20,12 @@ export class Rig {
       this.b[n] = { bone, rest: bone.quaternion.clone(), rw: restWorld, rwInv: restWorld.clone().invert() };
     }
     this.hipsY = this.b.Hips ? this.b.Hips.bone.position.y : 0;
+    this.spread = root.userData.armSpread || 0;   // wide body types hold their arms further out (assets.js BUILDS), so they don't sink into the belly
   }
   get ok() { return !!this.b.ArmR; }
   set(n, x = 0, y = 0, z = 0) {
     const r = this.b[n]; if (!r) return;
+    if (this.spread && (n === "ArmL" || n === "ArmR")) z += n === "ArmL" ? this.spread : -this.spread;
     _q.setFromEuler(_e.set(x, y, z, "YXZ"));
     // model-axis rotation -> bone-local: rest * (rw^-1 * q * rw)
     _m.copy(r.rwInv).multiply(_q).multiply(r.rw);

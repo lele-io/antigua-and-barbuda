@@ -206,22 +206,28 @@ def post_hair(objs):
 def _tab(T, z):
     if z <= T[0][0]: return T[0][1]
     for (z0, a), (z1, b) in zip(T, T[1:]):
-        if z <= z1: return a + (b - a) * (z - z0) / (z1 - z0)
+        if z <= z1: t = (z - z0) / (z1 - z0); return a + (b - a) * t * t * (3 - 2 * t)
     return T[-1][1]
 
 
 def _bump(v, c, w): return math.exp(-((v - c) / w) ** 2)
 
 
+# torso tables: (height z, scale) with smooth easing between the knots (straight lines made the belly a wedge); limbs: radial scale per bone.
+# v2 (owner 2026-12-17: "no difference besides a millimeter"): far bigger shapes, plus Buff for Strong
 BODY_MORPHS = {
-    "Fat": dict(sx=[(0.0, 1.3), (0.46, 1.3), (0.6, 1.36), (0.74, 1.26), (0.86, 1.1), (0.96, 1.02), (1.0, 1.0)],
-                syf=[(0.0, 1.3), (0.46, 1.38), (0.6, 2.0), (0.72, 1.7), (0.84, 1.22), (0.96, 1.02), (1.0, 1.0)],
-                syb=[(0.0, 1.32), (0.46, 1.4), (0.6, 1.3), (0.8, 1.12), (0.96, 1.02), (1.0, 1.0)],
-                limb={"Arm": 1.42, "Forearm": 1.3, "Hand": 1.12, "Leg": 1.42, "Shin": 1.22, "Neck": 1.18}, bust=0.0),
-    "Fem": dict(sx=[(0.0, 1.1), (0.44, 1.18), (0.5, 1.14), (0.6, 0.84), (0.68, 0.86), (0.79, 0.96), (0.88, 0.9), (0.96, 0.94), (1.0, 1.0)],
-                syf=[(0.0, 1.0), (0.5, 0.98), (0.6, 0.88), (0.7, 1.0), (1.0, 1.0)],
-                syb=[(0.0, 1.08), (0.45, 1.22), (0.55, 1.06), (0.65, 0.92), (0.8, 1.0), (1.0, 1.0)],
-                limb={"Arm": 0.88, "Forearm": 0.88, "Hand": 0.92, "Leg": 1.08, "Shin": 0.95, "Neck": 0.9}, bust=0.045),
+    "Fat": dict(sx=[(0.0, 1.32), (0.42, 1.4), (0.52, 1.52), (0.62, 1.55), (0.72, 1.4), (0.82, 1.2), (0.92, 1.06), (1.0, 1.0)],
+                syf=[(0.0, 1.3), (0.42, 1.45), (0.52, 1.85), (0.62, 1.95), (0.72, 1.65), (0.82, 1.28), (0.92, 1.06), (1.0, 1.0)],
+                syb=[(0.0, 1.35), (0.42, 1.5), (0.55, 1.35), (0.7, 1.22), (0.85, 1.1), (1.0, 1.0)],
+                limb={"Arm": 1.42, "Forearm": 1.32, "Hand": 1.15, "Leg": 1.55, "Shin": 1.3, "Neck": 1.3}, bust=0.0, arm_out=0.06),
+    "Fem": dict(sx=[(0.0, 1.12), (0.4, 1.28), (0.48, 1.3), (0.56, 1.05), (0.62, 0.8), (0.68, 0.82), (0.76, 0.96), (0.86, 0.86), (0.94, 0.92), (1.0, 1.0)],
+                syf=[(0.0, 1.0), (0.5, 1.0), (0.62, 0.86), (0.7, 1.0), (1.0, 1.0)],
+                syb=[(0.0, 1.1), (0.42, 1.35), (0.52, 1.15), (0.64, 0.9), (0.8, 1.0), (1.0, 1.0)],
+                limb={"Arm": 0.85, "Forearm": 0.85, "Hand": 0.9, "Leg": 1.12, "Shin": 0.95, "Neck": 0.85}, bust=0.06),
+    "Buff": dict(sx=[(0.0, 1.05), (0.5, 1.0), (0.6, 0.97), (0.7, 1.12), (0.78, 1.3), (0.88, 1.4), (0.96, 1.15), (1.0, 1.0)],
+                 syf=[(0.0, 1.05), (0.55, 1.0), (0.66, 1.05), (0.76, 1.32), (0.86, 1.18), (1.0, 1.0)],
+                 syb=[(0.0, 1.1), (0.55, 1.0), (0.7, 1.15), (0.82, 1.25), (0.92, 1.1), (1.0, 1.0)],
+                 limb={"Arm": 1.4, "Forearm": 1.3, "Hand": 1.15, "Leg": 1.22, "Shin": 1.18, "Neck": 1.35}, bust=0.0, arm_out=0.04),
 }
 TORSO_BONES = ("Hips", "Spine", "Chest")
 
@@ -241,7 +247,30 @@ def _morph_point(p, bone, D, segs):
     a, b = segs[bone]
     ab = b - a; t = max(0.0, min(1.0, (p - a).dot(ab) / max(1e-9, ab.length_squared)))
     c = a + ab * t
-    return c + (p - c) * k
+    q = c + (p - c) * k
+    out = D.get("arm_out", 0.0)   # arms hang further out so a wider belly / chest doesn't grow into them
+    if out and base in ("Arm", "Forearm"):   # out most at the elbow, back to 0 at the wrist (the racket hangs on the hand bone, the hand can't move)
+        q.x += math.copysign(out * (0.35 + 0.65 * t if base == "Arm" else 1.0 - t), a.x)
+    return q
+
+
+def _hug(body, objs, near=0.018, keep=0.3, cap=0.055):
+    """pull loose cloth (the lowered hood) in against the body: each vertex's distance to the body becomes near + keep * (the rest),
+    at most cap, so inner / outer shells keep their order and thickness but nothing hangs off the back (owner 2026-12-17)"""
+    inv = body.matrix_world.inverted(); bm = body.matrix_world
+    for o in objs:
+        mw = o.matrix_world; oi = mw.inverted()
+        for v in o.data.vertices:
+            p = mw @ v.co; ok, q, nrm, _ = body.closest_point_on_mesh(inv @ p)
+            if not ok: continue
+            q = bm @ q; d = (p - q).length
+            if d < near: continue
+            v.co = oi @ (q + (p - q).normalized() * min(cap, near + keep * (d - near)))
+        o.data.update()
+
+
+def _region(bone):   # torso / each limb side: what a garment vertex may borrow displacement from
+    return "torso" if bone in TORSO_BONES else bone
 
 
 def post_rig(scene, rig):
@@ -262,11 +291,27 @@ def post_rig(scene, rig):
             if md.type != "ARMATURE": bpy.ops.object.modifier_apply(modifier=md.name)
         meshes.append(o)
     body = next(o for o in meshes if o.name.startswith("base__Body"))
+    _hug(body, [o for o in meshes if o.name.endswith("HoodDown")])
+    for o in [o for o in scene.objects if o.type == "MESH" and o.name.split("__")[-1].split(".")[0] in ("Pocket", "PocketFlap")]:   # kangaroo pocket flared off the hoodie
+        pre = o.name.split("__")[0]; main = next((m for m in scene.objects if m.type == "MESH" and m.name.split("__")[0] == pre and m.name.split("__")[-1] in ("Hoodie", "Shirt", "Jacket", "Tunic", "Bodice")), None)
+        if main: _hug(main, [o], near=0.008, keep=0.25, cap=0.02)
     bg = {g.index: g.name for g in body.vertex_groups if g.name in segs}
     bw = [[(bg[g.group], g.weight) for g in v.groups if g.group in bg and g.weight > 0.001] for v in body.data.vertices]
     kd = KDTree(len(body.data.vertices))
     for v in body.data.vertices: kd.insert(body.matrix_world @ v.co, v.index)
     kd.balance()
+    # the body is reshaped by the tables; every garment vertex then MOVES by the body's displacement at its nearest body points (it is not scaled:
+    # scaling pushed outer layers further out, so pockets / hems stood off the shirt like a beak on Chubby). Rigid one-bone pieces still scale.
+    bmw = body.matrix_world; disp = {k: [] for k in BODY_MORPHS}
+    dom = [_region(max(ws, key=lambda x: x[1])[0]) if ws else None for ws in bw]
+    for v in body.data.vertices:
+        p = bmw @ v.co; ws = bw[v.index]; tot = sum(w for _, w in ws)
+        for key, D in BODY_MORPHS.items():
+            q = Vector()
+            if tot > 0:
+                for bone, w in ws: q += _morph_point(p, bone, D, segs) * (w / tot)
+            else: q = p.copy()
+            disp[key].append(q - p)
     n = 0
     for o in meshes:
         groups = {g.index: g.name for g in o.vertex_groups if g.name in segs}
@@ -278,18 +323,17 @@ def post_rig(scene, rig):
         keys = {k: o.shape_key_add(name=k, from_mix=False) for k in BODY_MORPHS}
         for v in o.data.vertices:
             p = mw @ v.co
-            if o is body or rigid: ws = own[v.index]
-            else:
-                acc = {}
-                for _, idx, d in kd.find_n(p, 4):
-                    k = 1.0 / (d + 0.005)
-                    for b, w in bw[idx]: acc[b] = acc.get(b, 0.0) + w * k
-                ws = list(acc.items())
-            tot = sum(w for _, w in ws)
-            if tot <= 0: continue
-            for key, D in BODY_MORPHS.items():
-                q = Vector()
-                for bone, w in ws: q += _morph_point(p, bone, D, segs) * (w / tot)
-                keys[key].data[v.index].co = inv @ q
+            if o is body:
+                for key in BODY_MORPHS: keys[key].data[v.index].co = inv @ (p + disp[key][v.index])
+                continue
+            # nearest body points on the same part of the body (an armpit point of a shirt must not copy the arm's displacement)
+            # (the torso wins when it is nearly as close: a tank top's side lies against the arm and must follow the belly, not the arm)
+            near = kd.find_n(p, 40); mine = dom[near[0][1]]; tor = [x for x in near if dom[x[1]] == "torso"]
+            if tor and tor[0][2] <= near[0][2] + 0.035: mine = "torso"
+            same = [x for x in near if dom[x[1]] == mine][:6]; near = same or near[:6]; wsum = sum(1.0 / (d + 0.004) for _, _, d in near)
+            for key in BODY_MORPHS:
+                dq = Vector()
+                for _, idx, d in near: dq += disp[key][idx] * (1.0 / (d + 0.004) / wsum)
+                keys[key].data[v.index].co = inv @ (p + dq)
         n += 1
     print("body morphs on", n, "meshes")

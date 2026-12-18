@@ -13,8 +13,8 @@ export const MOUTH = [["smile", "Smile"], ["grin", "Grin"], ["neutral", "Neutral
 export const FACE = [["none", "None"], ["scar", "Scar"], ["blush", "Blush"], ["freckles", "Freckles"], ["bandaid", "Band-Aid"], ["eyeblack", "Eye Black"],
   ["mole", "Beauty Mark"], ["whiskers", "Whiskers"], ["star", "Star Sticker"]];
 // body types: width scale + the avatar's "Fat" / "Fem" morph targets (assets.js BUILDS)
-export const BUILD = [["slim", "Slim"], ["athletic", "Athletic"], ["strong", "Strong"], ["chubby", "Chubby"], ["feminine", "Feminine"],
-  ["curvy", "Curvy"], ["petite", "Petite"]];
+export const BUILD = [["slim", "Slim"], ["athletic", "Athletic"], ["strong", "Strong"], ["chubby", "Chubby"], ["feminine", "Feminine"]];
+const OLD_BUILD = { curvy: "feminine", petite: "slim" };   // removed 2026-12-17 (owner)
 // accessory slots (Roblox-style: one item per slot, all slots combine)
 export const HAT = [["none", "None"], ["cap", "Cap"], ["backcap", "Backwards Cap"], ["visor", "Visor"], ["headband", "Headband"], ["beanie", "Beanie"],
   ["bandana", "Bandana"], ["hood", "Hood"], ["ears", "Cat Ears"], ["halo", "Halo"], ["crown", "Crown"]];
@@ -43,7 +43,7 @@ export const DEFAULT_LOOK = {
 
 const LISTS = { hair: HAIR, outfit: OUTFIT, hat: HAT, face: FACE, eyeStyle: EYES, brows: BROWS, mouth: MOUTH, eyewear: EYEWEAR, neck: NECK, wrist: WRIST, build: BUILD };
 export function normalizeLook(l) {
-  const out = { ...DEFAULT_LOOK, ...(l || {}) };
+  const out = { ...DEFAULT_LOOK, ...(l || {}) }; if (OLD_BUILD[out.build]) out.build = OLD_BUILD[out.build];
   for (const [k, list] of Object.entries(LISTS)) if (!list.some(([id]) => id === out[k])) out[k] = DEFAULT_LOOK[k];
   for (const k of ["skin", "hairColor", "eyes", "c1", "c2", "hatColor", "hatBand"]) if (!/^#[0-9a-f]{6}$/i.test(out[k] || "")) out[k] = DEFAULT_LOOK[k];
   return out;
