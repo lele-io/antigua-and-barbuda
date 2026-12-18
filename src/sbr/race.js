@@ -67,7 +67,7 @@ export class SbrRace {
   // a saved replay (store.js saveReplay): the race is rebuilt from its map + riders, then goes straight to the results and the replay
   watchSaved() {
     const S = this.o.saved; Object.assign(this.rec, { f: S.f, e: S.e, stop: true }); this.rows = S.rows; this.over = true; this.t = 0; this.intro.remove(); this.hint.remove(); this.hud.el.classList.add("finishing");
-    const F = this.fin = Object.assign(Object.create(Finale.prototype), { R: this, t: 0, stamp: h("i") }); F.toPodium(); F.replay();
+    const F = this.fin = Object.assign(Object.create(Finale.prototype), { R: this, t: 0, stamp: h("i"), span: S.cut || null, savedId: S.id }); F.toPodium(); F.replay();
   }
   // what saveReplay keeps: enough to rebuild this race, plus the recording
   packReplay() {

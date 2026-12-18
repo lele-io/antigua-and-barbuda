@@ -1469,3 +1469,17 @@ body:has(.clash[data-mode="slice"]:not(.ready)) #c { filter: blur(7px) brightnes
 /* prankconvene.js */
 .prank { background: #000; }
 .prank-txt { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; display: flex; align-items: center; justify-content: center; color: #fff; font: 400 clamp(36px, 7vw, 96px) 'Comic Sans MS', 'Comic Sans', 'Chalkboard SE', 'Comic Neue', cursive; opacity: 0; pointer-events: none; }
+/* clip trimmer (trim.js): match clips + Steel Ball Run replays */
+.trim { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(920px, calc(100vw - 32px)); z-index: 9000; pointer-events: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 14px; border-radius: 14px; background: rgba(16, 13, 22, .93); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); color: #fff; font-family: 'RR Body', system-ui, sans-serif; }
+.tr-top { display: flex; align-items: baseline; gap: 14px; } .tr-top b { font-size: 16px; letter-spacing: .04em; } .tr-info { font-size: 13px; opacity: .75; font-variant-numeric: tabular-nums; }
+.tr-line { position: relative; height: 46px; border-radius: 8px; background: repeating-linear-gradient(90deg, #2c2638 0 6px, #262131 6px 12px); cursor: pointer; touch-action: none; user-select: none; }
+.tr-ticks i { position: absolute; bottom: 0; width: 1px; height: 8px; background: rgba(255, 255, 255, .25); }
+.tr-sel { position: absolute; top: 0; bottom: 0; background: rgba(255, 210, 61, .18); border-top: 3px solid #ffd23d; border-bottom: 3px solid #ffd23d; box-sizing: border-box; }
+.tr-shade { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .55); } .tr-shade.l { left: 0; border-radius: 8px 0 0 8px; } .tr-shade.r { border-radius: 0 8px 8px 0; }
+.tr-h { position: absolute; top: -4px; bottom: -4px; width: 16px; margin-left: -8px; background: #ffd23d; border-radius: 5px; cursor: ew-resize; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+.tr-h i { width: 3px; height: 18px; border-left: 2px solid #3a2a00; border-right: 2px solid #3a2a00; }
+.tr-ph { position: absolute; top: -8px; bottom: -8px; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; box-shadow: 0 0 6px #fff; } .tr-ph::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: #fff; }
+.tr-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .tr-sp { flex: 1; }
+.tr-b { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid rgba(255, 255, 255, .15); border-radius: 8px; padding: 7px 12px; font: 700 14px 'RR Body', system-ui, sans-serif; cursor: pointer; } .tr-b:hover { background: rgba(255, 255, 255, .18); }
+.tr-b.play { min-width: 46px; } .tr-b kbd { font-size: 11px; opacity: .7; border: 1px solid rgba(255, 255, 255, .3); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+body:has(.trim) .rpwrap { display: none; }

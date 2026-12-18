@@ -9,6 +9,7 @@ import { angle } from "./rider.js";
 import { fmt, ord, COL } from "./hud.js";
 import { TIER } from "./juice.js";
 import { loadGhost, saveGhost, saveReplay } from "./store.js";
+import { trimmer } from "../trim.js";
 
 const STEP = 0.1, W = 9, _v = new THREE.Vector3(), _a = new THREE.Vector3();
 const CLIP = { takeoff: ["jump_takeoff", { hold: true }], land: ["landing_squash", { speed: 1.5, fade: 0.04 }], hit: ["stumble_spinout", { fade: 0.04 }], drop: ["landing_squash", { speed: 1.2 }] };
@@ -63,17 +64,32 @@ export class Finale {
   refresh() { if (!this.podium || !this.body) return; this.rows = this.R.rows || this.R.table(); this.fill(this.rows[0].t, this.R.o.totals, false); }
   next() { if (this.gone) return; this.gone = true; const rows = this.R.rows || this.R.table(); if (this.R.o.host) this.R.send({ k: "res", rows }); this.R.o.onNext(rows); }
   // Save replay: kept on this device, listed on the race setup page (Saved replays)
-  keep(b) { if (b.disabled) return; b.disabled = true; b.textContent = "Saving…"; saveReplay(this.R.packReplay()).then(() => { b.textContent = "Replay saved"; this.R.A.play("got"); }, (e) => { console.error("replay", e); b.disabled = false; b.textContent = "Could not save: try again"; }); }
+  keep(b) { if (b.disabled) return; b.disabled = true; b.textContent = "Saving…"; saveReplay({ ...this.R.packReplay(), ...(this.span ? { cut: this.span } : {}) }).then((id) => { this.savedId = id; b.textContent = "Replay saved"; this.R.A.play("got"); }, (e) => { console.error("replay", e); b.disabled = false; b.textContent = "Could not save: try again"; }); }
   // ---- replay: trackside cameras that cut as the rider goes by
   replay() {
-    const R = this.R, f = R.rec.f; if (f.length < 20) return; this.podium = false; this.el.hidden = true; this.p.visible = false; R.replay = true; this.rt = 0; this.rate = 1; this.ei = 0; this.fi = 0; this.foc = R.me.i; this.tv = true; R.hud.el.classList.add("replaying"); this.fake = R.riders.map((r) => ({ i: r.i, sp: 0, yaw: 0, steer: 0, inv: 0, air: 0, vy: 0, x: r.x, y: r.y, z: r.z, hd: 0, surf: { name: r.surf.name }, m: r.m, prog: 0 })); for (const r of R.riders) { r.m.one?.a.stop(); r.m.one = null; }
-    const b = (t, fn) => h("button", { onclick: fn }, t), bar = this.bar = h("div", { class: "rx-rbar" }, h("b", {}, "Replay"), b("◀", () => this.focus(-1)), this.fn = h("span", {}, R.riders[this.foc].name), b("▶", () => this.focus(1)), this.sc = h("input", { type: "range", min: 0, max: f.length - 1, value: 0, "aria-label": "Replay position" }), this.rb = b("1×", () => { this.rate = this.rate === 1 ? 0.35 : this.rate < 1 ? 2 : 1; this.rb.textContent = this.rate + "×"; }), this.cb = b("TV camera", () => { this.tv = !this.tv; this.cb.textContent = this.tv ? "TV camera" : "Chase camera"; }), b("Close", () => this.endReplay())); this.sc.addEventListener("input", () => { this.rt = f[+this.sc.value][0]; this.ei = R.rec.e.findIndex((e) => e[0] > this.rt); if (this.ei < 0) this.ei = 1e9; this.fi = 0; }); R.hud.el.append(bar);
+    const R = this.R, f = R.rec.f; if (f.length < 20) return; this.podium = false; this.el.hidden = true; this.p.visible = false; R.replay = true; this.rt = this.span?.[0] || 0; this.rate = 1; this.ei = 0; this.fi = 0; this.rpaused = false; if (this.rt) this.jump(this.rt); this.foc = R.me.i; this.tv = true; R.hud.el.classList.add("replaying"); this.fake = R.riders.map((r) => ({ i: r.i, sp: 0, yaw: 0, steer: 0, inv: 0, air: 0, vy: 0, x: r.x, y: r.y, z: r.z, hd: 0, surf: { name: r.surf.name }, m: r.m, prog: 0 })); for (const r of R.riders) { r.m.one?.a.stop(); r.m.one = null; }
+    const b = (t, fn) => h("button", { onclick: fn }, t), bar = this.bar = h("div", { class: "rx-rbar" }, h("b", {}, "Replay"), b("◀", () => this.focus(-1)), this.fn = h("span", {}, R.riders[this.foc].name), b("▶", () => this.focus(1)), this.sc = h("input", { type: "range", min: 0, max: f.length - 1, value: 0, "aria-label": "Replay position" }), this.rb = b("1×", () => { this.rate = this.rate === 1 ? 0.35 : this.rate < 1 ? 2 : 1; this.rb.textContent = this.rate + "×"; }), this.cb = b("TV camera", () => { this.tv = !this.tv; this.cb.textContent = this.tv ? "TV camera" : "Chase camera"; }), b("Trim", () => this.trim()), b("Close", () => this.endReplay())); this.sc.addEventListener("input", () => this.jump(f[+this.sc.value][0])); R.hud.el.append(bar);
+  }
+  jump(t) { const R = this.R; this.rt = t; this.ei = R.rec.e.findIndex((e) => e[0] > t); if (this.ei < 0) this.ei = 1e9; this.fi = 0; }
+  // Trim (trim.js, like Medal): pick the part of the race the saved replay keeps; it plays only that part from then on
+  trim() {
+    if (this.trimEl) return; const R = this.R, F = R.rec.f, dur = F.at(-1)[0], sp = this.span; this.bar.hidden = true;
+    const close = () => { this.trimEl?.remove(); this.trimEl = null; this.bar.hidden = false; this.rpaused = false; };
+    this.trimEl = trimmer({ dur, a: sp?.[0] ?? 0, b: sp?.[1] ?? dur, title: "Trim replay", saveLabel: "Save replay", getT: () => this.rt, seek: (t) => this.jump(t), paused: () => !!this.rpaused, setPaused: (on) => { this.rpaused = on; },
+      onCancel: close,
+      onSave: async (a, b) => {
+        const whole = a < 0.05 && b > dur - 0.05; this.span = whole ? null : [a, b]; const cut = this.span || undefined;
+        const saved = R.o.saved; if (saved) { saved.cut = cut; await saveReplay({ ...saved, cut }); }
+        else { const rep = { ...R.packReplay(), cut }; if (this.savedId) rep.id = this.savedId; this.savedId = await saveReplay(rep); }
+        R.A.play("got"); close(); this.jump(this.span?.[0] || 0);
+      } });
+    document.body.append(this.trimEl);
   }
   focus(d) { const R = this.R, n = R.riders.length; this.foc = (this.foc + d + n) % n; this.fn.textContent = R.riders[this.foc].name; this.cut = null; }
-  key(c) { if (c === "ArrowLeft") this.focus(-1); else if (c === "ArrowRight") this.focus(1); else if (c === "KeyC") this.cb.click(); else if (c === "Space") this.rb.click(); else if (c === "Escape" || c === this.R.C.B.pause) this.endReplay(); }
-  endReplay() { const R = this.R; if (!R.replay) return; R.replay = false; this.bar.remove(); R.hud.el.classList.remove("replaying"); for (const r of R.riders) { r.m.g.visible = false; r.m.one?.a.stop(); r.m.one = null; if (r.rib) r.rib.mesh.visible = false; } this.podium = true; this.p.visible = true; this.el.hidden = false; for (const q of this.top) { q.r.m.roll = q.r.m.pitch = 0; if (q.i) q.r.m.play("celebrate", { hold: true }); } }
+  key(c) { if (this.trimEl) return; if (c === "ArrowLeft") this.focus(-1); else if (c === "ArrowRight") this.focus(1); else if (c === "KeyC") this.cb.click(); else if (c === "Space") this.rb.click(); else if (c === "Escape" || c === this.R.C.B.pause) this.endReplay(); }
+  endReplay() { const R = this.R; if (!R.replay) return; R.replay = false; this.bar.remove(); this.trimEl?.remove(); this.trimEl = null; R.hud.el.classList.remove("replaying"); for (const r of R.riders) { r.m.g.visible = false; r.m.one?.a.stop(); r.m.one = null; if (r.rib) r.rib.mesh.visible = false; } this.podium = true; this.p.visible = true; this.el.hidden = false; for (const q of this.top) { q.r.m.roll = q.r.m.pitch = 0; if (q.i) q.r.m.play("celebrate", { hold: true }); } }
   play(dt) {
-    const R = this.R, F = R.rec.f, E = R.rec.e, sdt = dt * this.rate; this.rt += sdt; if (this.rt > F.at(-1)[0]) { this.rt = 0; this.ei = 0; this.fi = 0; } let i = this.fi; while (i < F.length - 2 && F[i + 1][0] < this.rt) i++; this.fi = i; this.sc.value = i; const a = F[i], b = F[i + 1], k = clamp((this.rt - a[0]) / (b[0] - a[0] || 1), 0, 1);
+    const R = this.R, F = R.rec.f, E = R.rec.e, sdt = this.rpaused ? 0 : dt * this.rate, sp = this.trimEl ? null : this.span; this.rt += sdt; if (this.rt > (sp ? sp[1] : F.at(-1)[0])) this.jump(sp ? sp[0] : 0); let i = this.fi; while (i < F.length - 2 && F[i + 1][0] < this.rt) i++; this.fi = i; this.sc.value = i; const a = F[i], b = F[i + 1], k = clamp((this.rt - a[0]) / (b[0] - a[0] || 1), 0, 1);
     for (const r of this.fake) { const o = 1 + r.i * W, hop = Math.hypot(b[o] - a[o], b[o + 2] - a[o + 2]) > 14, q = hop ? 0 : k, L = (n) => a[o + n] + (b[o + n] - a[o + n]) * q, fl = a[o + 7], py = r.y; r.x = L(0); r.y = L(1); r.z = L(2); r.hd = a[o + 3] + angle(b[o + 3] - a[o + 3]) * q; r.yaw = L(4); r.sp = L(5); r.steer = L(6); r.prog = L(8); r.drift = fl & 3 ? { dir: fl & 1 ? 1 : -1, tier: fl >> 6 } : null; r.boost = fl & 4 ? { k: 1.2 } : null; r.air = fl & 8 ? 1 : 0; r.vy = r.air ? (r.y - py) / Math.max(0.001, sdt) : 0; r.star = fl & 16 ? 1 : 0; r.slope = r.air ? 0 : (R.T.at(r.prog + 2).y - R.T.at(r.prog - 2).y) / 4; r.boostC = r.drift?.tier ? TIER[r.drift.tier - 1] : "#ffd23d"; R.trail(r, sdt); r.m.update(sdt, r, R.camera.position, Math.tan(R.camera.fov / 114.6) * 1.6); r.m.g.visible = !(fl & 32); }
     while (this.ei < E.length && E[this.ei][0] < this.rt) { const [t, n, e, v] = E[this.ei++]; if (this.rt - t > 0.4) continue; const m = this.fake[n].m, c = CLIP[e]; if (e === "trick") m.play("air_trick_" + v, { hold: true }); else if (e === "start") { if (v === "early") m.play("rear_up"); } else if (c) m.play(...c); if (e === "land") m.squash(-3); }
     const r = this.fake[this.foc], C = R.camera; if (this.tv) { const D = 105, st = Math.floor((r.prog + 20) / D), dist = this.cut ? Math.hypot(this.cut.x - r.x, this.cut.z - r.z) : 1e9; if (!this.cut || this.cut.st !== st || dist > 130) { this.cut = this.spot(st, D); this.look = null; } C.position.set(this.cut.x, this.cut.y, this.cut.z); _a.set(r.x, r.y + 1.6, r.z); if (!this.look) this.look = _a.clone(); else this.look.lerp(_a, Math.min(1, dt * 14)); C.lookAt(this.look); const d = C.position.distanceTo(_a); C.fov += (clamp(2 * Math.atan(4.6 / d) * 57.3, 15, 62) - C.fov) * (this.look.equals(_a) ? 1 : Math.min(1, dt * 7)); }
@@ -87,5 +103,5 @@ export class Finale {
     for (const ds of [0, 12, -12, 24, -24, 36]) for (const e of [1, -1]) { const side = (st % 2 ? 1 : -1) * e, s = st * D + 42 + ds, o = R.T.at(s), p = R.T.at(s, side * (o.w + 0.9)), g = Math.max(p.y, R.T.height(p.x, p.z, R.T.nearest(p.x, p.z))), y = Math.max(g + [2.7, 3.8, 8][m], sea == null ? -1e9 : sea + 1.9); const bad = block(p, s) + R.items.goodies(R.T.at(s - 14).s ?? s - 14, 0, 28).length * 0.5 + Math.max(0, g - o.y - 3) + (sea != null && g < sea ? 1 : 0); if (!best || bad < best.bad - 0.01) best = { x: p.x, z: p.z, y, st, bad }; if (!best.bad) return best; }
     return best;
   }
-  dispose() { this.bar?.remove(); this.el?.remove(); }
+  dispose() { this.bar?.remove(); this.el?.remove(); this.trimEl?.remove(); }
 }

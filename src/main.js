@@ -40,7 +40,8 @@ import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { spotlight } from "./spotlight.js";
 import { pollCard, TITLE_POLL, LENGTH_POLL } from "./poll.js";
-import { saveClip, loadClip, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
+import { saveClip, loadClip, loadClipBody, cutClip, unpack, gunzip, clipAct, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
+import { trimmer } from "./trim.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
 import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./events.js";
 import { SKILL, skillGlyph } from "./skills.js";
@@ -554,12 +555,38 @@ class Game {
       } catch (e) { msg.textContent = e.message; yes.disabled = no.disabled = false; }
     } }, "Save clip");
     const no = h("button", { class: "btn sm", onclick: () => { sfx.ui(); this.pendingClip = null; box.remove(); } }, "No");
-    const box = h("div", { class: "clipask" }, msg, h("div", { class: "row" }, yes, no));
+    // Trim first (trim.js): watch the whole match, keep the part you want, then it is saved
+    const trim = h("button", { class: "btn sm", onclick: async () => {
+      sfx.ui(); trim.disabled = true;
+      try {
+        const rec = await pending; if (!rec) throw new Error("Nothing was recorded"); const body = await gunzip(rec.data);
+        await this.editClip(body, { title: "Trim clip", saveLabel: "Save clip", save: async (a, b) => { await saveClip(await cutClip(body, rec.meta, a, b)); this.pendingClip = null; markMineNew(); this.goTitle(); this.toast("Clip saved! Find it in Clips → My clips."); } });
+      } catch (e) { msg.textContent = e.message; trim.disabled = false; }
+    } }, "Trim");
+    const box = h("div", { class: "clipask" }, msg, h("div", { class: "row" }, yes, trim, no));
     return box;
   }
 
+  // the trimmer on a packed clip body: the whole recording plays (clip.full), trim.js picks the part to keep; o: { save(a, b), title, saveLabel }
+  async editClip(body, o) {
+    const clip = { ...unpack(body), full: true }, c = body.cut, hz = body.hz;
+    const m = await this.watchReplay(clip, "video", true), R = m.replay;
+    this.ui.append(trimmer({ dur: R.dur, a: c ? c[0] / hz : 0, b: c ? c[1] / hz : R.dur, title: o.title, saveLabel: o.saveLabel, getT: () => R.t, seek: (t) => R.seek(t), paused: () => R.paused, setPaused: (on) => { R.paused = on; },
+      onSave: o.save, onCancel: () => this.goTitle() }));
+    return m;
+  }
+  // My clips → Trim: saves the trimmed clip as a new one (posted again if the old one was), then removes the old one
+  async trimClip(c) {
+    const body = await loadClipBody(c.id);
+    return this.editClip(body, { title: "Trim clip", saveLabel: "Save trimmed clip", save: async (a, b) => {
+      const id = await saveClip(await cutClip(body, { names: c.names, score: c.score, mode: c.mode, ...(c.rally != null ? { rally: c.rally } : {}) }, a, b));
+      if (c.posted) await clipAct(id, "post").catch(() => {}); await clipAct(c.id, "del").catch(() => {});
+      this.goTitle(); this.toast("Trimmed clip saved.");
+    } });
+  }
+
   // play a saved replay (replay.js): a Match whose players are puppets fed from the recording
-  async watchReplay(id, view = "video") {
+  async watchReplay(id, view = "video", editing = false) {
     const clip = typeof id === "object" ? id : await loadClip(id);
     await this.physics; needForMatch(clip.players || [], {});   // (an unpacked clip object plays without the relay: tests)
     // body models (bosses, the Founding Titan's wall titans, Mahoraga) must be in BEFORE the Match is built, like startMatch does,
@@ -578,7 +605,7 @@ class Game {
     this.matchCfg = null;
     hud.onMenu(() => this.goTitle());
     this.setView(m);
-    this.ui.append(replayBar(m, () => this.goTitle()));
+    if (!editing) this.ui.append(replayBar(m, () => this.goTitle()));
     return m;
   }
 

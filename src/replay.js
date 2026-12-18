@@ -70,11 +70,11 @@ function modeLabel(cfg) {
   return `vs Bots ${cfg.size}v${cfg.size}`;
 }
 
-async function gzip(text) {
+export async function gzip(text) {
   const s = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
-async function gunzip(buf) {
+export async function gunzip(buf) {
   const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
   return JSON.parse(await new Response(s).text());
 }
@@ -99,10 +99,18 @@ export async function listClips() {
   if (!r.ok) throw new Error("Couldn't load clips");
   return (await r.json()).clips || [];
 }
-export async function loadClip(id) {
+export async function loadClip(id) { return unpack(await loadClipBody(id)); }
+// the stored body (frames still packed as columns): trimming re-saves it with a new `cut`
+export async function loadClipBody(id) {
   const r = await fetch(`${RELAY_URL}/clips/${id}`);
   if (!r.ok) throw new Error("That clip is gone");
-  return unpack(await gunzip(new Uint8Array(await r.arrayBuffer())));
+  return await gunzip(new Uint8Array(await r.arrayBuffer()));
+}
+// a trimmed copy of a packed clip: same recording, `cut` = [first frame, last frame] (trim.js); meta.dur = the kept length
+export async function cutClip(body, meta, a, b) {
+  const n = body.n, hz = body.hz, fa = Math.max(0, Math.round(a * hz)), fb = Math.min(n - 1, Math.round(b * hz)), whole = fa <= 0 && fb >= n - 1;
+  const nb = { ...body, cut: whole ? undefined : [fa, fb] }; delete nb.frames;
+  return { meta: { ...meta, dur: Math.round((fb - fa) / hz) }, data: await gzip(JSON.stringify(nb)) };
 }
 export async function clipAct(id, act) {
   const r = await fetch(`${RELAY_URL}/clips/${id}`, { method: "POST", headers: { "content-type": "application/json", ...acctHeaders() }, body: JSON.stringify({ o: owner(), act }) });
@@ -119,6 +127,8 @@ export class ReplayDriver {
   constructor(m, clip, view) {
     this.m = m; this.clip = clip; this.view = view; this.t = 0; this.speed = 1; this.paused = false;
     this.dur = Math.max(0, (clip.n - 1) / clip.hz); this.lastF = -1;
+    // a trimmed clip (trim.js) plays only frames cut[0]..cut[1]; the editor passes `full` to see all of it
+    const c = !clip.full && clip.cut; this.lo = c ? c[0] / clip.hz : 0; this.hi = c ? Math.min(this.dur, c[1] / clip.hz) : this.dur; this.t = this.lo;
     this.ids = clip.players.map((p) => p.id);
     // buff timeline per player: [[frame, "a,b,+c"], ...]
     this.buffs = new Map(this.ids.map((id) => [id, []]));
@@ -159,8 +169,9 @@ export class ReplayDriver {
   // the clash result recorded after the awakening that started it: ["ce", winner id, push timeline]
   clashAfter() { return this.clip.ev.find((e) => e[1] === "ce" && e[0] >= this.evF); }
   update(dt) {
+    if (!this.started) { this.started = true; if (this.lo > 0) this.seek(this.lo); }
     if (!this.paused) this.t += dt * this.speed;
-    if (this.t >= this.dur) { this.t = this.dur; this.paused = true; }
+    if (this.t >= this.hi) { this.t = this.hi; this.paused = true; }
     this.apply(dt, false);
   }
   pose(t) {
@@ -262,17 +273,18 @@ export function replayBar(m, onExit) {
   const speeds = [0.25, 0.5, 1, 2], spBtns = speeds.map((s) => h("button", { class: "rp-b sp" + (s === 1 ? " on" : ""), onclick: () => { R.speed = s; spBtns.forEach((b, i) => b.classList.toggle("on", speeds[i] === s)); } }, s + "×"));
   const vBtn = (v, label) => h("button", { class: "rp-b vw" + (R.view === v ? " on" : ""), onclick: () => { R.view = v; m.setReplayView(v); bar.querySelectorAll(".vw").forEach((b) => b.classList.toggle("on", b.textContent === label)); } }, label);
   let drag = false;
-  range.addEventListener("input", () => { drag = true; R.seek((range.value / 1000) * R.dur); });
+  const len = () => R.hi - R.lo || 1;
+  range.addEventListener("input", () => { drag = true; R.seek(R.lo + (range.value / 1000) * len()); });
   range.addEventListener("change", () => { drag = false; });
-  play.onclick = () => { if (R.t >= R.dur) R.seek(0); R.paused = !R.paused; };
+  play.onclick = () => { if (R.t >= R.hi) R.seek(R.lo); R.paused = !R.paused; };
   const bar = h("div", { class: "rpbar" }, play, ...spBtns, range, time, vBtn("ghost", "Ghost"), vBtn("video", "Video"),
     h("button", { class: "rp-b exit", onclick: () => onExit() }, "Exit"));
   const help = h("div", { class: "rphelp" });
   const tick = () => {
     if (!bar.isConnected) return;
     play.textContent = R.paused ? "▶" : "❚❚";
-    if (!drag) range.value = String(Math.round((R.t / (R.dur || 1)) * 1000));
-    time.textContent = `${fmt(R.t)} / ${fmt(R.dur)}`;
+    if (!drag) range.value = String(Math.round(((R.t - R.lo) / len()) * 1000));
+    time.textContent = `${fmt(R.t - R.lo)} / ${fmt(len())}`;
     wrap.classList.toggle("video", R.view === "video");
     const k = (a) => keyName(binds()[a]);
     help.textContent = (R.view === "ghost" ? `Ghost: WASD fly · ${k("ghostUp")} up · ${k("ghostDown")} down · ${k("ghostFast")} fast · mouse look · ` : "Video · ")
@@ -320,6 +332,7 @@ export function replaysBody(game) {
     const watch = (v) => h("button", { class: "btn sm" + (v === "video" ? " hot" : ""), onclick: (e) => { sfx.ui(); e.target.disabled = true; game.watchReplay(c.id, v).catch((er) => { game.toast(er.message); e.target.disabled = false; }); } }, "Watch");   // Ghost view = the Ghost button in the replay's own control bar
     const mine = c.mine ? [
       c.posted ? h("button", { class: "btn sm", onclick: (e) => act(c, "unpost", e.target) }, "Unpost") : h("button", { class: "btn sm cool", onclick: (e) => act(c, "post", e.target) }, "Post"),
+      h("button", { class: "btn sm", onclick: (e) => { sfx.ui(); e.target.disabled = true; game.trimClip(c).catch((er) => { game.toast(er.message); e.target.disabled = false; }); } }, "Trim"),
       h("button", { class: "btn sm bad", onclick: (e) => { if (confirm("Delete this clip?")) act(c, "del", e.target); } }, "Delete"),
     ] : [];
     return h("div", { class: "rcard" },
