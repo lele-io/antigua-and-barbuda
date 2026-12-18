@@ -163,7 +163,7 @@ const UPD = [
         "Drift by pressing Space first and then left or right while you still hold it, not only both at once",
         "Stamina is gone: holding gallop never slows you down, and the water stop is gone with it. Carrots are just a speed burst now",
         "New item box items: Dynamite (thrown at the rider ahead, blows up when it lands near someone), Sand Veil (sand in the eyes of everyone ahead of you), Lucky Horseshoe (blocks the next hit for 12 s), Sugar Sack (boost as often as you like for 6 s) (Lasso and Pickpocket were tried and taken out again)",
-        "Two item slots: a box picked up while you already hold an item fills a small second slot next to the first. Shift uses the big one, Q swaps them, and using the first moves the second one up. Phones get a Swap button. Both slots sit low in the middle under your horse, KartRider style: see-through squares while empty, a bright tile in the item's colour when full"] } } },
+        "Two item slots: a box picked up while you already hold an item fills a small second slot next to the first. Shift uses the big one, Q swaps them, and using the first moves the second one up. Phones get a Swap button. Both slots sit at the top of the screen, KartRider style: see-through squares while empty, a bright tile in the item's colour when full"] } } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
