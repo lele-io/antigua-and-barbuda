@@ -129,10 +129,12 @@ export function contacts(race, list) {
   }
 }
 // riding in somebody's dust: the wind drops, and after DRAFT_T the slingshot is ready: swing out (or just keep going) and fly past
-export function drafting(race, list, dt) {
+// `extra` = things you can draft behind but that never draft themselves (the Time Trial ghost, owner 2026-12-18)
+export function drafting(race, list, dt, extra = []) {
+  const leaders = extra.length ? list.concat(extra) : list;
   for (const r of list) {
     if (r.dead || r.done || !race.owns(r)) continue; let on = false;
-    if (r.sp > race.top * 0.6 && !r.air && !r.spin) for (const o of list) { if (o === r || o.dead || o.gone) continue; const dx = o.x - r.x, dz = o.z - r.z, al = dx * Math.sin(r.hd) + dz * Math.cos(r.hd), la = Math.abs(dx * -Math.cos(r.hd) + dz * Math.sin(r.hd)); if (al > 2.6 && al < 15 && la < 1.9 && o.sp > race.top * 0.5 && Math.cos(o.hd - r.hd) > 0.8) { on = true; r.draftOf = o; break; } }
+    if (r.sp > race.top * 0.6 && !r.air && !r.spin) for (const o of leaders) { if (o === r || o.dead || o.gone) continue; const dx = o.x - r.x, dz = o.z - r.z, al = dx * Math.sin(r.hd) + dz * Math.cos(r.hd), la = Math.abs(dx * -Math.cos(r.hd) + dz * Math.sin(r.hd)); if (al > 2.6 && al < 15 && la < 1.9 && o.sp > race.top * 0.5 && Math.cos(o.hd - r.hd) > 0.8) { on = true; r.draftOf = o; break; } }
     if (on) { const b = r.draft; r.draft = Math.min(DRAFT_T, r.draft + dt); if (b < DRAFT_T && r.draft >= DRAFT_T) race.ev("draft", r); } else { if (r.draft >= DRAFT_T) { r.addBoost(1.2, 1.15, "slingshot"); r.draft = 0; } r.draft = Math.max(0, r.draft - dt * 1.5); }
   }
 }

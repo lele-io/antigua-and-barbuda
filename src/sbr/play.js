@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { h } from "../ui.js";
 import { profile } from "../save.js";
 import { connect } from "../net.js";
-import { chatVisible } from "../chat.js";
+import { chatVisible, chatInGame } from "../chat.js";
 import { normalizeLook, randomLook } from "../looks.js";
 import { raceResult } from "../modes.js";
 import { SbrRace, RIVALS } from "./race.js";
@@ -28,7 +28,7 @@ async function open(o) {
   if (busy) return null; busy = true; const g = G(), L = loading(o);
   try {
     g.lobby = null; g.menu = null; g.topbar = null; g.passBtn = null; g.eventsBtn = null; g.matchCfg = null; chatVisible(false); document.activeElement?.blur?.(); g.clearUI(); g.setView(new Blank()); if (!o.spec && !matchMedia("(pointer: coarse)").matches) g.input.setWantLock(true);   // the mouse locks with the click on Start (owner 2026-12-16), race.js frees it for menus and results
-    await Promise.race([Promise.all([loadSbrModels(), loadProps()]), new Promise((r) => setTimeout(r, 9000))]); const R = await SbrRace.load({ game: g, onRows: (rows) => { lastOrder = orderOf(rows); }, ...o }, L.step); if (o.dead?.()) { R.dispose(); g.input.setWantLock(false); return null; } g.setView(R); R.mountHud(); return R;
+    await Promise.race([Promise.all([loadSbrModels(), loadProps()]), new Promise((r) => setTimeout(r, 9000))]); const R = await SbrRace.load({ game: g, onRows: (rows) => { lastOrder = orderOf(rows); }, ...o }, L.step); if (o.dead?.()) { R.dispose(); g.input.setWantLock(false); return null; } g.setView(R); R.mountHud(); chatInGame(true, { onTyping: (on) => { if (on) G().view?.C?.k?.clear(); } }); return R;   // the in-game chat rides along (owner 2026-12-18)
   } catch (e) { console.error("race", e); g.toast("The race could not start. Try again."); g.input.setWantLock(false); home(); return null; } finally { busy = false; L.el.remove(); }
 }
 function home() { const g = G(); g.goTitle(); g.openMenu("sim", "sbr"); }

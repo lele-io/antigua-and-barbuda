@@ -188,7 +188,7 @@ export class SbrRace {
       if (r.stall > 0) { r.stall -= dt; r.sp = 0; } else if (r.done) { J = r.brain.think(dt); J.drift = J.item = false; if (r.sp > this.top * 0.6) J.gas = false; } else if (r.mine) { J = first ? I : { ...I, item: false }; } else { this.thinking = r; J = r.brain.think(dt); this.thinking = null; }
       r.step(J, dt); if (J?.swap && !this.bg) this.items.swap(r); if (J?.item && r.item && !(r.roll > 0) && !this.bg) this.items.use(r); if (r.dead > 0 && r.dead <= 0.85 && !r.dropped) { r.dropped = true; r.deadHide = false; r.m.play("respawn_drop", { hold: true }); } this.laps_(r);
     }
-    contacts(this, this.riders.filter((r) => !r.gone)); drafting(this, this.riders, dt);
+    contacts(this, this.riders.filter((r) => !r.gone)); drafting(this, this.riders, dt, this.ghost?.on ? [this.ghost.r] : []);
   }
   // laps, sectors (thirds of a lap / of the stage = checkpoints) and the goal
   laps_(r) {

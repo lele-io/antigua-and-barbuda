@@ -194,6 +194,8 @@ function chatIn(m) {
     CH.log.push(m); if (CH.log.length > 80) CH.log.shift();
     if (m.i !== CH.me && !CH.mute[m.i] && !(CH.open && CH.view === "pub")) { CH.unread++; if (isPull(m)) CH.pull = m.pull; }
     if (isPull(m)) hudLong = Date.now() + 20e3;
+    if (m.i !== CH.me && !isMe(m) && !CH.mute[m.i] && !(CH.open && CH.view === "pub") && !(hud && !hud.classList.contains("closed")))   // the open in-game log already shows it
+      pop(isPull(m) ? { card: pullCard(m, true), go: () => show("pub") } : { n: m.n, x: m.x, color: m.c, chip: titleChip(m), go: () => show("pub") });
   } else if (m.k === "del") CH.log = CH.log.filter((x) => !(x.mid === m.mid && x.i === m.i));
   else if (m.k === "dm") gotDm(m, false);
   else if (m.k === "dmok") { const th = thread(m.to); const x = th.m.find((q) => q.me && q.mid === m.mid); if (x) { x.st = m.on ? 2 : 1; x.x = m.x; } saveDm(); }
@@ -207,7 +209,7 @@ function gotDm(d, quiet) {
   const looking = CH.open && CH.view === "dm" && CH.peer === d.i;
   if (!looking) th.u = (th.u || 0) + 1;
   saveDm();
-  if (!looking && !quiet) notify(d.n, d.x.slice(0, 80), () => show("dm", d.i));
+  if (!looking && !quiet) { pop({ n: d.n, x: d.x.slice(0, 160), tag: "DM", go: () => show("dm", d.i) }); sfx.ui(); }
 }
 function status() {
   const d = CH.doing();
@@ -236,16 +238,26 @@ function pullCard(m, hud) {
       h("small", {}, `1 in ${RARITY[R.rarity].odds.toLocaleString("en-US")}`, hud ? null : ` · ${timeOf(m.t)}`)));
 }
 
-// a small card that pops in at the top right (DMs)
-function notify(title, body, go) {
-  let box = document.getElementById("chatNotifs");
-  if (!box) { box = h("div", { id: "chatNotifs" }); document.body.append(box); }
-  const el = h("button", { class: "chnotif" }, h("b", {}, title), body ? h("span", {}, body) : null);
-  el.onclick = () => { el.remove(); go && go(); };
-  box.prepend(el); while (box.children.length > 3) box.lastChild.remove();
-  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, 7000);
-  sfx.ui();
+// Discord-overlay style pop-ups at the top left (owner 2026-12-18): new public messages + DMs, anywhere in the game. They slide in, stay
+// POP_MS (hover holds them), fade; at most POP_MAX. In a match with the in-game log open they sit under it (public lines are in the log already).
+const POP_MS = 6000, POP_MAX = 4;
+function popBox() {
+  const inHud = !!hud && !hud.classList.contains("closed"); let box = document.getElementById("chatPop");
+  if (!box) box = h("div", { id: "chatPop" });
+  const parent = inHud ? hud : document.body; if (box.parentNode !== parent) parent.append(box); box.classList.toggle("inhud", inHud); return box;
 }
+function pop({ n, x, color, chip, tag, go, card }) {
+  if (hud && hud.classList.contains("closed")) return;   // chat hidden in a match / race: no pop-ups either
+  const box = popBox(), c = color && COLOR_RE.test(color) ? color : null;
+  const el = h("button", { class: "chpop" + (card ? " card" : ""), style: c ? `--nc:${c}` : null },
+    card || [h("i", { class: "chpop-av" }, String(n || "?").trim().charAt(0).toUpperCase() || "?"),
+      h("span", { class: "chpop-t" }, h("span", { class: "chpop-who" }, h("b", {}, n || "?"), chip ? [" ", chip] : null, tag ? h("em", {}, tag) : null), x ? h("span", { class: "chpop-x" }, x) : null)]);
+  let tm = null; const out = () => { el.classList.add("out"); setTimeout(() => el.remove(), 350); }, arm = (ms) => { clearTimeout(tm); tm = setTimeout(out, ms); };
+  el.onclick = (e) => { e.stopPropagation(); clearTimeout(tm); el.remove(); document.exitPointerLock?.(); go && go(); };
+  el.onmouseenter = () => clearTimeout(tm); el.onmouseleave = () => arm(2500);
+  box.append(el); while (box.children.length > POP_MAX) box.firstChild.remove(); arm(POP_MS);
+}
+function notify(title, body, go) { pop({ n: title, x: body, go }); sfx.ui(); }
 
 // ---------------------------------------------------------------- developer delete (the dev's signing key on this device)
 // Same key the Cupidium dev page stores (both games are on the same GitHub Pages origin, so it's shared).
@@ -291,8 +303,36 @@ function line(m, cont) {
     h("div", { class: "chtx" }, m.x), acts);
 }
 
+// Re-rendering rebuilds the drawer: keep what you were typing (and where the caret was) and where you had scrolled to (owner 2026-12-18).
+// Scrolled up when new messages come in = you stay put and "N new messages ↓" shows right above the message box (click = jump down).
+const viewKey = () => (CH.view === "dm" ? "dm:" + CH.peer : CH.view);
+function viewMsgs() {
+  if (CH.view === "pub") return CH.log.filter((m) => !CH.mute[m.i]).map((m) => ({ t: m.t, me: isMe(m) }));
+  if (CH.view === "dm" && CH.peer) return (CH.dm[CH.peer]?.m || []).map((m) => ({ t: m.t, me: !!m.me }));
+  return null;
+}
+const lastT = (L) => (L?.length ? L[L.length - 1].t || 0 : 0);
 function render() {
   if (!drawer || drawer.hidden) return;
+  const key = viewKey(), oldIn = drawer.querySelector(".chin"), oldBox = drawer.querySelector(".chlog"), same = drawer.dataset.view === key;
+  const sel = oldIn && document.activeElement === oldIn ? [oldIn.selectionStart, oldIn.selectionEnd] : null;
+  const atBottom = !oldBox || oldBox.scrollHeight - oldBox.scrollTop - oldBox.clientHeight < 40, top = oldBox?.scrollTop || 0;
+  renderView();
+  drawer.dataset.view = key;
+  const inp = drawer.querySelector(".chin"), box = drawer.querySelector(".chlog"), L = viewMsgs(); CH.seen ||= {};
+  if (inp && sel && same) try { inp.setSelectionRange(sel[0], sel[1]); } catch (e) { /* number inputs etc. */ }
+  if (!box || !L) return;
+  const stick = CH.stick || !same || atBottom; CH.stick = false;
+  const seen = () => { CH.seen[key] = lastT(L); drawer.querySelector(".chnew")?.remove(); };
+  if (stick) { box.scrollTop = box.scrollHeight; seen(); return; }
+  box.scrollTop = top;
+  const n = L.filter((m) => !m.me && m.t > (CH.seen[key] ?? lastT(L))).length;
+  box.addEventListener("scroll", () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 40) seen(); });
+  if (!n) return;
+  const pill = h("button", { class: "chnew", onclick: () => { box.scrollTo({ top: box.scrollHeight, behavior: "smooth" }); seen(); inp?.focus(); } }, `${n} new message${n > 1 ? "s" : ""}`, h("span", { class: "chnew-ar" }, "↓"));
+  const send = drawer.querySelector(".chsend"); if (send) send.before(pill); else box.after(pill);
+}
+function renderView() {
   const tab = (v, label, n) => h("button", { class: CH.view === v || (v === "dms" && CH.view === "dm") ? "on" : "", onclick: () => { CH.view = v; sfx.ui(); render(); badge(); } }, label, n ? h("em", {}, String(n)) : null);
   const close = h("button", { class: "x", onclick: () => { sfx.ui(); toggle(false); } }, "✕");
   const colIn = h("input", { type: "color", value: myColor() || "#3fd0c9", title: "Your name color (everyone sees it)",
@@ -330,7 +370,7 @@ function render() {
       const x = inp.value.trim().slice(0, 200); if (!x) return;
       const o = { k: "say", x, mid: Math.random().toString(36).slice(2, 10) }; if (CH.reply) o.re = CH.reply; if (myColor()) o.c = myColor(); Object.assign(o, myTitle());
       if (!sendRaw(o)) return toastFn("Chat isn't connected yet");
-      inp.value = ""; drawer.dataset.draft = ""; if (CH.reply) { CH.reply = null; render(); }
+      inp.value = ""; drawer.dataset.draft = ""; CH.stick = true; if (CH.reply) { CH.reply = null; render(); }
     };
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") say(); });
     inp.addEventListener("input", () => (drawer.dataset.draft = inp.value));
@@ -366,12 +406,13 @@ function render() {
     h("small", {}, timeOf(m.t) + (m.me ? (m.st === 2 ? " · delivered" : m.st === 1 ? " · they'll get it when they're online" : m.st === -1 ? " · not sent" : " · sending…") : ""))))
     : [hint(`Say hi to ${t.n}. Messages to someone offline wait for them (up to a day).`)]));
   const inp = h("input", { class: "chin", maxlength: 200, placeholder: "Message…", autocomplete: "off" });
+  CH.drafts ||= {}; inp.value = CH.drafts[id] || ""; inp.addEventListener("input", () => (CH.drafts[id] = inp.value));
   const send = () => {
     const x = inp.value.trim().slice(0, 200); if (!x) return;
     const mid = Math.random().toString(36).slice(2, 10);
     t.m.push({ me: 1, x, t: Date.now(), mid, st: 0 }); saveDm();
     if (!sendRaw({ k: "dm", to: id, x, mid })) t.m[t.m.length - 1].st = -1;
-    inp.value = ""; render();
+    inp.value = ""; CH.drafts[id] = ""; CH.stick = true; render();
   };
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
   put(drawer, 
@@ -427,7 +468,7 @@ export function chatVisible(on) { if (btn) btn.hidden = !on; if (!on && CH.open)
 // During a match: the last public messages sit at the top left and fade when nothing happens; press the chat key
 // (default "/") to type, Enter sends, Esc or Enter on an empty line goes back to the game. While typing, the game's
 // keys are released so your player stops (onTyping).
-let hud = null, hudLog = null, hudIn = null, hudFade = null, onTypingFn = () => {};
+let hud = null, hudLog = null, hudIn = null, hudFade = null, onTypingFn = () => {}, hudSetClosed = () => {};
 const HUD_LINES = 8;
 let hudLong = 0;   // a big pull keeps the in-game log up for 20 s
 function hudLine(m) {
@@ -457,6 +498,7 @@ function hudType(on) {
 function hudKey(e) {
   if (!hud || e.repeat || document.activeElement === hudIn) return;
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === binds().chatHide) { e.preventDefault(); hudSetClosed(!hud.classList.contains("closed")); return; }   // owner 2026-12-18: a key that hides the chat
   if (e.code !== binds().chat) return;
   e.preventDefault(); e.stopImmediatePropagation();
   CH.lastAct = Date.now(); chatConnect();
@@ -465,7 +507,7 @@ function hudKey(e) {
 // on = true when a match starts (the chat log appears at the top left), false when it ends
 export function chatInGame(on, opts = {}) {
   if (opts.onTyping) onTypingFn = opts.onTyping;
-  if (!on) { if (hud) { hud.remove(); hud = null; removeEventListener("keydown", hudKey, true); } return; }
+  if (!on) { if (hud) { if (document.getElementById("chatPop")?.parentNode === hud) document.body.append(document.getElementById("chatPop")); hud.remove(); hud = null; removeEventListener("keydown", hudKey, true); } return; }
   if (hud) return;
   hudLog = h("div", { class: "chg-log" });
   hudIn = h("input", { class: "chg-in", maxlength: 200, placeholder: "Type here to chat (Enter to send, Esc to cancel)", autocomplete: "off", spellcheck: "false" });
@@ -484,12 +526,13 @@ export function chatInGame(on, opts = {}) {
   const key = binds().chat;
   const shut = h("button", { class: "chg-x" });
   const look = (c) => { shut.textContent = c ? "Chat" : "✕"; shut.title = c ? "Open chat" : "Close chat"; };
-  shut.addEventListener("click", (e) => { e.stopPropagation(); const c = hud.classList.toggle("closed"); look(c); acctSet("rallyriot.chatClosed", c ? 1 : 0); });
+  hudSetClosed = (c) => { hud.classList.toggle("closed", c); look(c); acctSet("rallyriot.chatClosed", c ? 1 : 0); if (c) document.getElementById("chatPop")?.remove(); };
+  shut.addEventListener("click", (e) => { e.stopPropagation(); hudSetClosed(!hud.classList.contains("closed")); });
   const dms = h("button", { class: "chg-x", title: "Open your DMs" }, "DMs");
   dms.addEventListener("click", (e) => { e.stopPropagation(); document.exitPointerLock?.(); show("dms"); });
   const closed = !!acctGet("rallyriot.chatClosed", 0);
   look(closed);
-  hud = h("div", { id: "chatHud", class: closed ? "closed" : "" }, h("div", { class: "chg-top" }, shut, dms), hudLog, hudIn, h("div", { class: "chg-hint" }, `Press ${keyName(key)} to chat`));
+  hud = h("div", { id: "chatHud", class: closed ? "closed" : "" }, h("div", { class: "chg-top" }, shut, dms), hudLog, hudIn, h("div", { class: "chg-hint" }, `Press ${keyName(key)} to chat · ${keyName(binds().chatHide)} hides it`));
   document.body.append(hud);
   addEventListener("keydown", hudKey, true);
   hudRender();
