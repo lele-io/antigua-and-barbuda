@@ -22,13 +22,15 @@ export class Rider {
   // knocked into a spin: short, then a moment nobody can hit you
   // pw 0..1 = how far back the thrower was when they used the item: items from the back of the field hit harder (owner 2026-12-16)
   hit(kind, from, pw = 0.5) {
-    if (this.inv > 0 || this.star > 0 || this.dead > 0 || this.done) { this.race.ev("block", this, { kind, from }); return false; }
+    if (this.inv > 0 || this.star > 0 || this.dead > 0 || this.done || (kind !== "bump" && this.useCharm(from))) { this.race.ev("block", this, { kind, from }); return false; }
     const bump = kind === "bump" || !from, n = Math.min(this.coins, bump ? 3 : 2 + Math.round(pw * 2)); this.coins -= n; this.spin = kind === "bump" ? 0.75 : bump ? 1.1 : 0.8 + 0.6 * pw; this.spin0 = this.spin; this.inv = this.spin + 1.7; this.sp *= bump ? 0.36 : 0.44 - 0.14 * pw; this.drift = null; this.boost = null; this.draft = this.sling = 0; this.race.ev("hit", this, { kind, from, n }); return true;
   }
+  // Lucky Horseshoe: eats one hit (or one lasso / veil) while it lasts
+  useCharm(from) { if (!(this.charm > 0)) return false; this.charm = 0; this.race.ev("charmed", this, { from }); return true; }
   respawn(why) { if (this.dead > 0) return; this.dead = RESPAWN; this.cutOn = null; this.back = this.safeP && !(this.race.t - (this.dropAt ?? -99) < 4) ? this.safeP : null; this.drift = this.boost = null; this.spin = 0; this.sp = 0; this.px = this.pz = 0; this.coins = Math.max(0, this.coins - 2); this.race.ev("fall", this, { why }); }
   step(I, dt) {
     const R = this.race, T = R.T, top0 = R.top;
-    for (const k of ["inv", "star", "slow"]) if (this[k] > 0 && (this[k] -= dt) <= 0) { this[k] = 0; if (k === "star") R.ev("starEnd", this); }
+    for (const k of ["inv", "star", "slow", "charm", "veil"]) if (this[k] > 0 && (this[k] -= dt) <= 0) { this[k] = 0; if (k === "star") R.ev("starEnd", this); }
     if (this.dead > 0) {   // fallen: lifted back over the track, dropped from the sky
       const b = this.dead; this.dead -= dt; if (b > 0.85 && this.dead <= 0.85) { const B = this.back; if (B) { this.x = B.x; this.z = B.z; this.hd = B.hd; this.prog = B.prog; } else { const p = T.at(this.safe, 0); this.x = p.x; this.z = p.z; this.hd = Math.atan2(p.tx, p.tz); this.prog = this.safe; } this.N = T.nearest(this.x, this.z); this.surf = T.surface(this.x, this.z, this.N); this.yaw = 0; this.lost = 0; this.vd = this.hd; this.slick = 0; }
       const g = T.height(this.x, this.z, this.N); if (this.dead < 0.85) this.y = g + 9 * Math.max(0, this.dead / 0.85) ** 2; if (this.dead <= 0) { this.dead = 0; this.y = this.gy = g; this.air = 0; this.vy = this.vg = 0; this.sp = top0 * 0.35; this.inv = 1.6; this.gain = 0; this.lost = 0; this.dropAt = R.t; R.ev("drop", this); } this.progress(dt, true); return;

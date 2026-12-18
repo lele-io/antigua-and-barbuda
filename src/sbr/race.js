@@ -23,8 +23,8 @@ import { seg, setting, ONOFF, BUMP } from "./menu.js";
 export const RIVALS = ["Gyro Zeppeli", "Johnny Joestar", "Diego Brando", "Hot Pants", "Pocoloco", "Sandman", "Mountain Tim", "Dot Haggar", "Norisuke IV", "Fritz von Stroheim", "Baba Yaga", "Gaucho"];
 const INTRO = -7.4, GRID = -3.9, FORWARD = new Set(["hit", "fall", "drop", "trick", "land", "start", "boost", "block", "takeoff"]);
 // who hit you and with what (owner 2026-12-16: "Gyro got you" said nothing about how)
-const GOT = { trap: (n) => `${n} spiked you!`, ball: (n) => `${n} hit you with a Steel Ball!`, homing: (n) => `${n}'s Golden Spin got you!`, hunter: (n) => `${n}'s Lead Hunter flattened you!`, star: (n) => `${n} trampled you!` };
-const GAVE = { trap: (n) => `You spiked ${n}!`, ball: (n) => `Steel Ball hit ${n}!`, homing: (n) => `Golden Spin hit ${n}!`, hunter: (n) => `Lead Hunter flattened ${n}!`, star: (n) => `You trampled ${n}!` };
+const GOT = { trap: (n) => `${n} spiked you!`, ball: (n) => `${n} hit you with a Steel Ball!`, homing: (n) => `${n}'s Golden Spin got you!`, hunter: (n) => `${n}'s Lead Hunter flattened you!`, star: (n) => `${n} trampled you!`, dyn: (n) => `${n}'s dynamite blew you up!` };
+const GAVE = { trap: (n) => `You spiked ${n}!`, ball: (n) => `Steel Ball hit ${n}!`, homing: (n) => `Golden Spin hit ${n}!`, hunter: (n) => `Lead Hunter flattened ${n}!`, star: (n) => `You trampled ${n}!`, dyn: (n) => `Dynamite got ${n}!` };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), NONE = { steer: 0, gas: false, brake: false, drift: false, item: false };
 
 export class SbrRace {
@@ -70,6 +70,8 @@ export class SbrRace {
     return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), stage: o.stage, format: o.format, laps: o.laps, cls: o.cls, level: o.level, seed: this.seed, bump: o.bump, title: o.title || "", name: this.T.S.name,
       me: o.me, players: o.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, look: p.look })), rows, place: me.place || 0, of: rows.length, t: me.t || 0, f: this.rec.f, e: this.rec.e };
   }
+  // Sand Veil on your own screen: grainy blotches that thin out over `t` seconds
+  veil(t) { this.veilEl?.remove(); const e = this.veilEl = h("div", { class: "rx-veil", style: `--t:${t}s` }, ...Array.from({ length: 13 }, (_, i) => h("i", { style: `--x:${(6 + i * 41 + Math.random() * 14) % 96}%;--y:${(10 + i * 29 + Math.random() * 18) % 84}%;--s:${26 + Math.random() * 20}vmin;--r:${Math.random() * 360}deg;--d:${i * 0.03}s` }))); this.hud.el.append(e); setTimeout(() => e.remove(), t * 1000); }
   // ---- small helpers other files use
   near(x, z) { return this.world.near(x, z); }
   by(id) { return this.riders.find((r) => r.id === id); }
@@ -110,8 +112,14 @@ export class SbrRace {
       case "use": this.useFx(r, d, me, snd, see); break;
       case "stormed": if (me) { A.play("storm"); J.word("Storm!", "pop sky", 1200); if (d.from && d.from !== r) J.word(`${d.from.name}'s storm slowed you`, "side small", 1600); J.shake(0.3); } break;
       case "steel": snd("steel"); break;
+      // 2026-12-17 items: Sand Veil (screen covered), Lasso, Pickpocket, Lucky Horseshoe, Dynamite
+      case "veiled": if (me) { A.play("veil"); J.word("Sand in your eyes!", "pop sky", 1100); if (d.from && d.from !== r) J.word(`${d.from.name} threw sand at you`, "side small", 1600); this.veil(d.t || 3); } break;
+      case "roped": if (me) { A.play("lasso"); J.shake(0.35); J.word("Lassoed!", "pop red", 900); if (d.from) J.word(`${d.from.name} roped you`, "side small", 1500); } else if (d.from === this.me) { J.word(`You roped ${r.name}!`, "side", 1300); } break;
+      case "robbed": if (me) { A.play("steal"); J.word("Pickpocketed!", "pop red", 900); if (d.from) J.word(`${d.from.name} stole your item`, "side small", 1500); } break;
+      case "charmed": snd("block"); if (see) { J.burst(r.x, y + 1.4, r.z, 16, { c: "#9fe8ff", v: 8 }); J.ring(r.x, y + 1, r.z, 5, "#9fe8ff", 0.35); } if (me) J.word("Lucky Horseshoe saved you!", "pop teal", 1100); break;
+      case "dynLand": if (see) J.dustRing(d.x, y, d.z, 5, 0.8); if (v > 0.1) A.play("fuse", { v }); break;
       case "warn": if (me) { this.hud?.warn(d.it); A.play(d.it === "hunter" ? "hunter" : "warn"); } break;
-      case "boom": A.play("hit", { v: Math.max(0.35, v) }); if (dist < 200) { J.impact(d.x, y + 1.2, d.z, "#ff5a6a"); J.dustRing(d.x, y, d.z, 26, 2.6, "#ffb9a8"); J.ring(d.x, y, d.z, 18, "#ff5a6a", 0.6); } J.shake(me ? 0.7 : v); break;
+      case "boom": A.play(d.dyn ? "kaboom" : "hit", { v: Math.max(0.35, v) }); if (dist < 200 && d.dyn) { J.burst(d.x, y + 1.5, d.z, 40, { c: "#ffb23d", v: 14, up: 8 }); J.burst(d.x, y + 1, d.z, 18, { normal: true, spr: "puff", s0: 1.2, s1: 3, v: 6, up: 5, g: 2 }); } if (dist < 200) { J.impact(d.x, y + 1.2, d.z, d.dyn ? "#ffb23d" : "#ff5a6a"); J.dustRing(d.x, y, d.z, 26, 2.6, "#ffb9a8"); J.ring(d.x, y, d.z, 18, "#ff5a6a", 0.6); } J.shake(me ? 0.7 : v); break;
       case "starEnd": break;
     }
   }
@@ -128,12 +136,17 @@ export class SbrRace {
   }
   hitFx(r, d, me, snd, see) {
     const J = this.J, by = d.from; r.m.play("stumble_spinout", { speed: r.spin0 > 1 ? 1 : 1.4, fade: 0.04 }); snd("hit"); if (see) { J.impact(r.x, r.y + 1.4, r.z); J.coinSpray(r.x, r.y + 1.6, r.z, d.n || 0, r.gy ?? r.y); J.dustRing(r.x, r.y, r.z, 12, 1.4, this.dustC(r)); }
-    if (me) { J.hitstop(0.07); J.flash("#fff", 0.5, 180); J.shake(0.75); J.word({ trap: "Spiked!", tumble: "Tumbleweed!", tornado: "Tornado!", ball: "Steel Ball!", homing: "Golden Spin!", hunter: "Lead Hunter!", star: "Trampled!" }[d.kind] || "Ouch!", "pop red", 900); if (by && by !== r) J.word((GOT[d.kind] || ((n) => `${n} got you!`))(by.name), "side small", 1600); if (this.C.touch) navigator.vibrate?.([60, 30, 60]); }
+    if (me) { J.hitstop(0.07); J.flash("#fff", 0.5, 180); J.shake(0.75); J.word({ trap: "Spiked!", tumble: "Tumbleweed!", tornado: "Tornado!", ball: "Steel Ball!", homing: "Golden Spin!", hunter: "Lead Hunter!", star: "Trampled!", dyn: "KABOOM!" }[d.kind] || "Ouch!", "pop red", 900); if (by && by !== r) J.word((GOT[d.kind] || ((n) => `${n} got you!`))(by.name), "side small", 1600); if (this.C.touch) navigator.vibrate?.([60, 30, 60]); }
     else if (by && by === this.me && !this.replay) { this.A.play("hitGood"); J.hitstop(0.04); J.word("HIT!", "pop gold", 800); J.word((GAVE[d.kind] || ((n) => `You hit ${n}!`))(r.name), "side", 1400); }
   }
   useFx(r, d, me, snd, see) {
     const J = this.J; if (me && d.pw >= 0.5) J.word(d.pw >= 0.85 ? "Comeback power: MAX" : "Comeback power", "top gold", 1100); if (/ball|homing|hunter/.test(d.it)) { r.m.throwArm(); snd(d.it === "hunter" ? "hunter" : "throw"); if (me) { J.punch(6); J.shake(0.12); } if (see) J.ring(r.x, r.y + 1.5, r.z, 4, d.it === "homing" ? "#ffd23d" : "#cfe6ff", 0.25); }
     else if (d.it === "trap") snd("drop"); else if (d.it === "carrot") snd("carrot"); else if (d.it === "star") { A0(this, r, "star", me); if (see) J.burst(r.x, r.y + 1.4, r.z, 30, { c: "#7dffea", v: 10 }); if (me) { J.flash("#7dffea", 0.35, 400); J.punch(16, 1); J.word("SPIRIT GALLOP", "pop teal", 1100); } } else if (d.it === "storm") { snd("storm"); if (me) J.word("Storm sent", "side sky", 900); }
+    else if (d.it === "lasso") { r.m.throwArm(); snd("lasso"); if (me) J.word(d.to ? "Lasso!" : "Nobody close enough", "side", 900); }
+    else if (d.it === "dyn") { r.m.throwArm(); snd("throw"); if (me) J.word("Dynamite!", "side", 800); }
+    else if (d.it === "veil") { snd("veil"); if (me) J.word("Sand Veil thrown", "side sky", 900); if (see) J.burst(r.x, r.y + 2, r.z, 20, { c: "#e8c77a", v: 9, up: 6 }); }
+    else if (d.it === "charm") { snd("got"); if (me) J.word("Lucky Horseshoe", "pop teal", 1000); if (see) J.ring(r.x, r.y + 1, r.z, 4, "#9fe8ff", 0.4); }
+    else if (d.it === "pick") { snd("steal"); if (me) J.word(`Stole: ${ITEMS[d.got]?.name || "an item"}`, "pop gold", 1200); if (see) J.burst(r.x, r.y + 1.6, r.z, 14, { c: "#b07dff", v: 7 }); }
   }
   // ---------------------------------------------------------------- the clock
   update(dt) {

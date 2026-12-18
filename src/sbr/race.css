@@ -112,3 +112,8 @@
 .rs-reps li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; background: #ffffff0d; border-radius: 8px; padding: 6px 8px 6px 12px; }
 .rs-reps li div { display: grid; min-width: 0; } .rs-reps li b { font-weight: 800; } .rs-reps li span { font-size: 13px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rs-reps li .btn { padding: 6px 14px; font-size: 14px; } .rs-reps p { margin: 0; font-size: 14px; opacity: .8; }
+/* Sand Veil: sand blotches over the screen, fading out (items.js veil) */
+.rx-veil { position: absolute; inset: 0; pointer-events: none; animation: rxVeil var(--t) ease-in forwards; }
+.rx-veil i { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: calc(var(--s) * .72); translate: -50% -50%; rotate: var(--r); border-radius: 58% 42% 63% 37% / 45% 60% 40% 55%; background: radial-gradient(ellipse at 45% 45%, #e9c97eee 0 30%, #d4aa5cb0 55%, #c89a4a00 74%), repeating-radial-gradient(circle at 30% 30%, #0000 0 2px, #8a6a3022 2px 3px); filter: blur(3px); animation: rxSplat .3s var(--d) cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes rxVeil { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rxSplat { from { scale: .2; } }
