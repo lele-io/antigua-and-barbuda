@@ -25,7 +25,7 @@ export class Rider {
     if (this.inv > 0 || this.star > 0 || this.dead > 0 || this.done || (kind !== "bump" && this.useCharm(from))) { this.race.ev("block", this, { kind, from }); return false; }
     const bump = kind === "bump" || !from, n = Math.min(this.coins, bump ? 3 : 2 + Math.round(pw * 2)); this.coins -= n; this.spin = kind === "bump" ? 0.75 : bump ? 1.1 : 0.8 + 0.6 * pw; this.spin0 = this.spin; this.inv = this.spin + 1.7; this.sp *= bump ? 0.36 : 0.44 - 0.14 * pw; this.drift = null; this.boost = null; this.draft = this.sling = 0; this.race.ev("hit", this, { kind, from, n }); return true;
   }
-  // Lucky Horseshoe: eats one hit (or one lasso / veil) while it lasts
+  // Lucky Horseshoe: eats one hit (or one Sand Veil) while it lasts
   useCharm(from) { if (!(this.charm > 0)) return false; this.charm = 0; this.race.ev("charmed", this, { from }); return true; }
   respawn(why) { if (this.dead > 0) return; this.dead = RESPAWN; this.cutOn = null; this.back = this.safeP && !(this.race.t - (this.dropAt ?? -99) < 4) ? this.safeP : null; this.drift = this.boost = null; this.spin = 0; this.sp = 0; this.px = this.pz = 0; this.coins = Math.max(0, this.coins - 2); this.race.ev("fall", this, { why }); }
   step(I, dt) {

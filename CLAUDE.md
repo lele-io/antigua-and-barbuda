@@ -848,7 +848,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   -> `race.packReplay()` (map, riders, seed, rows + the Recorder's frames / events) -> IndexedDB "rallyriot-races" (store.js `saveReplay` / `listReplays`,
   newest 25 kept, this device only); setup page section "Saved replays" (menu.js `savedList`, `o.watch`) -> play.js `watchReplay(id)` rebuilds the race with
   `o.saved` -> `SbrRace.watchSaved` goes straight to the podium + replay.
-  Items added 2026-12-17 (Mario Kart / Smash Karts style, items.js `ITEMS` / `ODDS`): lasso (rope to the rider ahead within `LASSO`: you boost,
-  they slow), dyn (thrown leading the rider ahead; explodes on landing if anyone is within `DYN_R`, else a `FUSE` mine; thrower immune), veil
+  Items added 2026-12-17 (Mario Kart / Smash Karts style, items.js `ITEMS` / `ODDS`; lasso + pick were removed the same day, owner): dyn (thrown leading the rider ahead; explodes on landing if anyone is within `DYN_R`, else a `FUSE` mine; thrower immune), veil
   (`r.veil` on riders ahead: `.rx-veil` sand on your screen, bots wobble), charm (`r.charm` 12 s, `useCharm` blocks the next hit), sugar (stays
-  in the slot `SUGAR` s, sends carrot boosts), pick (steals the marked rider's item or rolls one). Events veiled / roped / robbed / charmed / dynLand.
+  in the slot `SUGAR` s, sends carrot boosts). Events veiled / charmed / dynLand.
+  Two item slots (owner asked for "the Smash Karts thing"; research found Smash Karts holds ONE weapon, so this is Double Dash style): `r.item2` /
+  `r.count2` filled by a box when `r.item` is taken (event `got2`), `Items.promote` moves it up after a use, `Items.swap` (bind Q, `I.swap`, touch
+  button `.rx-tb.sw`) flips them (not while rolling or a Sugar Sack runs); bots swap when their item is useless for 2.5 s. HUD `.rx-slot2`.

@@ -42,7 +42,7 @@ export class SbrRace {
   begin() {
     const { o, T } = this, L = T.L; this.laps = o.format === "rally" ? 1 : o.laps; this.total = o.format === "rally" ? T.goal * L : this.laps * L; this.hazards = this.world.hazards; this.lineV = T.speeds(this.top, 1, 20);
     this.juice = this.J = new Juice(this, { calm: this.set.calm, k: [0.45, 0.8, 1][this.set.gfx] }); this.A = new RaceAudio(T.S, this.set); this.A.unlock();
-    this.C = new Controls((c) => this.key(c)); this.keyNames = this.C.names; const K = this.keyNames; this.help = [[K.gas, "gallop"], [K.left + " " + K.right, "steer"], ["Space", "hold to drift, trick in the air"], ...(this.useItems ? [["Shift", "use item"]] : []), ["C", "camera"], [K.pause, "pause"]];
+    this.C = new Controls((c) => this.key(c)); this.keyNames = this.C.names; const K = this.keyNames; this.help = [[K.gas, "gallop"], [K.left + " " + K.right, "steer"], ["Space", "hold to drift, trick in the air"], ...(this.useItems ? [["Shift", "use item"], ["Q", "swap items"]] : []), ["C", "camera"], [K.pause, "pause"]];
     const R = this.rec0 = recOf(o.stage, o.cls); this.record = o.format === "rally" ? R.rally : R.lap;
     const N = o.players.length; this.riders = o.players.map((pl, i) => { const row = Math.floor(i / 3), c = i % 3, r = new Rider(this, pl, i, L - 5 - row * 6.5 - c * 1.6, (c - 1) * Math.min(3.4, T.at(L - 5 - row * 6.5).w - 2)); r.mine = pl.id === o.me; r.lap = 1; r.lapAt = 0; r.sec = 0; r.secAt = 0; r.net = { x: r.x, z: r.z, y: r.y, hd: r.hd, sp: 0, p: r.prog, age: 0 }; return r; });
     this.me = this.riders.find((r) => r.mine) || null; this.order = [...this.riders]; this.items = new Items(this);
@@ -109,13 +109,13 @@ export class SbrRace {
       case "box": snd("box"); if (see) { J.burst(d.x, d.y, d.z, 14, { normal: true, spr: "paper", c: "#c98d4e", s0: 0.7, s1: 0.4, v: 9, up: 6, g: 18 }); J.burst(d.x, d.y, d.z, 10, { c: "#ffd23d", v: 8 }); J.ring(d.x, d.y - 1, d.z, 5, "#ffd23d", 0.3); } if (me) { J.shake(0.07); buzz(15); } break;
       case "tick": if (me) A.play("tick", d); break;
       case "got": if (me) { A.play("got"); J.word(ITEMS[d.it].name, "side", 900); } break;
+      case "got2": if (me) { A.play("got"); J.word(`${ITEMS[d.it].name} (2nd slot, ${this.keyNames.swap} to swap)`, "side small", 1300); } break;
+      case "swap": if (me) { A.play("tick", { v: 0.8 }); this.hud.swapped?.(); } break;
       case "use": this.useFx(r, d, me, snd, see); break;
       case "stormed": if (me) { A.play("storm"); J.word("Storm!", "pop sky", 1200); if (d.from && d.from !== r) J.word(`${d.from.name}'s storm slowed you`, "side small", 1600); J.shake(0.3); } break;
       case "steel": snd("steel"); break;
-      // 2026-12-17 items: Sand Veil (screen covered), Lasso, Pickpocket, Lucky Horseshoe, Dynamite
+      // 2026-12-17 items: Sand Veil (screen covered), Lucky Horseshoe, Dynamite
       case "veiled": if (me) { A.play("veil"); J.word("Sand in your eyes!", "pop sky", 1100); if (d.from && d.from !== r) J.word(`${d.from.name} threw sand at you`, "side small", 1600); this.veil(d.t || 3); } break;
-      case "roped": if (me) { A.play("lasso"); J.shake(0.35); J.word("Lassoed!", "pop red", 900); if (d.from) J.word(`${d.from.name} roped you`, "side small", 1500); } else if (d.from === this.me) { J.word(`You roped ${r.name}!`, "side", 1300); } break;
-      case "robbed": if (me) { A.play("steal"); J.word("Pickpocketed!", "pop red", 900); if (d.from) J.word(`${d.from.name} stole your item`, "side small", 1500); } break;
       case "charmed": snd("block"); if (see) { J.burst(r.x, y + 1.4, r.z, 16, { c: "#9fe8ff", v: 8 }); J.ring(r.x, y + 1, r.z, 5, "#9fe8ff", 0.35); } if (me) J.word("Lucky Horseshoe saved you!", "pop teal", 1100); break;
       case "dynLand": if (see) J.dustRing(d.x, y, d.z, 5, 0.8); if (v > 0.1) A.play("fuse", { v }); break;
       case "warn": if (me) { this.hud?.warn(d.it); A.play(d.it === "hunter" ? "hunter" : "warn"); } break;
@@ -142,11 +142,9 @@ export class SbrRace {
   useFx(r, d, me, snd, see) {
     const J = this.J; if (me && d.pw >= 0.5) J.word(d.pw >= 0.85 ? "Comeback power: MAX" : "Comeback power", "top gold", 1100); if (/ball|homing|hunter/.test(d.it)) { r.m.throwArm(); snd(d.it === "hunter" ? "hunter" : "throw"); if (me) { J.punch(6); J.shake(0.12); } if (see) J.ring(r.x, r.y + 1.5, r.z, 4, d.it === "homing" ? "#ffd23d" : "#cfe6ff", 0.25); }
     else if (d.it === "trap") snd("drop"); else if (d.it === "carrot") snd("carrot"); else if (d.it === "star") { A0(this, r, "star", me); if (see) J.burst(r.x, r.y + 1.4, r.z, 30, { c: "#7dffea", v: 10 }); if (me) { J.flash("#7dffea", 0.35, 400); J.punch(16, 1); J.word("SPIRIT GALLOP", "pop teal", 1100); } } else if (d.it === "storm") { snd("storm"); if (me) J.word("Storm sent", "side sky", 900); }
-    else if (d.it === "lasso") { r.m.throwArm(); snd("lasso"); if (me) J.word(d.to ? "Lasso!" : "Nobody close enough", "side", 900); }
     else if (d.it === "dyn") { r.m.throwArm(); snd("throw"); if (me) J.word("Dynamite!", "side", 800); }
     else if (d.it === "veil") { snd("veil"); if (me) J.word("Sand Veil thrown", "side sky", 900); if (see) J.burst(r.x, r.y + 2, r.z, 20, { c: "#e8c77a", v: 9, up: 6 }); }
     else if (d.it === "charm") { snd("got"); if (me) J.word("Lucky Horseshoe", "pop teal", 1000); if (see) J.ring(r.x, r.y + 1, r.z, 4, "#9fe8ff", 0.4); }
-    else if (d.it === "pick") { snd("steal"); if (me) J.word(`Stole: ${ITEMS[d.got]?.name || "an item"}`, "pop gold", 1200); if (see) J.burst(r.x, r.y + 1.6, r.z, 14, { c: "#b07dff", v: 7 }); }
   }
   // ---------------------------------------------------------------- the clock
   update(dt) {
@@ -178,7 +176,7 @@ export class SbrRace {
     for (const r of this.riders) {
       if (r.gone) continue; if (!this.owns(r)) { this.follow(r, dt); continue; } let J = null;
       if (r.stall > 0) { r.stall -= dt; r.sp = 0; } else if (r.done) { J = r.brain.think(dt); J.drift = J.item = false; if (r.sp > this.top * 0.6) J.gas = false; } else if (r.mine) { J = first ? I : { ...I, item: false }; } else { this.thinking = r; J = r.brain.think(dt); this.thinking = null; }
-      r.step(J, dt); if (J?.item && r.item && !(r.roll > 0) && !this.bg) this.items.use(r); if (r.dead > 0 && r.dead <= 0.85 && !r.dropped) { r.dropped = true; r.deadHide = false; r.m.play("respawn_drop", { hold: true }); } this.laps_(r);
+      r.step(J, dt); if (J?.swap && !this.bg) this.items.swap(r); if (J?.item && r.item && !(r.roll > 0) && !this.bg) this.items.use(r); if (r.dead > 0 && r.dead <= 0.85 && !r.dropped) { r.dropped = true; r.deadHide = false; r.m.play("respawn_drop", { hold: true }); } this.laps_(r);
     }
     contacts(this, this.riders.filter((r) => !r.gone)); drafting(this, this.riders, dt);
   }
@@ -191,7 +189,7 @@ export class SbrRace {
     if (r.prog >= this.total - 0.5) return this.finish(r); if (!me) return; const last = r.lap === this.laps; this.hud.clearSectors(); this.J.punch(6); this.hud.bump(this.hud.q.lap.parentElement); this.J.word(last ? "FINAL LAP!" : `Lap ${r.lap}`, last ? "pop gold big" : "pop", last ? 1700 : 1000); this.J.word(fmt(lt), "top", 1900); this.A.play(last ? "final" : "lap"); if (last) this.A.fast = true; const g = this.T.at(0); for (const s of [-1, 1]) this.J.confetti(g.x - g.tz * s * 8, g.y + 5, g.z + g.tx * s * 8, 22, 4);
   }
   finish(r, t = this.t) {
-    if (r.done) return; r.done = true; r.t = t; r.item = null; r.drift = null; r.brain ||= new Brain(this, r, 0.9); r.final = this.riders.filter((o) => o.done).length; if (this.owns(r)) this.send({ k: "fin", id: r.id, t, pen: r.pen, bl: r.bestLap || 0 }); if (!this.bg && this.owns(r) && r.bot) { const g = this.T.at(this.o.format === "rally" ? this.total : 0); if (Math.hypot(g.x - this.camera.position.x, g.z - this.camera.position.z) < 150) this.J.confetti(g.x, g.y + 7, g.z, 20, 14); }
+    if (r.done) return; r.done = true; r.t = t; r.item = r.item2 = null; r.drift = null; r.brain ||= new Brain(this, r, 0.9); r.final = this.riders.filter((o) => o.done).length; if (this.owns(r)) this.send({ k: "fin", id: r.id, t, pen: r.pen, bl: r.bestLap || 0 }); if (!this.bg && this.owns(r) && r.bot) { const g = this.T.at(this.o.format === "rally" ? this.total : 0); if (Math.hypot(g.x - this.camera.position.x, g.z - this.camera.position.z) < 150) this.J.confetti(g.x, g.y + 7, g.z, 20, 14); }
     if (r === this.me) { this.over = true; this.sort(0); this.hud.el.classList.add("finishing"); this.menuEl.hidden = true; this.fin = new Finale(this); }
   }
   sort(dt) {

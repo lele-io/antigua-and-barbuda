@@ -117,3 +117,12 @@
 .rx-veil i { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: calc(var(--s) * .72); translate: -50% -50%; rotate: var(--r); border-radius: 58% 42% 63% 37% / 45% 60% 40% 55%; background: radial-gradient(ellipse at 45% 45%, #e9c97eee 0 30%, #d4aa5cb0 55%, #c89a4a00 74%), repeating-radial-gradient(circle at 30% 30%, #0000 0 2px, #8a6a3022 2px 3px); filter: blur(3px); animation: rxSplat .3s var(--d) cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes rxVeil { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes rxSplat { from { scale: .2; } }
+/* second item slot (swap key): small box to the right of the main slot, shows only while it holds something */
+.rx-slot2 { position: absolute; left: calc(100% + 12px); top: 14px; display: none; text-align: center; }
+.rx-slot2.has { display: block; }
+.rx-slot2 > div { width: 56px; height: 56px; background: var(--pan); border: 3px solid #fff6e0; outline: 3px solid var(--ink); border-radius: 13px; display: grid; place-items: center; opacity: .92; }
+.rx-slot2 > div svg { width: 42px; height: 42px; }
+.rx-slot2 kbd { display: inline-block; margin-top: 6px; }
+.rx-slot2.bump > div { animation: rxSlam2 .45s; }
+@media (pointer: coarse) { .rx-slot2 kbd { display: none; } }
+.rx-tb.sw { right: 236px; bottom: 44px; width: 60px; height: 60px; font-size: 13px; }

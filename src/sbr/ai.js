@@ -31,6 +31,7 @@ export class Brain {
     // stuck against something: back off and turn
     if (r.sp < 4 && R.t > 3 && !r.spin && !r.dead) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 1.1) { I.gas = false; I.brake = true; I.steer *= -1; if (this.stuck > 2.6) { this.stuck = 0; r.respawn("stuck"); } } } else this.stuck = 0;
     // items: each one when it makes sense
+    if (r.item2 && r.item && !r.roll && (this.swapT = (this.swapT || 0) + dt) > 2.5 && !R.items.worth(r)) { this.swapT = 0; I.swap = true; }   // stuck with a useless item: try the other one
     if (r.item && !r.roll) { this.itemT += dt; if (this.itemT > 1.2 + this.style * 2.5 && R.items.worth(r)) { I.item = true; this.itemT = 0.4; } } else this.itemT = 0;
     // light rubber band, measured from the nearest human
     const gap = R.humanGap(r); r.lv = k * (gap > 0 ? 1 - clamp((gap - 45) / 260, 0, 1) * 0.06 : 1 + clamp((-gap - 60) / 260, 0, 1) * 0.05);

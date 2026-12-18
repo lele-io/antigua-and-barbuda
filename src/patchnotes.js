@@ -147,7 +147,7 @@ const UPD = [
         "Hit messages say what happened: \"Gyro spiked you!\", \"Hot Pants hit you with a Steel Ball!\", \"You trampled Sandman!\""] } },
   { d: "Dec 17", t: "Body types & faces", c: "#ff9ec7",
     s: { "New": ["Strong, Chubby and Feminine builds", "5 new eyes, 4 brows, 4 mouths, 3 face details"], "Changed": ["Rally Pass levels a little faster"], "Fixes": ["No more double eyebrows", "New eyes and builds show up", "Hoodie hood", "Tank top straps", "Shirts no longer tear when you swing", "Star sticker", "The Wall no longer says first to 11"],
-      "Steel Ball Run": { when: jojoLive, l: ["Save race replays", "Space then left / right drifts", "No more stamina", "6 new item box items"] } },
+      "Steel Ball Run": { when: jojoLive, l: ["Save race replays", "Space then left / right drifts", "No more stamina", "4 new item box items", "Hold 2 items, Q swaps"] } },
     x: { "Customize": ["Body types are really different now: Slim (narrow), Athletic, Strong (broad shoulders, big arms and legs), Chubby (big round belly, thick arms and legs, arms held out past the belly) and Feminine (narrow waist, wider hips). Every outfit reshapes with the body.",
         "New eyes: Dot, Sparkle, Lashes, Happy and Wink. Sharp, Calm and Fierce look more different from each other. Sharp (the default) is a clean eye with no lid line, and Dot eyes are bigger",
         "New brows: Thin, Worried, Bushy and Dots. New mouths: Surprised, Cat, Frown and Cheeky. New face details: Beauty Mark, Whiskers and Star Sticker"],
@@ -162,7 +162,8 @@ const UPD = [
       "Steel Ball Run": { when: jojoLive, l: ["Save replay on the results card keeps the race on this device. Saved replays sit at the bottom of the race setup page: Watch or Delete (the newest 25 are kept)",
         "Drift by pressing Space first and then left or right while you still hold it, not only both at once",
         "Stamina is gone: holding gallop never slows you down, and the water stop is gone with it. Carrots are just a speed burst now",
-        "New item box items: Lasso (rope the rider ahead: you get pulled forward, they slow down), Dynamite (thrown at the rider ahead, blows up when it lands near someone), Sand Veil (sand in the eyes of everyone ahead of you), Lucky Horseshoe (blocks the next hit for 12 s), Sugar Sack (boost as often as you like for 6 s) and Pickpocket (steal the item of the rider ahead, or get a random one)"] } } },
+        "New item box items: Dynamite (thrown at the rider ahead, blows up when it lands near someone), Sand Veil (sand in the eyes of everyone ahead of you), Lucky Horseshoe (blocks the next hit for 12 s), Sugar Sack (boost as often as you like for 6 s) (Lasso and Pickpocket were tried and taken out again)",
+        "Two item slots: a box picked up while you already hold an item fills a small second slot next to the first. Shift uses the big one, Q swaps them, and using the first moves the second one up. Phones get a Swap button"] } } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
