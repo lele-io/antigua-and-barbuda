@@ -16,7 +16,13 @@ local Menu = require(script.Parent.Menu)
 local Clip = require(script.Parent.Clip)
 
 Players.LocalPlayer:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
-for _, k in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu } do StarterGui:SetCoreGuiEnabled(k, false) end
+-- Roblox's player list also uses Tab, which switches our views; players are listed under Social instead (brief section 16)
+for _, k in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.PlayerList } do StarterGui:SetCoreGuiEnabled(k, false) end
+game:GetService("UserInputService").InputBegan:Connect(function(input, used)
+	if used or input.KeyCode ~= Enum.KeyCode.Tab or Menu.inMatch or Menu.hasOverlay() then return end
+	Menu.close()
+	Menu.setView(if Menu.view == "menu" then "walk" else "menu")
+end)
 Kit.click = function() Fx.sound("ui") end
 Arena.build("lobby")
 

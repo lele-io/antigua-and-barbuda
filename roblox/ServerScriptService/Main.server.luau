@@ -314,3 +314,23 @@ task.spawn(function()
 		if #queue > 0 then matchUp(); tellQueue() end
 	end
 end)
+
+-- Studio only: lets a test script change a test player's profile (give a technique, Feathers...). Never exists on a live server.
+if game:GetService("RunService"):IsStudio() then
+	local f = Instance.new("BindableFunction")
+	f.Name = "StudioTest"
+	-- path like "skills.flame" or "yen"; sets that field of the live profile
+	f.OnInvoke = function(p, path, value)
+		local d = PlayerData.get(p)
+		if not d then return false end
+		local keys = string.split(path, ".")
+		for i = 1, #keys - 1 do
+			if type(d[keys[i]]) ~= "table" then d[keys[i]] = {} end
+			d = d[keys[i]]
+		end
+		d[keys[#keys]] = value
+		PlayerData.push(p)
+		return true
+	end
+	f.Parent = game:GetService("ServerStorage")
+end

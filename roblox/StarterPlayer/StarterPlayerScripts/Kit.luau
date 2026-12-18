@@ -1,25 +1,32 @@
 --!nonstrict
--- Small UI helpers shared by the HUD and the menus
-local Currency = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Currency"))
+-- Shared UI parts. Every colour, size and font comes from Shared/Theme (brief section 12).
+local RS = game:GetService("ReplicatedStorage")
+local Currency = require(RS:WaitForChild("Shared"):WaitForChild("Currency"))
+local Theme = require(RS.Shared:WaitForChild("Theme"))
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
-local Cos = require(game:GetService("ReplicatedStorage").Shared.Cosmetics)
+local Cos = require(RS.Shared.Cosmetics)
 local M = {}
 local function hex(s) return Color3.fromHex(s) end
 M.hex = hex
-M.COL = { bg = hex("#14110e"), panel = hex("#1f1a16"), card = hex("#2b241e"), line = hex("#4a3f35"), text = hex("#f3ede2"), dim = hex("#b3a796"), clay = hex("#f07a3e"), chalk = hex("#fbf6ea"),
-	win = hex("#74d38f"), lose = hex("#ff8070"), sun = hex("#ffcf5c"), ink = hex("#1c1713") }
+M.Theme = Theme
+local T = Theme.COL
+M.T = T
+-- Old colour names, mapped onto the theme so screens not rebuilt yet still match
+M.COL = { bg = T.navy, panel = T.base, card = T.base2, line = T.base3, text = T.text, dim = T.dim, clay = T.lead, chalk = T.text,
+	win = T.go, lose = T.red, sun = T.gold, ink = T.navy, aqua = T.aqua }
 local C = M.COL
-M.BODY = Font.fromEnum(Enum.Font.GothamMedium)
-M.BOLD = Font.fromEnum(Enum.Font.GothamBold)
-M.HEAD = Font.fromEnum(Enum.Font.FredokaOne)
+M.BODY = Theme.FONT.body
+M.BOLD = Theme.FONT.bold
+M.HEAD = Theme.FONT.display
+local SZ = Theme.SIZE
 
 -- Create an instance: make("Frame", { props }, { children })
 function M.make(class, props, kids)
 	local o = Instance.new(class)
 	if o:IsA("GuiObject") then o.BorderSizePixel = 0 end
 	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-		o.FontFace, o.TextColor3, o.BackgroundTransparency, o.TextSize = M.BODY, C.text, 1, 16
+		o.FontFace, o.TextColor3, o.BackgroundTransparency, o.TextSize = M.BODY, C.text, 1, SZ.body
 	end
 	local parent = nil
 	for k, v in props or {} do if k == "Parent" then parent = v else o[k] = v end end
@@ -28,46 +35,184 @@ function M.make(class, props, kids)
 	return o
 end
 local make = M.make
-function M.round(r) return make("UICorner", { CornerRadius = UDim.new(0, r or 10) }) end
-function M.stroke(color, t, trans) return make("UIStroke", { Color = color or C.line, Thickness = t or 1, Transparency = trans or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) end
+function M.round(r) return make("UICorner", { CornerRadius = UDim.new(0, r or Theme.CORNER.m) }) end
+function M.stroke(color, t, trans) return make("UIStroke", { Color = color or T.navy, Thickness = t or Theme.EDGE, Transparency = trans or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) end
+-- dark edge on display text (the logo's look)
+function M.ink(t) return make("UIStroke", { Color = T.navy, Thickness = t or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, LineJoinMode = Enum.LineJoinMode.Round }) end
 function M.pad(x, y) return make("UIPadding", { PaddingLeft = UDim.new(0, x), PaddingRight = UDim.new(0, x), PaddingTop = UDim.new(0, y or x), PaddingBottom = UDim.new(0, y or x) }) end
 function M.list(dir, gap, h, v)
 	return make("UIListLayout", { FillDirection = if dir == "x" then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical, Padding = UDim.new(0, gap or 8), SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = h or Enum.HorizontalAlignment.Left, VerticalAlignment = v or Enum.VerticalAlignment.Top })
 end
 function M.text(str, size, color, font, props)
-	local o = make("TextLabel", { Text = str, TextSize = size or 16, TextColor3 = color or C.text, FontFace = font or M.BODY, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), TextWrapped = true,
+	local o = make("TextLabel", { Text = str, TextSize = math.max(size or SZ.body, 14), TextColor3 = color or C.text, FontFace = font or M.BODY, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left })
+	if font == M.HEAD then M.ink(if (size or 0) >= 30 then 3 else 2).Parent = o end
+	for k, v in props or {} do o[k] = v end
+	return o
+end
+-- Our own drawn picture
+function M.icon(name, size, props)
+	local o = make("ImageLabel", { Image = Theme.art(name), BackgroundTransparency = 1, Size = UDim2.fromOffset(size or 32, size or 32), ScaleType = Enum.ScaleType.Fit })
 	for k, v in props or {} do o[k] = v end
 	return o
 end
 M.click = function() end -- set by Main to the click sound
--- kind: "main" (clay), "gold", "dark" or "ghost"
+
+local function tween(o, t, goal, style) TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play() end
+M.tween = tween
+-- press feedback for anything clickable: quick squash, sound
+local function squash(o)
+	local sc = o:FindFirstChild("Press") or make("UIScale", { Name = "Press", Parent = o })
+	sc.Scale = 0.92
+	tween(sc, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+M.squash = squash
+
+-- kind: "go" (green: Play, Start, Claim, Ready), "main" (orange), "gold" (rewards and paying), "aqua" (info), "dark" or "ghost"
+local KIND = {
+	go = { T.go, T.goD, T.navy }, main = { T.lead, T.leadD, T.navy }, gold = { T.gold, T.goldD, T.navy }, aqua = { T.aqua, T.aquaD, T.navy },
+	dark = { T.base2, T.navy, T.text }, ghost = { T.base, T.navy, T.text }, off = { T.base, T.navy, T.dim },
+}
+-- Slanted scoreboard button with a thick bottom edge that sinks when pressed.
+-- The root is a TextButton so callers can still set Text, TextSize, FontFace and TextColor3 on it; a child label mirrors them.
 function M.button(label, kind, fn, props)
-	local bg = if kind == "main" then C.clay elseif kind == "gold" then C.sun elseif kind == "ghost" then C.panel else C.card
-	local b = make("TextButton", { Text = label, TextSize = 17, FontFace = M.BOLD, TextColor3 = if kind == "gold" or kind == "main" then C.ink else C.text, BackgroundTransparency = 0, BackgroundColor3 = bg,
-		Size = UDim2.new(0, 160, 0, 44), AutoButtonColor = false, TextWrapped = true }, { M.round(10), M.pad(10, 4) })
-	if kind ~= "main" and kind ~= "gold" then M.stroke(C.line).Parent = b end
-	for k, v in props or {} do b[k] = v end
-	local base = b.BackgroundColor3
-	local function hover(on) if b.Active then TweenService:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = if on then base:Lerp(Color3.new(1, 1, 1), 0.14) else base }):Play() end end
+	local k = KIND[kind or "dark"] or KIND.dark
+	local b = make("TextButton", { Text = label, TextSize = SZ.button, FontFace = M.HEAD, TextColor3 = k[3], TextTransparency = 1, BackgroundTransparency = 1,
+		Size = UDim2.new(0, 160, 0, 48), AutoButtonColor = false, TextWrapped = true, SelectionImageObject = nil })
+	local d = Theme.DEPTH
+	local function slab(name, color, z, extra)
+		return make("ImageLabel", { Name = name, Image = Theme.art("btn_face"), ScaleType = Enum.ScaleType.Slice, SliceCenter = Theme.SLICE.btn, SliceScale = 0.5,
+			ImageColor3 = color, BackgroundTransparency = 1, ZIndex = z, Size = UDim2.new(1, extra, 1, extra - d), Position = UDim2.fromOffset(-extra / 2, -extra / 2), Parent = b })
+	end
+	local under = slab("Under", T.navy, 1, 6); under.Position += UDim2.fromOffset(0, d)
+	local edge = slab("Edge", k[2], 2, 0); edge.Position += UDim2.fromOffset(0, d)
+	local rim = slab("Rim", T.navy, 3, 6)
+	local face = slab("Face", k[1], 4, 0)
+	local txt = make("TextLabel", { Name = "Label", BackgroundTransparency = 1, Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(14, 0), ZIndex = 5,
+		Text = label, TextSize = SZ.button, FontFace = M.HEAD, TextColor3 = k[3], TextWrapped = true, Parent = face })
+	if k[3] ~= T.navy then M.ink(1.5).Parent = txt end
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 48, Parent = txt })
+	for _, prop in { "Text", "TextSize", "FontFace", "TextColor3", "TextXAlignment", "TextScaled" } do
+		b:GetPropertyChangedSignal(prop):Connect(function() txt[prop] = b[prop] end)
+	end
+	for key, v in props or {} do b[key] = v end
+	txt.Text, txt.TextSize, txt.FontFace, txt.TextColor3 = b.Text, b.TextSize, b.FontFace, b.TextColor3
+	b:SetAttribute("kind", kind or "dark")
+	local base = k[1]
+	local function sink(down)
+		local y = if down then d - 1 else 0
+		tween(face, Theme.TIME.press, { Position = UDim2.fromOffset(0, y) }); tween(rim, Theme.TIME.press, { Position = UDim2.fromOffset(-3, y - 3) })
+	end
+	local function hover(on) if b.Active then tween(face, Theme.TIME.hover, { ImageColor3 = if on then base:Lerp(Color3.new(1, 1, 1), 0.16) else base }) end end
 	b.MouseEnter:Connect(function() hover(true) end)
-	b.MouseLeave:Connect(function() hover(false) end)
+	b.MouseLeave:Connect(function() hover(false); sink(false) end)
 	b.SelectionGained:Connect(function() hover(true) end)
 	b.SelectionLost:Connect(function() hover(false) end)
-	if fn then b.Activated:Connect(function() if b.Active then M.click(); fn(b) end end) end
+	b.MouseButton1Down:Connect(function() if b.Active then sink(true) end end)
+	b.MouseButton1Up:Connect(function() sink(false) end)
+	if fn then b.Activated:Connect(function() if b.Active then M.click(); squash(b); fn(b) end end) end
+	-- gamepad: a visible selection ring
+	b.SelectionImageObject = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 8, 1, 8), Position = UDim2.fromOffset(-4, -4) }, { M.round(10), M.stroke(T.aqua, 3) })
 	return b
 end
 function M.disable(b, why)
-	b.Active, b.Selectable, b.BackgroundColor3, b.TextColor3 = false, false, C.panel, C.dim
+	b.Active, b.Selectable = false, false
+	local face, edge = b:FindFirstChild("Face"), b:FindFirstChild("Edge")
+	if face then face.ImageColor3 = KIND.off[1]; edge.ImageColor3 = KIND.off[2]; face.Label.TextColor3 = KIND.off[3]
+	else b.BackgroundColor3, b.TextColor3 = C.panel, C.dim end
 	if why then b.Text = why end
 	return b
 end
-function M.card(props, kids)
-	local o = make("Frame", { BackgroundColor3 = C.card, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, { M.round(12), M.pad(14, 12) })
+-- A see-through panel over the world: violet, navy outline, a faint net mesh inside
+function M.panel(props, kids)
+	local o = make("Frame", { BackgroundColor3 = T.base, BackgroundTransparency = Theme.PANEL_ALPHA, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ClipsDescendants = false },
+		{ M.round(Theme.CORNER.l), M.stroke(T.navy, Theme.EDGE) })
+	make("ImageLabel", { Name = "Mesh", Image = Theme.art("mesh"), ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(24, 24), ImageColor3 = T.text, ImageTransparency = 0.95,
+		BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = o }, { M.round(Theme.CORNER.l) })
 	for k, v in props or {} do o[k] = v end
 	for _, c in kids or {} do c.Parent = o end
 	return o
+end
+function M.card(props, kids)
+	local o = make("Frame", { BackgroundColor3 = T.base2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, { M.round(Theme.CORNER.m), M.pad(14, 12), M.stroke(T.navy, 2) })
+	for k, v in props or {} do o[k] = v end
+	for _, c in kids or {} do c.Parent = o end
+	return o
+end
+-- Soft stripes inside a coloured area (never flat empty boxes)
+function M.stripes(parent, alpha)
+	return make("ImageLabel", { Name = "Stripes", Image = Theme.art("stripes"), ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(48, 48), ImageColor3 = Color3.new(1, 1, 1),
+		ImageTransparency = alpha or 0.88, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = parent })
+end
+-- Currency pill: icon, number in display letters
+function M.pill(iconName, value, props)
+	local o = make("Frame", { BackgroundColor3 = T.base, BackgroundTransparency = 0.1, Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X },
+		{ M.round(20), M.stroke(T.navy, 2), M.list("x", 6, nil, Enum.VerticalAlignment.Center), M.pad(6, 0) })
+	M.icon(iconName, 34, { LayoutOrder = 1, Parent = o })
+	local t = make("TextLabel", { Name = "Value", Text = value, FontFace = M.HEAD, TextSize = SZ.button, TextColor3 = T.text, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 40), LayoutOrder = 2, Parent = o })
+	M.ink(1.5).Parent = t
+	make("UIPadding", { PaddingRight = UDim.new(0, 8), Parent = t })
+	for k, v in props or {} do o[k] = v end
+	return o
+end
+-- Big object icon with its label under it, no box (menu tabs). Wiggles on hover; a "!" only when something can really be claimed.
+function M.iconTab(iconName, label, fn, props)
+	local b = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(114, 84) })
+	local ic = M.icon(iconName, 54, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Parent = b })
+	local t = make("TextLabel", { Name = "Label", Text = label, FontFace = M.HEAD, TextSize = SZ.tab, TextColor3 = T.text, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0),
+		Size = UDim2.new(1, 16, 0, 24), TextWrapped = false, Parent = b })
+	M.ink(2).Parent = t
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = SZ.tab, Parent = t })
+	t.TextScaled = true
+	local bar = make("Frame", { Name = "SelBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(44, 5), BackgroundColor3 = T.lead, Visible = false, Parent = b }, { M.round(3) })
+	local badge = M.icon("alert", 24, { Name = "Badge", Position = UDim2.new(0.5, 14, 0, -4), Visible = false, ZIndex = 3, Parent = b })
+	local function wiggle(on)
+		tween(ic, Theme.TIME.hover, { Rotation = if on then -8 else 0, Size = if on then UDim2.fromOffset(60, 60) else UDim2.fromOffset(54, 54) }, Enum.EasingStyle.Back)
+	end
+	b.MouseEnter:Connect(function() wiggle(true) end)
+	b.MouseLeave:Connect(function() wiggle(false) end)
+	b.SelectionGained:Connect(function() wiggle(true) end)
+	b.SelectionLost:Connect(function() wiggle(false) end)
+	if fn then b.Activated:Connect(function() M.click(); squash(b); fn(b) end) end
+	b.SelectionImageObject = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 8, 1, 8), Position = UDim2.fromOffset(-4, -4) }, { M.round(12), M.stroke(T.aqua, 3) })
+	for k, v in props or {} do b[k] = v end
+	return b
+end
+-- Tab state: orange bar under the selected one, "!" badge only when something can really be claimed
+function M.setTab(b, selected, hasBadge)
+	b.SelBar.Visible = selected
+	b.Badge.Visible = hasBadge == true
+end
+-- Cooldown of a round button. k: 0 = ready, 1 = just used; secs shown while recharging
+function M.cool(b, k, secs)
+	b.Inner.Cooldown.Size = UDim2.fromScale(1, math.clamp(k, 0, 1))
+	b.Seconds.Text = if k > 0 and secs and secs > 0 then (if secs < 10 then string.format("%.1f", secs) else tostring(math.ceil(secs))) else ""
+	b.Inner.Ring.Transparency = if k > 0 then 0.6 else 0
+end
+-- Round icon button with its key on it and a cooldown that fills (match HUD, walk view)
+function M.roundButton(iconName, key, size, color, props)
+	local s = size or 72
+	local b = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = T.base, BackgroundTransparency = 0.05, Size = UDim2.fromOffset(s, s) },
+		{ make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), M.stroke(T.navy, 3) })
+	local ring = make("UIStroke", { Name = "Ring", Color = color or T.lead, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	-- the ring sits on an inner frame so the navy outline stays outside it
+	local inner = make("Frame", { Name = "Inner", BackgroundTransparency = 1, Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3), Parent = b }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), ring })
+	M.icon(iconName, math.floor(s * 0.62), { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 2, Parent = b })
+	-- cooldown: a dark cover that shrinks from the top as it recharges
+	local cd = make("Frame", { Name = "Cooldown", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = T.navy, BackgroundTransparency = 0.35, ZIndex = 3, Parent = inner },
+		{ make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	local cdText = make("TextLabel", { Name = "Seconds", Text = "", FontFace = M.HEAD, TextSize = math.floor(s * 0.36), TextColor3 = T.text, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = b })
+	M.ink(2).Parent = cdText
+	if key and key ~= "" then
+		local kc = make("TextLabel", { Name = "Key", Text = key, FontFace = M.HEAD, TextSize = 15, TextColor3 = T.navy, BackgroundColor3 = T.text, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5, Parent = b }, { M.round(6), M.stroke(T.navy, 2), M.pad(6, 0) })
+		kc.BackgroundTransparency = 0
+	end
+	b.MouseButton1Down:Connect(function() squash(b) end)
+	b.SelectionImageObject = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 8, 1, 8), Position = UDim2.fromOffset(-4, -4) }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), M.stroke(T.aqua, 3) })
+	for k, v in props or {} do b[k] = v end
+	return b
 end
 function M.row(kids, gap, props)
 	local o = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, { M.list("x", gap or 8) })

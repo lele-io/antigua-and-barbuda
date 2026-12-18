@@ -43,7 +43,7 @@ local function rw(r) return Kit.reward(r, Rackets, Tech) end
 local function rcolor(id) return Kit.hex((Rackets.RARITY[id] or { color = "#ff5a4a" }).color) end
 
 -- ------------------------------------------------------------------ toasts, reward pop-up
-local toasts = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(440, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, ZIndex = 50, Parent = gui }, { Kit.list("y", 6, Enum.HorizontalAlignment.Center) })
+local toasts = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 170), Size = UDim2.fromOffset(440, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, ZIndex = 50, Parent = gui }, { Kit.list("y", 6, Enum.HorizontalAlignment.Center) })
 function M.toast(str, color)
 	local o = text(str, 16, COL.text, Kit.BOLD, { TextXAlignment = CENTER, BackgroundTransparency = 0.05, BackgroundColor3 = COL.panel, Parent = toasts })
 	Kit.pad(14, 10).Parent = o
@@ -101,17 +101,106 @@ local function play(req)
 end
 M.play = play
 
--- ------------------------------------------------------------------ title
-local title = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
-local box = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.06, 0, 0.5, 0), Size = UDim2.fromOffset(360, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, Parent = title }, { Kit.list("y", 10) })
-local titleScale = make("UIScale", { Parent = box })
-text("RALLY RIOT", 64, COL.chalk, Kit.HEAD, { TextStrokeTransparency = 0.2, TextStrokeColor3 = COL.ink, TextWrapped = false, Parent = box })
-text("Badminton meets tennis. 1v1, 2v2, 3v3.", 17, COL.chalk, Kit.BOLD, { TextStrokeTransparency = 0.4, Parent = box })
-local wallet = text("Loading your progress...", 16, COL.sun, Kit.BOLD, { TextStrokeTransparency = 0.4, LayoutOrder = 1, Parent = box })
-local playBtn = button("PLAY", "main", function() M.open("play") end, { Size = UDim2.new(1, 0, 0, 66), TextSize = 30, FontFace = Kit.HEAD, LayoutOrder = 2, Parent = box })
-local grid = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, LayoutOrder = 3, Parent = box }, { make("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 46), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
-for i, q in { { "Simulation", "sim" }, { "Summon", "summon" }, { "Loadout", "loadout" }, { "Rally Pass", "pass" }, { "Events", "events" }, { "Ranked", "rank" }, { "Social", "social" }, { "How to play", "help" }, { "Settings", "settings" }, { "Races", "race" } } do
-	button(q[1], "dark", function() M.open(q[2]) end, { LayoutOrder = i, Parent = grid })
+-- ------------------------------------------------------------------ menu view (brief section 16: the lobby behind a 2D menu)
+-- Logo top left, tab bar along the top, currencies top right, player card bottom left, Play bottom right, party bottom centre.
+local T, Theme = Kit.T, Kit.Theme
+local title = make("Frame", { Name = "MenuView", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
+-- each group scales around its own anchor, so bottom groups stay at the bottom
+local scales = {}
+local function scaled(o) table.insert(scales, make("UIScale", { Parent = o })); return o end
+-- logo
+scaled(make("ImageLabel", { Name = "Logo", Image = Theme.art("logo"), BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 8), Size = UDim2.fromOffset(190, 122), ScaleType = Enum.ScaleType.Fit, Parent = title },
+	{ make("UIAspectRatioConstraint", { AspectRatio = 451 / 291 }) }))
+-- tab bar
+local TABS = { { "Play", "shuttle", "play" }, { "Summon", "summon", "summon" }, { "Loadout", "loadout", "loadout" }, { "Simulation", "simulation", "sim" },
+	{ "Events", "events", "events" }, { "Rally Pass", "pass", "pass" }, { "Social", "social", "social" } }
+-- the bar is a plain holder; the striped back and the row of tabs sit inside it, so the pattern stays out of the layout
+local tabHolder = scaled(make("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(#TABS * 120 + 24, 100),
+	BackgroundColor3 = T.base, BackgroundTransparency = 0.2, ClipsDescendants = true, Parent = title }, { Kit.round(Theme.CORNER.l), Kit.stroke(T.lead, 3) }))
+Kit.stripes(tabHolder, 0.94)
+local tabBar = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = tabHolder }, { Kit.list("x", 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center) })
+local tabBtn = {}
+for i, q in TABS do tabBtn[q[3]] = Kit.iconTab(q[2], q[1], function() M.open(q[3]) end, { LayoutOrder = i, Parent = tabBar }) end
+-- currencies, then small buttons
+local topRight = scaled(make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY, BackgroundTransparency = 1, Parent = title },
+	{ Kit.list("y", 8, Enum.HorizontalAlignment.Right) }))
+local pills = make("Frame", { Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 1, Parent = topRight }, { Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
+local pill = {}
+for i, q in { { "yen", "feather" }, { "spins", "spin" }, { "lucky", "lucky" }, { "tok", "token" } } do pill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = pills }) end
+local small = make("Frame", { Size = UDim2.fromOffset(0, 52), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 2, Parent = topRight }, { Kit.list("x", 8, nil, Enum.VerticalAlignment.Center) })
+for i, q in { { "techniques", "techs", "Techniques" }, { "howto", "help", "How to play" }, { "settings", "settings", "Settings" } } do
+	local b = Kit.roundButton(q[1], nil, 52, T.aqua, { LayoutOrder = i, Parent = small })
+	-- the techniques guide page is not built yet; the Loadout list shows every technique meanwhile
+	b.Activated:Connect(function() Kit.click(); if q[2] == "techs" then M.open("loadout", "Techniques") else M.open(q[2]) end end)
+end
+-- player card
+local cardFrame = scaled(Kit.panel({ Name = "PlayerCard", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -14), Size = UDim2.fromOffset(360, 0), Parent = title }))
+cardFrame.UIStroke.Color = T.lead
+Kit.pad(12, 10).Parent = cardFrame
+local face = make("ImageLabel", { Name = "Face", BackgroundColor3 = T.base2, Size = UDim2.fromOffset(86, 86), Parent = cardFrame }, { Kit.round(Theme.CORNER.m), Kit.stroke(T.navy, 3) })
+local cardText = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(98, 0), Size = UDim2.new(1, -98, 0, 0), AutomaticSize = AUTO.Y, Parent = cardFrame }, { Kit.list("y", 2) })
+local me = game:GetService("Players").LocalPlayer
+local nameLbl = text(me.DisplayName, Theme.SIZE.title, T.text, Kit.HEAD, { LayoutOrder = 1, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false, Parent = cardText })
+local titleLbl = text("", Theme.SIZE.body, T.gold, Kit.BOLD, { LayoutOrder = 2, Parent = cardText })
+local racketLbl = text("", Theme.SIZE.body, T.text, Kit.HEAD, { LayoutOrder = 3, Parent = cardText })
+local skillLbl = text("", Theme.SIZE.body, T.dim, Kit.BOLD, { LayoutOrder = 4, Parent = cardText })
+task.spawn(function()
+	local ok, img = pcall(function() return game:GetService("Players"):GetUserThumbnailAsync(me.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
+	if ok then face.Image = img end
+end)
+-- Play and Walk around
+local goBox = scaled(make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -16), Size = UDim2.fromOffset(300, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, Parent = title },
+	{ Kit.list("y", 12, Enum.HorizontalAlignment.Right) }))
+local playBtn = button("PLAY", "go", function() M.open("play") end, { Size = UDim2.fromOffset(300, 92), TextSize = 46, LayoutOrder = 1, Parent = goBox })
+local walkBtn = button("Walk around", "dark", function() M.setView("walk") end, { Size = UDim2.fromOffset(220, 52), LayoutOrder = 2, Parent = goBox })
+Kit.icon("walk", 30, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = walkBtn.Face })
+walkBtn.Face.Label.Position, walkBtn.Face.Label.Size = UDim2.fromOffset(40, 0), UDim2.new(1, -52, 1, 0)
+-- party along the bottom centre
+local partyRow = scaled(make("Frame", { Name = "Party", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(0, 64), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = title },
+	{ Kit.list("x", 10, nil, Enum.VerticalAlignment.Center) }))
+local invite = Kit.roundButton("party_add", nil, 60, T.go, { LayoutOrder = 99, Parent = partyRow })
+invite.Activated:Connect(function() Kit.click(); M.open("social") end)
+
+-- Walk view: the same lobby, our own small HUD. Tab or the buttons switch (Controls and Main own the camera move).
+local walkHud = make("Frame", { Name = "WalkView", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
+local walkPills = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = walkHud },
+	{ Kit.list("x", 6, nil, Enum.VerticalAlignment.Center), make("UIScale", { Scale = 0.85 }) })
+local walkPill = {}
+for i, q in { { "yen", "feather" }, { "spins", "spin" } } do walkPill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = walkPills }) end
+local menuBtn = button("Menu", "dark", function() M.setView("menu") end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -22), Size = UDim2.fromOffset(150, 52), Parent = walkHud })
+Kit.icon("menu", 28, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = menuBtn.Face })
+button("Play", "go", function() M.open("play") end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22), Size = UDim2.fromOffset(170, 60), TextSize = 28, Parent = walkHud })
+local walkBar = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(0, 60), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = walkHud },
+	{ Kit.list("x", 12, nil, Enum.VerticalAlignment.Center) })
+Kit.roundButton("technique", "Q", 60, T.gold, { LayoutOrder = 1, Parent = walkBar })
+Kit.roundButton("emote", "B", 60, T.aqua, { LayoutOrder = 2, Parent = walkBar })
+
+M.view = "menu"
+M.onView = function(_view: string) end -- Main moves the camera
+function M.setView(v)
+	if v == M.view then return end
+	M.view = v
+	title.Visible = v == "menu" and not M.inMatch and page == nil
+	walkHud.Visible = v == "walk" and not M.inMatch and page == nil
+	M.onView(v)
+end
+
+-- What the HUD shows from the profile; "!" only when something can really be claimed
+local function hud(p)
+	for k, o in pill do o.Value.Text = Kit.num(p[k] or 0) end
+	for k, o in walkPill do o.Value.Text = Kit.num(p[k] or 0) end
+	local r = Rackets.BY_ID[p.racket]
+	racketLbl.Text = if r then r.name .. "  R" .. ((p.ranks[p.racket] or 0) + 1) else ""
+	if r then racketLbl.TextColor3 = rcolor(r.rarity) end
+	local s = Tech.BY_ID[if p.stand ~= "" and Tech.STANDS[p.stand] and Tech.STANDS[p.stand].tech then Tech.STANDS[p.stand].tech else p.skill]
+	skillLbl.Text = if s then "Technique: " .. s.name else "No technique"
+	local t = p.cos and p.cos.title ~= "" and Cos.TITLES[p.cos.title]
+	titleLbl.Text = if t then t.name else ""
+	titleLbl.Visible = t ~= nil and t ~= false
+	local day = Calendar.day(os.time())
+	Kit.setTab(tabBtn.summon, page == "summon", p.daily ~= day)
+	local K = p.event and p.event.check
+	Kit.setTab(tabBtn.events, page == "events", K ~= nil and K.day ~= day and K.n < 7)
 end
 local queueBar = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(430, 54), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 20, Parent = gui }, { Kit.round(12), Kit.stroke(COL.clay, 2) })
 local queueText = text("", 15, COL.text, Kit.BOLD, { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -130, 1, 0), AutomaticSize = AUTO.None, Parent = queueBar })
@@ -122,12 +211,13 @@ function M.queue(q)
 end
 
 -- ------------------------------------------------------------------ page window
-local window = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -20, 1, -16), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.04, Visible = false, Active = true, ZIndex = 5, Parent = gui },
-	{ Kit.round(16), Kit.stroke(COL.line, 2), make("UISizeConstraint", { MaxSize = Vector2.new(1080, 760) }) })
+local window = Kit.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -20, 1, -16), AutomaticSize = AUTO.None, BackgroundTransparency = 0.08, Visible = false, Active = true, ZIndex = 5, Parent = gui },
+	{ make("UISizeConstraint", { MaxSize = Vector2.new(1180, 800) }) })
 local head = text("", 28, COL.chalk, Kit.HEAD, { Position = UDim2.fromOffset(22, 10), Size = UDim2.new(0.45, 0, 0, 40), AutomaticSize = AUTO.None, TextWrapped = false, Parent = window })
 local purse = text("", 14, COL.sun, Kit.BOLD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -70, 0, 10), Size = UDim2.new(0.55, -70, 0, 40), AutomaticSize = AUTO.None, TextXAlignment = Enum.TextXAlignment.Right, Parent = window })
-local closeBtn = button("X", "dark", function() M.close() end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(44, 40), Parent = window })
-local tabsRow = make("ScrollingFrame", { Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -36, 0, 42), BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = AUTO.X, ScrollingDirection = Enum.ScrollingDirection.X, Parent = window }, { Kit.list("x", 8) })
+local closeBtn = make("ImageButton", { Image = Kit.Theme.art("close"), BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(46, 46), Parent = window })
+closeBtn.Activated:Connect(function() Kit.click(); M.close() end)
+local tabsRow = make("ScrollingFrame", { Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -36, 0, 52), BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = AUTO.X, ScrollingDirection = Enum.ScrollingDirection.X, Parent = window }, { Kit.list("x", 8) })
 local body = Kit.scroll({ Position = UDim2.fromOffset(18, 104), Size = UDim2.new(1, -30, 1, -116), Parent = window })
 make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body })
 make("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 12), Parent = body })
@@ -252,40 +342,85 @@ end }
 -- ------------------------------------------------------------------ loadout
 local STAT = { movement = "Movement", dash = "Dash", jump = "Jump", power = "Power", speed = "Swing speed", reach = "Reach", spin = "Spin" }
 local function tier(r) return Rackets.RARITY[r.rarity].tier end
+-- rackets with a rendered picture (the owner's roster); the rest show the racket icon until their models exist
+local PIC = { practice = true, birch = true, rec = true, gale = true, copper = true, pebble = true, tide = true, frost = true, thorn = true, storm = true, venom = true, comet = true,
+	solar = true, abyss = true, thunderhook = true, starfall = true, eclipse = true, seraph = true, pickle = true, aurora = true, genesis = true }
 Pages.loadout = { "Loadout", { "Rackets", "Techniques", "Phantoms", "Trails", "Titles" }, function(t)
 	local p = P()
 	if t == "Rackets" then
+		local Theme, T = Kit.Theme, Kit.T
 		local id = pick("racket", p.racket)
-		if not p.inv[id] or p.inv[id] < 1 then id = p.racket end
 		local r, rank, n = Rackets.BY_ID[id], p.ranks[id] or 0, p.inv[id] or 0
-		local s, juke = Rackets.stats(id, rank), Rackets.juke(id, rank)
-		local bars = {}
-		for _, k in Rackets.STATS do table.insert(bars, make("Frame", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1 }, { text(`{STAT[k]}  {s[k]}`, 14, COL.text, nil, { Size = UDim2.fromOffset(150, 18) }),
-			make("Frame", { Position = UDim2.new(0, 150, 0, 4), Size = UDim2.new(1, -150, 0, 10), BackgroundTransparency = 1 }, { Kit.bar(math.min(1, s[k] / (if r.rarity == "singular" or r.rarity == "cupidium" then 19 else 14)), rcolor(r.rarity)) }) })) end
-		local equip = button(if id == p.racket then "Equipped" else "Equip", "main", function() act("equip", "racket", id) end, { Size = UDim2.fromOffset(140, 42) })
-		if id == p.racket then Kit.disable(equip) end
-		local cost = Rackets.fuseCost(id, rank)
-		local fuse = button(if rank >= 4 then "Max rank" else `Fuse to R{rank + 2} ({Kit.num(cost)} {Currency.NAME})`, "gold", function() act("fuse", id) end, { Size = UDim2.fromOffset(220, 42) })
-		if rank >= 4 or n < 2 then Kit.disable(fuse, if rank < 4 then "Fuse needs a duplicate" else nil) end
-		local btns = { equip, fuse }
-		if rank >= 4 and n > 1 then table.insert(btns, button(`Sell one ({Rackets.SELL[r.rarity] or 0} {Currency.NAME})`, "dark", function() act("sell", id) end, { Size = UDim2.fromOffset(170, 42) })) end
-		local powers = {}
-		for _, q in Info.POWERS[id] or {} do
-			local on = rank >= q.rank
-			table.insert(powers, text(`R{q.rank + 1}  {q.name}{if q.key then " [" .. Controls.label(q.key) .. "]" else ""}{if on then "" else "  (fuse to R" .. q.rank + 1 .. ")"}`, 15, if on then rcolor(r.rarity) else COL.dim, Kit.BOLD))
-			table.insert(powers, text(q.text, 13, if on then COL.text else COL.dim))
+		local owned = n > 0
+		local function pic(q, dark) return if PIC[q.id] then Theme.art("racket_" .. q.id .. (if dark then "_dark" else "")) else Theme.art("loadout") end
+		-- every racket, owned first by rarity; the ones you do not own are dark shapes
+		local list, have = {}, 0
+		for _, q in Rackets.LIST do if not q.hidden then table.insert(list, q); if (p.inv[q.id] or 0) > 0 then have += 1 end end end
+		table.sort(list, function(x, y)
+			local ox, oy = (p.inv[x.id] or 0) > 0, (p.inv[y.id] or 0) > 0
+			if ox ~= oy then return ox end
+			if tier(x) ~= tier(y) then return tier(x) > tier(y) end
+			return x.name < y.name
+		end)
+		local split = add(make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1 }))
+		-- right: the picked racket
+		local info = Kit.panel({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0.36, 0, 0, 0), BackgroundColor3 = T.base2, BackgroundTransparency = 0.05, Parent = split })
+		Kit.pad(16, 14).Parent = info
+		local inner = col({}, 8, { Parent = info })
+		local stage = make("Frame", { Size = UDim2.new(1, 0, 0, 230), BackgroundTransparency = 1, LayoutOrder = 1, Parent = inner })
+		make("ImageLabel", { Image = Theme.art("glow"), ImageColor3 = rcolor(r.rarity), ImageTransparency = 0.45, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(260, 260), Parent = stage })
+		local big = make("ImageLabel", { Image = pic(r, not owned), ImageColor3 = if owned then Color3.new(1, 1, 1) else T.base3, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(220, 220), ScaleType = Enum.ScaleType.Fit, Parent = stage })
+		big.Rotation = -6
+		TweenService:Create(big, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 6 }):Play() -- turns slowly
+		text(if owned then `{r.name}` else "???", Theme.SIZE.title, rcolor(r.rarity), Kit.HEAD, { LayoutOrder = 2, Parent = inner })
+		text(`{(Rackets.RARITY[r.rarity] or r).name}{if owned then "  ·  R" .. (rank + 1) .. "  ·  You own " .. n else ""}`, Theme.SIZE.body, T.dim, Kit.BOLD, { LayoutOrder = 3, Parent = inner })
+		if owned then
+			if r.blurb then text(r.blurb, Theme.SIZE.small, T.text, nil, { LayoutOrder = 4, Parent = inner }) end
+			local st, juke = Rackets.stats(id, rank), Rackets.juke(id, rank)
+			local max = if r.rarity == "singular" or r.rarity == "cupidium" then 19 else 14
+			for i, k in Rackets.STATS do
+				make("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = 10 + i, Parent = inner }, {
+					text(STAT[k], Theme.SIZE.small, T.text, Kit.BOLD, { Size = UDim2.new(0.42, 0, 1, 0), AutomaticSize = AUTO.None }),
+					make("Frame", { Position = UDim2.new(0.42, 0, 0, 5), Size = UDim2.new(0.58, -34, 0, 10), BackgroundTransparency = 1 }, { Kit.bar(math.min(1, st[k] / max), T.aqua) }),
+					text(tostring(st[k]), Theme.SIZE.small, T.text, Kit.HEAD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 28, 1, 0), AutomaticSize = AUTO.None, TextXAlignment = Enum.TextXAlignment.Right }) })
+			end
+			text(`Swerve chance {math.round(juke.chance * 100)}%`, Theme.SIZE.small, T.aqua, Kit.BOLD, { LayoutOrder = 20, Parent = inner })
+			local equip = button(if id == p.racket then "Equipped" else "Equip", "main", function() act("equip", "racket", id) end, { Size = UDim2.new(1, 0, 0, 50), LayoutOrder = 21, Parent = inner })
+			if id == p.racket then Kit.disable(equip) end
+			local cost = Rackets.fuseCost(id, rank)
+			local fuse = button(if rank >= 4 then "Max rank" else `Fuse to R{rank + 2}: {Kit.num(cost)} {Currency.NAME}`, "gold", function() act("fuse", id) end, { Size = UDim2.new(1, 0, 0, 46), TextSize = 17, LayoutOrder = 22, Parent = inner })
+			if rank >= 4 or n < 2 then Kit.disable(fuse, if rank < 4 then "Fuse needs a duplicate" else nil) end
+			if rank >= 4 and n > 1 then button(`Sell one: {Rackets.SELL[r.rarity] or 0} {Currency.NAME}`, "dark", function() act("sell", id) end, { Size = UDim2.new(1, 0, 0, 44), TextSize = 16, LayoutOrder = 23, Parent = inner }) end
+			for i, q in Info.POWERS[id] or {} do
+				local on = rank >= q.rank
+				text(`R{q.rank + 1}  {q.name}{if q.key then " [" .. Controls.label(q.key) .. "]" else ""}`, Theme.SIZE.small, if on then rcolor(r.rarity) else T.dim, Kit.BOLD, { LayoutOrder = 30 + i * 2, Parent = inner })
+				text(q.text, Theme.SIZE.small, if on then T.text else T.dim, nil, { LayoutOrder = 31 + i * 2, Parent = inner })
+			end
+		else
+			text("Not in your collection yet. Summon it with Spins.", Theme.SIZE.body, T.text, nil, { LayoutOrder = 4, Parent = inner })
 		end
-		add(card({}, { col({ text(`{r.name}  R{rank + 1}`, 24, rcolor(r.rarity), Kit.HEAD), text(`{(Rackets.RARITY[r.rarity] or r).name}. {r.blurb or ""} You own {n}. Swerve chance {math.round(juke.chance * 100)}%.`, 14, COL.dim), col(bars, 3), row(btns), col(powers, 4) }, 8) }))
-		local list = {}
-		for k, c in p.inv do if c > 0 and Rackets.BY_ID[k] then table.insert(list, Rackets.BY_ID[k]) end end
-		table.sort(list, function(a, b) if tier(a) ~= tier(b) then return tier(a) > tier(b) end; return a.name < b.name end)
-		local kids = {}
-		for _, q in list do
-			local b = button(q.name .. (if p.inv[q.id] > 1 then `  x{p.inv[q.id]}` else ""), "dark", function() sel.racket = q.id; draw() end, { Size = UDim2.fromOffset(188, 52), TextSize = 14, TextColor3 = rcolor(q.rarity):Lerp(COL.chalk, 0.25) })
-			b.UIStroke.Color, b.UIStroke.Thickness = if q.id == p.racket then COL.sun else rcolor(q.rarity), if q.id == id or q.id == p.racket then 3 else 1
-			table.insert(kids, b)
+		-- left: the grid
+		local left = make("Frame", { Size = UDim2.new(0.64, -14, 0, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, Parent = split }, { Kit.list("y", 8) })
+		text(`{have} of {#list} collected`, Theme.SIZE.body, T.dim, Kit.BOLD, { LayoutOrder = 1, Parent = left })
+		local grid = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, LayoutOrder = 2, Parent = left },
+			{ make("UIGridLayout", { CellSize = UDim2.fromOffset(128, 160), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+		for i, q in list do
+			local c, have1 = p.inv[q.id] or 0, (p.inv[q.id] or 0) > 0
+			local col0 = rcolor(q.rarity)
+			local cardB = make("TextButton", { Text = "", AutoButtonColor = false, LayoutOrder = i, BackgroundTransparency = 0, BackgroundColor3 = if have1 then col0:Lerp(T.base2, 0.35) else T.base, Parent = grid },
+				{ Kit.round(Theme.CORNER.m), make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = if q.id == id then T.gold elseif have1 then T.navy else T.base3, Thickness = if q.id == id then 4 else 3 }) })
+			if have1 then Kit.stripes(cardB, 0.86) end
+			make("ImageLabel", { Image = pic(q, not have1), ImageColor3 = if have1 then Color3.new(1, 1, 1) else T.base3, BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 112), ScaleType = Enum.ScaleType.Fit, ZIndex = 2, Parent = cardB })
+			local nm = text(if have1 then q.name else "???", Theme.SIZE.small, T.text, Kit.HEAD, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -10, 0, 34), AutomaticSize = AUTO.None,
+				TextXAlignment = CENTER, TextYAlignment = Enum.TextYAlignment.Bottom, ZIndex = 2, Parent = cardB })
+			make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = Theme.SIZE.small, Parent = nm })
+			nm.TextScaled = true
+			if c > 1 then text(`x{c}`, Theme.SIZE.small, T.gold, Kit.HEAD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.fromOffset(40, 20), AutomaticSize = AUTO.None, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3, Parent = cardB }) end
+			if q.id == p.racket then
+				text("EQUIPPED", 14, T.navy, Kit.HEAD, { BackgroundTransparency = 0, BackgroundColor3 = T.gold, Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(78, 20), AutomaticSize = AUTO.None, TextXAlignment = CENTER, ZIndex = 3, Parent = cardB }, nil).UIStroke:Destroy()
+			end
+			cardB.Activated:Connect(function() Kit.click(); Kit.squash(cardB); sel.racket = q.id; draw() end)
 		end
-		add(row(kids))
 	elseif t == "Techniques" then
 		para(`Press {Controls.label("skill")} in a match to use it. Hits fill the awakening bar; {Controls.label("awaken")} awakens when it is full.`)
 		local list, kids = {}, {}
@@ -879,7 +1014,7 @@ local drawn = nil
 function draw()
 	local p = P()
 	if p then
-		wallet.Text = `{Kit.num(p.yen)} {Currency.NAME}   {p.spins} Spins   {Ranks.rankOf(p.rating).name} {p.rating}`
+		hud(p)
 		purse.Text = `{Kit.num(p.yen)} {Currency.NAME}   {p.spins} Spins   {p.lucky} Lucky   {p.scrolls} Scrolls   {p.tok} Tokens`
 	end
 	if not page or not p then return end
@@ -893,7 +1028,7 @@ function draw()
 	order = 0
 	head.Text = Q[1]
 	for i, name in Q[2] do
-		button(name, if name == t then "main" else "dark", function() tab[page] = name; sel.asked = nil; draw() end, { LayoutOrder = i, Size = UDim2.fromOffset(0, 38), AutomaticSize = AUTO.X, TextWrapped = false, TextSize = 15, Parent = tabsRow })
+		button(name, if name == t then "main" else "dark", function() tab[page] = name; sel.asked = nil; draw() end, { LayoutOrder = i, Size = UDim2.fromOffset(#name * 10 + 44, 40), TextWrapped = false, TextSize = 17, Parent = tabsRow })
 	end
 	tabsRow.Visible = #Q[2] > 0
 	body.Position, body.Size = UDim2.fromOffset(18, if #Q[2] > 0 then 104 else 60), UDim2.new(1, -30, 1, if #Q[2] > 0 then -116 else -72)
@@ -911,7 +1046,7 @@ function M.open(name, t)
 	page = name
 	if t then tab[name] = t end
 	sel.asked = nil
-	window.Visible, title.Visible = true, false
+	window.Visible, title.Visible, walkHud.Visible = true, false, false
 	draw()
 	focus(closeBtn)
 end
@@ -920,8 +1055,9 @@ function M.close()
 	chatWindow(true)
 	page, drawn = nil, nil
 	window.Visible = false
-	title.Visible = not M.inMatch
-	if not M.inMatch then focus(playBtn) end
+	title.Visible = not M.inMatch and M.view == "menu"
+	walkHud.Visible = not M.inMatch and M.view == "walk"
+	if not M.inMatch and M.view == "menu" then focus(playBtn) end
 end
 function M.match(on)
 	M.inMatch = on
@@ -979,6 +1115,8 @@ function M.over(q)
 	Fx.sound(if q.won then "win" else "lose")
 	focus(btns[1])
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() titleScale.Scale = math.clamp(gui.AbsoluteSize.Y / 500, 0.6, 1) end)
-titleScale.Scale = math.clamp(gui.AbsoluteSize.Y / 500, 0.6, 1)
+-- one scale for the menu view: 1 at 1080p, smaller on phones (text stays at least 14 px)
+local function fit() for _, sc in scales do sc.Scale = math.clamp(gui.AbsoluteSize.Y / 1000, 0.62, 1.15) end end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+fit()
 return M
