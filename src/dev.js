@@ -6,7 +6,7 @@ import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
 import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
 import { STAND_MODEL_IDS } from "./jojo/data.js";
-import { POLLS, RANK_POLL, STAND_POLL } from "./poll.js";
+import { POLLS, RANK_POLL, STAND_POLL, TITLE_POLL, LENGTH_POLL } from "./poll.js";
 import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
 import { UPDATES } from "./flags.js";
 import { SITES, siteKey, thisSite } from "./sites.js";
@@ -126,7 +126,7 @@ async function bimgPost(body, payload) {
   if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "The relay doesn't have /bimg yet — redeploy it." : j.error || "relay said " + r.status);
 }
 // the title-screen poll + past polls: vote counts, who voted what, typed "Other" answers and ideas (relay POST /poll/<id>/answers, dev-signed)
-// (2026-12-11: POLLS are no longer on the title screen, dev only; the title shows the racket ranking vote, rankVoteCard)
+// (TITLE_POLL is the one on the title screen; POLLS, the Stands poll and the racket vote are over)
 function pollCards() { return [STAND_POLL, ...POLLS].map((P0) => pollCard(P0, false)); }
 // racket ranking vote: who submitted (newest first) + the average rank of each idea; click a name to see their whole form
 function rankVoteCard() {
@@ -670,7 +670,7 @@ const CATS = [
 ];
 // Social (owner): a row of buttons, each opens one page (remembered in rallyriot.devsocial)
 const SOCIAL = [
-  ["poll", "Poll", "Every poll so far, all closed: racket vote, Stands, community ideas", () => [rankVoteCard(), ...pollCards()]],
+  ["poll", "Poll", "The poll on the title screen, then the closed ones", () => [pollCard(TITLE_POLL, true), pollCard(LENGTH_POLL, true), rankVoteCard(), ...pollCards()]],
   ["clips", "Clips", "Every saved match replay", () => [clipsCard()]],
   ["names", "Usernames", "Who joined, newest first", () => (S.data ? [namesCard()] : [h("div", { class: "card sub" }, "Loading…")])],
 ];

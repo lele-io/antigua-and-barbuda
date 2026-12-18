@@ -229,6 +229,7 @@ def jitter(obj, amt, seed=1, zmin=-1e9):
 exec(open(r"C:/games/racket-game/blender/avatar.py", encoding="utf-8").read())
 exec(open(r"C:/games/racket-game/blender/avatar_rig.py", encoding="utf-8").read())   # rigged anime avatar (uses avatar.py parts)
 exec(open(r"C:/games/racket-game/blender/avatar_toy.py", encoding="utf-8").read())   # designer-toy style: overrides the rig proportions + hair
+exec(open(r"C:/games/racket-game/blender/avatar_face.py", encoding="utf-8").read())  # faces v2 (fixed lid line, more styles) + Fat / Fem body morphs
 
 
 # ---------------------------------------------------------------- shared environment pieces

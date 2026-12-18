@@ -17,35 +17,40 @@ import { Hud, fmt } from "./hud.js";
 import { Controls } from "./controls.js";
 import { uCheer } from "./kit.js";
 import { Recorder, Ghost, Finale } from "./show.js";
-import { raceSet, setRaceSet, recOf } from "./store.js";
+import { raceSet, setRaceSet, recOf, CAMS } from "./store.js";
+import { seg, setting, ONOFF, BUMP } from "./menu.js";
 
-export const RIVALS = ["Gyro Zeppeli", "Johnny Joestar", "Diego Brando", "Hot Pants", "Pocoloco", "Sandman", "Mountain Tim", "Dot Haggar", "Norisuke IV", "Fritz von Stroheim", "Baba Yaga", "Gaucho"];
-const INTRO = -7.4, GRID = -3.9, FORWARD = new Set(["hit", "fall", "drop", "trick", "land", "start", "boost", "block", "takeoff"]), CAMS = ["Chase", "Close", "First person"];
+export const RIVALS = ["Gyro Zeppeli", "Johnny Joestar", "Diego Brando", "Hot Pants", "Pocoloco", "Soundman", "Mountain Tim", "Dot Haggar", "Norisuke IV", "Fritz von Stroheim", "Baba Yaga", "Gaucho"];
+const INTRO = -7.4, GRID = -3.9, FORWARD = new Set(["hit", "fall", "drop", "trick", "land", "start", "boost", "block", "takeoff"]);
 // who hit you and with what (owner 2026-12-16: "Gyro got you" said nothing about how)
-const GOT = { trap: (n) => `${n} spiked you!`, ball: (n) => `${n} hit you with a Steel Ball!`, homing: (n) => `${n}'s Golden Spin got you!`, hunter: (n) => `${n}'s Lead Hunter flattened you!`, star: (n) => `${n} trampled you!` };
-const GAVE = { trap: (n) => `You spiked ${n}!`, ball: (n) => `Steel Ball hit ${n}!`, homing: (n) => `Golden Spin hit ${n}!`, hunter: (n) => `Lead Hunter flattened ${n}!`, star: (n) => `You trampled ${n}!` };
+const GOT = { trap: (n) => `${n} spiked you!`, ball: (n) => `${n} hit you with a Steel Ball!`, homing: (n) => `${n}'s Golden Spin got you!`, hunter: (n) => `${n}'s Lead Hunter flattened you!`, star: (n) => `${n} trampled you!`, dyn: (n) => `${n}'s dynamite blew you up!` };
+const GAVE = { trap: (n) => `You spiked ${n}!`, ball: (n) => `Steel Ball hit ${n}!`, homing: (n) => `Golden Spin hit ${n}!`, hunter: (n) => `Lead Hunter flattened ${n}!`, star: (n) => `You trampled ${n}!`, dyn: (n) => `Dynamite got ${n}!` };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), NONE = { steer: 0, gas: false, brake: false, drift: false, item: false };
 
 export class SbrRace {
   // o: { game, stage, format, laps, cls, level, seed, players, me, net, host, title, reward(rows), onNext, onAgain, onQuit, nextLabel, totals }
   constructor(o) {
     this.o = o; this.game = o.game; this.seed = o.seed | 0; this.set = raceSet(); this.T = new Track(o.stage); this.world = new World(this.T, this.set.gfx); this.scene = this.world.scene;
-    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 2600); this.top = SPEED[o.cls].top; this.t = INTRO; this.hold = !!o.net; this.paused = false; this.over = false; this.useItems = o.format !== "tt";
+    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 2600); this.top = SPEED[o.cls].top; this.t = o.spec && o.t0 != null ? Math.max(INTRO, o.t0) : INTRO; this.hold = !!o.net && !(o.spec && o.t0 != null); this.went = this.t >= 0.9; this.paused = false; this.over = false; this.useItems = true;   // Time Trial has crates + coins too (owner 2026-12-18)
   }
   // builds in steps (step(name, 0..1) moves the loading bar), never blocking for long
   static async load(o, step) {
     const R = new SbrRace(o); let i = 0; for (const n of R.world.build()) { step(n, ++i / 10); await new Promise((r) => setTimeout(r, 0)); } R.begin(); step("Riders", 0.95); try { const s = R.world.cells.flatMap((c) => c.ms).filter((m) => !m.visible); for (const m of s) m.visible = true; R.game.renderer.compile(R.scene, R.camera); } catch (e) { /* compiles while racing instead */ } await new Promise((r) => setTimeout(r, 0)); return R;
   }
+  get eye() { return this.me || this.watch; }
+  // spectating: next / previous rider still in the race
+  cycle(d) { const L = this.order.filter((r) => !r.gone), live = L.filter((r) => !r.done), pool = live.length ? live : L; if (!pool.length) return; const i = pool.indexOf(this.watch); this.watch = pool[(i + d + pool.length) % pool.length]; this.cam.yaw = this.watch.hd; this.specName(); }
+  specName() { if (this.specEl) this.specEl.querySelector("b").textContent = this.watch?.name || ""; }
   get bloomK() { return this.set.gfx ? 0.16 : 0; }
   get maxPR() { return [0.85, 1.25, 2][this.set.gfx]; }
   begin() {
     const { o, T } = this, L = T.L; this.laps = o.format === "rally" ? 1 : o.laps; this.total = o.format === "rally" ? T.goal * L : this.laps * L; this.hazards = this.world.hazards; this.lineV = T.speeds(this.top, 1, 20);
     this.juice = this.J = new Juice(this, { calm: this.set.calm, k: [0.45, 0.8, 1][this.set.gfx] }); this.A = new RaceAudio(T.S, this.set); this.A.unlock();
-    this.C = new Controls((c) => this.key(c)); this.keyNames = this.C.names; const K = this.keyNames; this.help = [[K.gas, "gallop"], [K.left + " " + K.right, "steer"], ["Space", "hold to drift, trick in the air"], ...(this.useItems ? [["Shift", "use item"]] : []), ["C", "camera"], [K.pause, "pause"]];
+    this.C = new Controls((c) => this.key(c)); this.keyNames = this.C.names; const K = this.keyNames; this.help = [[K.gas, "gallop"], [K.left + " " + K.right, "steer"], ["Space", "hold to drift, trick in the air"], ...(this.useItems ? [["Shift", "use item"], ["Q", "swap items"]] : []), ["C", "camera"], [K.pause, "pause"]];
     const R = this.rec0 = recOf(o.stage, o.cls); this.record = o.format === "rally" ? R.rally : R.lap;
     const N = o.players.length; this.riders = o.players.map((pl, i) => { const row = Math.floor(i / 3), c = i % 3, r = new Rider(this, pl, i, L - 5 - row * 6.5 - c * 1.6, (c - 1) * Math.min(3.4, T.at(L - 5 - row * 6.5).w - 2)); r.mine = pl.id === o.me; r.lap = 1; r.lapAt = 0; r.sec = 0; r.secAt = 0; r.net = { x: r.x, z: r.z, y: r.y, hd: r.hd, sp: 0, p: r.prog, age: 0 }; return r; });
-    this.me = this.riders.find((r) => r.mine) || null; this.order = [...this.riders]; this.items = new Items(this);
-    const lv = LEVELS[o.level ?? 1].k; for (const r of this.riders) { r.m = new Mount(this.scene, r, r.i, r.mine ? null : nameTag(r.name)); if (r.bot) r.brain = new Brain(this, r, clamp(lv + (Math.sin(r.i * 7.3 + this.seed) * 0.018), 0.85, 1.05)); r.m.update(0.01, r); }
+    this.me = this.riders.find((r) => r.mine) || null; this.watch = o.spec ? this.riders.find((r) => !r.bot) || this.riders[0] : null; this.order = [...this.riders]; this.items = new Items(this);   // spectating (joined a room mid-race): the camera rides with `watch`
+    const lv = LEVELS[o.level ?? 1].k; for (const r of this.riders) { r.m = new Mount(this.scene, r, r.i, r.mine ? null : nameTag(r.name, !r.bot)); if (r.bot) r.brain = new Brain(this, r, clamp(lv + (Math.sin(r.i * 7.3 + this.seed) * 0.018), 0.85, 1.05)); r.m.update(0.01, r); }
     this.bestSec = [0, 1, 2].map(() => 1e9); this.rec = new Recorder(this); this.ghost = o.format === "tt" ? new Ghost(this) : null; this.marks = this.checkpoints();
     this.cam = { yaw: this.me ? this.me.hd : 0, pos: new THREE.Vector3(), fov: 62, mode: this.set.cam || 0, y: 0 }; this.pos0 = this.me ? this.order.indexOf(this.me) + 1 : 0; this.posT = 0; this.nearT = 0; this.sendT = 0; this.dustT = 0;
     void N;
@@ -54,9 +59,24 @@ export class SbrRace {
   mountHud() {
     this.game.clearUI?.(); this.hud = new Hud(this); const ui = this.hud.el; ui.prepend(this.J.el); ui.append(h("button", { class: "rx-pausebtn", "aria-label": "Pause", onclick: () => this.setPaused(!this.menu) }, h("i"), h("i")), this.menuEl = h("div", { class: "rx-menu", hidden: true }), this.intro = h("div", { class: "rx-intro" }, h("small", {}, this.o.title || this.T.S.no), h("b", {}, this.T.S.name), h("span", {}, `${this.T.S.from} to ${this.T.S.to}`)), this.hint = h("div", { class: "rx-hint", hidden: true }, this.C.touch ? "Touch the screen as GO appears for a rocket start" : `Press ${this.keyNames.gas} right as GO appears for a rocket start`));
     if (this.C.touch) ui.append(this.C.buildPad()); this.game.ui.append(ui); this.hb = () => { if (document.hidden && !this.o.net && !this.over && this.t > 0) this.setPaused(true); }; document.addEventListener("visibilitychange", this.hb);
-    if (!this.C.touch) { const I = this.game.input; I.setWantLock(true); I.onLockChange = (on) => { if (!on && I.wantLock && !I.altHeld && !this.over) { this.lockLost = performance.now(); this.setPaused(true); } }; }   // Esc frees the mouse = pause, like a match
+    if (this.o.spec) { ui.append(this.specEl = h("div", { class: "rx-spec" }, h("small", {}, "Spectating"), h("div", {}, h("button", { class: "btn", onclick: () => this.cycle(-1) }, "◀"), h("b"), h("button", { class: "btn", onclick: () => this.cycle(1) }, "▶")), h("span", {}, "A / D or ← / → to switch riders. You join the next race."), h("button", { class: "btn", onclick: () => this.quit() }, "Back to the room"))); this.specName(); }
+    if (!this.C.touch && !this.o.spec) { const I = this.game.input; I.setWantLock(true); I.onLockChange = (on) => { if (!on && I.wantLock && !I.altHeld && !this.over) { this.lockLost = performance.now(); this.setPaused(true); } }; }   // Esc frees the mouse = pause, like a match
+    if (this.o.saved) return this.watchSaved();
     if (this.o.net) { this.off = this.o.net.on((m) => this.onNet(m)); this.o.net.send({ k: "rdy", id: this.o.me }); this.rdy = new Set([this.o.me]); this.holdT = 0; if (this.o.early) for (const m of this.o.early) this.onNet(m); }
   }
+  // a saved replay (store.js saveReplay): the race is rebuilt from its map + riders, then goes straight to the results and the replay
+  watchSaved() {
+    const S = this.o.saved; Object.assign(this.rec, { f: S.f, e: S.e, stop: true }); this.rows = S.rows; this.over = true; this.t = 0; this.intro.remove(); this.hint.remove(); this.hud.el.classList.add("finishing");
+    const F = this.fin = Object.assign(Object.create(Finale.prototype), { R: this, t: 0, stamp: h("i"), span: S.cut || null, savedId: S.id }); F.toPodium(); F.replay();
+  }
+  // what saveReplay keeps: enough to rebuild this race, plus the recording
+  packReplay() {
+    const o = this.o, rows = JSON.parse(JSON.stringify(this.rows || this.table())), me = rows.find((r) => r.me) || {};
+    return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), stage: o.stage, format: o.format, laps: o.laps, cls: o.cls, level: o.level, seed: this.seed, bump: o.bump, title: o.title || "", name: this.T.S.name,
+      me: o.me, players: o.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, look: p.look })), rows, place: me.place || 0, of: rows.length, t: me.t || 0, f: this.rec.f, e: this.rec.e };
+  }
+  // Sand Veil on your own screen: grainy blotches that thin out over `t` seconds
+  veil(t) { this.veilEl?.remove(); const e = this.veilEl = h("div", { class: "rx-veil", style: `--t:${t}s` }, ...Array.from({ length: 13 }, (_, i) => h("i", { style: `--x:${(6 + i * 41 + Math.random() * 14) % 96}%;--y:${(10 + i * 29 + Math.random() * 18) % 84}%;--s:${26 + Math.random() * 20}vmin;--r:${Math.random() * 360}deg;--d:${i * 0.03}s` }))); this.hud.el.append(e); setTimeout(() => e.remove(), t * 1000); }
   // ---- small helpers other files use
   near(x, z) { return this.world.near(x, z); }
   by(id) { return this.riders.find((r) => r.id === id); }
@@ -94,11 +114,17 @@ export class SbrRace {
       case "box": snd("box"); if (see) { J.burst(d.x, d.y, d.z, 14, { normal: true, spr: "paper", c: "#c98d4e", s0: 0.7, s1: 0.4, v: 9, up: 6, g: 18 }); J.burst(d.x, d.y, d.z, 10, { c: "#ffd23d", v: 8 }); J.ring(d.x, d.y - 1, d.z, 5, "#ffd23d", 0.3); } if (me) { J.shake(0.07); buzz(15); } break;
       case "tick": if (me) A.play("tick", d); break;
       case "got": if (me) { A.play("got"); J.word(ITEMS[d.it].name, "side", 900); } break;
+      case "got2": if (me) { A.play("got"); J.word(`${ITEMS[d.it].name} (2nd slot, ${this.keyNames.swap} to swap)`, "side small", 1300); } break;
+      case "swap": if (me) { A.play("tick", { v: 0.8 }); this.hud.swapped?.(); } break;
       case "use": this.useFx(r, d, me, snd, see); break;
       case "stormed": if (me) { A.play("storm"); J.word("Storm!", "pop sky", 1200); if (d.from && d.from !== r) J.word(`${d.from.name}'s storm slowed you`, "side small", 1600); J.shake(0.3); } break;
       case "steel": snd("steel"); break;
+      // 2026-12-17 items: Sand Veil (screen covered), Lucky Horseshoe, Dynamite
+      case "veiled": if (me) { A.play("veil"); J.word("Sand in your eyes!", "pop sky", 1100); if (d.from && d.from !== r) J.word(`${d.from.name} threw sand at you`, "side small", 1600); this.veil(d.t || 3); } break;
+      case "charmed": snd("block"); if (see) { J.burst(r.x, y + 1.4, r.z, 16, { c: "#9fe8ff", v: 8 }); J.ring(r.x, y + 1, r.z, 5, "#9fe8ff", 0.35); } if (me) J.word("Lucky Horseshoe saved you!", "pop teal", 1100); break;
+      case "dynLand": if (see) J.dustRing(d.x, y, d.z, 5, 0.8); if (v > 0.1) A.play("fuse", { v }); break;
       case "warn": if (me) { this.hud?.warn(d.it); A.play(d.it === "hunter" ? "hunter" : "warn"); } break;
-      case "boom": A.play("hit", { v: Math.max(0.35, v) }); if (dist < 200) { J.impact(d.x, y + 1.2, d.z, "#ff5a6a"); J.dustRing(d.x, y, d.z, 26, 2.6, "#ffb9a8"); J.ring(d.x, y, d.z, 18, "#ff5a6a", 0.6); } J.shake(me ? 0.7 : v); break;
+      case "boom": A.play(d.dyn ? "kaboom" : "hit", { v: Math.max(0.35, v) }); if (dist < 200 && d.dyn) { J.burst(d.x, y + 1.5, d.z, 40, { c: "#ffb23d", v: 14, up: 8 }); J.burst(d.x, y + 1, d.z, 18, { normal: true, spr: "puff", s0: 1.2, s1: 3, v: 6, up: 5, g: 2 }); } if (dist < 200) { J.impact(d.x, y + 1.2, d.z, d.dyn ? "#ffb23d" : "#ff5a6a"); J.dustRing(d.x, y, d.z, 26, 2.6, "#ffb9a8"); J.ring(d.x, y, d.z, 18, "#ff5a6a", 0.6); } J.shake(me ? 0.7 : v); break;
       case "starEnd": break;
     }
   }
@@ -115,12 +141,15 @@ export class SbrRace {
   }
   hitFx(r, d, me, snd, see) {
     const J = this.J, by = d.from; r.m.play("stumble_spinout", { speed: r.spin0 > 1 ? 1 : 1.4, fade: 0.04 }); snd("hit"); if (see) { J.impact(r.x, r.y + 1.4, r.z); J.coinSpray(r.x, r.y + 1.6, r.z, d.n || 0, r.gy ?? r.y); J.dustRing(r.x, r.y, r.z, 12, 1.4, this.dustC(r)); }
-    if (me) { J.hitstop(0.07); J.flash("#fff", 0.5, 180); J.shake(0.75); J.word({ trap: "Spiked!", tumble: "Tumbleweed!", tornado: "Tornado!", ball: "Steel Ball!", homing: "Golden Spin!", hunter: "Lead Hunter!", star: "Trampled!" }[d.kind] || "Ouch!", "pop red", 900); if (by && by !== r) J.word((GOT[d.kind] || ((n) => `${n} got you!`))(by.name), "side small", 1600); if (this.C.touch) navigator.vibrate?.([60, 30, 60]); }
+    if (me) { J.hitstop(0.07); J.flash("#fff", 0.5, 180); J.shake(0.75); J.word({ trap: "Spiked!", tumble: "Tumbleweed!", tornado: "Tornado!", ball: "Steel Ball!", homing: "Golden Spin!", hunter: "Lead Hunter!", star: "Trampled!", dyn: "KABOOM!" }[d.kind] || "Ouch!", "pop red", 900); if (by && by !== r) J.word((GOT[d.kind] || ((n) => `${n} got you!`))(by.name), "side small", 1600); if (this.C.touch) navigator.vibrate?.([60, 30, 60]); }
     else if (by && by === this.me && !this.replay) { this.A.play("hitGood"); J.hitstop(0.04); J.word("HIT!", "pop gold", 800); J.word((GAVE[d.kind] || ((n) => `You hit ${n}!`))(r.name), "side", 1400); }
   }
   useFx(r, d, me, snd, see) {
     const J = this.J; if (me && d.pw >= 0.5) J.word(d.pw >= 0.85 ? "Comeback power: MAX" : "Comeback power", "top gold", 1100); if (/ball|homing|hunter/.test(d.it)) { r.m.throwArm(); snd(d.it === "hunter" ? "hunter" : "throw"); if (me) { J.punch(6); J.shake(0.12); } if (see) J.ring(r.x, r.y + 1.5, r.z, 4, d.it === "homing" ? "#ffd23d" : "#cfe6ff", 0.25); }
     else if (d.it === "trap") snd("drop"); else if (d.it === "carrot") snd("carrot"); else if (d.it === "star") { A0(this, r, "star", me); if (see) J.burst(r.x, r.y + 1.4, r.z, 30, { c: "#7dffea", v: 10 }); if (me) { J.flash("#7dffea", 0.35, 400); J.punch(16, 1); J.word("SPIRIT GALLOP", "pop teal", 1100); } } else if (d.it === "storm") { snd("storm"); if (me) J.word("Storm sent", "side sky", 900); }
+    else if (d.it === "dyn") { r.m.throwArm(); snd("throw"); if (me) J.word("Dynamite!", "side", 800); }
+    else if (d.it === "veil") { snd("veil"); if (me) J.word("Sand Veil thrown", "side sky", 900); if (see) J.burst(r.x, r.y + 2, r.z, 20, { c: "#e8c77a", v: 9, up: 6 }); }
+    else if (d.it === "charm") { snd("got"); if (me) J.word("Lucky Horseshoe", "pop teal", 1000); if (see) J.ring(r.x, r.y + 1, r.z, 4, "#9fe8ff", 0.4); }
   }
   // ---------------------------------------------------------------- the clock
   update(dt) {
@@ -130,9 +159,14 @@ export class SbrRace {
     const sdt = dt * this.J.scale(dt); this.holdNet(dt); if (!this.hold) this.t += sdt; const t = this.t, I = this.C.read(); if (t < GRID && !this.o.net && (I.gas || I.item || this.C.k.has("Enter")) && t > INTRO + 0.6) this.t = GRID;
     this.countdown(I); const n = Math.max(1, Math.ceil(sdt / 0.0175)), d = sdt / n; if (t >= 0) for (let i = 0; i < n; i++) this.sim(d, I, i === 0); else for (const r of this.riders) r.draft = 0;
     this.sort(sdt); for (const r of this.riders) { this.trail(r, sdt); r.m.update(sdt, r, this.camera.position); } this.items.update(sdt, t < 0 ? t + 9 : t); this.rec.tick(sdt); this.ghost?.update(sdt);
-    if (this.fin) this.fin.update(dt); this.look(dt, sdt); this.world.update(sdt, this.camera.position, this.me ? _v.set(this.me.x, this.me.y, this.me.z) : this.camera.position); this.J.update(dt, sdt, this.me); if (!this.fin) this.hud.update(dt, t);
-    const crowd = this.crowd(); uCheer.value += ((0.25 + crowd * 0.75) - uCheer.value) * Math.min(1, dt * 3); this.A.update(dt, this.me, this.me?.m.phase, crowd, t > -0.2 && !this.fin?.quiet);
-    this.tell(dt, t);
+    if (this.fin) this.fin.update(dt); this.look(dt, sdt); this.world.update(sdt, this.camera.position, this.eye ? _v.set(this.eye.x, this.eye.y, this.eye.z) : this.camera.position); this.J.update(dt, sdt, this.eye); if (!this.fin) this.hud.update(dt, t);
+    const crowd = this.crowd(); uCheer.value += ((0.25 + crowd * 0.75) - uCheer.value) * Math.min(1, dt * 3); this.A.update(dt, this.eye, this.eye?.m.phase, crowd, t > -0.2 && !this.fin?.quiet);
+    this.tell(dt, t); if (this.o.spec) this.specStep();
+  }
+  // spectating: follow somebody still racing; once everyone is home (or the host sent the results) go back to the room
+  specStep() {
+    if (this.watch && (this.watch.done || this.watch.gone) && this.riders.some((r) => !r.done && !r.gone)) this.cycle(1);
+    if (!this.specOut && (this.rows || this.riders.every((r) => r.done || r.gone))) { this.specOut = true; this.J.word("Race over. You ride in the next one!", "pop gold", 2400); setTimeout(() => { if (!this.dead) this.o.onSpecEnd?.(); }, 2600); }
   }
   // online, host on the podium: the rivals ride on (unseen here) for friends who are still racing; once all are home everyone gets the final table
   rideOn(dt) {
@@ -140,7 +174,7 @@ export class SbrRace {
     if (this.riders.every((r) => r.done || r.gone)) { this.allIn = true; this.rows = this.table(); this.send({ k: "res", rows: this.rows.map((r) => ({ ...r, me: undefined })) }); this.fin.refresh(); }
   }
   tell(dt, t) {
-    if (this.o.net && t >= 0 && (this.sendT -= dt) <= 0) { this.sendT = 1 / 15; const L = this.riders.filter((r) => this.owns(r) && !r.gone).map((r) => [r.id, +r.x.toFixed(2), +r.y.toFixed(2), +r.z.toFixed(2), +r.hd.toFixed(3), +r.yaw.toFixed(2), +r.sp.toFixed(1), +r.prog.toFixed(1), +r.steer.toFixed(1), (r.drift ? (r.drift.dir > 0 ? 1 : 2) : 0) | (r.boost ? 4 : 0) | (r.star > 0 ? 8 : 0) | (r.air ? 16 : 0) | (r.drift?.tier || 0) << 5 | (r.slow > 0 ? 128 : 0), r.coins]); this.send({ k: "st", l: L }); }
+    if (this.o.net && t >= 0 && (this.sendT -= dt) <= 0) { this.sendT = 1 / 15; const L = this.riders.filter((r) => this.owns(r) && !r.gone).map((r) => [r.id, +r.x.toFixed(2), +r.y.toFixed(2), +r.z.toFixed(2), +r.hd.toFixed(3), +r.yaw.toFixed(2), +r.sp.toFixed(1), +r.prog.toFixed(1), +r.steer.toFixed(1), (r.drift ? (r.drift.dir > 0 ? 1 : 2) : 0) | (r.boost ? 4 : 0) | (r.star > 0 ? 8 : 0) | (r.air ? 16 : 0) | (r.drift?.tier || 0) << 5 | (r.slow > 0 ? 128 : 0), r.coins, +(r.vd ?? r.hd).toFixed(3)]); this.send({ k: "st", l: L }); }
   }
   countdown(I) {
     const t = this.t, c = t < -3 || t > 0.9 ? "" : t < 0 ? String(Math.ceil(-t)) : "GO!"; if (c !== this.cnt) { this.cnt = c; this.hud.count(c, c === "GO!" ? "go" : ""); if (c && c !== "GO!") { this.A.play("count"); this.J.punch(4); } } const intro = t < GRID; if (this.intro.classList.contains("off") === intro) this.intro.classList.toggle("off", !intro); this.hud.el.classList.toggle("introing", intro); this.hint.hidden = !(t > GRID && t < 0.1); const gas = this.C.pad ? this.C.gasNow() : I.gas, me = this.me;
@@ -152,20 +186,20 @@ export class SbrRace {
     for (const r of this.riders) {
       if (r.gone) continue; if (!this.owns(r)) { this.follow(r, dt); continue; } let J = null;
       if (r.stall > 0) { r.stall -= dt; r.sp = 0; } else if (r.done) { J = r.brain.think(dt); J.drift = J.item = false; if (r.sp > this.top * 0.6) J.gas = false; } else if (r.mine) { J = first ? I : { ...I, item: false }; } else { this.thinking = r; J = r.brain.think(dt); this.thinking = null; }
-      r.step(J, dt); if (J?.item && r.item && !(r.roll > 0) && !this.bg) this.items.use(r); if (r.dead > 0 && r.dead <= 0.85 && !r.dropped) { r.dropped = true; r.deadHide = false; r.m.play("respawn_drop", { hold: true }); } this.laps_(r);
+      r.step(J, dt); if (J?.swap && !this.bg) this.items.swap(r); if (J?.item && r.item && !(r.roll > 0) && !this.bg) this.items.use(r); if (r.dead > 0 && r.dead <= 0.85 && !r.dropped) { r.dropped = true; r.deadHide = false; r.m.play("respawn_drop", { hold: true }); } this.laps_(r);
     }
-    contacts(this, this.riders.filter((r) => !r.gone)); drafting(this, this.riders, dt);
+    contacts(this, this.riders.filter((r) => !r.gone)); drafting(this, this.riders, dt, this.ghost?.on ? [this.ghost.r] : []);
   }
   // laps, sectors (thirds of a lap / of the stage = checkpoints) and the goal
   laps_(r) {
     if (r.done) return; const L = this.o.format === "rally" ? this.total : this.T.L, base = (r.lap - 1) * L, t = this.t, me = r === this.me;
     if (r.prog >= base + L * (r.sec + 1) / 3) { const s = t - r.secAt, i = r.sec, all = this.bestSec[i], mine = Math.min(r.bs?.[i] ?? 1e9, me ? this.rec0.sec?.[i] ?? 1e9 : 1e9), first = !r.bs?.[i] && !(me && this.rec0.sec?.[i]); (r.bs ||= [])[i] = Math.min(r.bs[i] ?? 1e9, s); this.bestSec[i] = Math.min(all, s); r.secAt = t; r.sec++;
       if (me) { const kind = s < all && (s < mine || first) ? "purple" : s < mine ? "green" : "yellow"; this.hud.sector(i, kind, s.toFixed(2)); this.A.play("sector", { good: kind !== "yellow" }); if (!first || kind === "purple") this.J.word((first ? "" : (s < mine ? "-" : "+") + Math.abs(s - mine).toFixed(2) + " ") + (kind === "purple" ? "fastest" : ""), "top " + kind, 1500); if (this.o.format === "rally" && i < 2) { r.st = Math.min(1, r.st + 0.25); this.J.word(`Checkpoint ${i + 1}`, "pop small", 1100); this.A.roar(0.5); } } }
-    if (r.sec < 3) return; r.sec = 0; const lt = t - r.lapAt; r.lapAt = t; r.bestLap = Math.min(r.bestLap ?? 1e9, lt); r.lap++; if (me) this.ghost?.lap(lt);
+    if (r.sec < 3) return; r.sec = 0; const lt = t - r.lapAt; r.lapAt = t; r.bestLap = Math.min(r.bestLap ?? 1e9, lt); r.lap++;
     if (r.prog >= this.total - 0.5) return this.finish(r); if (!me) return; const last = r.lap === this.laps; this.hud.clearSectors(); this.J.punch(6); this.hud.bump(this.hud.q.lap.parentElement); this.J.word(last ? "FINAL LAP!" : `Lap ${r.lap}`, last ? "pop gold big" : "pop", last ? 1700 : 1000); this.J.word(fmt(lt), "top", 1900); this.A.play(last ? "final" : "lap"); if (last) this.A.fast = true; const g = this.T.at(0); for (const s of [-1, 1]) this.J.confetti(g.x - g.tz * s * 8, g.y + 5, g.z + g.tx * s * 8, 22, 4);
   }
   finish(r, t = this.t) {
-    if (r.done) return; r.done = true; r.t = t; r.item = null; r.drift = null; r.brain ||= new Brain(this, r, 0.9); r.final = this.riders.filter((o) => o.done).length; if (this.owns(r)) this.send({ k: "fin", id: r.id, t, pen: r.pen, bl: r.bestLap || 0 }); if (!this.bg && this.owns(r) && r.bot) { const g = this.T.at(this.o.format === "rally" ? this.total : 0); if (Math.hypot(g.x - this.camera.position.x, g.z - this.camera.position.z) < 150) this.J.confetti(g.x, g.y + 7, g.z, 20, 14); }
+    if (r.done) return; r.done = true; r.t = t; r.item = r.item2 = null; r.drift = null; r.brain ||= new Brain(this, r, 0.9); r.final = this.riders.filter((o) => o.done).length; if (this.owns(r)) this.send({ k: "fin", id: r.id, t, pen: r.pen, bl: r.bestLap || 0 }); if (!this.bg && this.owns(r) && r.bot) { const g = this.T.at(this.o.format === "rally" ? this.total : 0); if (Math.hypot(g.x - this.camera.position.x, g.z - this.camera.position.z) < 150) this.J.confetti(g.x, g.y + 7, g.z, 20, 14); }
     if (r === this.me) { this.over = true; this.sort(0); this.hud.el.classList.add("finishing"); this.menuEl.hidden = true; this.fin = new Finale(this); }
   }
   sort(dt) {
@@ -184,12 +218,12 @@ export class SbrRace {
   }
   // ---------------------------------------------------------------- cameras
   look(dt, sdt) {
-    const C = this.camera, K = this.cam, me = this.me, J = this.J; if (this.fin?.cam(dt)) return; if (!me) return;
+    const C = this.camera, K = this.cam, me = this.eye, J = this.J; if (this.fin?.cam(dt)) return; if (!me) return;
     if (this.t < GRID) {   // fly over the course, then down behind the grid
       const k = clamp((this.t - INTRO) / (GRID - INTRO), 0, 1), s = 120 - k * 150, p = this.T.at(s, 0), q = this.T.at(s - 60, 0); C.position.set(p.x - p.tz * 9 * (1 - k), p.y + 13 - k * 8, p.z + p.tx * 9 * (1 - k)); C.lookAt(q.x, q.y + 3, q.z); C.fov = 55; C.updateProjectionMatrix(); K.yaw = me.hd; K.y = 0; return;
     }
-    const v = me.sp / this.top, D = me.drift, mode = K.mode, want = me.hd + (D ? D.dir * 0.15 : 0); K.yaw += angle(want - K.yaw) * Math.min(1, dt * (mode === 2 ? 14 : D ? 4.6 : 6.5)); if (me.spin > 0) K.yaw += 0; K.y += (0 - K.y) * Math.min(1, dt * 7); const fx = Math.sin(K.yaw), fz = Math.cos(K.yaw), bob = me.air ? 0 : Math.sin(me.m.phase * Math.PI * 2) * 0.05 * Math.min(1, v);
-    K.roll = (K.roll || 0) + (((me.steer || 0) * 0.02 + (D ? D.dir * 0.045 : 0)) * (this.set.calm ? 0.4 : 1) - (K.roll || 0)) * Math.min(1, dt * 5); me.m.rider.visible = mode !== 2 || !!this.fin;
+    const v = me.sp / this.top, D = me.drift, mode = K.mode, want = me.hd + (D ? D.dir * 0.08 : 0); K.yaw += angle(want - K.yaw) * Math.min(1, dt * (mode === 2 ? 14 : D ? 4.6 : 6.5)); if (me.spin > 0) K.yaw += 0; K.y += (0 - K.y) * Math.min(1, dt * 7); const fx = Math.sin(K.yaw), fz = Math.cos(K.yaw), bob = me.air ? 0 : Math.sin(me.m.phase * Math.PI * 2) * 0.05 * Math.min(1, v);
+    K.roll = (K.roll || 0) + (((me.steer || 0) * 0.02 + (D ? D.dir * 0.025 : 0)) * (this.set.calm ? 0.4 : 1) - (K.roll || 0)) * Math.min(1, dt * 5); me.m.rider.visible = mode !== 2 || !!this.fin;
     if (mode === 2) { const y = me.hd + me.yaw * 0.5; C.position.set(me.x + Math.sin(y) * 0.05, me.y + 2.85 + bob * 1.4, me.z + Math.cos(y) * 0.05); _a.set(me.x + Math.sin(K.yaw) * 14, me.y + 2.1 + (me.vy || 0) * 0.08 + (me.slope || 0) * 9, me.z + Math.cos(K.yaw) * 14); C.lookAt(_a); }
     else { const dist = (mode ? 4.9 : 7.4) + v * 0.9 - J.pull + (me.boost ? 0.5 : 0), hgt = (mode ? 2.75 : 3.6) + K.y; _v.set(me.x - fx * dist, me.y + hgt + bob, me.z - fz * dist); if (me.dead > 0.85) _v.copy(K.pos); const g = this.ground(_v.x, _v.z) + 0.9; if (_v.y < g) _v.y = g; const jump = K.pos.distanceToSquared(_v) > 900 || !K.on; K.on = true; if (jump) K.pos.copy(_v); else { const a = Math.min(1, dt * 18); K.pos.x += (_v.x - K.pos.x) * a; K.pos.z += (_v.z - K.pos.z) * a; K.pos.y += (_v.y - K.pos.y) * Math.min(1, dt * 11); } C.position.copy(K.pos); _a.set(me.x + fx * 5.5, me.y + (mode ? 2 : 2.1) + (me.slope || 0) * 3, me.z + fz * 5.5); C.lookAt(_a); }
     C.rotateZ(-K.roll); K.fov += ((mode === 2 ? 74 : 63) + clamp(v - 0.5, 0, 0.8) * 15 + (me.boost ? 7 : 0) - K.fov) * Math.min(1, dt * 4); C.fov = K.fov + J.fov * (this.set.calm ? 0.4 : 1); C.updateProjectionMatrix(); J.applyCam(C); void sdt;
@@ -197,26 +231,29 @@ export class SbrRace {
   ground(x, z) { const N = this.T.nearest(x, z, this.camN ?? -1); this.camN = N.j; return this.T.height(x, z, N); }
   // ---------------------------------------------------------------- keys, pause, leaving
   key(c) {
-    const B = this.C.B; if (this.replay) return this.fin.key(c); if (c === "KeyC" && !this.fin) { this.cam.mode = (this.cam.mode + 1) % 3; setRaceSet({ cam: this.cam.mode }); this.J.word(CAMS[this.cam.mode], "top", 900); }
+    const B = this.C.B; if (this.replay) return this.fin.key(c); if (this.o.spec && /^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(c)) return this.cycle(/Right|D$/.test(c) ? 1 : -1); if (c === "KeyC" && !this.fin) { this.setCam(this.cam.mode + 1); this.J.word(CAMS[this.cam.mode], "top", 900); }
     else if (c === "Escape" && performance.now() - (this.lockLost || -9e9) < 400) return; else if ((c === B.pause || c === "Escape") && !this.fin) this.setPaused(!this.menu); else if (c === B.menu && !this.fin) { if (performance.now() - (this.mAt || -9e9) < 1500) this.quit(); else { this.mAt = performance.now(); this.J.word(`Press ${this.keyNames.menu} again to leave`, "top", 1500); } }
   }
+  setCam(i) { this.cam.mode = i % CAMS.length; this.cam.on = false; setRaceSet({ cam: this.cam.mode }); }
   setPaused(on) {
-    if (this.over || this.t < GRID) return; this.menu = on; if (!this.C.touch) this.game.input.setWantLock(!on); this.paused = on && !this.o.net; const M = this.menuEl; M.hidden = !on; M.replaceChildren(); this.A.c?.[this.paused ? "suspend" : "resume"]?.(); if (!on) return;
-    M.append(h("div", { class: "rx-card" }, h("h2", {}, this.o.net ? "Menu" : "Paused"), this.o.net ? h("p", {}, "The race goes on.") : null, h("button", { class: "btn start", onclick: () => this.setPaused(false) }, "Resume"), this.o.onAgain && !this.o.net ? h("button", { class: "btn", onclick: () => this.o.onAgain() }, "Restart") : null, this.o.format !== "tt" && !this.o.net ? h("button", { class: "btn", onclick: (e) => { this.o.bump = this.o.bump === false; setRaceSet({ bump: this.o.bump }); e.target.textContent = `Collisions: ${this.o.bump ? "on" : "off"}`; } }, `Collisions: ${this.o.bump === false ? "off" : "on"}`) : null, h("button", { class: "btn", onclick: () => this.quit() }, "Leave race")));
+    if (this.over || this.t < GRID) return; this.menu = on; if (!this.C.touch && !this.o.spec) this.game.input.setWantLock(!on); this.paused = on && !this.o.net; const M = this.menuEl; M.hidden = !on; M.replaceChildren(); this.A.c?.[this.paused ? "suspend" : "resume"]?.(); if (!on) return;
+    const redo = () => { const C = M.firstChild; if (C) C.replaceWith(card()); }, net = !!this.o.net, card = () => h("div", { class: "rx-card" }, h("h2", {}, net ? "Menu" : "Paused"), net ? h("p", {}, "The race goes on while this is open.") : null, h("button", { class: "btn start", onclick: () => this.setPaused(false) }, "Resume"),
+      setting("Camera", seg(CAMS.map((n, i) => [i, n]), this.cam.mode, (i) => { this.setCam(i); redo(); })), this.o.format !== "tt" && !net ? setting("Collisions", seg(ONOFF, this.o.bump !== false, (v) => { this.o.bump = v; setRaceSet({ bump: v }); redo(); }), BUMP(this.o.bump !== false)) : null,
+      h("div", { class: "row" }, this.o.onAgain && !net ? h("button", { class: "btn", onclick: () => this.o.onAgain() }, "Restart race") : null, h("button", { class: "btn", onclick: () => this.quit() }, "Leave race"))); M.append(card());
   }
   quit() { if (this.left) return; this.left = true; this.over = true; this.send({ k: "fin", id: this.o.me, t: 9999 }); this.o.onQuit(); }
   // ---------------------------------------------------------------- online
   holdNet(dt) { if (!this.hold) return; this.holdT += dt; if (this.o.host && (this.holdT > 14 || this.riders.every((r) => r.bot || r.gone || this.rdy.has(r.id)))) { this.hold = false; this.send({ k: "clk" }); } else if (this.holdT > 20) this.hold = false; }
   onNet(m) {
     if (m.k === "rdy") this.rdy.add(m.id); else if (m.k === "clk") this.hold = false;
-    else if (m.k === "st") { for (const q of m.l || []) { const r = this.by(q[0]); if (!r || this.owns(r)) continue; const [, x, y, z, hd, yaw, sp, p, st, f, coins] = q; r.net = { x, y, z, hd, yaw, sp, p, age: 0.05 }; r.steer = st; r.coins = coins; r.drift = f & 3 ? { dir: f & 1 ? 1 : -1, t: 0, tier: (f >> 5) & 3 } : null; r.boost = f & 4 ? r.boost || { k: 1.2, t: 1 } : null; r.star = f & 8 ? 1 : 0; r.slow = f & 128 ? 1 : 0; r.airR = !!(f & 16); } }
+    else if (m.k === "st") { for (const q of m.l || []) { const r = this.by(q[0]); if (!r || this.owns(r)) continue; const [, x, y, z, hd, yaw, sp, p, st, f, coins, vd] = q; r.net = { x, y, z, hd, yaw, sp, p, vd, age: 0.05 }; r.steer = st; r.coins = coins; r.drift = f & 3 ? { dir: f & 1 ? 1 : -1, t: 0, tier: (f >> 5) & 3 } : null; r.boost = f & 4 ? r.boost || { k: 1.2, t: 1 } : null; r.star = f & 8 ? 1 : 0; r.slow = f & 128 ? 1 : 0; r.airR = !!(f & 16); } }
     else if (m.k === "ev") { const r = this.by(m.id); if (!r || this.owns(r)) return; const d = { ...m.d }; if (d.from) d.from = this.by(d.from); if (m.n === "hit") r.spin = r.spin0 = 1.1; if (m.n === "fall") { r.dead = 1.5; } if (m.n === "drop") r.dead = 0; this.ev(m.n, r, d, true); }
     else if (m.k === "use") this.items.act(m); else if (m.k === "fin") { const r = this.by(m.id); if (!r || this.owns(r)) return; if (m.t > 9000) { this.lost(r); return; } r.pen = m.pen || 0; r.bestLap = m.bl || null; this.finish(r, m.t); this.fin?.refresh(); }
     else if (m.k === "res") { this.rows = m.rows.map((r) => ({ ...r, me: r.id === this.o.me })); for (const b of this.riders) if (b.bot) this.lost(b); this.fin?.refresh(); } else if (m.k === "leave") { const r = this.by(m.id); if (r) this.lost(r); if (this.o.hostId === m.id) for (const b of this.riders) if (b.bot) this.lost(b); }
   }
   lost(r) { if (r.done || r.gone || r.mine) return; r.gone = true; r.m.g.visible = false; this.fin?.refresh(); }
   follow(r, dt) {
-    const N = r.net; N.age += dt; if (r.spin > 0) r.spin -= dt; if (r.dead > 0) { const b = r.dead; r.dead = Math.max(0.01, r.dead - dt); if (b > 0.85 && r.dead <= 0.85) { r.deadHide = false; r.m.play("respawn_drop", { hold: true }); } } const e = Math.min(N.age, 0.4), tx = N.x + Math.sin(N.hd) * N.sp * e, tz = N.z + Math.cos(N.hd) * N.sp * e, far = Math.hypot(tx - r.x, tz - r.z) > 14, k = far ? 1 : Math.min(1, dt * 11); r.x += (tx - r.x) * k; r.z += (tz - r.z) * k; r.hd += angle(N.hd - r.hd) * Math.min(1, dt * 12); r.yaw += ((N.yaw || 0) - r.yaw) * Math.min(1, dt * 10); r.sp += (N.sp - r.sp) * Math.min(1, dt * 8); r.prog = N.p + N.sp * e;
+    const N = r.net; N.age += dt; if (r.spin > 0) r.spin -= dt; if (r.dead > 0) { const b = r.dead; r.dead = Math.max(0.01, r.dead - dt); if (b > 0.85 && r.dead <= 0.85) { r.deadHide = false; r.m.play("respawn_drop", { hold: true }); } } const e = Math.min(N.age, 0.4), vd = N.vd ?? N.hd, tx = N.x + Math.sin(vd) * N.sp * e, tz = N.z + Math.cos(vd) * N.sp * e, far = Math.hypot(tx - r.x, tz - r.z) > 14, k = far ? 1 : Math.min(1, dt * 11); r.x += (tx - r.x) * k; r.z += (tz - r.z) * k; r.hd += angle(N.hd - r.hd) * Math.min(1, dt * 12); r.yaw += ((N.yaw || 0) - r.yaw) * Math.min(1, dt * 10); r.sp += (N.sp - r.sp) * Math.min(1, dt * 8); r.prog = N.p + N.sp * e;
     r.N = this.T.nearest(r.x, r.z, r.N.j); r.surf = this.T.surface(r.x, r.z, r.N); const g = this.T.height(r.x, r.z, r.N), py = r.y; r.gy = g; if (r.airR) { r.air += dt; r.y += (N.y - r.y) * Math.min(1, dt * 10); r.vy = (r.y - py) / Math.max(dt, 0.001); } else { r.air = 0; r.vy = 0; r.y += (g - r.y) * Math.min(1, dt * 20); const ya = this.T.at(r.N.s + 2).y - this.T.at(r.N.s - 2).y; r.slope = ya / 4; }
   }
   // ---------------------------------------------------------------- results

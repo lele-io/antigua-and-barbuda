@@ -214,7 +214,7 @@ HANGS_FROM_HIPS = ("Skirt", "Gown", "Cloak", "TunicSkirt")
 FOLLOWS_CHEST = ("HoodDown", "Capelet")
 MAIN_GARMENT = ("Shirt", "Hoodie", "Jacket", "Bodice", "Tunic")
 BANDS = ("Neckline", "ChestStripe", "Waistband", "HoodieHem", "JacketHem", "Collar", "Ruffle", "Belt", "Sash", "CapeletTrim", "VestTrim")
-SMALL_DETAILS = ("Details", "Button", "Aglet", "Pocket", "PocketFlap", "Placket", "Zip", "ZipPull", "Buckle", "Clasp", "ClaspGem", "BowKnot", "Bow", "SashKnot")
+SMALL_DETAILS = ("Button", "Aglet", "Pocket", "PocketFlap", "Placket", "ZipPull", "Buckle", "Clasp", "ClaspGem", "BowKnot", "Bow", "SashKnot")
 
 
 def _shrink(ob, target, off, mode="OUTSIDE"):   # OUTSIDE: only vertices inside the target move out (OUTSIDE_SURFACE would project all)
@@ -272,6 +272,10 @@ def fit_outfit(objs, body):
         else: _shrink(o, surf, 0.004)
     for o in by(SMALL_DETAILS):
         _snap_islands(o, surf, 0.004)
+    # curve details (straps, seams, drawstrings) used to be island-snapped by their centre, which flung long strokes off the body
+    # (the tank's right strap flapped over the chest, the jacket's drawstrings stuck out): they now hug the body over the cloth
+    for o in [o for o in objs if o.name.split("__")[-1] in ("Details", "Zip")]:   # exact names ("Zip" must not catch "ZipPull")
+        _shrink(o, body, 0.026)
 
 
 def build_avatar_rig(export=True, only=None, name="avatar"):
@@ -293,6 +297,7 @@ def build_avatar_rig(export=True, only=None, name="avatar"):
             if only and only.get(slot) != k: continue
             objs = _gather(lambda: builders[slot](k))
             objs = [warp(o, "head" if slot in head_slots else "garment") for o in objs]
+            if slot == "hair" and globals().get("post_hair"): post_hair(objs)      # avatar_face.py: fringe above the brows
             objs = _name_all(objs, f"{slot}_{k}")
             if slot in ("outfit", "neck"): fit_outfit(objs, body)
             for o in objs:
@@ -311,6 +316,7 @@ def build_avatar_rig(export=True, only=None, name="avatar"):
                              shape=lambda t, a: (1 + 0.012 * math.sin(a * 24), 0))
             apply_mods(c); c.name = f"wrist_{k}__Band{n}"; rig_bind(c, rig, group="Forearm" + n)
     bpy.data.objects.remove(old_head, do_unlink=True)
+    if globals().get("post_rig"): post_rig(s, rig)                              # avatar_face.py: Fat / Fem body morphs
     for o in list(s.objects):
         if o.type == "EMPTY": bpy.data.objects.remove(o, do_unlink=True)
     if export: finish_rig(name, s)

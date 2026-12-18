@@ -24,9 +24,10 @@ export const TITLES = {
   // personal titles (owner gives them to one player by name, `NAMED`): never in the Pass, hidden in the Loadout unless owned.
   // fx = animated look (style.css `.tfx-<fx>`) instead of one flat color
   laoshi: { name: "Lao Shi", color: "#ffd36b", fx: "laoshi", personal: true },
+  oilcheck: { name: "Oil Checker", color: "#d9a23a", personal: true },
 };
 // username (lower case) -> personal titles that account gets (owner, 2026-12-11: Memehog = "Lao Shi")
-export const NAMED = { memehog: ["laoshi"] };
+export const NAMED = { memehog: ["laoshi"], tofiticoya: ["oilcheck"] };   // tofiticoya = "Oil Checker" (owner, 2026-12-18)
 // gives a player their personal titles (called when the top bar draws: after boot, logins and renames); returns the new ids
 export function grantNamed(p) {
   const ids = NAMED[String(p.name || "").trim().toLowerCase()] || [], got = [];

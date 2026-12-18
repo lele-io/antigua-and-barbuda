@@ -50,6 +50,9 @@ export class RaceAudio {
       case "storm": Z(1.8, 260, 0.6, 1.3, "bandpass", 0, 900); T(70, 34, 1.2, 0.7); T(64, 30, 1, 0.5, "sawtooth", 0.15); break;
       case "hunter": [0, 1, 0, 1, 0, 1].forEach((s, i) => T(K(12 + s * 3), K(12 + s * 3), 0.12, 0.16, "sawtooth", i * 0.13)); break;
       case "warn": T(K(19), K(19), 0.07, 0.15, "square"); break;
+      case "veil": Z(1.1, 2200, 0.6, 0.9, "highpass"); Z(0.8, 700, 1, 0.5, "bandpass", 0.1); break;
+      case "fuse": Z(0.85, 5200, 3, 0.45, "highpass"); break;
+      case "kaboom": T(120, 30, 0.8, 1.1); Z(1.3, 600, 0.5, 1.4); Z(0.4, 3000, 0.8, 0.8, "highpass"); this.duck(0.15, 1); break;
       case "hit": T(190, 45, 0.3, 0.9); Z(0.26, 900, 0.7, 1.2); T(700, 120, 0.35, 0.2, "sawtooth", 0.02); this.duck(0.2, 0.7); this.whinny(0.6); break;
       case "hitGood": T(160, 60, 0.2, 0.5); Z(0.14, 1800, 1, 0.7); T(K(12), K(19), 0.16, 0.22, "square", 0.06); break;
       case "block": T(900, 1500, 0.12, 0.2, "triangle"); Z(0.08, 5200, 2, 0.4); break;

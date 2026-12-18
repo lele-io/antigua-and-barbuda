@@ -83,12 +83,14 @@ function addOutlines(root, skip = () => false) {
   }
 }
 
+// bump when a model in public/models changes: the host caches them by name (an old avatar.glb had no new eyes / body morphs, 2026-12-17)
+const MODEL_V = "2026-12-17c";
 export async function loadAssets(onProgress) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // models are meshopt-compressed (blender/build_models.py)
   const base = import.meta.env.BASE_URL + "models/";
   let done = 0;
   await Promise.all(NAMES.map(async (n) => {
-    const g = await loader.loadAsync(base + n + ".glb");
+    const g = await loader.loadAsync(base + n + ".glb?v=" + MODEL_V);
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = true;
@@ -146,7 +148,9 @@ export function fxGeometry(name) {
 // and the chosen "<slot>_<id>__*" pieces, recolor by material name. Bones: Hips Spine Chest Neck Head, Arm/Forearm/Hand,
 // Leg/Shin/Foot (+L/R) — driven by anim.js.
 const SLOT_KEY = { outfit: "outfit", hair: "hair", eyes: "eyeStyle", brows: "brows", mouth: "mouth", hat: "hat", face: "face", eyewear: "eyewear", neck: "neck", wrist: "wrist" };
-const BUILD_K = { slim: 0.93, athletic: 1, strong: 1.07 };
+// body types: k = width (x / z) scale of the whole rig, fat / fem / buff = morph target weights (blender/avatar_face.py BODY_MORPHS; keep them at
+// most 1: the shapes are sized in Blender, pushing past 1 bent the belly into a wedge)
+export const BUILDS = { slim: { k: 0.84 }, athletic: { k: 1 }, strong: { k: 1.04, buff: 1, spread: 0.08 }, chubby: { k: 1.06, fat: 1, spread: 0.24 }, feminine: { k: 0.96, fem: 1 } };
 export function makeAvatar(look, teamColor) {
   const L = normalizeLook(look);
   const root = cloneSkinned(models.avatar);
@@ -173,10 +177,17 @@ export function makeAvatar(look, teamColor) {
     m.material = cache[n] || (cache[n] = m.material.clone());
     m.material.color.set(c);
   });
-  // build: a touch wider / narrower body, head kept as is
-  const k = BUILD_K[L.build] || 1;
+  // build: a touch wider / narrower body (head kept as is) + body-shape morphs on the body and every garment (outlines share the geometry,
+  // so their hulls get the same weights)
+  const B = BUILDS[L.build] || BUILDS.athletic, k = B.k;
+  root.traverse((m) => {
+    const d = m.morphTargetDictionary; if (!d || !m.morphTargetInfluences) return;
+    if (d.Fat != null) m.morphTargetInfluences[d.Fat] = B.fat || 0;
+    if (d.Fem != null) m.morphTargetInfluences[d.Fem] = B.fem || 0;
+    if (d.Buff != null) m.morphTargetInfluences[d.Buff] = B.buff || 0;
+  });
   if (k !== 1) { root.scale.set(k, 1, k); const head = root.getObjectByName("Head"); if (head) head.scale.set(1 / k, 1, 1 / k); }
-  root.userData.look = L;
+  root.userData.look = L; root.userData.armSpread = B.spread || 0;
   return root;
 }
 

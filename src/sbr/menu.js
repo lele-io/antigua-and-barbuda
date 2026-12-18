@@ -3,7 +3,7 @@
 import "./race.css";
 import { h } from "../ui.js";
 import { STAGES, SPEED, LEVELS, FORMATS, timeOf } from "./stages.js";
-import { raceSet, setRaceSet, recOf } from "./store.js";
+import { raceSet, setRaceSet, recOf, CAMS, listReplays, deleteReplay } from "./store.js";
 
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
 // the course from above over the stage's own sky and ground colours
@@ -17,20 +17,38 @@ const TYPES = { gp: "Ride laps around one map. First to finish wins.", full: "Al
 const SPEEDS = ["Slowest horses. Easiest to steer.", "Normal speed. Good for most races.", "Fastest horses. Hard to steer in corners."];
 const RIVAL = ["They ride slowly and make mistakes. Rewards ×0.8.", "A fair race. Normal rewards.", "They rarely make mistakes. Rewards ×1.25.", "The best riders there are. Rewards ×1.5."];
 // "1 to 1.5 min": a range in half minutes, never an exact number
-const half = (s) => Math.max(0.5, Math.round(s / 30) / 2), range = ([a, b]) => { const x = half(a), y = Math.max(x + 0.5, half(b)); return y <= 1 ? "Up to 1 min" : `${x} to ${y} min`; };
+const half = (s) => Math.max(0.5, Math.round(s / 30) / 2); export const range = ([a, b]) => { const x = half(a), y = Math.max(x + 0.5, half(b)); return y <= 1 ? "Up to 1 min" : `${x} to ${y} min`; };
+// shared with the race room (play.js)
+export const LAPS = [1, 2, 3, 5].map((v) => [v, String(v)]), ONOFF = [[true, "On"], [false, "Off"]], BUMP = (on) => (on ? "Riders bump and shove each other." : "Riders pass straight through each other."), CAMHINT = (i) => ["Behind your rider.", "Right behind your rider.", "Through your rider's eyes."][i] + " C changes it while you ride.";
+export const seg = (list, v, fn) => h("div", { class: "rs-seg" }, ...list.map(([x, n]) => h("button", { class: v === x ? "on" : "", "aria-pressed": String(v === x), onclick: () => fn(x) }, n)));
+export const setting = (name, body, hint) => h("div", { class: "rs-opt" }, h("b", {}, name), body, hint ? h("p", {}, hint) : null);
+export const pic = (S) => { const e = h("div", { class: "rs-pic" }); e.innerHTML = art(S); return e; };
+// the nine maps as picture cards; on = the picked one (-1 = none), fn null = only to look at, info(i) = [line under the name, badge]
+export const maps = (on, fn, info) => h("div", { class: "rs-maps" }, ...STAGES.map((s, i) => { const [line, got] = info(i); return h(fn ? "button" : "div", { class: "rs-map" + (fn ? "" : " fix") + (on === i ? " on" : ""), title: s.text, ...(fn ? { "aria-pressed": String(on === i), onclick: () => fn(i) } : {}) }, pic(s), h("div", {}, h("b", {}, `${i + 1}. ${s.name}`), h("span", {}, line)), got ? h("em", {}, got) : null); }));
+// Saved replays (results card → Save replay): watch or delete; filled once the list comes out of IndexedDB
+function savedList(o) {
+  const box = h("section", { class: "rs-part rs-reps" }), fill = () => listReplays().then((list) => {
+    box.replaceChildren(h("h3", {}, h("i", {}, "▶"), "Saved replays", h("small", {}, list.length ? "On this device. The newest 25 are kept." : null)), list.length ? h("ul", {}, ...list.map((r) => h("li", {}, h("div", {}, h("b", {}, r.name || STAGES[r.stage]?.name || "Race"), h("span", {}, [r.of > 1 ? `${o.ord(r.place)} of ${r.of}` : "Time Trial", r.t ? fmt(r.t) : "", new Date(r.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })].filter(Boolean).join(" · "))),
+      h("button", { class: "btn start", onclick: () => o.watch?.(r.id) }, "Watch"), h("button", { class: "btn", onclick: () => deleteReplay(r.id).then(fill) }, "Delete")))) : h("p", {}, "After a race, press Save replay on the results card to keep it here."));
+  }, () => box.replaceChildren(h("p", {}, "Replays can't be saved in this browser."))); fill(); return box;
+}
+const part = (n, name, note, body) => h("section", { class: "rs-part" }, h("h3", {}, h("i", {}, String(n)), name, note ? h("small", {}, note) : null), body);
 export function raceMenu(o) {
-  const S = raceSet(), c = { stage: S.map, format: FORMATS.some((f) => f.id === S.format) ? S.format : "gp", cls: S.cls, level: S.level, laps: S.laps, bump: S.bump !== false }, el = h("div", { class: "rs" });
-  const save = () => setRaceSet({ map: c.stage, format: c.format, cls: c.cls, level: c.level, laps: c.laps, bump: c.bump }), set = (k, v) => { c[k] = v; save(); draw(); };
-  const opt = (name, k, list, hint) => h("div", { class: "rs-opt" }, h("b", {}, name), h("div", { class: "rs-seg" }, ...list.map(([v, n]) => h("button", { class: c[k] === v ? "on" : "", "aria-pressed": String(c[k] === v), onclick: () => set(k, v) }, n))), h("p", {}, hint));
-  const draw = () => {
-    const full = c.format === "full", best = recOf(c.stage, c.cls).lap, lap = timeOf(c.stage, c.cls), legs = STAGES.map((_, i) => timeOf(i, c.cls, true)), sum = legs.reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]), tot = full ? `${Math.round(sum[0] / 60)} to ${Math.round(sum[1] / 60) + 2} min` : range([lap[0] * c.laps, lap[1] * c.laps]);
-    const keep = el.parentElement?.scrollTop;
+  const S = raceSet(), c = { stage: S.map, format: FORMATS.some((f) => f.id === S.format) ? S.format : "gp", cls: S.cls, level: S.level, laps: S.laps, bump: S.bump !== false, cam: S.cam || 0 }, el = h("div", { class: "rs" });
+  const save = () => setRaceSet({ map: c.stage, format: c.format, cls: c.cls, level: c.level, laps: c.laps, bump: c.bump, cam: c.cam }), set = (k, v) => { c[k] = v; save(); draw(); };
+  const opt = (name, k, list, hint) => setting(name, seg(list, c[k], (v) => set(k, v)), hint);
+  let draw = () => {
+    const full = c.format === "full", tt = c.format === "tt", M = STAGES[c.stage], best = recOf(c.stage, c.cls).lap, lap = timeOf(c.stage, c.cls), legs = STAGES.map((_, i) => timeOf(i, c.cls, true)), sum = legs.reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]), tot = full ? `${Math.round(sum[0] / 60)} to ${Math.round(sum[1] / 60) + 2} min` : range([lap[0] * c.laps, lap[1] * c.laps]);
+    const keep = el.parentElement?.scrollTop, fact = (k, v) => h("div", {}, h("span", {}, k), h("b", {}, v));
+    const about = full ? null : h("div", { class: "rs-about" }, pic(M), h("div", {}, h("h4", {}, M.name), h("p", {}, `${M.from} to ${M.to}`), h("div", { class: "rs-facts" }, fact("One lap", range(lap)), fact("Your record lap", best ? fmt(best) : "None yet"), fact("Your best place", o.best[c.stage] ? o.ord(o.best[c.stage]) : "Not raced yet"))));
     el.replaceChildren(
-      h("section", {}, h("h3", {}, "Race type"), h("div", { class: "rs-types" }, ...FORMATS.map((f) => h("button", { class: "rs-type" + (c.format === f.id ? " on" : ""), "aria-pressed": String(c.format === f.id), onclick: () => set("format", f.id) }, h("b", {}, f.name), h("span", {}, TYPES[f.id]))))),
-      h("section", {}, h("h3", {}, full ? "The route" : "Map", h("small", {}, full ? "You ride all nine in this order." : "Pick one.")), h("div", { class: "rs-maps" }, ...STAGES.map((s, i) => { const b = h("button", { class: "rs-map" + (full ? " fix" : c.stage === i ? " on" : ""), title: s.text, onclick: () => !full && set("stage", i) }); b.innerHTML = art(s); b.append(h("div", {}, h("b", {}, `${i + 1}. ${s.name}`), h("small", {}, `${s.from} to ${s.to}`), h("span", {}, range(timeOf(i, c.cls, full)) + (full ? "" : " a lap")), h("small", {}, o.best[i] ? `Your best: ${o.ord(o.best[i])}` : "Not raced yet"))); if (o.got(i)) b.append(h("span", { class: "got" }, "Top 3")); return b; }))),
-      h("section", { class: "rs-opts" }, opt("Horse speed", "cls", SPEED.map((s, i) => [i, s.name]), SPEEDS[c.cls]), c.format === "tt" ? null : opt("Rivals", "level", LEVELS.map((s, i) => [i, s.name]), RIVAL[c.level]), full ? null : opt("Laps", "laps", [1, 2, 3, 5].map((v) => [v, String(v)]), `One lap here: ${range(lap).toLowerCase()}.`), c.format === "tt" ? null : opt("Collisions", "bump", [[true, "On"], [false, "Off"]], c.bump ? "Riders bump and shove each other." : "Riders pass straight through each other.")),
-      h("div", { class: "rs-go" }, h("div", { class: "rs-time" }, h("b", {}, tot), h("span", {}, full ? "for all nine maps" : c.laps === 1 ? "for 1 lap" : `for ${c.laps} laps`)), h("div", { class: "rs-sum" }, h("b", {}, full ? "Full Race" : `${FORMATS.find((f) => f.id === c.format).name} on ${STAGES[c.stage].name}`), h("span", {}, full ? `One map takes ${range([Math.min(...legs.map((q) => q[0])), Math.max(...legs.map((q) => q[1]))])}.` : `${best ? `Your record lap: ${fmt(best)}.` : "No record yet."}${c.format === "tt" ? " No rivals, no items." : ""}`)), h("button", { class: "btn start", onclick: () => o.start({ ...c }) }, "Start race"),
-        h("div", { class: "rs-room" }, h("span", {}, "With friends:"), h("button", { class: "btn", onclick: o.room }, "Make a room"), o.code, h("button", { class: "btn", onclick: o.join }, "Join")))); if (keep) el.parentElement.scrollTop = keep;
+      part(1, "Choose a race type", null, h("div", { class: "rs-types" }, ...FORMATS.map((f) => h("button", { class: "rs-type" + (c.format === f.id ? " on" : ""), "aria-pressed": String(c.format === f.id), onclick: () => set("format", f.id) }, h("b", {}, f.name), h("span", {}, TYPES[f.id]))))),
+      part(2, full ? "The route" : "Choose a map", full ? "You ride all nine in this order." : null, h("div", { class: "rs-pick" + (full ? " full" : "") }, about, maps(full ? -1 : c.stage, full ? null : (i) => set("stage", i), (i) => [range(timeOf(i, c.cls, full)) + (full ? "" : " a lap"), o.got(i) ? "Top 3" : ""]))),
+      part(3, "Settings", null, h("div", { class: "rs-opts" }, opt("Horse speed", "cls", SPEED.map((s, i) => [i, s.name]), SPEEDS[c.cls]), tt ? null : opt("Rivals", "level", LEVELS.map((s, i) => [i, s.name]), RIVAL[c.level]), full ? null : opt("Laps", "laps", LAPS, `One lap takes ${range(lap).toLowerCase()}.`), tt ? null : opt("Collisions", "bump", ONOFF, BUMP(c.bump)), opt("Camera", "cam", CAMS.map((n, i) => [i, n]), CAMHINT(c.cam)))),
+      h("div", { class: "rs-go" },
+        h("div", { class: "rs-solo" }, h("div", { class: "rs-sum" }, h("b", {}, full ? "Full Race, all nine maps" : `${FORMATS.find((f) => f.id === c.format).name} on ${M.name}`), h("span", {}, full ? `Takes ${tot}.` : `${c.laps === 1 ? "1 lap" : c.laps + " laps"}, takes ${tot.toLowerCase()}.${tt ? " No rivals, no items." : ""}`)), h("button", { class: "btn start", onclick: () => o.start({ ...c }) }, "Start race")),
+        h("div", { class: "rs-room" }, h("b", {}, "Ride with friends"), h("button", { class: "btn", onclick: o.room }, "Make a room"), h("span", {}, "or"), o.code, h("button", { class: "btn", onclick: o.join }, "Join room")))); if (keep) el.parentElement.scrollTop = keep;
   };
+  const reps = savedList(o), draw0 = draw; draw = () => { draw0(); el.append(reps); };
   draw(); return el;
 }

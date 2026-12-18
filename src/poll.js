@@ -10,6 +10,10 @@ import { profile, acctGet, acctSet } from "./save.js";
 // their votes stay on the relay but nothing lists them any more. dev.html → Social → Poll shows who rated each idea up / down.
 // (owner 2026-12-11) second idea board "Ideas for new pass (<top pass-theme idea>)": its title follows the pass-theme idea with the
 // best score right now (`titleFrom`). Both cards share the stack's height so neither needs scrolling to.
+// (owner 2026-12-16) the board on the title screen right now: type an idea, everyone rates them
+export const TITLE_POLL = { id: "next-pass", q: "next battlepass idea?", ideas: true, opts: [] };
+// (owner 2026-12-17) second board under it, same mechanic: type a length, everyone rates them
+export const LENGTH_POLL = { id: "pass-length", q: "length of battlepass?", ideas: true, opts: [] };
 export const POLLS = [
   { id: "pass-theme", q: "Next pass theme?", ideas: true, opts: [] },
   { id: "pass-ideas", q: "Ideas for new pass", ideas: true, opts: [], titleFrom: "pass-theme" },
@@ -93,7 +97,7 @@ function ideasCard(P) {
     ideasBlock(P, "Type an idea… (Enter to send)"));
 }
 
-// title screen (owner 2026-12-11): the community polls (POLLS) are off the public screen and only on dev.html
+// title screen: only TITLE_POLL; the older community polls (POLLS, owner 2026-12-11) are on dev.html
 // (owner 2026-12-15: the Stands poll is over and off the title screen; dev.html still shows its answers)
 // (owner 2026-12-13) Stands poll: should Stands sit next to techniques or replace them? Plain two-option poll, results after voting.
 export const STAND_POLL = { id: "stands-slot", q: "Stands (for JJBA)", cls: "stands", opts: [

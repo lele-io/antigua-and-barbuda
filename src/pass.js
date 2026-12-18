@@ -27,8 +27,8 @@ export const goldXp = (p, xp) => (p.pass?.gold ? Math.round(xp * GOLD_XP_K) : xp
 export const tierPrice = (xp) => 100 + 8 * Math.min(TIERS + 2.5, Math.floor(xp / XP_PER_TIER) + 1);
 // owner (2026-12-06): tiers 30 -> 50 in one day was far too fast. XP earned is cut to ~35% everywhere (matches, missions, event
 // steps, Simulation rewards via PASS_XP_K); tier size and saved XP stay the same so nobody loses progress.
-export const PASS_XP_K = 0.6;   // (then: "make it faster": 0.35 -> 0.6)
-const DAILY = { n: 4, xp: 100, yen: 100 }, WEEKLY = { n: 5, xp: 380, yen: 300 };
+export const PASS_XP_K = 0.66;   // (then: "make it faster": 0.35 -> 0.6; 2026-12-17 "ever so slightly" faster: 0.66)
+const DAILY = { n: 4, xp: 110, yen: 100 }, WEEKLY = { n: 5, xp: 420, yen: 300 };
 
 // m = one finished match: { won, level (bots only), online, size, hits, smashes, longest, myPoints, margin, perfects, swerves, skills,
 // dashes, boss, rarity (tier of the racket you used) }. ev = progress from outside matches (questEvent: summon / fuse / scroll).

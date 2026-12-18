@@ -32,11 +32,13 @@ export class Mount {
   constructor(scene, pl, i, tag) {
     const who = /gyro/i.test(pl.name) ? "gyro" : /johnny/i.test(pl.name) ? "johnny" : null, id = who === "gyro" ? "valkyrie" : who === "johnny" ? "slowdancer" : i % 2 ? "valkyrie" : "slowdancer";
     const real = horseModel(id), horse = real || makeHorse(coatFor(i)); this.g = new THREE.Group(); this.b = new THREE.Group(); this.g.add(this.b); this.b.add(horse); this.horse = horse; scene.add(this.g); this.scene = scene;
-    this.body = horse.getObjectByName("Body"); horse.updateMatrixWorld(true); this.restInv = new THREE.Matrix4().copy(horse.matrixWorld).invert().multiply(this.body.matrixWorld).invert();
+    this.body = horse.getObjectByName("Body") || horse; horse.updateMatrixWorld(true); this.restInv = new THREE.Matrix4().copy(horse.matrixWorld).invert().multiply(this.body.matrixWorld).invert();
     const special = pl.bot && who && riderModel(who), rider = this.rider = special || makeRider(pl.look || {}, pl.color || "#e0b04a"); this.special = !!special; const M = rider.userData.merged; this.merged = M?.length === 2 ? M : null;
     if (special) rider.position.set(0, 1.72, 0.1); else { rider.position.set(0, real ? 1.08 : 1.45, real ? 0.05 : -0.05); rider.scale.setScalar(0.95); }
     this.seat = new THREE.Group(); this.seat.matrixAutoUpdate = false; this.seat.add(rider); horse.add(this.seat); this.ry = rider.position.y;
-    if (tag) { this.tag = tag; tag.position.y = 3.7; this.g.add(tag); }
+    // Soundman runs the race on foot like in the anime (owner 2026-12-18): the horse stays as the invisible pace-setter, the rider stands on the ground
+    this.foot = /soundman/i.test(pl.name || ""); if (this.foot) { this.b.add(rider); rider.position.set(0, 0, 0); rider.scale.setScalar(1); this.ry = 0; horse.traverse((o) => { if (o.isMesh) o.visible = false; }); }
+    if (tag) { this.tag = tag; tag.position.y = this.foot ? 2.6 : 3.7; this.g.add(tag); }
     const clips = bake(horse, real ? id : "built"); this.mix = new THREE.AnimationMixer(horse); this.act = {}; this.phase = Math.random(); this.w = { idle: 1 }; this.one = null; this.sq = 0; this.sqv = 0; this.roll = 0; this.pitch = 0; this.t = Math.random() * 9;
     for (const [n, c] of Object.entries(clips || {})) { const a = this.act[n] = this.mix.clipAction(c); if (GAITS.includes(n)) { a.play(); a.timeScale = 0; a.setEffectiveWeight(0); a.enabled = false; } else if (/^lean/.test(n)) { a.blendMode = THREE.AdditiveAnimationBlendMode; a.play(); a.setEffectiveWeight(0); a.enabled = false; } else if (n !== "celebrate" && n !== "respawn_drop") { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
   }
@@ -48,7 +50,7 @@ export class Mount {
     this.t += dt; const g = this.g, sp = Math.abs(r.sp), v = sp / 34; g.position.set(r.x, r.y, r.z); g.rotation.y = r.hd;
     // springs: squash & stretch, lean into the turn, pitch with the ground
     this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq = clamp(this.sq + this.sqv * dt, -0.34, 0.3); const s = this.sq; this.b.scale.set(1 - s * 0.55, 1 + s, 1 - s * 0.4);
-    const lean = r.dead ? 0 : (r.drift ? r.drift.dir * 0.2 : 0) + (r.steer || 0) * 0.17 * Math.min(1, v * 1.4); this.roll += (lean - this.roll) * Math.min(1, dt * 8); const pt = r.air ? clamp(-r.vy * 0.028, -0.3, 0.38) : -Math.atan(r.slope || 0); this.pitch += (pt - this.pitch) * Math.min(1, dt * (r.air ? 5 : 12)); this.b.rotation.set(this.pitch, r.yaw || 0, this.roll, "YXZ");
+    const lean = r.dead ? 0 : (r.drift ? r.drift.dir * 0.12 : 0) + (r.steer || 0) * 0.17 * Math.min(1, v * 1.4); this.roll += (lean - this.roll) * Math.min(1, dt * 8); const pt = r.air ? clamp(-r.vy * 0.028, -0.3, 0.38) : -Math.atan(r.slope || 0); this.pitch += (pt - this.pitch) * Math.min(1, dt * (r.air ? 5 : 12)); this.b.rotation.set(this.pitch, r.yaw || 0, this.roll, "YXZ");
     // gaits: weights by speed, one shared phase so feet never jump when they blend
     this.phase += dt * (sp < 0.5 ? 0.31 : sp < 10 ? 0.6 + sp * 0.13 : 1.75 + (sp - 10) * 0.052 + (r.boost ? 0.35 : 0)); const want = { idle: sp < 0.6 ? 1 : 0, trot: sp >= 0.6 && sp < 8 ? 1 : 0, canter: sp >= 8 && sp < 17 ? 1 : 0, gallop: sp >= 17 && !r.boost ? 1 : 0, boost_gallop: sp >= 17 && r.boost ? 1 : 0, drift: 0 }; if (r.drift && !r.air) for (const k in want) want[k] = k === "drift" ? 1 : 0;
     const O = this.one; if (O) { O.left -= dt; const on = O.hold || O.left > O.out; O.k = clamp(O.k + (on ? dt / O.fade : -dt / O.out), 0, 1); O.a.setEffectiveWeight(Math.max(0.001, O.k)); if (!on && O.k <= 0) { O.a.stop(); this.one = null; } } if (this.old) { const o = this.old; o.k -= dt / 0.08; if (o.k <= 0) { o.a.stop(); this.old = null; } else o.a.setEffectiveWeight(o.k); }
@@ -61,7 +63,7 @@ export class Mount {
   }
   poseRider(dt, r, v) {
     const O = this.one?.n, bob = Math.sin(this.phase * Math.PI * 2); this.rider.position.y = this.ry + Math.max(0, bob) * 0.06 * Math.min(1, v) + (r.boost ? 0.05 : 0); const R = this.rider.userData.rig; this.cr = (this.cr || 0) + ((r.boost ? 1 : 0) - (this.cr || 0)) * Math.min(1, dt * 8);
-    const L = Math.min(1, v) * 0.42 + this.cr * 0.34; if (!R) { this.rider.rotation.set((L - 0.3) * 0.5 + bob * 0.03, 0, -this.roll * 0.4); return; }
+    const L = Math.min(1, v) * 0.42 + this.cr * 0.34; if (!R) { this.rider.rotation.set((L - 0.3) * 0.5 + bob * 0.03, 0, -this.roll * 0.4); return; } if (this.foot) return this.run(dt, r, v, R, O);
     const t = this.t, up = /^air_trick/.test(O), cheer = O === "celebrate" || O === "rear_up", ouch = O === "stumble_spinout" || O === "respawn_drop"; R.set("Spine", up ? 0.3 : cheer ? -0.5 : ouch ? 0.3 * Math.sin(t * 14) : -L, 0, this.roll * -0.5); R.set("Chest", -L * 0.45 + bob * 0.04, 0, 0); R.set("Head", up ? 0.3 : L * 1.1, (r.steer || 0) * -0.35, 0);
     for (const [s, k] of [["L", 1], ["R", -1]]) {
       R.set("Leg" + s, -1.35, 0, k * 0.55); R.set("Shin" + s, 1.5 + this.cr * 0.2, 0, 0); R.set("Foot" + s, -0.2, 0, 0); let a = -1 - L * 0.5 + bob * 0.09 * Math.min(1, v), o = k * -0.15, f = -0.6;
@@ -69,11 +71,23 @@ export class Mount {
     }
     if (this.thr > 0) this.thr -= dt; R.apply?.();
   }
+  // on foot (Soundman): legs and arms swing with the gait phase
+  run(dt, r, v, R, O) {
+    const p = this.phase * Math.PI * 2, k = Math.min(1, v * 1.5), t = this.t, up = /^air_trick/.test(O), ouch = O === "stumble_spinout" || O === "respawn_drop";
+    R.set("Spine", ouch ? 0.3 * Math.sin(t * 14) : -0.28 * k, 0, this.roll * -0.5); R.set("Chest", 0, Math.sin(p) * 0.15 * k, 0); R.set("Head", 0.18 * k, (r.steer || 0) * -0.35, 0);
+    for (const [s, q, side] of [["L", 0, 1], ["R", Math.PI, -1]]) {
+      const w = Math.sin(p + q); R.set("Leg" + s, -w * 0.9 * k, 0, 0); R.set("Shin" + s, (0.2 + Math.max(0, Math.cos(p + q)) * 1.2) * k, 0, 0); R.set("Foot" + s, 0, 0, 0);
+      let a = w * 0.85 * k, f = -1.2 * k - 0.1; if (up) { a = -2.75 + Math.sin(t * 12) * 0.15; f = -0.15; } else if (ouch) { a = -1.5 + Math.sin(t * 17 + side) * 1.1; f = -0.3; } else if (this.thr > 0 && s === "R") { const c = this.thr / 0.35; a = -2.9 + (1 - c) * 2.1; f = -0.9 * c; }
+      R.set("Arm" + s, a, 0, side * -0.12); R.set("Forearm" + s, f, 0, 0);
+    }
+    if (this.thr > 0) this.thr -= dt; R.apply?.();
+  }
   throwArm() { this.thr = 0.35; }
   dispose() { this.mix.stopAllAction(); this.mix.uncacheRoot(this.horse); this.scene.remove(this.g); this.g.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (/^merged_/.test(o.name)) { o.geometry.dispose(); if (o.name === "merged_toon") o.material.dispose(); } }); this.tag?.material.map?.dispose(); this.tag?.material.dispose(); }
 }
-export function nameTag(name, me) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 52; const g = c.getContext("2d"); g.font = "700 27px 'RR Body', sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; g.lineWidth = 8; g.strokeStyle = "#1d1426"; g.strokeText(name, 128, 36); g.fillStyle = me ? "#ffd23d" : "#fff"; g.fillText(name, 128, 36);
+export function nameTag(name, human) {   // a plate over the rider: green = a real player, dark = a rival
+  const c = document.createElement("canvas"); c.width = 256; c.height = 52; const g = c.getContext("2d"); g.font = "700 26px 'RR Body', sans-serif"; g.textAlign = "center"; const w = Math.min(244, g.measureText(name).width + 28);
+  g.fillStyle = human ? "#7dff8a" : "#1d1426d9"; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 40, 8); g.fill(); g.fillStyle = human ? "#0c2a12" : "#fff"; g.fillText(name, 128, 35, 228);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(3.6, 0.73, 1); return s;
 }
 export const clearBakes = () => baked.clear();

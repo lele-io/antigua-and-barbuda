@@ -27,9 +27,11 @@ export class Brain {
     const c0 = T.curv[T.at(s + v * 0.25).j], c1 = T.curv[T.at(s + v * 0.9).j]; if (r.drift) { const c = T.curv[T.at(s + 4).j]; I.drift = c * r.drift.dir > 0.0055 || (r.drift.tier < 1 && c0 * r.drift.dir > 0.004); if (a * -r.drift.dir < -0.55 || r.surf.off) I.drift = false; I.steer = clamp(-a * 3.4 - r.drift.dir * 0.35, -1, 1); I.brake = r.sp > vt * 1.22 + 2; I.gas = true; }
     else if (k > 0.9 && !r.air && !r.held && Math.abs(c0) > 0.0115 && c0 * c1 > 0 && Math.abs(c1) > 0.009 && r.sp > top * 0.55 && this.style < k * 0.95) { I.drift = true; I.steer = Math.sign(c0) * Math.max(0.3, Math.abs(I.steer)); }
     if (r.air > 0.16 && !r.small && !r.trick && !r.held && this.rnd() < dt * 9 * k) I.drift = true;
+    if (r.veil > 0) I.steer = clamp(I.steer + Math.sin(R.t * 2.7 + r.i) * 0.55, -1, 1);   // Sand Veil: rivals can't see either
     // stuck against something: back off and turn
     if (r.sp < 4 && R.t > 3 && !r.spin && !r.dead) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 1.1) { I.gas = false; I.brake = true; I.steer *= -1; if (this.stuck > 2.6) { this.stuck = 0; r.respawn("stuck"); } } } else this.stuck = 0;
     // items: each one when it makes sense
+    if (r.item2 && r.item && !r.roll && (this.swapT = (this.swapT || 0) + dt) > 2.5 && !R.items.worth(r)) { this.swapT = 0; I.swap = true; }   // stuck with a useless item: try the other one
     if (r.item && !r.roll) { this.itemT += dt; if (this.itemT > 1.2 + this.style * 2.5 && R.items.worth(r)) { I.item = true; this.itemT = 0.4; } } else this.itemT = 0;
     // light rubber band, measured from the nearest human
     const gap = R.humanGap(r); r.lv = k * (gap > 0 ? 1 - clamp((gap - 45) / 260, 0, 1) * 0.06 : 1 + clamp((-gap - 60) / 260, 0, 1) * 0.05);

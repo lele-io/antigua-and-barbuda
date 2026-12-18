@@ -18,6 +18,7 @@ import { sfx } from "./sfx.js";
 import { playHorizon } from "./horizonplay.js";
 import { announcePull, pullsShown } from "./chat.js";
 import { playCupidiumConvene } from "./cupidconvene.js";
+import { playPrankConvene, PRANK_CHANCE } from "./prankconvene.js";
 import "./summon.css";
 import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
 
@@ -433,7 +434,8 @@ export function openSummon(host, lobby, hud) {
     questEvent("summon", n);
     hud && hud();
     wrap.style.display = "none";
-    reveal(host, lobby, results, () => { pullsShown(); wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
+    const go = () => reveal(host, lobby, results, () => { pullsShown(); wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
+    if (Math.random() < 1 - (1 - PRANK_CHANCE) ** results.length) playPrankConvene().then(go); else go();   // fake Cupidium opening, then the real pull: 1 in 10,000 per racket pulled (a 10x or Spin all rolls once for every racket in it)
   }
   function goSkill(n) {
     const results = [];

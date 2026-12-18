@@ -500,7 +500,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Pass XP cut (owner, 2026-12-06: tiers 30 -> 50 in a day): match XP × `PASS_XP_K` 0.35 (recordMatch), daily missions 60 / weekly 220,
   event steps 120, Simulation XP rewards ~35% (numbers in modes.js tables). `XP_PER_TIER` 400 and saved `p.pass.xp` untouched (no progress lost).
 - 2026-12-06 batch 2: Rally Pass redo (`redoPass`, `REDO_TOK` 1000 tokens at tier 50: pays unclaimed, resets tiers, keeps Gold); match XP
-  `PASS_XP_K` 0.6, daily 100 / weekly 380 / event steps 220. Thousand Gates: floor bots ramp (0.4 → 0.85 → 1), bosses ×1.06 except
+  `PASS_XP_K` 0.66 (2026-12-17, was 0.6), daily 110 / weekly 420 / event steps 220. Thousand Gates: floor bots ramp (0.4 → 0.85 → 1), bosses ×1.06 except
   ironclad (owner never asked to weaken them). Perona `GHOST_CD` 1 s; Mini Hollows = model `perona_ghost` (her pack's ghost head + a
   tail, local-bosses, upload it) with a sprite fallback. Colossal awakening grows to 2.4×. Endless mode (`endless.js` `EndlessAdapter`,
   Play → Casual next to The Wall, `cfg.endless`): never ends (Menu ends it with results, `stats.endlessBest`), the bot steps level/stats
@@ -820,3 +820,40 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   closing line. Grid = last race's finishing order (play.js `lastOrder` / room `order`, filled by `o.onRows` in race.dispose; bots matched by name). New York `skyline`
   blocks on the course / a cut are left out (`MARKS.skyline({ keep })`), the rest within 60 m are solid. With no horse models uploaded `Mount` throws (no "Body"): local tests
   need `|| horse` patched in temporarily.
+  2026-12-16 batch 3: thin ice hazard (`cracks`) removed. Ice is `slick` (track.js SURF): `Rider.vd` = the way it really travels, chases `hd` at `SLIP` per second, brakes / starts weaker; sent as the last
+  `st` field so other clients extrapolate along it. Drifts are lighter (turn rate 0.6 + 0.48, yaw, slide, hop; boosts unchanged). Camera setting (`CAMS` in store.js, race setting `cam`) on the setup page, race rooms
+  and the pause menu. Title screen poll = `TITLE_POLL` ("next-pass", idea board) in poll.js, drawn in `.polls` by main.goTitle; closed polls are only on dev.html.
+  2026-12-16 batch 4: ice about half as slippery (`SLIP` 3.8, brake / start / coast losses cut). Menus: shared pieces in sbr/menu.js (`seg`, `setting`, `maps`, `pic`), used by the setup page (numbered `.rs-part` panels),
+  the race room (play.js `draw`: rider cards left, race right; the host's whole `pick` goes out in every `hi` so guests see it) and the pause menu. `nameTag(name, human)` = plate, green for people.
+- Races leaderboard (owner 2026-12-17: "did races in a party, says no lap yet"): party rooms pass `reward: recOnly(c)` (play.js: saves records, no Yen / XP;
+  show.js only draws the XP bar when `G.xp` exists). Card keys `rl0-8` (best lap) + `rs0-8` (best Full Race stage time, relay BOARD_KEYS); the board ranks
+  laps first, then "Stage m:ss" entries. Gallop class (`:1`) only.
+- 2026-12-16 party lobby: the host is always ready (`ready = isHost`, no READY badge on the host's row); Start replaces the Ready button in the host's `.plhead`, guests keep Ready.
+- Faces v2 + body types (owner 2026-12-17): `blender/avatar_face.py` (exec'd after avatar_toy.py) overrides build_eyes / build_brows /
+  build_mouth / build_face_option and the EYES / BROWS / MOUTHS / FACES lists (ids must match looks.js). The "double eyebrow" was the eye's
+  ink lid line floating above the eye + the real brow hidden under the fringe: lid lines now trace the eye's own (tilted) rim (`_rim`),
+  brows sit at `BROW_Z`, and `post_hair` squashes front hair tips above `FRINGE_MIN_Z`. Body types = morph targets "Fat" / "Fem" on the body,
+  socks, cuffs and every outfit / neck / wrist piece (`post_rig`, called by build_avatar_rig before export: one displacement field per type,
+  `BODY_MORPHS`, blended by bone region; multi-bone garments take the BODY's weights at their nearest body vertices so cloth layers move
+  identically). assets.js `BUILDS` = width k + morph weights + `spread` (slim / athletic / strong / chubby / feminine; curvy / petite map to
+  feminine / slim in normalizeLook). v2 (owner: "no difference besides a millimeter"): morph keys Fat / Fem / Buff, smoothstep tables, garments
+  are MOVED by the body's displacement at the nearest body vertices of the same region (scaling them made pockets / hems stick out), hood +
+  pockets are `_hug`ged onto the layer below. Chubby arms hang out: Rig `spread` (anim.js, `root.userData.armSpread`) adds z to ArmL / ArmR
+  (more spread tears shirts skinned to the arms). Model URLs carry `?v=MODEL_V` (assets.js): BUMP IT whenever a .glb changes (Pages caches
+  10 min, an old avatar.glb = invisible new eyes, no body types). avatar.glb
+  2.2 -> 3.5 MB from the morphs. Tearing fix (owner 2026-12-17): `_sleeve_split` (per island, Dijkstra from arm seeds) gives sleeve parts of
+  torso garments the body's arm weights and moves every other arm weight to Chest; `_body_torso_lock` does the same for body verts with a little arm
+  weight. The body and garments sample ONE smoothed displacement field; inner layers (`INNER_LAYERS`: tank Torso skin, shorts...) grow ×`INNER_K` 0.68 so
+  they stay under the shirt. Chubby `spread` 0.24 (arms clear the belly), strong 0.08. Sharp eyes have no lid line (read as eyeshadow). Curve "Details" (tank straps, seams, drawstrings) and the jacket Zip are shrinkwrapped onto the body
+  (fit_outfit) instead of island-snapped (they used to fly off). In-game lineup test: `.playwright-mcp/lineup.js` (`lineup(looks, opts)`).
+- Steel Ball Run 2026-12-17: stamina removed (`st`, the pit / water stop, HUD bar, carrot refill). Drift also starts from a plain hop: Space with no
+  direction hops and opens `HOP_WIN` 0.45 s (`hopT`, Space still held) where steering turns it into a drift. Saved replays: results card "Save replay"
+  -> `race.packReplay()` (map, riders, seed, rows + the Recorder's frames / events) -> IndexedDB "rallyriot-races" (store.js `saveReplay` / `listReplays`,
+  newest 25 kept, this device only); setup page section "Saved replays" (menu.js `savedList`, `o.watch`) -> play.js `watchReplay(id)` rebuilds the race with
+  `o.saved` -> `SbrRace.watchSaved` goes straight to the podium + replay.
+  Items added 2026-12-17 (Mario Kart / Smash Karts style, items.js `ITEMS` / `ODDS`; lasso + pick were removed the same day, owner): dyn (thrown leading the rider ahead; explodes on landing if anyone is within `DYN_R`, else a `FUSE` mine; thrower immune), veil
+  (`r.veil` on riders ahead: `.rx-veil` sand on your screen, bots wobble), charm (`r.charm` 12 s, `useCharm` blocks the next hit), sugar (stays
+  in the slot `SUGAR` s, sends carrot boosts). Events veiled / charmed / dynLand.
+  Two item slots (owner asked for "the Smash Karts thing"; research found Smash Karts holds ONE weapon, so this is Double Dash style): `r.item2` /
+  `r.count2` filled by a box when `r.item` is taken (event `got2`), `Items.promote` moves it up after a use, `Items.swap` (bind Q, `I.swap`, touch
+  button `.rx-tb.sw`) flips them (not while rolling or a Sugar Sack runs); bots swap when their item is useless for 2.5 s. HUD after KartRider: Drift (owner, from gameplay video): `.rx-item` top centre (owner: keep it at the top), `.rx-slots` = big `.rx-slot` + small `.rx-slot2`, glass squares when empty, tile in `--ic` = ITEMS[k].c when held, `.rx-ik` = use key + swap key / arrows (`SWAP_I`), `.swap` slide animation.
