@@ -20,7 +20,7 @@ import { Recorder, Ghost, Finale } from "./show.js";
 import { raceSet, setRaceSet, recOf, CAMS } from "./store.js";
 import { seg, setting, ONOFF, BUMP } from "./menu.js";
 
-export const RIVALS = ["Gyro Zeppeli", "Johnny Joestar", "Diego Brando", "Hot Pants", "Pocoloco", "Sandman", "Mountain Tim", "Dot Haggar", "Norisuke IV", "Fritz von Stroheim", "Baba Yaga", "Gaucho"];
+export const RIVALS = ["Gyro Zeppeli", "Johnny Joestar", "Diego Brando", "Hot Pants", "Pocoloco", "Soundman", "Mountain Tim", "Dot Haggar", "Norisuke IV", "Fritz von Stroheim", "Baba Yaga", "Gaucho"];
 const INTRO = -7.4, GRID = -3.9, FORWARD = new Set(["hit", "fall", "drop", "trick", "land", "start", "boost", "block", "takeoff"]);
 // who hit you and with what (owner 2026-12-16: "Gyro got you" said nothing about how)
 const GOT = { trap: (n) => `${n} spiked you!`, ball: (n) => `${n} hit you with a Steel Ball!`, homing: (n) => `${n}'s Golden Spin got you!`, hunter: (n) => `${n}'s Lead Hunter flattened you!`, star: (n) => `${n} trampled you!`, dyn: (n) => `${n}'s dynamite blew you up!` };
@@ -31,7 +31,7 @@ export class SbrRace {
   // o: { game, stage, format, laps, cls, level, seed, players, me, net, host, title, reward(rows), onNext, onAgain, onQuit, nextLabel, totals }
   constructor(o) {
     this.o = o; this.game = o.game; this.seed = o.seed | 0; this.set = raceSet(); this.T = new Track(o.stage); this.world = new World(this.T, this.set.gfx); this.scene = this.world.scene;
-    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 2600); this.top = SPEED[o.cls].top; this.t = o.spec && o.t0 != null ? Math.max(INTRO, o.t0) : INTRO; this.hold = !!o.net && !(o.spec && o.t0 != null); this.went = this.t >= 0.9; this.paused = false; this.over = false; this.useItems = o.format !== "tt";
+    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 2600); this.top = SPEED[o.cls].top; this.t = o.spec && o.t0 != null ? Math.max(INTRO, o.t0) : INTRO; this.hold = !!o.net && !(o.spec && o.t0 != null); this.went = this.t >= 0.9; this.paused = false; this.over = false; this.useItems = true;   // Time Trial has crates + coins too (owner 2026-12-18)
   }
   // builds in steps (step(name, 0..1) moves the loading bar), never blocking for long
   static async load(o, step) {
