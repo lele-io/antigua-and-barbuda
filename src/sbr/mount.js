@@ -32,7 +32,7 @@ export class Mount {
   constructor(scene, pl, i, tag) {
     const who = /gyro/i.test(pl.name) ? "gyro" : /johnny/i.test(pl.name) ? "johnny" : null, id = who === "gyro" ? "valkyrie" : who === "johnny" ? "slowdancer" : i % 2 ? "valkyrie" : "slowdancer";
     const real = horseModel(id), horse = real || makeHorse(coatFor(i)); this.g = new THREE.Group(); this.b = new THREE.Group(); this.g.add(this.b); this.b.add(horse); this.horse = horse; scene.add(this.g); this.scene = scene;
-    this.body = horse.getObjectByName("Body"); horse.updateMatrixWorld(true); this.restInv = new THREE.Matrix4().copy(horse.matrixWorld).invert().multiply(this.body.matrixWorld).invert();
+    this.body = horse.getObjectByName("Body") || horse; horse.updateMatrixWorld(true); this.restInv = new THREE.Matrix4().copy(horse.matrixWorld).invert().multiply(this.body.matrixWorld).invert();
     const special = pl.bot && who && riderModel(who), rider = this.rider = special || makeRider(pl.look || {}, pl.color || "#e0b04a"); this.special = !!special; const M = rider.userData.merged; this.merged = M?.length === 2 ? M : null;
     if (special) rider.position.set(0, 1.72, 0.1); else { rider.position.set(0, real ? 1.08 : 1.45, real ? 0.05 : -0.05); rider.scale.setScalar(0.95); }
     this.seat = new THREE.Group(); this.seat.matrixAutoUpdate = false; this.seat.add(rider); horse.add(this.seat); this.ry = rider.position.y;
