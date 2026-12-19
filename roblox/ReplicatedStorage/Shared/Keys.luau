@@ -5,7 +5,7 @@ M.LIST = { -- { action, text, default key, group }: two groups of racket powers 
 	{ "up", "Move forward", "W" }, { "down", "Move back", "S" }, { "left", "Move left", "A" }, { "right", "Move right", "D" },
 	{ "swing", "Swing (hold for power)", "MouseLeftButton" }, { "jump", "Jump", "Space" }, { "dash", "Dash", "LeftShift" }, { "skill", "Use technique", "Q" }, { "awaken", "Awakening (when the bar is full)", "G" },
 	{ "rush", "Phantom: Flurry", "Z" }, { "duo", "Phantom: call your partner", "X" }, { "power1", "Gravity Slingshot / Thorned Kiss", "E" }, { "power2", "Time Dilation Field / Full Bloom", "F" }, { "throne", "Schwarzschild Throne", "H" },
-	{ "pause", "Menu", "P" }, { "ghostUp", "Ghost camera: up", "Space", "ghost" }, { "ghostDown", "Ghost camera: down", "LeftShift", "ghost" }, { "ghostFast", "Ghost camera: fast", "F", "ghost" },
+	{ "pause", "Menu", "P" }, { "view", "Lobby: menu view / walk around", "Tab", "lobby" }, { "ghostUp", "Ghost camera: up", "Space", "ghost" }, { "ghostDown", "Ghost camera: down", "LeftShift", "ghost" }, { "ghostFast", "Ghost camera: fast", "F", "ghost" },
 }
 M.DEFAULT = {} :: { [string]: string }
 local GROUP = {} :: { [string]: string }

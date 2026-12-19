@@ -3,6 +3,7 @@
 -- the usual view looks along +X, so the main set piece of each map stands at +X. Keep x beyond 33 or z beyond 16 clear of the camera.
 local K = require(script.Parent.MapKit)
 local Mesh = require(script.Parent.LobbyMesh)
+local LobbyWorld = require(script.Parent.LobbyWorld)
 local MAT, V, rad, pi = K.MAT, Vector3.new, math.rad, math.pi
 local box, cyl, blob, wedge, yaw, r, pick, shade = K.box, K.cyl, K.blob, K.wedge, K.yaw, K.r, K.pick, K.shade
 local ZERO = Vector3.zero
@@ -142,59 +143,68 @@ local function crystal(pos, h)
 	K.peak(pos, w, h / 2, "#7cd4ff", MAT.Glass, 0.4); K.peak(pos, w, h / 2, "#5cc0f8", MAT.Glass, 0.4, true)
 	K.light(blob(V(w * 0.6, h * 0.7, w * 0.6), pos, "#4fb4f0", MAT.Neon), "#6ad0ff", 14, 1.4)
 end
--- Lobby hub: shrine with a portal on a floating island, a cherry tree and a small practice court (seen from the title screen)
-M.lobby = { clock = 17.1, bright = 2.1, exposure = -0.35, ambient = "#4e4060", out = "#6c5a7e", top = "#4a2c14", noCourt = true, haze = 0.025, air = "#f4d6c8",
-	bloom = 0.18, bloomAt = 2.4, contrast = 0.14, sat = 0.18, grade = "#fff2e4", -- the Blender models carry light stone: keep it from burning white
+-- Lobby hub: shrine with a portal on a floating island, a cherry tree and a practice court in the middle of the plaza (seen from the title screen)
+-- golden hour with real shadows: low warm sun, dark ambient for contrast, light haze, sun rays (owner 2026-12-18: "washed out, no contrast")
+-- sun from the right, 26 degrees up: the Blender bake (models/lobby_toon.py SUN) uses the same direction (0.854, 0.435, 0.284)
+M.lobby = { clock = 7.8, lat = 40, bright = 3, exposure = -0.25, ambient = "#2e2440", out = "#5c5070", top = "#ffc488", bottom = "#3a2a50", noCourt = true,
+	envD = 0.25, envS = 0.2, soft = 0.12, haze = 0.14, air = "#f0d0c4", atm = { offset = 0.12, decay = "#8c6aa8", glare = 0.5, haze = 0.8 }, rays = { 0.06, 0.55 },
+	bloom = 0.3, bloomSize = 26, bloomAt = 1.9, contrast = 0.2, sat = 0.1, grade = "#fff4e8",
 	-- golden hour over a cloud sea (mood of docs/refs/LOBBY_26): blue sky overhead, peach and gold toward the sun, a warm cream sea below
 	sky = { stops = { { 0, "#f6dccb" }, { 0.07, "#cfc8e4" }, { 0.22, "#98b4e8" }, { 0.55, "#6890dc" }, { 1, "#4268c4" } },
-		warm = { { 0, "#ffe6a8" }, { 0.07, "#ffc47c" }, { 0.2, "#f6a890" }, { 0.45, "#aeb0e0" }, { 1, "#4a6cc6" } }, below = "#f2dccb", az = -1.02, sun = { 9, 15, "#ffd877" } },
+		warm = { { 0, "#ffe6a8" }, { 0.07, "#ffc47c" }, { 0.2, "#f6a890" }, { 0.45, "#aeb0e0" }, { 1, "#4a6cc6" } }, below = "#dcc0d0", az = -0.3, sun = { 12, 15, "#ffd877" } },
 	build = function()
-		slabs(-17, 17, -12, 12, "#c4aeb2", nil, function(x, z) return (x / 18) ^ 2 + (z / 13) ^ 2 > 1.06 end)
-		Mesh.place("MainIsland", CFrame.new(0, -0.36, 0), 1, K.root) -- grass lip, strata, underside, spikes, roots, waterfalls
-		for i = 0, 39 do -- rim blocks with gold carvings and hanging moss (Blender models, carving faces outward)
+		-- toon remake (docs/specs/lobby_toon.md): worn stone floor on the court grid, a real practice court, 4 wall variants
+		Mesh.placeToon("PlazaFloor", CFrame.identity, 1, K.root)
+		Mesh.placeToon("Court", CFrame.identity, 1, K.root)
+		Mesh.placeToon("CourtNet", CFrame.identity, 1, K.root)
+		Mesh.placeToon("MainIsland", CFrame.new(0, -0.36, 0), 1, K.root) -- grass lip, strata, underside, spikes, roots, waterfalls
+		local WALLS = { "Wall1", "Wall2", "Wall1", "Wall3", "Wall2", "Wall1", "Wall4", "Wall2", "Wall3", "Wall1", "Wall2", "Wall4", "Wall1" } -- no two the same side by side
+		for i = 0, 39 do
 			local a = i / 40 * pi * 2
-			local p = V(math.cos(a) * 17.6, -0.1, math.sin(a) * 12.8)
-			if not (a > 3.5 and a < 5.2) then
-				Mesh.place(if i % 3 == 0 then "RimBlockGold" else "RimBlock", CFrame.new(p) * K.toward(p, ZERO) * CFrame.Angles(0, pi, 0), V(1, r(0.7, 1.05), 1), K.root)
+			local p = V(math.cos(a) * 17.7, 0, math.sin(a) * 12.85)
+			local gap = false -- openings where the bridges leave (walk view, LobbyMap.RIM_GAPS)
+			for _, g in { { pi / 2, 0.2 } } do if math.abs(math.atan2(math.sin(a - g[1]), math.cos(a - g[1]))) < g[2] then gap = true end end
+			if not (a > 3.5 and a < 5.2) and not gap then
+				Mesh.placeToon(WALLS[i % #WALLS + 1], CFrame.new(p) * K.toward(p, ZERO) * CFrame.Angles(0, pi, 0), V(1, r(0.72, 0.92), 1), K.root)
 			end
 		end
 		-- shrine at the back (-Z): one Blender model (steps, masonry, gate, arch, columns, banners, lanterns, crystals); lights and the swirl stay here
-		Mesh.place("Shrine", CFrame.identity, 1, K.root)
+		Mesh.placeToon("Shrine", CFrame.identity, 1, K.root)
 		local function glowAt(pos, color, range, k) K.light(box(V(0.2, 0.2, 0.2), pos, color, nil, nil, { t = 1, shadow = false }), color, range, k) end
 		for _, q in { -1, 1 } do
-			glowAt(V(-6 + q * 5.4, 2.3, -6.4), "#ffc060", 12, 1.2)
+			glowAt(V(-6 + q * 5.4, 2.3, -6.4), "#ffc060", 4.5, 0.9) -- lantern pool stays on the stairs (12 m reached the court as a bright spot)
 			glowAt(V(-6 + q * 4.3, 11.6, -14), "#6ad0ff", 8.4, 0.63)
 		end
 		glowAt(V(-6, 15.4, -13.6), "#6ad0ff", 12, 0.72)
 		local pc = V(-6, 6.6, -13.6)
-		local face = CFrame.Angles(rad(90), 0, 0)
-		for i, c in { "#5a1fb0", "#7c34d8", "#a050f0", "#d88af8", "#ffe0f4" } do
-			cyl(6.4 * (1 - (i - 1) * 0.2), 0.12, pc + V((i - 1) * 0.12, (i - 1) * 0.1, 0.1 + i * 0.07), c, MAT.Neon, face, { t = 0.1 + i * 0.04 })
-		end
-		for i = 0, 35 do -- spiral arms
-			local a, d = i * 0.42, 0.5 + i * 0.073
-			blob(V(0.9, 0.22, 0.1), pc + V(math.cos(a) * d, math.sin(a) * d, 0.6), pick({ "#ffd9a0", "#ffc0f0", "#e8a8ff" }), MAT.Neon, CFrame.Angles(0, 0, a + 1.3))
-		end
+		Mesh.placeToon("PortalFx", CFrame.identity, 1, K.root) -- swirl discs and spiral arms (Blender glow mesh)
 		K.light(box(V(0.2, 0.2, 0.2), pc + V(0, 0, 2), "#b060ff", nil, nil, { t = 1 }), "#b878ff", 12, 0.8) -- stronger washed the shrine and plaza out
 		K.particles(V(5, 5, 0.4), pc + V(0, 0, 0.8), { rate = 14, life = 2.5, speed = 1, size = 0.2, color = "#e0a8ff", glow = 1, spread = 180 })
-		for i = 0, 23 do local a = i / 24 * pi * 2; box(V(0.16, 0.1, 0.9), V(-6 + math.cos(a) * 3.2, 15.2 + math.sin(a) * 0.4, -13.6 + math.sin(a) * 3.2), "#bfe8ff", MAT.Neon, yaw(-a)) end
-		Mesh.place("CherryTree", CFrame.new(-16.5, 0.6, -8.5), 1, K.root)
+		Mesh.placeToon("CherryTree", CFrame.new(-16.5, 0.6, -8.5), 1, K.root)
 		K.particles(V(12, 1, 12), V(-16.5, 8.7, -8.5), { tex = "spark", rate = 14, life = 8, speed = 0.8, size = 0.16, color = "#ffb0d4", dir = Enum.NormalId.Bottom, spread = 50, acc = V(0.25, -0.05, 0.1) })
-		for i = 1, 12 do local s = r(0.5, 1.4); Mesh.place("Boulder" .. (i % 3 + 1), CFrame.new(-16 + r(-2.5, 2.5), s * 0.35, -8 + r(-3, 3)) * CFrame.Angles(0, r(0, 6), 0), s, K.root) end
-		for i = 1, 26 do Mesh.place("Bush" .. (i % 2 + 1), CFrame.new(pick({ r(-17, -10), r(3, 13) }), 0, r(-12.5, -10)) * yaw(r(0, 6)), r(0.8, 1.9), K.root) end
-		for _ = 1, 60 do blob(V(0.3, 0.05, 0.2), V(r(-15, 14), 0, r(-8, 10)), pick({ "#ffb3d2", "#ffd0e2" }), nil, yaw(r(0, 6)), { shadow = false }) end
-		-- small practice court on the left
-		box(V(9, 0.06, 5), V(-8.6, -0.01, 1.6), "#a887b4")
-		for _, q in { -1, 1 } do
-			box(V(9, 0.03, 0.09), V(-8.6, 0.03, 1.6 + q * 2.5), "#ffffff"); box(V(0.09, 0.03, 5), V(-8.6 + q * 4.5, 0.03, 1.6), "#ffffff"); box(V(0.09, 0.03, 5), V(-8.6 + q * 1.4, 0.03, 1.6), "#ffffff")
-			cyl(0.22, 1.9, V(-8.6, 0.95, 1.6 + q * 2.8), "#5a4030", MAT.Wood); blob(V(0.4, 0.5, 0.4), V(-8.6, 2.05, 1.6 + q * 2.8), "#ffc860", MAT.Neon)
-			box(V(0.06, 0.9, 0.5), V(-8.75, 1.3, 1.6 + q * 2.75), "#7a3fb4", MAT.Fabric)
+		for i = 1, 12 do local s = r(0.5, 1.4); Mesh.placeToon("Boulder" .. (i % 3 + 1), CFrame.new(-16 + r(-2.5, 2.5), s * 0.35, -8 + r(-3, 3)) * CFrame.Angles(0, r(0, 6), 0), s, K.root) end
+		for i = 1, 26 do Mesh.placeToon("Bush" .. (i % 2 + 1), CFrame.new(pick({ r(-17, -10), r(3, 13) }), 0, r(-12.5, -10)) * yaw(r(0, 6)), r(0.8, 1.9), K.root) end
+		-- back islands at real scale (22-30 m wide, 60-100 m out), each with ruins, trees and a waterfall; rubble floats around them
+		for _, q in { { "BackIslandA", -62, 3, -74, 0.45, 1 }, { "BackIslandB", 60, 1, -68, -0.5, 1 }, { "BackIslandC", 98, 9, -20, 1.9, 1 }, { "BackIslandA", -8, 16, -132, 2.6, 1.25 } } do
+			Mesh.placeToon(q[1], CFrame.new(q[2], q[3], q[4]) * yaw(q[5]), q[6], K.root)
+			for i = 1, 3 do
+				local a = r(0, pi * 2)
+				Mesh.placeToon("Rubble" .. i, CFrame.new(q[2] + math.cos(a) * r(16, 22), q[3] - r(3, 9), q[4] + math.sin(a) * r(12, 18)) * yaw(r(0, 6)), r(1.2, 2.2), K.root)
+			end
 		end
-		box(V(0.04, 0.8, 5.4), V(-8.6, 1.25, 1.6), "#ffffff", nil, nil, { t = 0.55 }); box(V(0.08, 0.1, 5.5), V(-8.6, 1.66, 1.6), "#ffffff")
-		island(40, 9, -64, 16, "IslandArch", -0.6); island(96, 12, -6, 18, "IslandSpire", 1.75); island(66, 3, -46, 9, "IslandPebble", 0.5); island(-70, 10, -70, 17, "IslandTerrace", -0.05)
-		for _, q in { { -0.72, 124, 17 }, { -0.4, 128, 14 }, { -1.36, 130, 12 }, { -1.95, 128, 18 } } do mountain(q[1], q[2], q[3]) end
-		cloudSea(PUFFS, -19)
-		skyClouds(16, 115, 135, 30, 64, 16)
+		for i = 1, 70 do -- sea of clouds (kept 50 m+ out: nearer ones filled the menu camera's corners)
+			local a, d = i / 70 * pi * 8 + r(-0.2, 0.2), 50 + (i / 70) ^ 0.8 * 90
+			Mesh.placeToon("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, -24 + r(-3, 3) - d * 0.02, math.sin(a) * d) * yaw(r(0, 6)), r(16, 30) / 5.5, K.root)
+		end
+		for i = 1, 50 do -- a deeper, denser layer: from above the sea reads as clouds, not as a flat haze colour
+			local a, d = i / 50 * pi * 6 + r(-0.3, 0.3), 10 + (i / 50) ^ 0.7 * 140
+			Mesh.placeToon("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, -46 + r(-4, 4), math.sin(a) * d) * yaw(r(0, 6)), r(30, 46) / 5.5, K.root)
+		end
+		for i = 1, 16 do -- puffy clouds around the horizon
+			local a, d = i / 16 * pi * 2 + r(-0.2, 0.2), r(115, 135)
+			Mesh.placeToon("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, r(30, 64), math.sin(a) * d) * yaw(r(0, 6)), 16 * r(0.6, 1.4) / 4, K.root)
+		end
+		LobbyWorld.build(K) -- walk view: the other islands, bridges, Shuttle Lifts and invisible collision (brief section 16)
 	end }
 
 -- ------------------------------------------------------------------ Adam Smasher: rooftop over a neon city at night

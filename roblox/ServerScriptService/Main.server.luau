@@ -16,6 +16,7 @@ local Trades = require(script.Parent.Trades)
 local Parties = require(script.Parent.Parties)
 local Clips = require(script.Parent.Clips)
 local Boards = require(script.Parent.Boards)
+local Lobby = require(script.Parent.Lobby)
 
 local matches = {} -- [Player] = match
 local running = {} -- set of matches
@@ -122,6 +123,7 @@ end
 local function launch(cfg, players)
 	local m = Match.new(cfg, onEnd)
 	for _, p in players do
+		Lobby.park(p)
 		stopWatching(p)
 		leaveMatch(p)
 		matches[p] = m
@@ -213,6 +215,7 @@ Net.Action.OnServerInvoke = function(p, name, ...)
 	elseif Trades.actions[name] then out = Trades.actions[name](p, d, ...)
 	elseif Boards.actions[name] then out = Boards.actions[name](p, d, ...)
 	elseif Parties.actions[name] then out = Parties.actions[name](p, d, ...)
+	elseif Lobby.actions[name] then out = Lobby.actions[name](p, d, ...)
 	elseif Clips.actions[name] then
 		if not spend(p, "clips", 0.5, 6) then return { error = "Too fast, try again" } end
 		out = Clips.actions[name](p, d, ...)
@@ -237,6 +240,9 @@ Net.Event.OnServerEvent:Connect(function(p, name, v)
 	local m = matches[p]
 	if name == "clash" and m and spend(p, "clash", 25, 12) then Domain.press(m, p, v) end
 end)
+
+Lobby.launch = launch
+Lobby.inMatch = function(p) local m = matches[p]; return (m ~= nil and m.state ~= "over") or watching[p] ~= nil end
 
 -- ------------------------------------------------------------------ parties and spectators
 function Parties.inMatch(p) local m = matches[p]; return m ~= nil and m.state ~= "over" end

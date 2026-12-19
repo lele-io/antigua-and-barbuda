@@ -148,7 +148,8 @@ end
 -- Currency chip: real icon on the left (overhangs the chip), the number big and bold, the name small under it.
 -- onPlus adds a green "+" (Feathers: opens where they are spent). M.setPill pops the chip, counts up and plays a coin sound.
 M.coin = function() end -- set by Main to the coin sound
-function M.pill(iconName, value, props, name, onPlus)
+function M.pill(iconName, value, props, name, onPlus, compact)
+	if compact then return M.chip(iconName, value, props, name, onPlus) end
 	local o = make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X },
 		{ M.round(14), M.stroke(T.navy, 2.5), M.list("x", 4, nil, Enum.VerticalAlignment.Center), make("UIPadding", { PaddingLeft = UDim.new(0, 56), PaddingRight = UDim.new(0, if onPlus then 5 else 12) }) })
 	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(T.base2, T.base), Parent = o })
@@ -169,6 +170,35 @@ function M.pill(iconName, value, props, name, onPlus)
 		M.ink(2).Parent = b
 		make("UIPadding", { PaddingBottom = UDim.new(0, 3), Parent = b })
 		b.Activated:Connect(function() M.click(); squash(b); onPlus() end)
+	end
+	o:SetAttribute("n", tonumber((string.gsub(value, ",", ""))) or 0)
+	for k, v in props or {} do o[k] = v end
+	return o
+end
+-- Compact chip for the top bar: icon, number; the name shows on hover (a tooltip under the chip)
+function M.chip(iconName, value, props, name, onPlus)
+	local o = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = T.base, BackgroundTransparency = 0.12, Size = UDim2.fromOffset(0, 38), AutomaticSize = Enum.AutomaticSize.X },
+		{ M.round(19), M.stroke(T.navy, 2), M.list("x", 4, nil, Enum.VerticalAlignment.Center), make("UIPadding", { PaddingLeft = UDim.new(0, 36), PaddingRight = UDim.new(0, if onPlus then 4 else 12) }),
+			make("UISizeConstraint", { MinSize = Vector2.new(78, 38) }) })
+	local ic = M.icon("cur_" .. iconName, 40, { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -4, 0.5, 0), ZIndex = 3, Parent = o })
+	make("UIScale", { Parent = ic })
+	local t = make("TextLabel", { Name = "Value", Text = value, FontFace = M.HEAD, TextSize = 21, TextColor3 = T.text, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 38),
+		TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = o })
+	M.ink(1.5).Parent = t
+	if onPlus then
+		local b = make("TextButton", { Name = "Plus", Text = "+", FontFace = M.HEAD, TextSize = 24, TextColor3 = T.text, AutoButtonColor = false, BackgroundColor3 = T.lead, Size = UDim2.fromOffset(30, 30), LayoutOrder = 3, Parent = o },
+			{ M.round(15), M.stroke(T.navy, 2) })
+		M.ink(1.5).Parent = b
+		make("UIPadding", { PaddingBottom = UDim.new(0, 2), Parent = b })
+		b.Activated:Connect(function() M.click(); squash(b); onPlus() end)
+	end
+	if name then
+		local tip = make("TextLabel", { Name = "Tip", Text = name, FontFace = M.BOLD, TextSize = 14, TextColor3 = T.text, BackgroundColor3 = T.navy, AutomaticSize = Enum.AutomaticSize.X,
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.fromOffset(0, 24), Visible = false, ZIndex = 10, Parent = o }, { M.round(6), make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+		o.MouseEnter:Connect(function() tip.Visible = true end)
+		o.MouseLeave:Connect(function() tip.Visible = false end)
+		o.SelectionGained:Connect(function() tip.Visible = true end)
+		o.SelectionLost:Connect(function() tip.Visible = false end)
 	end
 	o:SetAttribute("n", tonumber((string.gsub(value, ",", ""))) or 0)
 	for k, v in props or {} do o[k] = v end
@@ -207,17 +237,31 @@ function M.setPill(o, n)
 end
 -- Big object icon with its label under it, no box (menu tabs). Wiggles on hover; a "!" only when something can really be claimed.
 function M.iconTab(iconName, label, fn, props)
-	local b = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(114, 84) })
-	local ic = M.icon(iconName, 54, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Parent = b })
-	local t = make("TextLabel", { Name = "Label", Text = label, FontFace = M.HEAD, TextSize = SZ.tab, TextColor3 = T.text, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0),
-		Size = UDim2.new(1, 16, 0, 24), TextWrapped = false, Parent = b })
-	M.ink(2).Parent = t
-	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = SZ.tab, Parent = t })
-	t.TextScaled = true
-	local bar = make("Frame", { Name = "SelBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(44, 5), BackgroundColor3 = T.lead, Visible = false, Parent = b }, { M.round(3) })
-	local badge = M.icon("alert", 24, { Name = "Badge", Position = UDim2.new(0.5, 14, 0, -4), Visible = false, ZIndex = 3, Parent = b })
+	local small = props and props.Compact
+	if props then props.Compact = nil end
+	local isz = if small then 28 else 54
+	local b, ic, t
+	if small then -- one slim row: icon left, label right (owner: the tall bar covered the shrine)
+		b = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X },
+			{ make("UIPadding", { PaddingLeft = UDim.new(0, 38), PaddingRight = UDim.new(0, 8) }) })
+		ic = M.icon(iconName, isz, { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -34, 0.5, 0), Parent = b })
+		t = make("TextLabel", { Name = "Label", Text = label, FontFace = M.HEAD, TextSize = 16, TextColor3 = T.text, Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X,
+			TextWrapped = false, Parent = b })
+		M.ink(2).Parent = t
+	else
+		b = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(114, 84) })
+		ic = M.icon(iconName, isz, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Parent = b })
+		t = make("TextLabel", { Name = "Label", Text = label, FontFace = M.HEAD, TextSize = SZ.tab, TextColor3 = T.text, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0),
+			Size = UDim2.new(1, 16, 0, 24), TextWrapped = false, Parent = b })
+		M.ink(2).Parent = t
+		make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = SZ.tab, Parent = t })
+		t.TextScaled = true
+	end
+	local bar = make("Frame", { Name = "SelBar", AnchorPoint = if small then Vector2.zero else Vector2.new(0.5, 0), Position = if small then UDim2.new(0, -36, 1, -3) else UDim2.new(0.5, 0, 1, 4),
+		Size = if small then UDim2.new(1, 44, 0, 4) else UDim2.fromOffset(44, 5), BackgroundColor3 = T.lead, Visible = false, Parent = b }, { M.round(3) })
+	local badge = M.icon("alert", if small then 16 else 24, { Name = "Badge", Position = if small then UDim2.new(0, -14, 0, -2) else UDim2.new(0.5, 14, 0, -4), Visible = false, ZIndex = 3, Parent = b })
 	local function wiggle(on)
-		tween(ic, Theme.TIME.hover, { Rotation = if on then -8 else 0, Size = if on then UDim2.fromOffset(60, 60) else UDim2.fromOffset(54, 54) }, Enum.EasingStyle.Back)
+		tween(ic, Theme.TIME.hover, { Rotation = if on then -8 else 0, Size = UDim2.fromOffset(isz + (if on then 6 else 0), isz + (if on then 6 else 0)) }, Enum.EasingStyle.Back)
 	end
 	b.MouseEnter:Connect(function() wiggle(true) end)
 	b.MouseLeave:Connect(function() wiggle(false) end)

@@ -440,14 +440,17 @@ function M.frame(dt)
 	Controls.update(dt)
 	local m = M.m
 	cam = workspace.CurrentCamera
-	cam.CameraType = Enum.CameraType.Scriptable
-	if not m then -- title screen: the lobby, with a slow drift
+	if not m then -- title screen: the lobby, with a slow drift (or the walk view's own camera)
 		idleT += dt
 		local a = math.sin(idleT * 0.16) * 0.06
+		local shot = CFrame.lookAt(v3(-3 + a * 30, 8.4 + math.sin(idleT * 0.21) * 0.3, 27), v3(1.5 + a * 6, 4.4, -8))
+		if M.walk and M.walk.frame(dt, cam, shot) then return end
+		cam.CameraType = Enum.CameraType.Scriptable
 		cam.FieldOfView = 50
-		cam.CFrame = CFrame.lookAt(v3(-3 + a * 30, 8.4 + math.sin(idleT * 0.21) * 0.3, 27), v3(1.5 + a * 6, 4.4, -8))
+		cam.CFrame = shot
 		return
 	end
+	cam.CameraType = Enum.CameraType.Scriptable
 	local real = dt
 	if m.clip then -- a clip runs on its own clock: paused, slow or fast
 		dt = Clip.frame(dt, m.poses)

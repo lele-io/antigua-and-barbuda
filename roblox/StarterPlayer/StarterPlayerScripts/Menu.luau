@@ -105,39 +105,41 @@ M.play = play
 -- Logo top left, tab bar along the top, currencies top right, player card bottom left, Play bottom right, party bottom centre.
 local T, Theme = Kit.T, Kit.Theme
 local title = make("Frame", { Name = "MenuView", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
+-- safe margins: nothing touches the screen edge
+make("UIPadding", { PaddingLeft = UDim.new(0.012, 0), PaddingRight = UDim.new(0.012, 0), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0.012, 0), Parent = title })
 -- each group scales around its own anchor, so bottom groups stay at the bottom
 local scales = {}
 local function scaled(o) table.insert(scales, make("UIScale", { Parent = o })); return o end
 -- logo
-scaled(make("ImageLabel", { Name = "Logo", Image = Theme.art("logo"), BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 8), Size = UDim2.fromOffset(190, 122), ScaleType = Enum.ScaleType.Fit, Parent = title },
+local logo = scaled(make("ImageLabel", { Name = "Logo", Image = Theme.art("logo"), BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 56), Size = UDim2.fromOffset(150, 97), ScaleType = Enum.ScaleType.Fit, Parent = title },
 	{ make("UIAspectRatioConstraint", { AspectRatio = 451 / 291 }) }))
 -- tab bar
 local TABS = { { "Play", "shuttle", "play" }, { "Summon", "summon", "summon" }, { "Loadout", "loadout", "loadout" }, { "Simulation", "simulation", "sim" },
 	{ "Events", "events", "events" }, { "Rally Pass", "pass", "pass" }, { "Social", "social", "social" } }
 -- the bar is a plain holder; the striped back and the row of tabs sit inside it, so the pattern stays out of the layout
-local tabHolder = scaled(make("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(#TABS * 120 + 24, 100),
+-- at the bottom centre (owner 2026-12-18: the top bar covered the shrine); only floor and rim wall sit there
+local tabHolder = scaled(make("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(0, 46), AutomaticSize = AUTO.X,
 	BackgroundColor3 = T.base, BackgroundTransparency = 0.2, ClipsDescendants = true, Parent = title }, { Kit.round(Theme.CORNER.l), Kit.stroke(T.lead, 3) }))
 Kit.stripes(tabHolder, 0.94)
-local tabBar = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = tabHolder }, { Kit.list("x", 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center) })
+local tabBar = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 46), AutomaticSize = AUTO.X, Parent = tabHolder },
+	{ Kit.list("x", 4, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center), make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
 local tabBtn = {}
-for i, q in TABS do tabBtn[q[3]] = Kit.iconTab(q[2], q[1], function() M.open(q[3]) end, { LayoutOrder = i, Parent = tabBar }) end
+for i, q in TABS do tabBtn[q[3]] = Kit.iconTab(q[2], q[1], function() M.open(q[3]) end, { LayoutOrder = i, Parent = tabBar, Compact = true }) end
 -- currencies, then small buttons
 local topRight = scaled(make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY, BackgroundTransparency = 1, Parent = title },
 	{ Kit.list("y", 8, Enum.HorizontalAlignment.Right) }))
--- currency chips: a column under the logo (a row at the top right ran into the tab bar)
-local pills = scaled(make("Frame", { Position = UDim2.fromOffset(22, 146), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY, BackgroundTransparency = 1, Parent = title },
-	{ Kit.list("y", 8, Enum.HorizontalAlignment.Left) }))
+-- currency chips: one compact row at the top right, the small buttons under it (name on hover)
+local pills = make("Frame", { Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 1, Parent = topRight }, { Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
 local pill, purseChip = {}, {}
 -- one chip per currency (key in the profile, icon, name); Feathers get a "+" to the Summon page, where tickets are bought
 local CHIPS = { { "yen", "feather", Currency.NAME }, { "spins", "spin", "Spins" }, { "lucky", "lucky", "Lucky" }, { "scrolls", "scroll", "Scrolls" }, { "tok", "token", "Tokens" } }
 local function shop() M.open("summon") end
 for i, q in CHIPS do
-	pill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = pills }, q[3], if i == 1 then shop else nil)
-	make("UISizeConstraint", { MinSize = Vector2.new(184, 58), Parent = pill[q[1]] })
+	pill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = pills }, q[3], if i == 1 then shop else nil, true)
 end
-local small = make("Frame", { Size = UDim2.fromOffset(0, 52), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 2, Parent = topRight }, { Kit.list("x", 8, nil, Enum.VerticalAlignment.Center) })
+local small = make("Frame", { Size = UDim2.fromOffset(0, 44), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 2, Parent = topRight }, { Kit.list("x", 8, nil, Enum.VerticalAlignment.Center) })
 for i, q in { { "techniques", "techs", "Techniques" }, { "howto", "help", "How to play" }, { "settings", "settings", "Settings" } } do
-	local b = Kit.roundButton(q[1], nil, 52, T.aqua, { LayoutOrder = i, Parent = small })
+	local b = Kit.roundButton(q[1], nil, 44, T.aqua, { LayoutOrder = i, Parent = small })
 	-- the techniques guide page is not built yet; the Loadout list shows every technique meanwhile
 	b.Activated:Connect(function() Kit.click(); if q[2] == "techs" then M.open("loadout", "Techniques") else M.open(q[2]) end end)
 end
@@ -164,17 +166,19 @@ local walkBtn = button("Walk around", "dark", function() M.setView("walk") end, 
 Kit.icon("walk", 30, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = walkBtn.Face })
 walkBtn.Face.Label.Position, walkBtn.Face.Label.Size = UDim2.fromOffset(40, 0), UDim2.new(1, -52, 1, 0)
 -- party along the bottom centre
-local partyRow = scaled(make("Frame", { Name = "Party", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(0, 64), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = title },
+local partyRow = scaled(make("Frame", { Name = "Party", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -66), Size = UDim2.fromOffset(0, 64), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = title },
 	{ Kit.list("x", 10, nil, Enum.VerticalAlignment.Center) }))
-local invite = Kit.roundButton("party_add", nil, 60, T.go, { LayoutOrder = 99, Parent = partyRow })
-invite.Activated:Connect(function() Kit.click(); M.open("social") end)
+-- invite button: opens Social, where parties are made (brief section 16: party members along the bottom, with an invite button)
+local invite = button("Invite to party", "dark", function() M.open("social") end, { Size = UDim2.fromOffset(230, 50), TextSize = 20, LayoutOrder = 99, Parent = partyRow })
+Kit.icon("party_add", 30, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = invite.Face })
+invite.Face.Label.Position, invite.Face.Label.Size = UDim2.fromOffset(40, 0), UDim2.new(1, -50, 1, 0)
 
 -- Walk view: the same lobby, our own small HUD. Tab or the buttons switch (Controls and Main own the camera move).
 local walkHud = make("Frame", { Name = "WalkView", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
 local walkPills = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = walkHud },
-	{ Kit.list("x", 6, nil, Enum.VerticalAlignment.Center), make("UIScale", { Scale = 0.85 }) })
+	{ Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
 local walkPill = {}
-for i, q in { CHIPS[1], CHIPS[2] } do walkPill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = walkPills }, q[3], if i == 1 then shop else nil) end
+for i, q in { CHIPS[1], CHIPS[2] } do walkPill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = walkPills }, q[3], if i == 1 then shop else nil, true) end
 local menuBtn = button("Menu", "dark", function() M.setView("menu") end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -22), Size = UDim2.fromOffset(150, 52), Parent = walkHud })
 Kit.icon("menu", 28, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = menuBtn.Face })
 button("Play", "go", function() M.open("play") end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22), Size = UDim2.fromOffset(170, 60), TextSize = 28, Parent = walkHud })
@@ -224,9 +228,9 @@ local window = Kit.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2
 	{ make("UISizeConstraint", { MaxSize = Vector2.new(1180, 800) }) })
 local head = text("", 28, COL.chalk, Kit.HEAD, { Position = UDim2.fromOffset(22, 10), Size = UDim2.new(0.45, 0, 0, 40), AutomaticSize = AUTO.None, TextWrapped = false, Parent = window })
 -- the same currency chips on every menu page (top right, left of the close button)
-local purse = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 6), Size = UDim2.fromOffset(0, 58), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = window },
-	{ Kit.list("x", 8, nil, Enum.VerticalAlignment.Center), make("UIScale", { Scale = 0.72 }) })
-for i, q in CHIPS do purseChip[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = purse }, q[3], if i == 1 then shop else nil) end
+local purse = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 12), Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = window },
+	{ Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
+for i, q in CHIPS do purseChip[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = purse }, q[3], if i == 1 then shop else nil, true) end
 local closeBtn = make("ImageButton", { Image = Kit.Theme.art("close"), BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(46, 46), Parent = window })
 closeBtn.Activated:Connect(function() Kit.click(); M.close() end)
 local tabsRow = make("ScrollingFrame", { Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -36, 0, 52), BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = AUTO.X, ScrollingDirection = Enum.ScrollingDirection.X, Parent = window }, { Kit.list("x", 8) })
@@ -1125,7 +1129,24 @@ function M.over(q)
 	focus(btns[1])
 end
 -- one scale for the menu view: 1 at 1080p, smaller on phones (text stays at least 14 px)
-local function fit() for _, sc in scales do sc.Scale = math.clamp(gui.AbsoluteSize.Y / 1000, 0.62, 1.15) end end
+-- also by width (wide-short windows cut the right side off), with safe margins and the logo under Roblox's own top bar buttons
+local GuiService = game:GetService("GuiService")
+local function fit()
+	local sz = gui.AbsoluteSize
+	local k = math.clamp(math.min(sz.Y / 860, sz.X / 1500), 0.5, 1.05)
+	for _, sc in scales do sc.Scale = k end
+	-- phones (short screens): icon-only tabs, a bit bigger; the name was 8 px there (owner: test at a phone size)
+	local small = sz.Y < 520
+	for _, b in tabBtn do
+		b.Label.Visible = not small
+		b.UIPadding.PaddingRight = UDim.new(0, if small then -4 else 8)
+	end
+	tabHolder.UIScale.Scale = if small then k * 1.25 else k
+	local top = GuiService.TopbarInset.Max.Y
+	logo.Position = UDim2.fromOffset(18, top + 6)
+	partyRow.Position = UDim2.new(0.5, 0, 1, -(12 + 46 * tabHolder.UIScale.Scale + 8)) -- party members sit just above the bottom nav
+end
+GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fit)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 return M

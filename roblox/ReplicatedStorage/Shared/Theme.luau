@@ -71,9 +71,9 @@ T.TIME = { press = 0.08, hover = 0.12, page = 0.18, view = 0.6 }
 -- After the owner approves uploading, put each asset id in UPLOADED and nothing else changes.
 T.UPLOADED = {
 	cur_feather = "rbxassetid://109476501686461",
-	cur_spin = "rbxassetid://116482580224312",
-	cur_lucky = "rbxassetid://120308909567291",
-	cur_scroll = "rbxassetid://100446731802676",
+	cur_spin = "rbxassetid://100446731802676",
+	cur_lucky = "rbxassetid://116482580224312",
+	cur_scroll = "rbxassetid://120308909567291",
 	cur_token = "rbxassetid://122832353900395",
 } :: { [string]: string }
 function T.art(name: string): string
