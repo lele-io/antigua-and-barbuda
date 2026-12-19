@@ -94,7 +94,7 @@ end
 function M.text(parent, s, color, x, y, w, h, font)
 	local t = Instance.new("TextLabel")
 	t.Position, t.Size, t.BackgroundTransparency, t.Text, t.TextColor3, t.TextScaled = UDim2.fromScale(x or 0.05, y or 0.1), UDim2.fromScale(w or 0.9, h or 0.8), 1, s, rgb(color), true
-	t.Font = font or Enum.Font.FredokaOne
+	t.Font = font or Enum.Font.GothamBlack
 	t.Parent = parent
 	return t
 end

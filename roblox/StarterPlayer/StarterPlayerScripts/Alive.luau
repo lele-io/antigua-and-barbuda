@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local AssetService = game:GetService("AssetService")
 local me = Players.LocalPlayer
 local V = Vector3.new
 
@@ -14,7 +15,12 @@ local M = { on = false }
 M.SOUNDS = { wind = nil, falls = nil, birds = { nil, nil, nil }, chime = nil }
 
 local S = 3
-local PORTAL = V(-6, 6.6, -13.6) * S -- the portal's centre (studs), from Maps.lobby
+-- Storybook island (Maps.STORYBOOK, models/i2/anchors.json): portal centre, the tree's trunk base, the main island's two waterfalls
+local PORTAL = V(0, 7.6, -9.55) * S -- the portal's centre (studs)
+local TREE_BASE = V(-11.65, -0.24, -5.85) * S
+local FALLS = { V(-10.8, 0, 14.2), V(-15.3, 0, 9.7) } -- metres; they drop to y -24
+local swirl = nil -- { labels = { { label, speed } }, neon = portal part }
+local makeSwirl
 local root = nil
 local sway = {} -- { parts, base = { CFrame }, pivot, amp, speed, phase, r (studs, for culling) }
 local drift = {} -- { parts, base, speed, phase }
@@ -54,20 +60,90 @@ local function whenLoaded(model, fn)
 	end)
 end
 
+-- the Storybook portal: a slow purple swirl (owner 2026-12-18). The portal mesh is a flat Neon arch; over it two layers of one generated
+-- spiral image (EditableImage, no upload) turn opposite ways on a SurfaceGui. Made once per lobby; Rotation is the only per-frame cost.
+local swirlImg = nil
+local function swirlImage()
+	if swirlImg then return swirlImg end
+	local N = 256
+	local ok, img = pcall(AssetService.CreateEditableImage, AssetService, { Size = Vector2.new(N, N) })
+	if not ok or not img then return nil end
+	local buf = buffer.create(N * N * 4)
+	for y = 0, N - 1 do
+		for x = 0, N - 1 do
+			local dx, dy = (x + 0.5) / N * 2 - 1, (y + 0.5) / N * 2 - 1
+			local r = math.sqrt(dx * dx + dy * dy)
+			local o = (y * N + x) * 4
+			if r < 1 then
+				local th = math.atan2(dy, dx)
+				local arm = (math.sin(th * 3 + r * 9) + 1) / 2 -- three arms winding in
+				arm = arm * arm * arm
+				local a = math.clamp((1 - r) * 2.2, 0, 1) * (0.18 + 0.82 * arm) * math.clamp(r * 4, 0.35, 1)
+				local w = math.clamp(1 - r * 1.4, 0, 1) -- whiter toward the eye
+				buffer.writeu8(buf, o, math.floor(150 + 105 * w))
+				buffer.writeu8(buf, o + 1, math.floor(70 + 150 * w * arm))
+				buffer.writeu8(buf, o + 2, 255)
+				buffer.writeu8(buf, o + 3, math.floor(a * 255))
+			end
+		end
+		if y % 32 == 31 then task.wait() end
+	end
+	img:WritePixelsBuffer(Vector2.zero, Vector2.new(N, N), buf)
+	swirlImg = img
+	return img
+end
+makeSwirl = function(model, arena)
+	local neon = model:FindFirstChild("I2Shrine__portal")
+	if not neon then return end
+	neon.Color = Color3.fromRGB(120, 48, 200) -- dark enough that Neon keeps its hue (bright purple blooms to white)
+	-- the model's portal plane stops ~0.6 m above the arch floor and the sky showed through under it (owner 2026-12-19):
+	-- a copy of the plane 0.7 m lower and 1 cm behind fills the strip (a plain Neon part rendered a different purple)
+	local old = neon.Parent:FindFirstChild("PortalFill")
+	if old then old:Destroy() end
+	local fill = neon:Clone()
+	fill.Name = "PortalFill"
+	fill.CFrame = neon.CFrame + V(0, -0.7, -0.01) * S
+	fill.Parent = neon.Parent
+	local img = swirlImage()
+	local labels = {}
+	if img then
+		local face = Instance.new("Part")
+		face.Name, face.Anchored, face.CanCollide, face.CanQuery, face.CanTouch, face.Transparency, face.CastShadow = "PortalSwirl", true, false, false, false, 1, false
+		face.Size = V(4.8, 4.8, 0.05) * S
+		face.CFrame = CFrame.lookAt(V(0, 8.0, -9.5) * S, V(0, 8.0, 0) * S) -- front face toward the plaza (+z)
+		local sg = Instance.new("SurfaceGui")
+		sg.Face, sg.LightInfluence, sg.Brightness, sg.SizingMode, sg.PixelsPerStud = Enum.NormalId.Front, 0, 1.6, Enum.SurfaceGuiSizingMode.PixelsPerStud, 24
+		sg.Parent = face
+		for i, q in { { 1, 0.3, 0.05 }, { 0.62, -0.5, 0.25 } } do
+			local l = Instance.new("ImageLabel")
+			l.BackgroundTransparency, l.AnchorPoint, l.Position, l.Size = 1, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(q[1], q[1])
+			l.ImageContent, l.ImageTransparency, l.ZIndex = Content.fromObject(img), q[3], i
+			l.Parent = sg
+			table.insert(labels, { label = l, speed = q[2] })
+		end
+		face.Parent = arena
+	end
+	swirl = { labels = labels, neon = neon, fill = fill }
+end
+
 local function scan(arena)
+	swirl = nil
 	table.clear(sway); table.clear(drift); table.clear(bushes); table.clear(lights)
 	portal = nil
 	for _, m in arena:GetDescendants() do
 		if m:IsA("Model") then
 			local n = m.Name
-			if n == "CherryTree" then
+			if n == "CherryTree" or n == "I2Tree" then
 				whenLoaded(m, function(model)
 					local parts, base = partsOf(model)
 					local pivot = model:GetPivot().Position
 					local lo = math.huge
 					for _, p in parts do lo = math.min(lo, p.Position.Y - p.Size.Y / 2) end
-					table.insert(sway, { parts = parts, base = base, pivot = CFrame.new(pivot.X, lo, pivot.Z), amp = math.rad(0.9), speed = 0.55, phase = 0, r = 60 })
+					local at = if n == "I2Tree" then CFrame.new(TREE_BASE) else CFrame.new(pivot.X, lo, pivot.Z)
+					table.insert(sway, { parts = parts, base = base, pivot = at, amp = math.rad(if n == "I2Tree" then 0.6 else 0.9), speed = 0.55, phase = 0, r = 60 })
 				end)
+			elseif n == "I2Shrine" then
+				whenLoaded(m, function(model) makeSwirl(model, arena) end)
 			elseif n:match("^Bush") then
 				whenLoaded(m, function(model)
 					local parts, base = partsOf(model)
@@ -97,7 +173,7 @@ local function scan(arena)
 	if dust then dust:Destroy() end
 	dust = Instance.new("Part")
 	dust.Name, dust.Anchored, dust.CanCollide, dust.CanQuery, dust.CanTouch, dust.Transparency = "AliveDust", true, false, false, false, 1
-	dust.Size, dust.CFrame = V(30, 4, 22) * S, CFrame.new(V(0, 3, 0) * S)
+	dust.Size, dust.CFrame = V(30, 4, 30) * S, CFrame.new(V(0, 3, 0) * S)
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	e.Rate, e.Lifetime, e.Speed = 4, NumberRange.new(6, 9), NumberRange.new(0.3, 0.8)
@@ -108,7 +184,8 @@ local function scan(arena)
 	e.Parent = dust
 	dust.Parent = arena
 	-- waterfall mist at the foot of each waterfall is in the Blender model; here: the soft spray around the main island's falls
-	for _, at in { V(-12, -9, 13), V(14, -10, 11) } do
+	for _, f in FALLS do
+		local at = f + V(0, -22, 0)
 		local p = Instance.new("Part")
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, V(4, 2, 4) * S
 		p.CFrame, p.Name = CFrame.new(at * S), "AliveMist"
@@ -165,7 +242,8 @@ local function startAudio(arena)
 	local wind = player(M.SOUNDS.wind, true, 0.35, SoundService)
 	if wind then wire(wind, out); wind:Play(); table.insert(audio, wind) end
 	-- the main island's waterfalls: positional, heard near the plaza edge
-	for _, at in { V(-12, -6, 13), V(14, -6, 11) } do
+	for _, f in FALLS do
+		local at = f + V(0, -5, 0)
 		local p = Instance.new("Part")
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size, p.CFrame = true, false, false, false, 1, V(1, 1, 1), CFrame.new(at * S)
 		p.Parent = arena
@@ -249,6 +327,10 @@ local function step(dt)
 		for i, c in portal.base do cfs[i] = rot * c end
 		push(portal.parts, cfs)
 	end
+	-- the portal's swirl: two layers turning opposite ways (degrees per second), the arch's Neon breathing
+	if swirl and onScreen(PORTAL, 40) then
+		for _, l in swirl.labels do l.label.Rotation = (t * 57.3 * l.speed) % 360 end
+	end
 	-- slow things at 10 Hz: clouds, lights
 	slow += dt
 	if slow >= 0.1 then
@@ -262,6 +344,10 @@ local function step(dt)
 			end
 		end
 		local near = mePos or cam.CFrame.Position
+		if swirl and swirl.neon.Parent then
+			swirl.neon.Color = Color3.fromRGB(112, 44, 190):Lerp(Color3.fromRGB(150, 70, 230), (math.sin(t * 0.9) + 1) / 2)
+			swirl.fill.Color = swirl.neon.Color
+		end
 		for _, l in lights do
 			if l.light.Parent then
 				if l.warm then -- lantern: gentle flame flicker

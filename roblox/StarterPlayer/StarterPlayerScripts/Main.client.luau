@@ -5,7 +5,7 @@ local StarterGui = game:GetService("StarterGui")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
-for _, n in { "Kit", "Controls", "MapKit", "Maps", "Arena", "Bodies", "Fx", "DomainProps", "World", "Cine", "Clash", "PowerFx", "AbFx", "TitanFx", "Intro", "Ghosts", "Clip", "Race", "Hud", "Play", "Menu", "LobbyWorld", "Walk", "Alive" } do script.Parent:WaitForChild(n) end -- scripts are copied in one by one
+for _, n in { "Kit", "Controls", "MapKit", "Maps", "Arena", "Bodies", "Fx", "DomainProps", "World", "Cine", "Clash", "PowerFx", "AbFx", "TitanFx", "Intro", "Ghosts", "Clip", "Race", "Hud", "Play", "Menu", "LobbyWorld", "Walk", "Alive", "IslandGuide", "IslandHub" } do script.Parent:WaitForChild(n) end -- scripts are copied in one by one
 local Kit = require(script.Parent.Kit)
 local Controls = require(script.Parent.Controls)
 local Arena = require(script.Parent.Arena)
@@ -16,9 +16,11 @@ local Menu = require(script.Parent.Menu)
 local Clip = require(script.Parent.Clip)
 local Walk = require(script.Parent.Walk)
 local Alive = require(script.Parent.Alive)
+local IslandHub = require(script.Parent.IslandHub)
 local Keys = require(game:GetService("ReplicatedStorage").Shared.Keys)
 Play.walk = Walk
 Menu.onView = Walk.setView
+Walk.openPlay = function() Menu.open("play") end
 
 Players.LocalPlayer:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 -- Roblox's player list also uses Tab, which switches our views; players are listed under Social instead (brief section 16)
@@ -34,6 +36,7 @@ Kit.click = function() Fx.sound("ui") end
 Kit.coin = function() Fx.sound("coin") end
 Arena.build("lobby")
 Alive.lobby(true)
+IslandHub.start(Menu, Walk)
 
 local over = false -- the result card is up
 local function settings(s)
@@ -75,6 +78,8 @@ local function toTitle()
 	Menu.match(false)
 	Walk.match(false)
 	Alive.lobby(true)
+	IslandHub.lobbyBuilt()
+	task.delay(2, IslandHub.refreshBoard) -- the rebuilt board shows the live rows again
 end
 Menu.onLeave = function()
 	local m = Play.m
@@ -139,10 +144,7 @@ task.spawn(function()
 		if ok and out.profile then
 			Menu.clock = out.now - os.time()
 			on.profile(out.profile)
-			if not out.profile.seenHelp then
-				Menu.open("help")
-				task.spawn(Net.Action.InvokeServer, Net.Action, "helpSeen")
-			end
+			-- How to play no longer opens on the first join (owner 2026-12-19): a tutorial will take its place
 			return
 		end
 		task.wait(1)

@@ -22,9 +22,12 @@ local Cos = require(Shared.Cosmetics)
 local Info = require(Shared.PowerInfo)
 local Keys = require(Shared.Keys)
 local Controls = require(script.Parent.Controls)
-local Convene = require(script.Parent.Convene)
+local SummonCine = require(script.Parent.SummonCine)
+local Luck = require(Shared.Luck)
+task.delay(12, SummonCine.preload) -- build the orb / pedestal meshes before the first summon
 local Fx = require(script.Parent.Fx)
 local Kit = require(script.Parent.Kit)
+local PassPage = require(script.Parent.PassPage)
 local make, COL, text, button, card, row, col = Kit.make, Kit.COL, Kit.text, Kit.button, Kit.card, Kit.row, Kit.col
 local M = { profile = nil, clock = 0, onSettings = function() end, onLeave = function() end, onClip = function() end }
 local CENTER, AUTO = Enum.TextXAlignment.Center, Enum.AutomaticSize
@@ -110,82 +113,100 @@ make("UIPadding", { PaddingLeft = UDim.new(0.012, 0), PaddingRight = UDim.new(0.
 -- each group scales around its own anchor, so bottom groups stay at the bottom
 local scales = {}
 local function scaled(o) table.insert(scales, make("UIScale", { Parent = o })); return o end
--- logo
-local logo = scaled(make("ImageLabel", { Name = "Logo", Image = Theme.art("logo"), BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 56), Size = UDim2.fromOffset(150, 97), ScaleType = Enum.ScaleType.Fit, Parent = title },
-	{ make("UIAspectRatioConstraint", { AspectRatio = 451 / 291 }) }))
--- tab bar
-local TABS = { { "Play", "shuttle", "play" }, { "Summon", "summon", "summon" }, { "Loadout", "loadout", "loadout" }, { "Simulation", "simulation", "sim" },
-	{ "Events", "events", "events" }, { "Rally Pass", "pass", "pass" }, { "Social", "social", "social" } }
--- the bar is a plain holder; the striped back and the row of tabs sit inside it, so the pattern stays out of the layout
--- at the bottom centre (owner 2026-12-18: the top bar covered the shrine); only floor and rim wall sit there
-local tabHolder = scaled(make("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(0, 46), AutomaticSize = AUTO.X,
-	BackgroundColor3 = T.base, BackgroundTransparency = 0.2, ClipsDescendants = true, Parent = title }, { Kit.round(Theme.CORNER.l), Kit.stroke(T.lead, 3) }))
-Kit.stripes(tabHolder, 0.94)
-local tabBar = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 46), AutomaticSize = AUTO.X, Parent = tabHolder },
-	{ Kit.list("x", 4, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center), make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
+-- Viral layout (owner 2026-12-19, refs docs/refs/viral_ui): currencies top left, event timers top right, a column of icon tiles on the
+-- left (Deal, Shop, Summon, Pass, Index), PLAY bottom right, the other pages as a short tile row at the bottom. Nothing else.
+-- (The logo, the player card and the top tab bar were cut: owner "nothing else unless needed".)
+local V = Kit.V
+-- currencies (icon + big number in short form, 1.99K); a tap opens where they are used
+local CHIPS = { { "yen", "v_feather", Currency.NAME, V.yellow[1] }, { "spins", "v_spin", "Spins", Color3.fromRGB(110, 200, 255) }, { "lucky", "v_lucky", "Lucky", V.green[1] },
+	{ "scrolls", "v_scroll", "Scrolls", Color3.new(1, 1, 1) }, { "tok", "v_token", "Tokens", Color3.fromRGB(205, 160, 255) } }
+local function shop() M.open("shop") end
+local pill, walkPill, purseChip = {}, {}, {}
+local function purseColumn(parent, into)
+	local box = scaled(make("Frame", { Name = "Purse", Position = UDim2.fromOffset(16, 8), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY, BackgroundTransparency = 1, Parent = parent },
+		{ Kit.list("y", 2) }))
+	for i, q in { CHIPS[1], CHIPS[2] } do
+		local o = Kit.vcurrency(q[2], q[4], { LayoutOrder = i, Parent = box })
+		o.Activated:Connect(function() Kit.click(); shop() end)
+		into[q[1]] = o
+	end
+	return box
+end
+local purseTop = purseColumn(title, pill)
+-- event timers, top right: "<EVENT> IN 16:06", the event's name in its colour
+local timerBox = scaled(make("Frame", { Name = "Timers", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 10), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY,
+	BackgroundTransparency = 1, Parent = title }, { Kit.list("y", 2, Enum.HorizontalAlignment.Right) }))
+local timerRows = {}
+local function timerRow(i, color)
+	local r = make("Frame", { Size = UDim2.fromOffset(0, 30), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = i, Parent = timerBox }, { Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
+	local ic = Kit.icon("v_clock", 30, { LayoutOrder = 1, Parent = r })
+	local name = Kit.vlabel("", 24, { TextColor3 = color, AutomaticSize = AUTO.X, Size = UDim2.fromOffset(0, 28), LayoutOrder = 2, Parent = r })
+	local rest = Kit.vlabel("", 24, { AutomaticSize = AUTO.X, Size = UDim2.fromOffset(0, 28), LayoutOrder = 3, Parent = r })
+	timerRows[i] = { r = r, ic = ic, name = name, rest = rest }
+end
+timerRow(1, V.yellow[1])
+timerRow(2, Color3.fromRGB(110, 200, 255))
+timerRow(3, V.pink[1])
+-- left column of tiles
+local column = scaled(make("Frame", { Name = "Column", Position = UDim2.fromOffset(22, 170), Size = UDim2.fromOffset(92, 0), AutomaticSize = AUTO.Y,
+	BackgroundTransparency = 1, Parent = title }, { Kit.list("y", 26, Enum.HorizontalAlignment.Center) }))
+local colList = column:FindFirstChildOfClass("UIListLayout")
+local colGrid = make("UIGridLayout", { CellSize = UDim2.fromOffset(86, 86), CellPadding = UDim2.fromOffset(20, 30), SortOrder = Enum.SortOrder.LayoutOrder })
 local tabBtn = {}
-for i, q in TABS do tabBtn[q[3]] = Kit.iconTab(q[2], q[1], function() M.open(q[3]) end, { LayoutOrder = i, Parent = tabBar, Compact = true }) end
--- currencies, then small buttons
-local topRight = scaled(make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 0), AutomaticSize = AUTO.XY, BackgroundTransparency = 1, Parent = title },
-	{ Kit.list("y", 8, Enum.HorizontalAlignment.Right) }))
--- currency chips: one compact row at the top right, the small buttons under it (name on hover)
-local pills = make("Frame", { Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 1, Parent = topRight }, { Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
-local pill, purseChip = {}, {}
--- one chip per currency (key in the profile, icon, name); Feathers get a "+" to the Summon page, where tickets are bought
-local CHIPS = { { "yen", "feather", Currency.NAME }, { "spins", "spin", "Spins" }, { "lucky", "lucky", "Lucky" }, { "scrolls", "scroll", "Scrolls" }, { "tok", "token", "Tokens" } }
-local function shop() M.open("summon") end
-for i, q in CHIPS do
-	pill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = pills }, q[3], if i == 1 then shop else nil, true)
+local COLUMN = {
+	{ "deal", "v_deal", "Deal!", "purple", function() M.open("events", "Token Exchange") end },
+	{ "shop", "v_shop", "Shop", "green", shop },
+	{ "summon", "v_summon", "Summon", "blue", function() M.open("summon") end },
+	{ "pass", "v_pass", "Pass", "orange", function() M.open("pass") end },
+	{ "index", "v_index", "Index", "red", function() M.open("loadout", "Rackets") end },
+}
+for i, q in COLUMN do
+	tabBtn[q[1]] = Kit.vtile(q[2], q[4], q[5], 86, { label = q[3], top = if q[1] == "deal" then " " else nil })
+	tabBtn[q[1]].LayoutOrder, tabBtn[q[1]].Parent = i, column
 end
-local small = make("Frame", { Size = UDim2.fromOffset(0, 44), AutomaticSize = AUTO.X, BackgroundTransparency = 1, LayoutOrder = 2, Parent = topRight }, { Kit.list("x", 8, nil, Enum.VerticalAlignment.Center) })
-for i, q in { { "techniques", "techs", "Techniques" }, { "howto", "help", "How to play" }, { "settings", "settings", "Settings" } } do
-	local b = Kit.roundButton(q[1], nil, 44, T.aqua, { LayoutOrder = i, Parent = small })
-	-- the techniques guide page is not built yet; the Loadout list shows every technique meanwhile
-	b.Activated:Connect(function() Kit.click(); if q[2] == "techs" then M.open("loadout", "Techniques") else M.open(q[2]) end end)
+Kit.rainbowEdge(tabBtn.deal) -- the deal tile wears the rainbow edge (viral_1)
+-- the other pages: a short tile row at the bottom centre
+local navRow = scaled(make("Frame", { Name = "Nav", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(0, 74), AutomaticSize = AUTO.X,
+	BackgroundTransparency = 1, Parent = title }, { Kit.list("x", 18, nil, Enum.VerticalAlignment.Bottom) }))
+for i, q in { { "loadout", "v_loadout", "Loadout", "pink" }, { "events", "v_events", "Events", "yellow" }, { "sim", "v_sim", "Modes", "blue" }, { "social", "v_social", "Social", "green" } } do
+	tabBtn[q[1]] = Kit.vtile(q[2], q[4], function() M.open(q[1]) end, 66, { label = q[3] })
+	tabBtn[q[1]].LayoutOrder, tabBtn[q[1]].Parent = i, navRow
 end
--- player card
-local cardFrame = scaled(Kit.panel({ Name = "PlayerCard", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -14), Size = UDim2.fromOffset(360, 0), Parent = title }))
-cardFrame.UIStroke.Color = T.lead
-Kit.pad(12, 10).Parent = cardFrame
-local face = make("ImageLabel", { Name = "Face", BackgroundColor3 = T.base2, Size = UDim2.fromOffset(86, 86), Parent = cardFrame }, { Kit.round(Theme.CORNER.m), Kit.stroke(T.navy, 3) })
-local cardText = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(98, 0), Size = UDim2.new(1, -98, 0, 0), AutomaticSize = AUTO.Y, Parent = cardFrame }, { Kit.list("y", 2) })
-local me = game:GetService("Players").LocalPlayer
-local nameLbl = text(me.DisplayName, Theme.SIZE.title, T.text, Kit.HEAD, { LayoutOrder = 1, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false, Parent = cardText })
-local titleLbl = text("", Theme.SIZE.body, T.gold, Kit.BOLD, { LayoutOrder = 2, Parent = cardText })
-local racketLbl = text("", Theme.SIZE.body, T.text, Kit.HEAD, { LayoutOrder = 3, Parent = cardText })
-local skillLbl = text("", Theme.SIZE.body, T.dim, Kit.BOLD, { LayoutOrder = 4, Parent = cardText })
-task.spawn(function()
-	local ok, img = pcall(function() return game:GetService("Players"):GetUserThumbnailAsync(me.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
-	if ok then face.Image = img end
-end)
--- Play and Walk around
-local goBox = scaled(make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -16), Size = UDim2.fromOffset(300, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, Parent = title },
-	{ Kit.list("y", 12, Enum.HorizontalAlignment.Right) }))
-local playBtn = button("PLAY", "go", function() M.open("play") end, { Size = UDim2.fromOffset(300, 92), TextSize = 46, LayoutOrder = 1, Parent = goBox })
-local walkBtn = button("Walk around", "dark", function() M.setView("walk") end, { Size = UDim2.fromOffset(220, 52), LayoutOrder = 2, Parent = goBox })
-Kit.icon("walk", 30, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = walkBtn.Face })
-walkBtn.Face.Label.Position, walkBtn.Face.Label.Size = UDim2.fromOffset(40, 0), UDim2.new(1, -52, 1, 0)
--- party along the bottom centre
-local partyRow = scaled(make("Frame", { Name = "Party", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -66), Size = UDim2.fromOffset(0, 64), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = title },
-	{ Kit.list("x", 10, nil, Enum.VerticalAlignment.Center) }))
--- invite button: opens Social, where parties are made (brief section 16: party members along the bottom, with an invite button)
-local invite = button("Invite to party", "dark", function() M.open("social") end, { Size = UDim2.fromOffset(230, 50), TextSize = 20, LayoutOrder = 99, Parent = partyRow })
-Kit.icon("party_add", 30, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = invite.Face })
-invite.Face.Label.Position, invite.Face.Label.Size = UDim2.fromOffset(40, 0), UDim2.new(1, -50, 1, 0)
+-- settings: a small gear under the timers
+local gear = scaled(Kit.vtile("v_settings", "dark", function() M.open("settings") end, 50, { iconScale = 0.95 }))
+gear.AnchorPoint, gear.Position, gear.Parent = Vector2.new(1, 0), UDim2.new(1, -18, 0, 118), title
+-- PLAY and Explore island, bottom right
+local goBox = scaled(make("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -18), Size = UDim2.fromOffset(290, 0), AutomaticSize = AUTO.Y, BackgroundTransparency = 1, Parent = title },
+	{ Kit.list("y", 14, Enum.HorizontalAlignment.Right) }))
+local walkBtn = Kit.vbutton("Explore island", "blue", function() M.setView("walk") end, { Size = UDim2.fromOffset(230, 54), TextSize = 22, LayoutOrder = 1, Parent = goBox }, "v_social")
+local playBtn = Kit.vbutton("PLAY", "green", function() M.open("play") end, { Size = UDim2.fromOffset(290, 92), TextSize = 50, LayoutOrder = 2, Parent = goBox }, "v_play")
 
--- Walk view: the same lobby, our own small HUD. Tab or the buttons switch (Controls and Main own the camera move).
+-- Walk view: the same lobby, the same currencies top left, Menu and Play. Tab or the buttons switch (Controls and Main own the camera move).
 local walkHud = make("Frame", { Name = "WalkView", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
-local walkPills = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = walkHud },
-	{ Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
-local walkPill = {}
-for i, q in { CHIPS[1], CHIPS[2] } do walkPill[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = walkPills }, q[3], if i == 1 then shop else nil, true) end
-local menuBtn = button("Menu", "dark", function() M.setView("menu") end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -22), Size = UDim2.fromOffset(150, 52), Parent = walkHud })
-Kit.icon("menu", 28, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 6, Parent = menuBtn.Face })
-button("Play", "go", function() M.open("play") end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22), Size = UDim2.fromOffset(170, 60), TextSize = 28, Parent = walkHud })
-local walkBar = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(0, 60), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = walkHud },
-	{ Kit.list("x", 12, nil, Enum.VerticalAlignment.Center) })
-Kit.roundButton("technique", "Q", 60, T.gold, { LayoutOrder = 1, Parent = walkBar })
-Kit.roundButton("emote", "B", 60, T.aqua, { LayoutOrder = 2, Parent = walkBar })
+make("UIPadding", { PaddingLeft = UDim.new(0.012, 0), PaddingRight = UDim.new(0.012, 0), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0.012, 0), Parent = walkHud })
+purseColumn(walkHud, walkPill)
+local menuBtn = scaled(Kit.vbutton("Menu", "purple", function() M.setView("menu") end, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -22), Size = UDim2.fromOffset(170, 56), TextSize = 26, Parent = walkHud }, "v_index"))
+scaled(Kit.vbutton("PLAY", "green", function() M.open("play") end, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -22), Size = UDim2.fromOffset(190, 64), TextSize = 32, Parent = walkHud }, "v_play"))
+-- (the Q / B round buttons did nothing in the lobby: removed, owner 2026-12-19)
+-- key hints: nobody knew Tab switches between the menu and the island (owner 2026-12-19). A key cap on both switch buttons;
+-- hidden on touch and gamepad, where the button itself is the way.
+local keyCaps = {}
+local function keyCap(btn)
+	local cap = Kit.vlabel("Tab", 17, { Name = "KeyCap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 2), Size = UDim2.fromOffset(46, 26),
+		BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, TextColor3 = V.ink, ZIndex = 9, Parent = btn })
+	cap.UIStroke:Destroy()
+	Kit.round(7).Parent = cap
+	Kit.vink(make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = cap }, { Kit.round(7) }), 2.5)
+	table.insert(keyCaps, cap)
+end
+keyCap(walkBtn)
+keyCap(menuBtn)
+local function refreshCaps()
+	local kb = UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local name = Keys.of(M.profile and M.profile.settings and M.profile.settings.keys, "view")
+	for _, c in keyCaps do c.Visible = kb; c.Text = name or "Tab" end
+end
+UIS:GetPropertyChangedSignal("PreferredInput"):Connect(refreshCaps)
 
 M.view = "menu"
 M.onView = function(_view: string) end -- Main moves the camera
@@ -197,23 +218,48 @@ function M.setView(v)
 	M.onView(v)
 end
 
+-- "16:06" under an hour, "5h 12m" under a day, else "2d 23h"
+local function clockText(t)
+	local s = math.max(0, t - now())
+	if s >= 86400 then return `{s // 86400}d {s % 86400 // 3600}h` end
+	if s >= 3600 then return `{s // 3600}h {s % 3600 // 60}m` end
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+-- The timers: only real ones (free spin, this week's deals, the pass season)
+local function timers()
+	local p = P()
+	if not p then return end
+	local day = Calendar.day(now())
+	local list = {}
+	if p.daily == day then table.insert(list, { "FREE SPIN", " IN " .. clockText((day + 1) * 86400) }) else table.insert(list, { "FREE SPIN", " READY!" }) end
+	table.insert(list, { "NEW DEALS", " IN " .. clockText(Calendar.weekEnds(now())) })
+	table.insert(list, { string.upper(Pass.NAME[Pass.theme(p.pass.season)] or "PASS"), " ENDS IN " .. clockText(Calendar.seasonEnds(now())) })
+	for i, r in timerRows do
+		local q = list[i]
+		r.r.Visible = q ~= nil
+		if q then r.name.Text, r.rest.Text = q[1], q[2] end
+	end
+	tabBtn.deal.Top.Text = clockText(Calendar.weekEnds(now()))
+end
+task.spawn(function() while true do pcall(timers); task.wait(1) end end)
+
 -- What the HUD shows from the profile; "!" only when something can really be claimed
 local function hud(p)
+	refreshCaps()
 	for k, o in pill do Kit.setPill(o, p[k] or 0) end
 	for k, o in walkPill do Kit.setPill(o, p[k] or 0) end
 	for k, o in purseChip do Kit.setPill(o, p[k] or 0) end
-	local r = Rackets.BY_ID[p.racket]
-	racketLbl.Text = if r then r.name .. "  R" .. ((p.ranks[p.racket] or 0) + 1) else ""
-	if r then racketLbl.TextColor3 = rcolor(r.rarity) end
-	local s = Tech.BY_ID[if p.stand ~= "" and Tech.STANDS[p.stand] and Tech.STANDS[p.stand].tech then Tech.STANDS[p.stand].tech else p.skill]
-	skillLbl.Text = if s then "Technique: " .. s.name else "No technique"
-	local t = p.cos and p.cos.title ~= "" and Cos.TITLES[p.cos.title]
-	titleLbl.Text = if t then t.name else ""
-	titleLbl.Visible = t ~= nil and t ~= false
 	local day = Calendar.day(os.time())
-	Kit.setTab(tabBtn.summon, page == "summon", p.daily ~= day)
+	tabBtn.summon.Badge.Visible = p.daily ~= day
+	tabBtn.shop.Badge.Visible = p.daily ~= day
 	local K = p.event and p.event.check
-	Kit.setTab(tabBtn.events, page == "events", K ~= nil and K.day ~= day and K.n < 7)
+	tabBtn.events.Badge.Visible = K ~= nil and K.day ~= day and K.n < 7
+	local S = p.pass
+	local lvl = math.min(50, S.xp // Pass.XP)
+	local ready = false
+	for i = 1, lvl do if not table.find(S.claimed, i) or (S.gold and not table.find(S.claimedGold, i)) then ready = true; break end end
+	tabBtn.pass.Badge.Visible = ready
+	timers()
 end
 local queueBar = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(430, 54), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 20, Parent = gui }, { Kit.round(12), Kit.stroke(COL.clay, 2) })
 local queueText = text("", 15, COL.text, Kit.BOLD, { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -130, 1, 0), AutomaticSize = AUTO.None, Parent = queueBar })
@@ -230,7 +276,7 @@ local head = text("", 28, COL.chalk, Kit.HEAD, { Position = UDim2.fromOffset(22,
 -- the same currency chips on every menu page (top right, left of the close button)
 local purse = make("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 12), Size = UDim2.fromOffset(0, 40), AutomaticSize = AUTO.X, BackgroundTransparency = 1, Parent = window },
 	{ Kit.list("x", 6, nil, Enum.VerticalAlignment.Center) })
-for i, q in CHIPS do purseChip[q[1]] = Kit.pill(q[2], "0", { LayoutOrder = i, Parent = purse }, q[3], if i == 1 then shop else nil, true) end
+for i, q in CHIPS do purseChip[q[1]] = Kit.pill((q[2]:gsub("^v_", "")), "0", { LayoutOrder = i, Parent = purse }, q[3], if i == 1 then shop else nil, true) end
 local closeBtn = make("ImageButton", { Image = Kit.Theme.art("close"), BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(46, 46), Parent = window })
 closeBtn.Activated:Connect(function() Kit.click(); M.close() end)
 local tabsRow = make("ScrollingFrame", { Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -36, 0, 52), BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = AUTO.X, ScrollingDirection = Enum.ScrollingDirection.X, Parent = window }, { Kit.list("x", 8) })
@@ -476,41 +522,28 @@ end }
 
 -- ------------------------------------------------------------------ summon
 local function pct(x) return string.format("%.4g%%", x) end
-local function reveal(list, skills)
-	local kids, best = {}, 0
-	for _, q in list do
-		local o = if skills then Tech.BY_ID[q.id] else Rackets.BY_ID[q.id]
-		best = math.max(best, tier(o))
-		table.insert(kids, card({ Size = UDim2.fromOffset(172, 0) }, { col({ text(Rackets.RARITY[o.rarity].name, 12, rcolor(o.rarity), Kit.BOLD, { TextXAlignment = CENTER }), text(o.name, 16, COL.chalk, Kit.BOLD, { TextXAlignment = CENTER }),
-			text(if q.new then "NEW" else `Duplicate, +{q.yen} {Currency.NAME}`, 12, if q.new then COL.win else COL.dim, nil, { TextXAlignment = CENTER }) }, 4), Kit.stroke(rcolor(o.rarity), 2) }))
-	end
-	local scroller = Kit.scroll({ Size = UDim2.new(1, 0, 0, if #list > 1 then math.min(300, gui.AbsoluteSize.Y - 190) else 110) })
-	local r = row(kids, 10)
-	r.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	Kit.pad(4, 4).Parent = r
-	r.Parent = scroller
-	local ok = button("Done", "main", closeOverlay)
-	popup(if skills then "Techniques" else "Rackets", { scroller, ok }, 980)
-	for i, c in kids do -- cards turn over one after another
-		local s = make("UIScale", { Scale = 0, Parent = c })
-		TweenService:Create(s, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.12 * i), { Scale = 1 }):Play()
-	end
-	Fx.sound(if best >= 4 then "rare" else "summon")
-	focus(ok)
-end
+local oddsPopup -- below, with the other pop-ups
+local devPull -- Studio-only test hook, set by the Summon page code below
 Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 	local p = P()
 	local function pull(kind, n)
 		return function()
+			if SummonCine.running then return end
 			local out = if kind == "scroll" then ask("scroll", n) else ask("summon", kind, n)
 			if not out then return end
-			for _, q in out.rackets or {} do -- the two rarest rackets have their own scene
-				if q.id == "horizon" or q.id == "cupidium" then closeOverlay(); gui.Enabled = false; Convene.play(q.id); gui.Enabled = true end
-			end
-			draw()
-			reveal(out.rackets or out.skills, kind == "scroll")
+			closeOverlay()
+			-- the summon cutscene (SummonCine.luau); Event Horizon / Cupidium play their own convene inside it
+			-- rackets end in the lobby with the new racket in hand (Phase A step 9); scrolls come back to this page
+			local toLobby = kind ~= "scroll"
+			SummonCine.play(out, {
+				canSkip = (P().cineSeen or 0) >= C.SUMMON.skipAfter,
+				ask = function(...) return ask(...) end,
+				onBlack = if toLobby then function() M.close() end else nil,
+			})
+			if not toLobby then draw() end
 		end
 	end
+	devPull = pull
 	local function ticket(name, note, have, kind)
 		local one, ten = button("x1", "main", pull(kind, 1), { Size = UDim2.new(0.5, -4, 0, 42) }), button("x10", "gold", pull(kind, 10), { Size = UDim2.new(0.5, -4, 0, 42) })
 		if have < 1 then Kit.disable(one) end
@@ -532,10 +565,12 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 		local pool, total = {}, { weight = 0, lucky = 0, daily = 0 }
 		for _, r in Rackets.LIST do if not r.exclusive then pool[r.rarity] = (pool[r.rarity] or 0) + 1 end end
 		for _, r in Rackets.RARITIES do for k in total do total[k] += r[k] end end
+		local avg = { weight = Luck.average("weight"), lucky = Luck.average("lucky"), daily = Luck.average("daily") } -- luck dice included
 		for _, r in Rackets.RARITIES do
-			local function o(k) return pct(r[k] / total[k] * 100) end
+			local function o(k) return pct((avg[k][r.id] or 0) * 100) end
 			add(card({}, { text(`{r.name}  ({pool[r.id] or 0} rackets, equal chance each)`, 15, rcolor(r.id), Kit.BOLD), text(`Spin {o("weight")}    Lucky {o("lucky")}    Daily {o("daily")}`, 15, COL.text, nil, { TextXAlignment = Enum.TextXAlignment.Right }) }))
 		end
+		add(button("ODDS: luck dice, finishes, every number", "dark", function() oddsPopup("spin") end, { Size = UDim2.fromOffset(360, 44) }))
 		add(card({}, { text("Event Horizon: 1 in 137,500 on every racket ticket", 15, rcolor("singular"), Kit.BOLD) }))
 		add(card({}, { text("Cupidium: 1 in 1,562,500 on every racket ticket", 15, rcolor("cupidium"), Kit.BOLD) }))
 		para(`All tickets are earned in the game or bought with {Currency.NAME}, which you earn by playing. A duplicate pays {Currency.NAME} and can be fused.`)
@@ -544,10 +579,11 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 		add(row({ buy("1 Scroll", "scroll"), buy("10 Scrolls", "scroll10") }))
 		h("Drop rates")
 		for _, r in Rackets.RARITIES do
-			local w = SkillData.rates[r.id]
+			local w = SkillData.rates[r.id] and Luck.average("scroll")[r.id] * 100
 			if w then add(card({}, { text(r.name, 15, rcolor(r.id), Kit.BOLD), text(`{pct(w)}    duplicate pays {SkillData.dupeYen[r.id]} {Currency.NAME}`, 15, COL.text, nil, { TextXAlignment = Enum.TextXAlignment.Right }) })) end
 		end
 		para("Every technique of a rarity has the same chance. Boss techniques are not in this pool: beat the boss.")
+		add(button("ODDS: luck dice, every number", "dark", function() oddsPopup("scroll") end, { Size = UDim2.fromOffset(360, 44) }))
 	end
 end }
 
@@ -558,71 +594,87 @@ local function confirm(str, fn)
 	popup("Are you sure?", { text(str, 16, COL.text, nil, { TextXAlignment = CENTER }), ok, button("No", "dark", closeOverlay, { Size = UDim2.fromOffset(180, 46) }) })
 	focus(ok)
 end
-local function rewards(Q, theme, lvl)
-	for i = 1, 50 do
-		local got, gotG = table.find(Q.claimed, i), table.find(Q.claimedGold, i)
-		local function state(g, open) return if g then " (claimed)" elseif open then " (ready)" else "" end
-		add(card({ BackgroundColor3 = if lvl >= i then COL.card else COL.panel }, { col({ text(`Tier {i}`, 15, if lvl >= i then COL.sun else COL.dim, Kit.BOLD), text("Free: " .. rw(Pass.free(i, theme)) .. state(got, lvl >= i), 14), text("Gold: " .. rw(Pass.gold(i, theme)) .. state(gotG, lvl >= i and Q.gold), 14, COL.sun) }, 3) }))
+-- ------------------------------------------------------------------ odds (every random reward shows an ODDS badge that opens these)
+function oddsPopup(kind)
+	local kids = {}
+	local function line(name, value, color)
+		local r = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 26) })
+		text(name, 17, color, Kit.HEAD, { Size = UDim2.new(0.6, 0, 1, 0), AutomaticSize = AUTO.None, Parent = r })
+		text(value, 17, COL.text, Kit.HEAD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 1, 0), AutomaticSize = AUTO.None, TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
+		table.insert(kids, r)
 	end
-end
-Pages.pass = { "Rally Pass", { "Rewards", "Missions", "Past passes" }, function(t)
-	local p = P()
-	local S, theme = p.pass, Pass.theme(p.pass.season)
-	local lvl = S.xp // Pass.XP
-	if t == "Past passes" then
-		local any = false
-		for _, th in { "cyber", "jojo" } do
-			if th == theme or (th == "jojo" and p.pass.season <= Pass.JOJO) then continue end
-			any = true
-			local Q = p.arc[th]
-			h(Pass.NAME[th])
-			if not Q then
-				local sv = p.arcSave[th]
-				para(`Unlock an ended pass to play it again. {if sv then "You carry on from tier " .. math.min(50, sv.xp // 400) .. "." else ""}`)
-				local b = add(button("Unlock: 1,200 Tokens", "gold", function() confirm("Unlock the " .. Pass.NAME[th] .. " pass for 1,200 Tokens?", function() act("arcUnlock", th) end) end, { Size = UDim2.fromOffset(250, 46) }))
-				if p.tok < 1200 then Kit.disable(b) end
-				rewards({ claimed = {}, claimedGold = {} }, th, 0)
-				continue
-			end
-			local l = math.min(50, Q.xp // 400)
-			add(card({}, { col({ text(`Tier {l} of 50`, 22, COL.chalk, Kit.HEAD), Kit.bar(if l >= 50 then 1 else Q.xp % 400 / 400), text(if p.arcOn == th then "Match XP goes to this pass too." else "Switch it on to earn match XP for it.", 14, COL.dim) }, 6) }))
-			local on = button(if p.arcOn == th then "Earning XP" else "Earn XP here", "main", function() act("arcPlay", if p.arcOn == th then "" else th) end, { Size = UDim2.fromOffset(160, 44) })
-			local gold = button(`Gold track: 10,000 {Currency.NAME}`, "gold", function() act("arcGold", th) end, { Size = UDim2.fromOffset(230, 44) })
-			if Q.gold then Kit.disable(gold, "Gold track unlocked") end
-			local r = { button("Claim all", "main", function() act("arcClaim", th) end, { Size = UDim2.fromOffset(150, 44) }), on, gold }
-			if l >= 50 then table.insert(r, button("Redo: 1,000 Tokens", "dark", function() confirm("Go back to tier 0 and earn every reward again for 1,000 Tokens? Unclaimed rewards are paid first.", function() act("arcRedo", th) end) end, { Size = UDim2.fromOffset(200, 44) })) end
-			add(row(r))
-			rewards(Q, th, l)
-		end
-		if not any then para("No pass has ended yet.") end
-		return
+	local key = if kind == "scroll" then "scroll" else ({ spin = "weight", lucky = "lucky", daily = "daily" })[kind] or "weight"
+	local title = ({ spin = "Spin odds", lucky = "Lucky Spin odds", daily = "Daily Spin odds", scroll = "Technique Scroll odds" })[kind] or "Odds"
+	local function sub(str) table.insert(kids, text(str, 15, COL.sun, Kit.HEAD)) end
+	sub("Each pull, dice included")
+	local avg = Luck.average(key)
+	for _, b in Luck.BASE[key] do line(Rackets.RARITY[b.id].name, pct(avg[b.id] * 100), rcolor(b.id)) end
+	if key ~= "scroll" then
+		line("Event Horizon", "1 in 137,500", rcolor("singular"))
+		line("Cupidium", "1 in 1,562,500", rcolor("cupidium"))
 	end
-	add(card({}, { col({ text(`Tier {math.min(50, lvl)} of 50`, 24, COL.chalk, Kit.HEAD), Kit.bar(S.xp % Pass.XP / Pass.XP), text(`{S.xp % Pass.XP} of {Pass.XP} XP to the next tier. Season ends in {left(Calendar.seasonEnds(now()))}.`, 14, COL.dim) }, 6) }))
-	if t == "Rewards" then
-		local gold = button(`Gold track: 10,000 {Currency.NAME}`, "gold", function() act("goldPass") end, { Size = UDim2.fromOffset(230, 44) })
-		if S.gold then Kit.disable(gold, "Gold track unlocked") end
-		add(row({ button("Claim all", "main", function() act("claimPass") end, { Size = UDim2.fromOffset(150, 44) }), gold, button(`Buy a tier: {Pass.tierPrice(S.xp)} Tokens`, "dark", function() act("buyTier") end, { Size = UDim2.fromOffset(230, 44) }) }))
-		if lvl >= 50 then add(button("Redo the pass: 1,000 Tokens", "dark", function() confirm("Go back to tier 0 and earn every reward again for 1,000 Tokens? Unclaimed rewards are paid first, Gold stays unlocked.", function() act("redoPass") end) end, { Size = UDim2.fromOffset(270, 44) })) end
-		rewards(S, theme, lvl)
-		para("Every 400 XP past tier 50 pays a bonus reward.")
+	table.insert(kids, text(if key == "scroll" then "Every technique of a rarity has the same chance." else "Every racket of a rarity has the same chance.", 14, COL.dim))
+	-- the luck dice: how they roll and what each total does
+	local from = C.SUMMON.boostFrom[key] or 2
+	local boostName = Rackets.RARITIES[from + 1].name .. " or better"
+	sub("Luck dice")
+	local cs, fs = {}, {}
+	for _, c in Luck.COUNTS do table.insert(cs, `{c[1]} dice {pct(c[2] * 100)}`) end
+	for _, f in Luck.FACES do table.insert(fs, `x{f[1]} {pct(f[2] * 100)}`) end
+	table.insert(kids, text(`{table.concat(cs, ", ")}. Each die: {table.concat(fs, ", ")}. The faces add up to LUCK xN (x10 rolls once for all ten).`, 14, COL.text))
+	if Luck.DIV[key] == 1 then
+		table.insert(kids, text("This ticket is already " .. boostName .. ": luck does not change it.", 14, COL.dim))
 	else
-		add(button("Claim finished missions", "main", function() act("claimMissions") end, { Size = UDim2.fromOffset(250, 44) }))
-		for _, kind in { "daily", "weekly" } do
-			h(if kind == "daily" then "Daily" else "Weekly")
-			local pay = PassData[kind]
-			for _, q in p.quests[kind] do
-				add(card({}, { col({ text(Pass.missionText(q.id, q.need) .. (if q.got then "  (claimed)" else ""), 15, if q.got then COL.dim else COL.text, Kit.BOLD), Kit.bar(q.n / q.need), text(`{math.min(q.n, q.need)} of {q.need}. Pays {pay.xp} XP and {pay.yen} {Currency.NAME}.`, 13, COL.dim) }, 5) }))
-			end
+		table.insert(kids, text(`LUCK multiplies the chance of {boostName}. Your average odds above already include it.`, 14, COL.dim))
+		local box = col({}, 2)
+		for _, e in Luck.DIST do
+			local r = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 22), Parent = box })
+			text(`LUCK x{e[1]}  ({pct(e[2] * 100)} of rolls)`, 15, COL.text, Kit.HEAD, { Size = UDim2.new(0.6, 0, 1, 0), AutomaticSize = AUTO.None, Parent = r })
+			text(`{boostName}: {pct(Luck.boosted(key, e[1]) * 100)}`, 15, COL.sun, Kit.HEAD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 1, 0), AutomaticSize = AUTO.None, TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
 		end
-		local E = PassData.events[p.event.week % #PassData.events + 1]
-		h("Weekly operation: " .. E.name)
-		for i, s in E.steps do
-			local n = p.event.n[i] or 0
-			add(card({}, { col({ text(Pass.missionText(s[1], s[2]) .. (if p.event.got[i] then "  (claimed)" else ""), 15, COL.text, Kit.BOLD), Kit.bar(n / s[2]), text(`{math.min(n, s[2])} of {s[2]}`, 13, COL.dim) }, 5) }))
-		end
-		para("Finish every step for: " .. rw(E.fin))
+		table.insert(kids, box)
 	end
+	if key ~= "scroll" then
+		sub("Finish (racket look)")
+		for _, f in Luck.FIN_ORDER do
+			local q = C.SUMMON.finish[f]
+			line(if f == "rainbow" then "Rainbow" else "Shiny", `1 in {q.oneIn}  (+{math.round(q.payK * 100)}% match pay)`, if f == "rainbow" then COL.sun else Color3.fromHex("#ffe14d"))
+		end
+		table.insert(kids, text("Rolled on every racket pull. The pay bonus counts while that racket is equipped.", 14, COL.dim))
+		table.insert(kids, text("Pity: the 40th pull without a Legendary is 80% Legendary, 20% Mythical.", 14, COL.dim))
+	end
+	-- one scrolling list: it is long, and a phone screen is short
+	local body = Kit.scroll({ Size = UDim2.new(1, 0, 0, math.max(160, math.min(520, gui.AbsoluteSize.Y - 190))) })
+	local inner = col(kids, 6, { Size = UDim2.new(1, -12, 0, 0) })
+	inner.Parent = body
+	local ok = button("OK", "main", closeOverlay)
+	popup(title, { body, ok }, 520)
+	focus(ok)
+end
+M.odds = oddsPopup
+
+-- ------------------------------------------------------------------ shop (the Shop tile): tickets for Feathers, the free daily spin
+Pages.shop = { "Shop", {}, function()
+	local p = P()
+	local function offer(icon, name, note, what, odds)
+		local price = C.PRICES[what]
+		local b = Kit.vbutton(`{Kit.short(price)}`, "green", function() act("buy", what) end, { Size = UDim2.fromOffset(170, 52), TextSize = 24 }, "v_feather")
+		if p.yen < price then Kit.vdisable(b) end
+		local t = Kit.vtile(icon, "blue", nil, 110, { iconScale = 0.85 })
+		if odds then Kit.odds(t, function() oddsPopup(odds) end) end
+		return card({ Size = UDim2.fromOffset(230, 0) }, { col({ t, text(name, 18, COL.chalk, Kit.HEAD, { TextXAlignment = CENTER }), text(note, 14, COL.dim, nil, { TextXAlignment = CENTER }), b }, 8, { }) })
+	end
+	local free = Kit.vbutton("FREE DAILY SPIN", "yellow", function() act("daily") end, { Size = UDim2.fromOffset(300, 58), TextSize = 24 }, "v_gift")
+	if p.daily == Calendar.day(now()) then Kit.vdisable(free, `Next in {left((Calendar.day(now()) + 1) * 86400)}`) end
+	add(free)
+	local r = row({ offer("v_spin", "1 Spin", "Any rarity", "spin", "spin"), offer("v_spin", "10 Spins", "Any rarity", "spin10", "spin"), offer("v_lucky", "Lucky Spin", "Rare or better", "lucky", "lucky"),
+		offer("v_scroll", "Technique Scroll", "One technique", "scroll", "scroll"), offer("v_scroll", "10 Scrolls", "Ten techniques", "scroll10", "scroll") }, 14)
+	for _, c in r:GetChildren() do if c:IsA("Frame") then c:FindFirstChildOfClass("Frame").UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center end end
+	add(r)
+	para(`Everything here costs {Currency.NAME}, which you earn by playing. Spend tickets on the Summon page.`)
 end }
+
+PassPage.init(gui, { P = P, now = now, act = function(...) return act(...) end, confirm = confirm, odds = oddsPopup, close = function() M.close() end })
 
 -- ------------------------------------------------------------------ events
 Pages.events = { "Events", { "Check-in", "Court Trials", "Token Exchange" }, function(t)
@@ -1031,6 +1083,7 @@ function draw()
 	local p = P()
 	if p then hud(p) end
 	if not page or not p then return end
+	if page == "pass" then PassPage.draw(); return end -- its own viral layout (PassPage.luau)
 	local Q = Pages[page]
 	local t = tab[page] or Q[2][1]
 	local id = page .. (t or "")
@@ -1059,7 +1112,14 @@ function M.open(name, t)
 	page = name
 	if t then tab[name] = t end
 	sel.asked = nil
-	window.Visible, title.Visible, walkHud.Visible = true, false, false
+	title.Visible, walkHud.Visible = false, false
+	if name == "pass" then
+		window.Visible = false
+		PassPage.open(t)
+		return
+	end
+	PassPage.close()
+	window.Visible = true
 	draw()
 	focus(closeBtn)
 end
@@ -1068,6 +1128,7 @@ function M.close()
 	chatWindow(true)
 	page, drawn = nil, nil
 	window.Visible = false
+	PassPage.close()
 	title.Visible = not M.inMatch and M.view == "menu"
 	walkHud.Visible = not M.inMatch and M.view == "walk"
 	if not M.inMatch and M.view == "menu" then focus(playBtn) end
@@ -1083,6 +1144,7 @@ function M.setProfile(p)
 	draw()
 end
 function M.hasOverlay() return overlay ~= nil end
+function M.isOpen() return page ~= nil or overlay ~= nil end -- IslandHub: a pad does not open a menu over another one
 function M.pause(solo, onResume, kind)
 	local go = button("Resume", "main", function() closeOverlay(); onResume() end, { Size = UDim2.fromOffset(260, 50) })
 	popup(if solo then "Paused" else "Menu", { text(if solo then "The match is waiting for you." else "The match goes on while this is open.", 15, COL.dim, nil, { TextXAlignment = CENTER }), go,
@@ -1133,20 +1195,36 @@ end
 local GuiService = game:GetService("GuiService")
 local function fit()
 	local sz = gui.AbsoluteSize
-	local k = math.clamp(math.min(sz.Y / 860, sz.X / 1500), 0.5, 1.05)
+	-- phones (short screens) never go under 0.62, or the tiles get too small to tap
+	local k = math.clamp(math.min(sz.Y / 860, sz.X / 1500), if sz.Y < 520 then 0.62 else 0.5, 1.05)
 	for _, sc in scales do sc.Scale = k end
-	-- phones (short screens): icon-only tabs, a bit bigger; the name was 8 px there (owner: test at a phone size)
-	local small = sz.Y < 520
-	for _, b in tabBtn do
-		b.Label.Visible = not small
-		b.UIPadding.PaddingRight = UDim.new(0, if small then -4 else 8)
-	end
-	tabHolder.UIScale.Scale = if small then k * 1.25 else k
+	-- the currencies sit under Roblox's own top bar buttons
 	local top = GuiService.TopbarInset.Max.Y
-	logo.Position = UDim2.fromOffset(18, top + 6)
-	partyRow.Position = UDim2.new(0.5, 0, 1, -(12 + 46 * tabHolder.UIScale.Scale + 8)) -- party members sit just above the bottom nav
+	purseTop.Position = UDim2.fromOffset(16, top + 4)
+	for _, c in walkHud:GetChildren() do if c.Name == "Purse" then c.Position = UDim2.fromOffset(16, top + 4) end end
+	-- the left column starts under the currencies and must fit above the bottom edge: one column of 5 tiles (534 px plus the
+	-- countdown), or on short phones two columns of 3 rows (330 px), so the tiles stay big enough to tap
+	local colTop = top + 4 + 2 * 64 * k + 22 * k
+	local two = sz.Y < 520
+	colList.Parent, colGrid.Parent = if two then nil else column, if two then column else nil
+	column.Size = UDim2.fromOffset(if two then 200 else 92, 0)
+	column.Position = UDim2.fromOffset(22, colTop)
+	column.UIScale.Scale = math.min(k, (sz.Y - colTop - 16) / (if two then 340 else 540))
 end
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fit)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
+-- Studio-only test hook (never live): LocalPlayer attribute DevSummon = "spin:1" / "spin:10" / "lucky:1" / "scroll:1" runs that pull
+if game:GetService("RunService"):IsStudio() then
+	local lp = game:GetService("Players").LocalPlayer
+	lp:GetAttributeChangedSignal("DevSummon"):Connect(function()
+		local v = lp:GetAttribute("DevSummon")
+		local kind, n = string.match(type(v) == "string" and v or "", "^(%a+):(%d+)")
+		if not kind then return end
+		lp:SetAttribute("DevSummon", "")
+		M.open("summon")
+		for _ = 1, 30 do if devPull then break end task.wait(0.1) end
+		if devPull then devPull(kind, tonumber(n))() end
+	end)
+end
 return M

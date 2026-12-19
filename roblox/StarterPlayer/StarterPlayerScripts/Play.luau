@@ -443,7 +443,8 @@ function M.frame(dt)
 	if not m then -- title screen: the lobby, with a slow drift (or the walk view's own camera)
 		idleT += dt
 		local a = math.sin(idleT * 0.16) * 0.06
-		local shot = CFrame.lookAt(v3(-3 + a * 30, 8.4 + math.sin(idleT * 0.21) * 0.3, 27), v3(1.5 + a * 6, 4.4, -8))
+		-- Storybook island: from beyond the south rim, shrine centred, court right, stalls + board left
+		local shot = CFrame.lookAt(v3(-1 + a * 30, 9.5 + math.sin(idleT * 0.21) * 0.3, 30), v3(0.5 + a * 6, 4.2, -5))
 		if M.walk and M.walk.frame(dt, cam, shot) then return end
 		cam.CameraType = Enum.CameraType.Scriptable
 		cam.FieldOfView = 50

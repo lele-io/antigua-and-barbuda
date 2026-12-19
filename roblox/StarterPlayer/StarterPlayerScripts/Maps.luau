@@ -4,6 +4,8 @@
 local K = require(script.Parent.MapKit)
 local Mesh = require(script.Parent.LobbyMesh)
 local LobbyWorld = require(script.Parent.LobbyWorld)
+local IslandGuide = require(script.Parent.IslandGuide)
+local STUDS = require(game:GetService("ReplicatedStorage").Shared.Config).STUDS
 local MAT, V, rad, pi = K.MAT, Vector3.new, math.rad, math.pi
 local box, cyl, blob, wedge, yaw, r, pick, shade = K.box, K.cyl, K.blob, K.wedge, K.yaw, K.r, K.pick, K.shade
 local ZERO = Vector3.zero
@@ -152,7 +154,8 @@ M.lobby = { clock = 7.8, lat = 40, bright = 3, exposure = -0.25, ambient = "#2e2
 	-- golden hour over a cloud sea (mood of docs/refs/LOBBY_26): blue sky overhead, peach and gold toward the sun, a warm cream sea below
 	sky = { stops = { { 0, "#f6dccb" }, { 0.07, "#cfc8e4" }, { 0.22, "#98b4e8" }, { 0.55, "#6890dc" }, { 1, "#4268c4" } },
 		warm = { { 0, "#ffe6a8" }, { 0.07, "#ffc47c" }, { 0.2, "#f6a890" }, { 0.45, "#aeb0e0" }, { 1, "#4a6cc6" } }, below = "#dcc0d0", az = -0.3, sun = { 12, 15, "#ffd877" } },
-	build = function()
+	-- the 2e toon remake: NOT built since the owner picked the Storybook island (2026-12-18); kept until the owner OKs the swap
+	buildToon = function()
 		-- toon remake (docs/specs/lobby_toon.md): worn stone floor on the court grid, a real practice court, 4 wall variants
 		Mesh.placeToon("PlazaFloor", CFrame.identity, 1, K.root)
 		Mesh.placeToon("Court", CFrame.identity, 1, K.root)
@@ -206,6 +209,45 @@ M.lobby = { clock = 7.8, lat = 40, bright = 3, exposure = -0.25, ambient = "#2e2
 		end
 		LobbyWorld.build(K) -- walk view: the other islands, bridges, Shuttle Lifts and invisible collision (brief section 16)
 	end }
+
+-- Storybook island (owner 2026-12-18, models/export/island2, IMPORT.md there): replaces the toon remake's main island, plaza, wall,
+-- shrine, court and tree. From the toon set only the clouds stay. Island origin = world origin; all models are in island axes (metres).
+M.LOBBY_STYLE = "storybook" -- "toon" builds the old toon remake (kept, disabled, until the owner OKs the Storybook island)
+M.STORYBOOK = { "I2Island", "I2Plaza", "I2Wall", "I2Shrine", "I2Tree", "I2Green", "I2Court", "I2Board", "I2Stalls", "I2Falls", "I2Spires", "I2Islets" }
+M.guide = nil -- IslandGuide's stop() for the current lobby
+local function storybook()
+	for _, n in M.STORYBOOK do Mesh.placeToon(n, CFrame.identity, 1, K.root) end
+	local function glowAt(pos, color, range, k) K.light(box(V(0.2, 0.2, 0.2), pos, color, nil, nil, { t = 1, shadow = false }), color, range, k) end
+	for _, x in { -3.6, 3.6 } do glowAt(V(x, 1.9, -1.3), "#ffc060", 4.5, 0.9) end -- lanterns at the foot of the stairs
+	for _, p in { V(4.7, 1.7, 9.1), V(5.6, 1.7, -3.1), V(11.2, 1.7, 9.6), V(12.3, 1.7, -2.6), V(-7.5, 1.5, 4.6), V(-4.1, 1.5, 2.1) } do
+		glowAt(p, "#ffcf80", 4, 0.55) -- court lamps and the leaderboard's two lamps
+	end
+	glowAt(V(0, 15.4, -9.3), "#8ad8ff", 10, 0.6) -- the crystal crown over the gate
+	local pc = V(0, 7.6, -9.55) -- portal centre (its face is at z -9.55, x +-2.5, y 3.5 .. 11.3)
+	K.light(box(V(0.2, 0.2, 0.2), pc + V(0, 0, 1.6), "#b060ff", nil, nil, { t = 1 }), "#b878ff", 12, 0.8)
+	K.particles(V(4.4, 6.5, 0.4), pc + V(0, 0, 0.5), { rate = 12, life = 2.5, speed = 0.8, size = 0.2, color = "#e0a8ff", glow = 1, spread = 180 })
+	K.particles(V(9, 1, 9), V(-7.5, 10.5, -6), { tex = "spark", rate = 12, life = 8, speed = 0.8, size = 0.16, color = "#ffb0d4", dir = Enum.NormalId.Bottom, spread = 50, acc = V(0.25, -0.05, 0.1) })
+	for i = 1, 70 do -- sea of clouds (the toon set's Cloud1-3)
+		local a, d = i / 70 * pi * 8 + r(-0.2, 0.2), 50 + (i / 70) ^ 0.8 * 90
+		Mesh.placeToon("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, -30 + r(-3, 3) - d * 0.02, math.sin(a) * d) * yaw(r(0, 6)), r(16, 30) / 5.5, K.root)
+	end
+	for i = 1, 50 do
+		local a, d = i / 50 * pi * 6 + r(-0.3, 0.3), 10 + (i / 50) ^ 0.7 * 140
+		Mesh.placeToon("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, -50 + r(-4, 4), math.sin(a) * d) * yaw(r(0, 6)), r(30, 46) / 5.5, K.root)
+	end
+	for i = 1, 16 do -- puffy clouds around the horizon, none behind the shrine (they hung dark over the menu shot)
+		local a, d = i / 16 * pi * 2 + r(-0.2, 0.2), r(115, 135)
+		if math.abs(math.atan2(math.sin(a - pi * 1.5), math.cos(a - pi * 1.5))) < 0.9 then continue end
+		Mesh.placeToon("Cloud" .. (i % 3 + 1), CFrame.new(math.cos(a) * d, r(30, 64), math.sin(a) * d) * yaw(r(0, 6)), 16 * r(0.6, 1.4) / 4, K.root)
+	end
+	LobbyWorld.build(K, "storybook") -- walk view: collision, bridge, the other islands, lifts
+	-- signs, pads, floor arrows, board text (they find the floor by raycast: the collision above is already there)
+	if M.guide then M.guide() end
+	M.guide = IslandGuide.build(K.root, CFrame.identity, STUDS)
+end
+M.lobby.build = function()
+	if M.LOBBY_STYLE == "toon" then M.lobby.buildToon() else storybook() end
+end
 
 -- ------------------------------------------------------------------ Adam Smasher: rooftop over a neon city at night
 M.cyber = { clock = 0, night = true, bright = 1.2, ambient = "#8c94c8", out = "#98a4dc", top = "#10183a", ground = "#343a60", refl = 0.12, a = "#31406e", b = "#1f5a6a", wall = "#2c3354", trim = "#27e0ff", haze = 0.05, air = "#18204a", lamp = "#dfeaff",

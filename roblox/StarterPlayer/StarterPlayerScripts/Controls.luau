@@ -150,9 +150,15 @@ end
 function M.update(dt)
 	local lock = M.live() and not M.freeCursor and UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		and (not M.clip or UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)) -- a clip has buttons to click: hold the right button to look around
-	local want = if lock then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
-	if UIS.MouseBehavior ~= want then UIS.MouseBehavior = want end
-	if UIS.MouseIconEnabled == lock then UIS.MouseIconEnabled = not lock end
+	-- only hand the mouse back once when the lock ends: writing Default every frame broke the lobby camera's hold-right-click
+	-- look and shift lock (owner 2026-12-19), which set MouseBehavior themselves
+	if lock then
+		if UIS.MouseBehavior ~= Enum.MouseBehavior.LockCenter then UIS.MouseBehavior = Enum.MouseBehavior.LockCenter end
+	elseif M.locked then
+		UIS.MouseBehavior = Enum.MouseBehavior.Default
+	end
+	if lock ~= M.locked then UIS.MouseIconEnabled = not lock end
+	M.locked = lock
 	if lock then
 		local d = UIS:GetMouseDelta()
 		M.turn(d.X, d.Y)

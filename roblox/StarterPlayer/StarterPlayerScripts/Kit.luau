@@ -211,7 +211,7 @@ function M.setPill(o, n)
 	local lbl = o:FindFirstChild("Value", true)
 	if n == from or not o:GetAttribute("shown") then
 		o:SetAttribute("shown", true)
-		lbl.Text = M.num(n)
+		lbl.Text = if o:GetAttribute("short") then M.short(n) else M.num(n)
 		return
 	end
 	local id = (o:GetAttribute("run") or 0) + 1
@@ -229,7 +229,8 @@ function M.setPill(o, n)
 		local t0, dur = os.clock(), math.clamp(math.abs(n - from) / 400, 0.35, 0.9)
 		while o:GetAttribute("run") == id do
 			local k = math.min(1, (os.clock() - t0) / dur)
-			lbl.Text = M.num(from + (n - from) * (1 - (1 - k) ^ 3))
+			local v = from + (n - from) * (1 - (1 - k) ^ 3)
+			lbl.Text = if o:GetAttribute("short") then M.short(v) else M.num(v)
 			if k >= 1 then break end
 			task.wait()
 		end
@@ -363,4 +364,164 @@ function M.sum(list)
 	if next(total) then table.insert(items, 1, total) end
 	return items
 end
+-- ------------------------------------------------------------------ viral look (owner 2026-12-19, Theme.V)
+local V = Theme.V
+M.V = V
+-- "1.99K", "25K", "2.5M"
+function M.short(n)
+	n = math.floor(n or 0)
+	local function f(x, unit)
+		local s = if x < 10 then string.format("%.2f", x) elseif x < 100 then string.format("%.1f", x) else tostring(math.floor(x))
+		if s:find("%.") then s = s:gsub("0+$", ""):gsub("%.$", "") end
+		return s .. unit
+	end
+	if n < 1000 then return tostring(n) elseif n < 1e6 then return f(math.floor(n / 10) / 100, "K") elseif n < 1e9 then return f(math.floor(n / 1e4) / 100, "M") end
+	return f(math.floor(n / 1e7) / 100, "B")
+end
+-- black edge: Contextual on text, Border on frames
+function M.vink(o, t)
+	local text = o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")
+	return make("UIStroke", { Color = V.ink, Thickness = t or (if text then Theme.VTEXT else Theme.VSTROKE), LineJoinMode = Enum.LineJoinMode.Round,
+		ApplyStrokeMode = if text then Enum.ApplyStrokeMode.Contextual else Enum.ApplyStrokeMode.Border, Parent = o })
+end
+-- white chunky text with a black edge
+function M.vlabel(str, size, props)
+	local o = make("TextLabel", { Text = str, FontFace = M.HEAD, TextSize = size or 20, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size or 20),
+		TextWrapped = false })
+	M.vink(o, if (size or 20) >= 30 then 3 elseif (size or 20) <= 16 then 2 else Theme.VTEXT)
+	for k, v in props or {} do o[k] = v end
+	return o
+end
+-- One shared clock for every animated rainbow edge (rarest items)
+local rainbows = setmetatable({}, { __mode = "k" })
+local RAINBOW = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 90)), ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 170, 40)),
+	ColorSequenceKeypoint.new(0.34, Color3.fromRGB(255, 240, 70)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 230, 110)), ColorSequenceKeypoint.new(0.67, Color3.fromRGB(70, 170, 255)),
+	ColorSequenceKeypoint.new(0.84, Color3.fromRGB(170, 90, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 70, 90)) })
+game:GetService("RunService").Heartbeat:Connect(function()
+	local r = (os.clock() * 90) % 360
+	for g in rainbows do if g.Parent then g.Rotation = r end end
+end)
+-- Turns an outline (UIStroke) or a frame's background into the turning rainbow
+function M.rainbow(o)
+	local g = make("UIGradient", { Color = RAINBOW, Parent = o })
+	rainbows[g] = true
+	return g
+end
+-- The rarest items: the block's black outline becomes a thick turning rainbow
+function M.rainbowEdge(b, t)
+	local e = b.Back:FindFirstChildOfClass("UIStroke")
+	e.Color, e.Thickness = Color3.new(1, 1, 1), t or 4.5
+	M.rainbow(e)
+	return b
+end
+-- A rounded block with a darker bottom lip and a black outline. Returns root (TextButton), face (Frame).
+-- The face sinks onto the lip while pressed (press-down animation).
+local function block(color, w, h, fn, round)
+	local c = V[color] or color
+	local face, lip = c[1], c[2]
+	local L = Theme.VLIP
+	local root = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(w, h) })
+	local back = make("Frame", { Name = "Back", BackgroundColor3 = lip, Size = UDim2.fromScale(1, 1), Parent = root }, { M.round(round or Theme.VCORNER) })
+	local edge = M.vink(back)
+	local top = make("Frame", { Name = "Face", BackgroundColor3 = face, Size = UDim2.new(1, 0, 1, -L), ZIndex = 2, Parent = root }, { M.round(round or Theme.VCORNER) })
+	-- a soft light from the top (glossy, never flat)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 205)), Parent = top })
+	-- a thin bright rim inside the outline
+	make("UIStroke", { Color = face:Lerp(Color3.new(1, 1, 1), 0.45), Thickness = 2, Transparency = 0.15, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = top })
+	local down = false
+	local function sink(on)
+		if on == down then return end
+		down = on
+		tween(top, Theme.TIME.press, { Position = UDim2.fromOffset(0, if on then L - 1 else 0) })
+	end
+	root.MouseButton1Down:Connect(function() if root.Active then sink(true) end end)
+	root.MouseButton1Up:Connect(function() sink(false) end)
+	root.MouseLeave:Connect(function() sink(false) end)
+	root.MouseEnter:Connect(function() if root.Active then tween(top, Theme.TIME.hover, { BackgroundColor3 = face:Lerp(Color3.new(1, 1, 1), 0.14) }) end end)
+	root.MouseLeave:Connect(function() tween(top, Theme.TIME.hover, { BackgroundColor3 = face }) end)
+	root.SelectionGained:Connect(function() top.BackgroundColor3 = face:Lerp(Color3.new(1, 1, 1), 0.14) end)
+	root.SelectionLost:Connect(function() top.BackgroundColor3 = face end)
+	if fn then root.Activated:Connect(function() if root.Active then M.click(); squash(root); fn(root) end end) end
+	root.SelectionImageObject = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 10, 1, 10), Position = UDim2.fromOffset(-5, -5) }, { M.round((round or Theme.VCORNER) + 4), M.stroke(Color3.new(1, 1, 1), 3) })
+	return root, top, edge
+end
+M.block = block
+-- Icon tile (menu column, track rewards): square block, big glossy icon sticking out above it, label over the bottom edge.
+-- opts: label, top (text above the tile, e.g. a countdown), iconScale (default 1.12), labelSize
+function M.vtile(iconName, color, fn, size, opts)
+	opts = opts or {}
+	local s = size or 84
+	local root, face = block(color, s, s, fn)
+	local k = opts.iconScale or 1.12
+	local ic = M.icon(iconName, math.floor(s * k), { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, if opts.label then -s * 0.12 else -2), ZIndex = 3, Parent = face })
+	make("UIScale", { Parent = ic })
+	if opts.label then
+		M.vlabel(opts.label, opts.labelSize or math.max(14, math.floor(s * 0.25)), { Name = "Label", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2),
+			Size = UDim2.new(1, 12, 0, math.floor(s * 0.3)), TextScaled = true, ZIndex = 4, Parent = face }, nil)
+		make("UITextSizeConstraint", { MaxTextSize = opts.labelSize or math.max(14, math.floor(s * 0.25)), MinTextSize = 12, Parent = face.Label })
+	end
+	if opts.top then
+		M.vlabel(opts.top, 18, { Name = "Top", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.new(1, 20, 0, 20), ZIndex = 5, Parent = root })
+	end
+	-- "!" when something can really be claimed
+	local badge = make("TextLabel", { Name = "Badge", Text = "!", FontFace = M.HEAD, TextSize = 20, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = V.red[1], AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(26, 26), Visible = false, ZIndex = 6, BackgroundTransparency = 0, Parent = root }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	M.vink(badge, 2.5)
+	local function wiggle(on) tween(ic.UIScale, Theme.TIME.hover, { Scale = if on then 1.1 else 1 }, Enum.EasingStyle.Back); tween(ic, Theme.TIME.hover, { Rotation = if on then -6 else 0 }) end
+	root.MouseEnter:Connect(function() wiggle(true) end)
+	root.MouseLeave:Connect(function() wiggle(false) end)
+	root.SelectionGained:Connect(function() wiggle(true) end)
+	root.SelectionLost:Connect(function() wiggle(false) end)
+	return root
+end
+-- Wide button in the same look: optional icon on the left that sticks out (like the pass button in viral_2)
+function M.vbutton(label, color, fn, props, iconName)
+	local p = props or {}
+	local sz = p.Size or UDim2.fromOffset(220, 60)
+	p.Size = nil
+	local root, face = block(color, sz.X.Offset, sz.Y.Offset, fn)
+	root.Size = sz
+	local h = sz.Y.Offset
+	local ts = p.TextSize or math.floor(h * 0.42)
+	p.TextSize = nil
+	if iconName then
+		M.icon(iconName, math.floor(h * 1.05), { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, math.floor(h * 0.45), 0.5, -3), ZIndex = 3, Parent = face })
+	end
+	local pad = if iconName then math.floor(h * 0.95) else 10
+	M.vlabel(label, ts, { Name = "Label", Position = UDim2.fromOffset(pad, 0), Size = UDim2.new(1, -pad - 10, 1, 0), TextScaled = true, ZIndex = 4, Parent = face })
+	make("UITextSizeConstraint", { MaxTextSize = ts, MinTextSize = 12, Parent = face.Label })
+	for k, v in p do root[k] = v end
+	return root
+end
+-- Grey out a block (Back + Face) and stop it reacting
+function M.vdisable(b, why)
+	b.Active, b.Selectable = false, false
+	b.Face.BackgroundColor3, b.Back.BackgroundColor3 = Color3.fromRGB(150, 150, 160), Color3.fromRGB(95, 95, 105)
+	local l = b.Face:FindFirstChild("Label")
+	if why and l then l.Text = why end
+	return b
+end
+-- Black "ODDS" pill in the top left of a random reward; opens its real odds
+function M.odds(parent, fn)
+	local b = make("TextButton", { Name = "Odds", Text = "ODDS", FontFace = M.HEAD, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), AutoButtonColor = false, BackgroundColor3 = Color3.fromRGB(30, 26, 34),
+		Position = UDim2.fromOffset(-4, -6), Size = UDim2.fromOffset(46, 20), ZIndex = 8, BackgroundTransparency = 0, Parent = parent }, { M.round(6) })
+	make("UIStroke", { Color = Color3.fromRGB(200, 200, 210), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	b.Activated:Connect(function() M.click(); squash(b); fn() end)
+	return b
+end
+-- Currency for the HUD: big glossy icon, big short number (1.99K), black edge, no box. Works with M.setPill.
+function M.vcurrency(iconName, color, props)
+	local o = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 62), AutomaticSize = Enum.AutomaticSize.X },
+		{ M.list("x", 6, nil, Enum.VerticalAlignment.Center) })
+	local ic = M.icon(iconName, 62, { Name = "Icon", LayoutOrder = 1, Parent = o })
+	make("UIScale", { Parent = ic })
+	local t = M.vlabel("0", 44, { Name = "Value", TextColor3 = color or Color3.new(1, 1, 1), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 48),
+		TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = o })
+	t.UIStroke.Thickness = 3
+	o:SetAttribute("short", true)
+	o:SetAttribute("base", color or Color3.new(1, 1, 1))
+	for k, v in props or {} do o[k] = v end
+	return o
+end
+
 return M

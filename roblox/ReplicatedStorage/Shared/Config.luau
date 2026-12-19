@@ -13,7 +13,26 @@ local M = {
 	INPUT_HISTORY = 8,
 	TEAM = { Color3.fromHex("#3d8bff"), Color3.fromHex("#ff4d6d") },
 	HOMES = { { { 5.2, 0 } }, { { 6.2, 2.4 }, { 6.2, -2.4 } }, { { 6.8, 3 }, { 6.8, -3 }, { 3.2, 0 } }, { { 6.8, 3.4 }, { 6.8, -3.4 }, { 7, 0 }, { 3.2, 0 } } },
+	-- Robux developer product ids for the Pass page's Premium / Premium Plus box. The box stays hidden until both exist (owner 2026-12-19).
+	PASS_PRODUCTS = { premium = nil :: number?, plus = nil :: number? },
 	PRICES = { spin = 250, spin10 = 2250, lucky = 1200, scroll = 600, scroll10 = 5400 },
+	-- Summon cutscene + luck dice + finishes: THE tuning table for Phase A (docs/prompts/PROMPT_SNIPE.md). Shared/Luck.luau does the maths.
+	SUMMON = {
+		-- Luck dice: how many dice (weight), each die's face (weight), faces added up = LUCK xN for that pull (x10 = one roll for all ten).
+		dice = { count = { [2] = 70, [3] = 30 }, face = { [2] = 35, [3] = 25, [4] = 18, [5] = 13, [6] = 9 } },
+		-- LUCK xN multiplies the weight of every rarity from this tier up (1 uncommon, 2 rare, 3 epic). The boosted weights are first divided by a
+		-- number Luck.luau solves at load so the AVERAGE pull keeps the old drop rates: luck moves odds around, it never prints free rares.
+		boostFrom = { weight = 2, daily = 2, lucky = 3, scroll = 2 },
+		-- Finish on a racket pull (cosmetic look + a tiny match payout bonus while that racket is equipped). Rolled rainbow first.
+		finish = { rainbow = { oneIn = 200, payK = 0.05 }, shiny = { oneIn = 20, payK = 0.02 } },
+		skipAfter = 1, -- full views before the Skip button shows (saved per account)
+		-- seconds
+		t = {
+			bars = 0.2, wide = 0.9, flash = 0.4, dieGap = 0.5, dieLand = 0.35, total = 0.75,
+			sign = 0.42, bigWord = 0.9, shake = 0.42, finish = 0.8, tension = 0.9, crack = 0.7, launch = 1.5, white = 0.45,
+			letter = 0.06, card = 0.5, black = 0.3, showOff = 6, tenDrop = 0.12, tenCrack = 0.32,
+		},
+	},
 }
 -- Bosses and big parties play on a larger court. Every match calls this before it ticks.
 function M.court(k: number)

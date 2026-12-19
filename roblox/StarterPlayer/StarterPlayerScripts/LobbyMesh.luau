@@ -41,7 +41,12 @@ local LOOK = {
 	fall = { mat = Enum.Material.SmoothPlastic, t = 0.06, noShadow = true }, -- toon waterfall stripes
 	line = { mat = Enum.Material.SmoothPlastic, noShadow = true }, -- court lines: plain paint (Fabric's weave showed as dark dots)
 	crystal = { mat = Enum.Material.Glass, t = 0.25, noShadow = true },
+	sign = { mat = Enum.Material.SmoothPlastic }, -- plain boards: IslandGuide puts the words on them
+	vc = { mat = Enum.Material.Plastic }, -- Storybook preview of a decimated model: its toon texture baked into per-face colours
 }
+-- Storybook island (models/export/island2): every glow, crystal and portal piece is Neon in its own colour; waterfalls 0.3 see-through
+local NEON = { glow = true, crystal = true, portal = true }
+local I2_FALL_T = 0.3
 
 local cache = {} -- model name -> { pieces = { { part = template MeshPart, centre = Vector3 (studs), kind } }, ready = bool }
 
@@ -164,19 +169,84 @@ end
 -- models/export/lobby_toon/IMPORT.md. Uploaded models never touch the EditableMesh budget.
 local Encoding = game:GetService("EncodingService")
 local INK = Color3.fromRGB(43, 32, 51)
-M.TOON_UPLOADED = {}
+-- Storybook island, uploaded by the owner 2026-12-19 (Import 3D, Scale Unit Stud, scene position on). turn = the importer turned the
+-- meshes 180 degrees about Y (glTF front +Z vs Roblox front -Z): the game turns them back (centre x, z negated, part yawed 180).
+M.TOON_UPLOADED = {
+	I2Board = { turn = true, tex = "rbxassetid://128844835101220", parts = {
+		{ id = "rbxassetid://104845701849674", k = "sign", at = { 6.600, 2.200, -2.200 }, size = { 1.840, 2.400, 1.380 } },
+		{ id = "rbxassetid://125865570847312", k = "ink", at = { 6.595, 2.375, -2.276 }, size = { 6.302, 4.838, 6.213 } },
+		{ id = "rbxassetid://100879581777663", k = "tex", at = { 6.594, 2.385, -2.281 }, size = { 6.214, 4.770, 6.130 } },
+		{ id = "rbxassetid://91408131475855", k = "glow", at = { 5.760, 1.520, -3.320 }, size = { 4.220, 0.520, 3.320 } },
+	} },
+	I2Court = { turn = true, tex = "rbxassetid://130401177305021", parts = {
+		{ id = "rbxassetid://90723593589841", k = "glow", at = { -8.500, 1.720, -3.250 }, size = { 8.241, 0.520, 13.332 } },
+		{ id = "rbxassetid://78933279014944", k = "ink", at = { -8.500, 1.275, -3.250 }, size = { 8.890, 2.718, 14.520 } },
+		{ id = "rbxassetid://86425692926888", k = "tex", at = { -8.500, 1.275, -3.250 }, size = { 8.796, 2.630, 14.429 } },
+		{ id = "rbxassetid://98197714474695", k = "net", at = { -8.500, 1.349, -3.250 }, size = { 5.094, 0.811, 0.474 } },
+	} },
+	I2Falls = { turn = true, tex = nil, parts = {
+		{ id = "rbxassetid://73986224940720", k = "fall", at = { 9.062, -2.950, 13.685 }, size = { 278.368, 42.000, 243.627 } },
+	} },
+	I2Green = { turn = true, tex = "rbxassetid://133955043326068", parts = { -- petals painted pink + padded (fixed\I2Green_petals.png); imported one 88823384438081 had them black
+		{ id = "rbxassetid://138720200816986", k = "ink", at = { 0.853, 0.350, 5.209 }, size = { 21.675, 1.165, 4.898 } },
+		{ id = "rbxassetid://120398925980829", k = "tex", at = { 0.055, 4.956, -0.082 }, size = { 35.138, 16.858, 35.160 } },
+		{ id = "rbxassetid://84027077458905", k = "tex", at = { 0.055, 4.956, -0.082 }, size = { 35.138, 16.858, 35.160 } },
+	} },
+	I2Island = { turn = true, tex = "rbxassetid://72553823751911", parts = {
+		{ id = "rbxassetid://74664277477767", k = "ink", at = { 0.001, -14.470, -0.052 }, size = { 35.471, 29.185, 35.729 } },
+		{ id = "rbxassetid://92778939587766", k = "tex", at = { 0.009, -14.500, -0.067 }, size = { 35.265, 29.000, 35.435 } },
+	} },
+	I2Islets = { turn = true, tex = "rbxassetid://134185619664803", parts = {
+		{ id = "rbxassetid://94628686761530", k = "ink", at = { 13.345, -1.265, 84.223 }, size = { 226.109, 33.410, 121.933 } },
+		{ id = "rbxassetid://133152792777242", k = "ink", at = { 8.847, 0.485, 2.223 }, size = { 290.652, 45.776, 239.891 } },
+		{ id = "rbxassetid://114928981866172", k = "ink", at = { 8.967, 0.156, 13.769 }, size = { 290.413, 45.117, 262.841 } },
+		{ id = "rbxassetid://114790530106126", k = "tex", at = { 13.298, -1.326, 84.208 }, size = { 226.015, 33.334, 121.778 } },
+		{ id = "rbxassetid://127843455069937", k = "tex", at = { 8.871, 0.424, 2.177 }, size = { 290.525, 45.698, 239.796 } },
+		{ id = "rbxassetid://118836639427313", k = "tex", at = { 8.969, 0.105, 13.769 }, size = { 290.237, 45.060, 262.655 } },
+	} },
+	I2Plaza = { turn = true, tex = "rbxassetid://140449757123187", parts = {
+		{ id = "rbxassetid://108548072818739", k = "tex", at = { 0.246, -0.017, -2.305 }, size = { 33.524, 0.189, 28.232 } },
+	} },
+	I2Shrine = { turn = true, tex = "rbxassetid://72514746113099", parts = {
+		{ id = "rbxassetid://86884921754813", k = "crystal", at = { 0.000, 13.724, 9.475 }, size = { 6.735, 7.683, 0.873 } },
+		{ id = "rbxassetid://135991749033992", k = "ink", at = { 0.000, 7.595, 8.096 }, size = { 20.161, 15.285, 15.263 } },
+		{ id = "rbxassetid://72010217384227", k = "tex", at = { 0.000, 7.586, 8.119 }, size = { 20.100, 15.172, 15.162 } },
+		{ id = "rbxassetid://126804835984528", k = "glow", at = { 0.000, 8.701, 5.923 }, size = { 8.040, 14.343, 9.937 } },
+		{ id = "rbxassetid://93122541062675", k = "portal", at = { 0.000, 7.387, 9.550 }, size = { 4.950, 7.785, 0.001 } },
+	} },
+	I2Spires = { turn = true, tex = "rbxassetid://116443164236632", parts = {
+		{ id = "rbxassetid://135023975483201", k = "ink", at = { -8.696, -22.328, 115.717 }, size = { 360.922, 46.310, 156.127 } },
+		{ id = "rbxassetid://100230674832379", k = "tex", at = { -8.696, -22.326, 115.710 }, size = { 360.740, 46.145, 155.948 } },
+	} },
+	I2Stalls = { turn = true, tex = "rbxassetid://127401621470880", parts = {
+		{ id = "rbxassetid://103631772723461", k = "ink", at = { 7.907, 1.440, -7.108 }, size = { 11.271, 2.848, 12.075 } },
+		{ id = "rbxassetid://71110182965003", k = "tex", at = { 7.912, 1.480, -7.142 }, size = { 11.188, 2.840, 12.055 } },
+		{ id = "rbxassetid://117872616802129", k = "sign", at = { 7.249, 2.570, -6.527 }, size = { 7.778, 0.500, 8.638 } },
+	} },
+	I2Tree = { turn = true, tex = "rbxassetid://103401571042344", parts = {
+		{ id = "rbxassetid://119597339146942", k = "ink", at = { 7.103, 7.682, 7.266 }, size = { 11.141, 16.461, 10.965 } },
+		{ id = "rbxassetid://139753535613278", k = "ink", at = { 8.667, 7.524, 5.596 }, size = { 9.471, 16.144, 12.502 } },
+		{ id = "rbxassetid://87431066402998", k = "tex", at = { 7.104, 7.683, 7.265 }, size = { 11.041, 16.361, 10.866 } },
+		{ id = "rbxassetid://74742934753921", k = "tex", at = { 8.666, 7.524, 5.596 }, size = { 9.373, 16.044, 12.408 } },
+	} },
+	I2Wall = { turn = true, tex = "rbxassetid://74073535073306", parts = {
+		{ id = "rbxassetid://101012712588800", k = "ink", at = { 0.071, 0.483, -0.051 }, size = { 34.899, 1.040, 35.133 } },
+		{ id = "rbxassetid://98823198131430", k = "tex", at = { 0.074, 0.477, -0.052 }, size = { 34.816, 0.970, 35.034 } },
+	} },
+}
 local toonCache = {}
 
 -- preview only: EditableImages share one memory budget, so most textures are shown at half size (the uploaded PNGs keep full size)
 -- flat ground: Fabric (rough) shows no sun glare; Plastic elsewhere (Fabric's weave would show on walls up close)
-local FLAT = { PlazaFloor = true, Court = true }
-local FULL_TEX = { PlazaFloor = true, Court = true, Shrine = true }
+local FLAT = { PlazaFloor = true, Court = true, I2Plaza = true }
+local FULL_TEX = { PlazaFloor = true, Court = true, Shrine = true, I2Plaza = true, I2Shrine = true }
 local function toonImage(t, name)
 	local raw = Encoding:DecompressBuffer(Encoding:Base64Decode(buffer.fromstring(t.z)), Enum.CompressionAlgorithm.Zstd)
 	local w, h = t.w, t.h
 	-- far or small things (back islands, clouds, rubble, walls, bushes, boulders): 256 px is plenty at their screen size
 	local cap = if FULL_TEX[name] then 4096 elseif string.match(name, "^Back") or string.match(name, "^Cloud") or string.match(name, "^Rubble")
-		or string.match(name, "^Wall") or string.match(name, "^Bush") or string.match(name, "^Boulder") then 256 else 512
+		or string.match(name, "^Wall") or string.match(name, "^Bush") or string.match(name, "^Boulder")
+		or name == "I2Islets" or name == "I2Spires" or name == "I2Stalls" or name == "I2Board" then 256 else 512
 	while w > cap do -- 2x2 box down
 		local w2, h2 = w // 2, h // 2
 		local out = buffer.create(w2 * h2 * 4)
@@ -251,7 +321,7 @@ local function toonPiece(q)
 			local id = em:AddFace(vid[a], vid[b], vid[c])
 			em:SetFaceNormals(id, { nid[a], nid[b], nid[c] })
 			em:SetFaceUVs(id, { uid[a], uid[b], uid[c] })
-			if q.k ~= "tex" and string.sub(q.k, 1, 4) ~= "glow" then em:SetFaceColors(id, { cid[a], cid[b], cid[c] }) end -- corner colours multiply the texture / Neon colour
+			if q.k ~= "tex" and string.sub(q.k, 1, 4) ~= "glow" and not NEON[q.k] then em:SetFaceColors(id, { cid[a], cid[b], cid[c] }) end -- corner colours multiply the texture / Neon colour
 		end
 		if i % 4000 == 3999 then task.wait() end
 	end
@@ -280,13 +350,17 @@ local function loadToon(name)
 		if ok then img = r else warn("[LobbyMesh] texture", name, r) end
 	end
 	local list = if up and up.parts then up.parts else data
+	local colourOf = {} -- uploaded pieces carry no corner colours: glow / crystal / portal take theirs from the preview piece of the same kind
+	for _, d in ipairs(data) do if d.c and not colourOf[d.k] then colourOf[d.k] = d.c end end
 	for i, q in ipairs(list) do
-		local part, centre, mesh
+		if q.id and not q.c then q.c = colourOf[q.k] end
+		local part, centre, mesh, turn
 		if q.id then
 			local ok, r = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromUri(q.id), { CollisionFidelity = Enum.CollisionFidelity.Box })
 			if ok then
 				part, centre = r, Vector3.new(q.at[1], q.at[2], q.at[3]) * S
 				part.Size = Vector3.new(q.size[1], q.size[2], q.size[3]) * S
+				if up.turn then centre, turn = Vector3.new(-centre.X, centre.Y, -centre.Z), CFrame.Angles(0, math.pi, 0) end
 			else warn("[LobbyMesh] uploaded mesh", name, i, r) end
 		else
 			local ok, a, b, m = pcall(toonPiece, q)
@@ -305,13 +379,15 @@ local function loadToon(name)
 		elseif q.k == "ink" then
 			part.Color, part.CastShadow = INK, false
 		else -- net strands, glow (lantern cores, crystals), water: plain corner colours
-			local glow = string.sub(q.k, 1, 4) == "glow"
+			local glow = string.sub(q.k, 1, 4) == "glow" or (NEON[q.k] and string.sub(name, 1, 2) == "I2")
 			local look = if glow then LOOK.glow else LOOK[q.k] or LOOK.rock
 			part.Color, part.Material = if glow and q.c then Color3.new(q.c[1], q.c[2], q.c[3]) else Color3.new(1, 1, 1), look.mat
 			if look.t then part.Transparency = look.t end
+			if q.k == "fall" and string.sub(name, 1, 2) == "I2" then part.Transparency = I2_FALL_T end
 			if look.noShadow then part.CastShadow = false end
 		end
-		table.insert(c.pieces, { part = part, centre = centre, kind = q.k, mesh = mesh })
+		part.Name = name .. "__" .. q.k -- Alive / the portal swirl find pieces by name
+		table.insert(c.pieces, { part = part, centre = centre, kind = q.k, mesh = mesh, turn = turn })
 	end
 	busy = false
 	c.ready = true
@@ -331,7 +407,7 @@ function M.placeToon(name: string, cf: CFrame, scale, parent: Instance?)
 		for _, p in c.pieces do
 			local part = p.part:Clone()
 			part.Size = p.part.Size * k
-			part.CFrame = at * CFrame.new(p.centre * k)
+			part.CFrame = at * CFrame.new(p.centre * k) * (p.turn or CFrame.identity)
 			part.Parent = model
 		end
 	end)

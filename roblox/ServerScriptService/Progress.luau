@@ -5,6 +5,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local C = require(Shared.Config)
 local Rackets = require(Shared.Rackets)
 local Tech = require(Shared.Techniques)
+local Luck = require(Shared.Luck)
 local Ranks = require(Shared.Ranks)
 local Calendar = require(Shared.Calendar)
 local Pass = require(Shared.PassInfo)
@@ -122,6 +123,8 @@ function M.payout(d, r, cfg)
 		yen = (yen + math.min(10, r.stats.smashes) * 3 + math.min(15, r.stats.longest)) * M.difficulty(cfg) * (cfg.rewardK or 1) * 1.5
 	end
 	if r.racket == "jackpot" then yen *= 3 + (r.rank or 0) end -- Penny Pincher
+	local fin = d.fin and d.fin[r.racket] -- Shiny / Rainbow finish: tiny payout bonus (Config.SUMMON.finish)
+	if fin and C.SUMMON.finish[fin] then yen *= 1 + C.SUMMON.finish[fin].payK end
 	yen = math.round(yen)
 	d.yen += yen
 	return yen
@@ -205,37 +208,65 @@ function A.buy(d, what)
 	d[item[1]] += item[2]
 	return {}
 end
+-- Studio test hook: workspace attribute ForceRarity = "legendary" (etc.) makes the next pulls that rarity. Never in a live server.
+local RunService = game:GetService("RunService")
+local function forced(): string?
+	if not RunService:IsStudio() then return nil end
+	local f = workspace:GetAttribute("ForceRarity")
+	return if type(f) == "string" and Rackets.RARITY[f] then f else nil
+end
+local function luckRoll()
+	local faces, total = Luck.roll(rng)
+	return { faces = faces, total = total }
+end
 function A.summon(d, kind, n)
 	local T = type(kind) == "string" and TICKET[kind]
 	if not T or not (n == 1 or n == 10) then return "Unknown summon" end
 	if d[T[1]] < n then return "Not enough tickets" end
 	d[T[1]] -= n
-	local out = {}
+	local luck, out = luckRoll(), {}
 	for _ = 1, n do
-		local r
-		r, d.pity = Rackets.summon(rng, T[2], d.pity)
+		local r, guaranteed
+		r, d.pity, guaranteed = Luck.racket(rng, T[2], d.pity, luck.total)
+		local f = forced()
+		if f then
+			local pool = {}
+			for _, q in Rackets.LIST do if q.rarity == f and not q.exclusive then table.insert(pool, q) end end
+			if #pool > 0 then r = pool[rng:NextInteger(1, #pool)] end
+		end
 		local new = not d.inv[r.id]
 		d.inv[r.id] = (d.inv[r.id] or 0) + 1
 		local back = 0
 		if not new then back = Rackets.DUPE[Rackets.RARITY[r.rarity].tier + 1]; d.yen += back end
-		table.insert(out, { id = r.id, new = new, yen = back })
+		local fin = Luck.finish(rng)
+		if fin and Luck.finRank(fin) > Luck.finRank(d.fin[r.id]) then d.fin[r.id] = fin end
+		table.insert(out, { id = r.id, new = new, yen = back, fin = fin, oneIn = Luck.oneIn(T[2], luck.total, r.rarity), pity = guaranteed or nil })
 	end
 	M.questEvent(d, "summon", n)
-	return { rackets = out }
+	return { rackets = out, luck = luck, kind = kind }
 end
 function A.scroll(d, n)
 	if not (n == 1 or n == 10) then return "Unknown summon" end
 	if d.scrolls < n then return "Not enough Technique Scrolls" end
 	d.scrolls -= n
-	local out = {}
+	local luck, out = luckRoll(), {}
 	for _ = 1, n do
-		local s = Tech.summon(rng)
+		local s = Luck.skill(rng, luck.total)
+		local f = forced()
+		if f then
+			for _, q in Tech.LIST do if q.rarity == f and not q.pass and not q.boss then s = q; break end end
+		end
 		local new, back = not d.skills[s.id], 0
 		if new then d.skills[s.id] = true; if d.skill == "" then d.skill = s.id end else back = Tech.DUPE_YEN[s.rarity]; d.yen += back end
-		table.insert(out, { id = s.id, new = new, yen = back })
+		table.insert(out, { id = s.id, new = new, yen = back, oneIn = Luck.oneIn("scroll", luck.total, s.rarity) })
 	end
 	M.questEvent(d, "scroll", n)
-	return { skills = out }
+	return { skills = out, luck = luck, kind = "scroll" }
+end
+-- the first full summon cutscene was watched: Skip shows from now on
+function A.cineSeen(d)
+	d.cineSeen = math.min(99, (d.cineSeen or 0) + 1)
+	return {}
 end
 function A.daily(d)
 	local day = Calendar.day(os.time())

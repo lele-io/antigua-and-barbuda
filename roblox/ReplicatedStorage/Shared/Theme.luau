@@ -54,9 +54,10 @@ T.TOUCH = 44 -- smallest touch target
 
 -- Fonts: chunky display letters for titles, buttons and numbers; a clear font for longer text
 T.FONT = {
-	display = Font.new("rbxasset://fonts/families/FredokaOne.json"),
-	body = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium),
-	bold = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold),
+	-- Wide geometric heavy sans with a thick black stroke, like the viral reference video (owner 2026-12-19: Fredoka "didn't look right")
+	display = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy),
+	body = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+	bold = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold),
 }
 
 -- Panels over the 3D world stay see-through
@@ -85,5 +86,30 @@ T.SLICE = {
 	panel = Rect.new(24, 24, 72, 72), -- 96 x 96
 	tab = Rect.new(10, 10, 98, 54),
 }
+
+-- The viral Roblox look (owner 2026-12-19, refs docs/refs/viral_ui/viral_1..6): thick black outlines on everything, white chunky
+-- text with a black edge, saturated rounded tiles with a darker bottom lip, big glossy icons that stick out of their tile.
+-- Each colour is { face, lip }.
+T.V = {
+	ink = hex("#120A14"), -- the outline colour (near black)
+	yellow = { hex("#FFD23D"), hex("#D98E00") },
+	red = { hex("#FF4B55"), hex("#B51F35") },
+	blue = { hex("#3FA8FF"), hex("#1C5FC4") },
+	purple = { hex("#A45CFF"), hex("#6528BD") },
+	green = { hex("#5BE046"), hex("#2B9128") },
+	orange = { hex("#FF9A1F"), hex("#C25A00") },
+	pink = { hex("#FF6FB5"), hex("#C2337B") },
+	dark = { hex("#3B2F52"), hex("#211A30") },
+	white = { hex("#FFFFFF"), hex("#C9CEDB") },
+}
+T.VSTROKE = 3.5 -- outline on buttons, tiles, icons
+T.VTEXT = 2.5 -- edge on text (3 on big text)
+T.VLIP = 6 -- the darker bottom lip; the face sinks onto it when pressed
+T.VCORNER = 14
+-- Seasonal dressing for the Pass page and event screens: "snow" (snow caps, bells, falling flakes) or nil. December by default.
+function T.dress(now: number): string?
+	local m = (os.date("!*t", now) :: any).month
+	return if m == 12 then "snow" else nil
+end
 
 return T

@@ -115,7 +115,7 @@ local function tagOf(p)
 		tag.Adornee = head
 		local t = Instance.new("TextLabel")
 		t.Size, t.BackgroundColor3, t.BackgroundTransparency, t.Text = UDim2.fromScale(1, 1), Color3.fromRGB(34, 28, 56), 0.15, "in menu"
-		t.TextColor3, t.TextScaled, t.FontFace = Color3.fromRGB(255, 233, 176), true, Font.new("rbxasset://fonts/families/FredokaOne.json")
+		t.TextColor3, t.TextScaled, t.FontFace = Color3.fromRGB(255, 233, 176), true, Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
 		local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0.5, 0); c.Parent = t
 		local pad = Instance.new("UIPadding"); pad.PaddingTop, pad.PaddingBottom = UDim.new(0.15, 0), UDim.new(0.15, 0); pad.Parent = t
 		t.Parent = tag
@@ -149,19 +149,23 @@ Players.PlayerAdded:Connect(watch)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.DisplayOrder = "LiftHud", false, false, 5
 local box = Instance.new("Frame")
-box.AnchorPoint, box.Position, box.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70), UDim2.fromOffset(300, 92)
+box.AnchorPoint, box.Position, box.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70), UDim2.fromOffset(330, 140)
 box.BackgroundColor3, box.BackgroundTransparency, box.Visible = Color3.fromRGB(28, 22, 48), 0.1, false
 Instance.new("UICorner", box).CornerRadius = UDim.new(0, 14)
 local stroke = Instance.new("UIStroke"); stroke.Color, stroke.Thickness = Color3.fromRGB(125, 255, 184), 2; stroke.Parent = box
 local line1 = Instance.new("TextLabel")
-line1.BackgroundTransparency, line1.Position, line1.Size, line1.TextScaled = 1, UDim2.fromOffset(14, 8), UDim2.new(1, -120, 0, 30), true
-line1.TextColor3, line1.FontFace, line1.TextXAlignment = Color3.new(1, 1, 1), Font.new("rbxasset://fonts/families/FredokaOne.json"), Enum.TextXAlignment.Left
+line1.BackgroundTransparency, line1.Position, line1.Size, line1.TextScaled = 1, UDim2.fromOffset(14, 8), UDim2.new(1, -28, 0, 30), true
+line1.TextColor3, line1.FontFace, line1.TextXAlignment = Color3.new(1, 1, 1), Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy), Enum.TextXAlignment.Left
 line1.Parent = box
 local line2 = line1:Clone()
-line2.Position, line2.Size, line2.TextColor3 = UDim2.fromOffset(14, 44), UDim2.new(1, -120, 0, 30), Color3.fromRGB(255, 214, 120)
+line2.Position, line2.Size, line2.TextColor3 = UDim2.fromOffset(14, 42), UDim2.new(1, -28, 0, 28), Color3.fromRGB(255, 214, 120)
 line2.Parent = box
 local leave = Kit.button("Leave", "dark", function() task.spawn(Net.Action.InvokeServer, Net.Action, "liftLeave") end,
-	{ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(96, 52), Parent = box })
+	{ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -10), Size = UDim2.fromOffset(110, 48), Parent = box })
+-- the Storybook PLAY pad is the 1v1 lift: every other mode is one click away (Main sets openPlay = Menu.open("play"))
+M.openPlay = nil
+Kit.button("All modes", "main", function() if M.openPlay then M.openPlay() end end,
+	{ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -10), Size = UDim2.fromOffset(170, 48), Parent = box })
 box.Parent = gui
 gui.Parent = me:WaitForChild("PlayerGui")
 

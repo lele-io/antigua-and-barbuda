@@ -70,6 +70,22 @@ local function plazaCollision()
 	hidden(V(0.12, 1.5, 8.6), V(0, 0.8, 1.5)) -- the practice court's net
 end
 
+-- the Storybook island (owner 2026-12-18): floor boxes + blockers made from the model itself (models/island2_preview.py raycasts a 25 cm
+-- grid, flood-fills from the spawn, keeps 1.7 m head room, max 0.5 m steps). Blockers ring every walkable cell: props, the rim wall and
+-- the island edge stop you; the rim wall's south opening is left free for the bridge.
+local function storybookCollision()
+	local D = require(Shared.IslandCollision)
+	for _, b in D.floor do
+		hidden(V(b[3] - b[1], 1, b[4] - b[2]), V((b[1] + b[3]) / 2, b[5] - 0.5, (b[2] + b[4]) / 2))
+	end
+	for _, b in D.block do
+		local lo = -1.5
+		hidden(V(b[3] - b[1], b[5] - lo, b[4] - b[2]), V((b[1] + b[3]) / 2, (b[5] + lo) / 2, (b[2] + b[4]) / 2))
+	end
+	-- the portal face is an open arch in the mesh: you walked through the purple swirl into the back of the shrine
+	hidden(V(5.2, 8, 0.6), V(0, 7.4, -9.6))
+end
+
 -- ------------------------------------------------------------------ grey islands and bridges
 local function island(q)
 	local r = (q.rx + q.rz) / 2
@@ -155,7 +171,7 @@ local function liftSign(q, at, face)
 	local function lbl(text, y, h, size, color)
 		local t = Instance.new("TextLabel")
 		t.BackgroundTransparency, t.Text, t.TextColor3, t.TextScaled = 1, text, color or Color3.new(1, 1, 1), true
-		t.Position, t.Size, t.FontFace = UDim2.fromScale(0.05, y), UDim2.fromScale(0.9, h), Font.new("rbxasset://fonts/families/FredokaOne.json")
+		t.Position, t.Size, t.FontFace = UDim2.fromScale(0.05, y), UDim2.fromScale(0.9, h), Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
 		t.Parent = g
 		return t
 	end
@@ -190,10 +206,30 @@ local function shuttle(at, live)
 	table.insert(parts, rim)
 	return parts
 end
-local function lifts()
+local function lifts(islandOnly)
 	local c = Map.BY_ID.lifts.at
 	for _, q in Map.LIFTS do
+		if islandOnly and not q.island then continue end -- the lift ring sits on the hidden lift plaza
 		local at = Map.liftAt(q)
+		if q.island then -- the Storybook PLAY pad: IslandGuide draws pad and sign; here only the live seats + countdown, over the pad
+			local anchor = K.box(V(0.2, 0.2, 0.2), at + V(0, 3.1, 0), "#ffffff", nil, nil, { t = 1, shadow = false })
+			local bb = Instance.new("BillboardGui")
+			bb.Size, bb.LightInfluence, bb.MaxDistance, bb.Adornee = UDim2.fromScale(5 * S, 1.3 * S), 0, 120, anchor
+			bb.Parent = anchor
+			local seats = Instance.new("Frame")
+			seats.BackgroundTransparency, seats.Size = 1, UDim2.fromScale(1, 0.45)
+			local lay = Instance.new("UIListLayout")
+			lay.FillDirection, lay.HorizontalAlignment, lay.Padding = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, UDim.new(0.02, 0)
+			lay.Parent = seats
+			seats.Parent = bb
+			local count = Instance.new("TextLabel")
+			count.BackgroundTransparency, count.Position, count.Size, count.TextScaled = 1, UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), true
+			count.TextColor3, count.FontFace, count.Text = Color3.fromRGB(150, 240, 170), Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy), ""
+			local st = Instance.new("UIStroke"); st.Thickness, st.Color = 2.5, Color3.fromRGB(43, 32, 51); st.Parent = count
+			count.Parent = bb
+			M.lifts[q.id] = { shuttle = {}, gui = { seats = seats, count = count }, at = at, q = q, island = true }
+			continue
+		end
 		local out = ((at - c) * V(1, 0, 1)).Unit
 		-- pad: a small glowing court
 		local pad = K.cyl(2 * Map.LIFT_R, 0.18, at + V(0, 0.09, 0), if q.live then "#2f8f6a" else GREY3, Enum.Material.SmoothPlastic)
@@ -220,7 +256,8 @@ function M.setLift(msg)
 	local L = M.lifts[msg.id]
 	if not L or not L.gui.seats.Parent then return end
 	for _, ch in L.gui.seats:GetChildren() do if ch:IsA("GuiObject") then ch:Destroy() end end
-	for i = 1, msg.seats do
+	-- island pad with nobody on it: no seat discs (an empty grey disc floated over the stairs like a stray ball, menu shot included)
+	for i = 1, if L.island and #msg.names == 0 then 0 else msg.seats do
 		local n = msg.names[i]
 		local img = Instance.new("ImageLabel")
 		img.Size, img.BackgroundColor3, img.BackgroundTransparency = UDim2.fromScale(0.2, 1), Color3.fromRGB(60, 52, 90), if n then 0 else 0.5
@@ -230,8 +267,8 @@ function M.setLift(msg)
 		if n then task.spawn(function() img.Image = face(n.id) end) end
 	end
 	local free = msg.seats - #msg.names
-	L.gui.count.Text = if not L.q.live then "" elseif msg.left then `Starting in {msg.left}` .. (if free > 0 then ` · {free} free` else "") elseif #msg.names == 0 then "Step on to play" else ""
-	L.ring.Color = if msg.left then Color3.fromRGB(255, 214, 90) else Color3.fromRGB(125, 255, 184)
+	L.gui.count.Text = if not L.q.live then "" elseif msg.left then `Starting in {msg.left}` .. (if free > 0 then ` · {free} free` else "") elseif #msg.names == 0 then (if L.island then "" else "Step on to play") else ""
+	if L.ring then L.ring.Color = if msg.left then Color3.fromRGB(255, 214, 90) else Color3.fromRGB(125, 255, 184) end
 	if L.gui.back then -- the back face shows the same: rebuild it from the front
 		local f = L.gui.back.Parent
 		L.gui.back:Destroy()
@@ -244,18 +281,27 @@ function M.launch(id)
 	local L = M.lifts[id]
 	if not L then return end
 	local TS = game:GetService("TweenService")
+	if L.island then -- no shuttle on the island: a column of light shoots up from the pad
+		local col = K.cyl(2 * (L.q.r or 1.8), 0.2, L.at + V(0, 0.1, 0), "#7dffb8", Enum.Material.Neon, nil, { shadow = false })
+		TS:Create(col, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = V(30 * S, col.Size.Y, col.Size.Z), Transparency = 1,
+			CFrame = col.CFrame + V(0, 15 * S, 0) }):Play()
+		task.delay(1.3, function() col:Destroy() end)
+		return
+	end
 	for _, p in L.shuttle do
 		TS:Create(p, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = p.CFrame + V(0, 60 * S, 0) }):Play()
 	end
 end
 
-function M.build(kit)
+function M.build(kit, style)
 	K = kit
 	M.lifts = {}
-	plazaCollision()
-	for _, q in Map.ISLANDS do if q.grey then island(q) end end
-	for _, b in Map.BRIDGES do bridge(b) end
-	props()
-	lifts()
+	if style == "storybook" then storybookCollision() else plazaCollision() end
+	if Map.OUTER or style ~= "storybook" then
+		for _, q in Map.ISLANDS do if q.grey then island(q) end end
+		for _, b in Map.BRIDGES do bridge(b) end
+		props() -- blockout props of the grey islands
+	end
+	lifts(style == "storybook" and not Map.OUTER)
 end
 return M

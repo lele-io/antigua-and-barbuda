@@ -202,6 +202,16 @@ function Ask.players()
 	table.sort(rows, function(a, b) return a.rating > b.rating end)
 	return { rows = rows }
 end
+-- Studio-only test hook (never in a live server): workspace attribute DevGrant = n gives every player n of each ticket.
+if game:GetService("RunService"):IsStudio() then
+	workspace:GetAttributeChangedSignal("DevGrant"):Connect(function()
+		local n = tonumber(workspace:GetAttribute("DevGrant")) or 0
+		for _, q in Players:GetPlayers() do
+			local d = PlayerData.get(q)
+			if d then d.spins += n; d.lucky += n; d.dspins += n; d.scrolls += n end
+		end
+	end)
+end
 Net.Action.OnServerInvoke = function(p, name, ...)
 	if type(name) ~= "string" or not spend(p, "ask", 6, 12) then return { error = "Too fast, try again" } end
 	local d = PlayerData.get(p)
@@ -222,7 +232,8 @@ Net.Action.OnServerInvoke = function(p, name, ...)
 	elseif Progress.actions[name] then
 		out = Progress.actions[name](d, ...)
 		if type(out) == "table" then out.profile = d; PlayerData.leaderstats(p) end
-		if name == "equip" then Parties.unready(p) end
+		if name == "equip" then Parties.unready(p); Lobby.dress(p) end
+		if name == "summon" then Lobby.notePull(p, out) end
 	else
 		out = "Unknown request"
 	end

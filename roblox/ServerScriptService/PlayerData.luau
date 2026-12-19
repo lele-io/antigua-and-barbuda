@@ -25,7 +25,7 @@ local function fresh()
 		rating = 1000, peak = 1000, ranked = { w = 0, l = 0 }, league = { season = -1, pts = 0, w = 0, l = 0, div = 0 },
 		stats = { matches = 0, wins = 0, hits = 0, smashes = 0, perfects = 0, longest = 0, wall = 0, endless = 0, night = 0 }, endless = { k = 1, lv = 0.4 },
 		bossBeat = {}, bossClaimed = {}, shards = {}, settings = { keys = {} }, sim = {}, seenHelp = false,
-		cos = { trails = {}, titles = {}, trail = "", title = "" }, clips = {}, arc = {}, arcSave = {}, arcOn = "", races = {}, raceSet = {},
+		cos = { trails = {}, titles = {}, trail = "", title = "" }, fin = {}, cineSeen = 0, clips = {}, arc = {}, arcSave = {}, arcOn = "", races = {}, raceSet = {},
 	}
 end
 local function fill(d, base)
