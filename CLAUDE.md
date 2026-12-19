@@ -744,7 +744,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   React = best of `CL_REACT_N` 3 rounds (`c.goAts` derived from goAt, so host "G" syncs them): NO points, fewest ms wins the round
   (`c.rts[id][i]` = rt or "x" early/late; clients send `rt` in clm; host `clashJudge` -> `c.rw` [L best, R best, winner], +1 to the owner's
   c.n, sent as clp `W`); winner `clashReactWinner` (rounds, then lower average); 2 up ends it; no guess floor (owner). Chips `.cl-rlog`.
-  Slice: `SLICE_BOMBS` 2 guaranteed (`S.bt` random moments, an owed bomb skips the SLICE_MAX wait) + the 15% roll.
+  Slice: `SLICE_BOMBS` [2, 3] = exactly 2 or 3 bombs a round (`S.bt` random moments, an owed bomb skips the SLICE_MAX wait), no random extras; spawns every 0.32-0.52 s, `SLICE_MAX` 5 (owner 2026-12-18).
   Patch notes red dot = newest patch number + its line count (lines added to the same day's patch light it again). Slice: `match.plainView` (main.js: bloom + grade off) + CSS blur on #c;
   bots cut 35-65%. Test: drive `m.tickClash` by hand with `g.view = null` (sim 216 ms: wins 8/8 vs Nightmare Sukuna, 273 ms loses).
 - Pass events (`NAV[m].pass` + `theme`, modes.js) are NOT in the Simulation list any more: Events → "Pass events" tab (events.js `passev`,
@@ -857,3 +857,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Two item slots (owner asked for "the Smash Karts thing"; research found Smash Karts holds ONE weapon, so this is Double Dash style): `r.item2` /
   `r.count2` filled by a box when `r.item` is taken (event `got2`), `Items.promote` moves it up after a use, `Items.swap` (bind Q, `I.swap`, touch
   button `.rx-tb.sw`) flips them (not while rolling or a Sugar Sack runs); bots swap when their item is useless for 2.5 s. HUD after KartRider: Drift (owner, from gameplay video): `.rx-item` top centre (owner: keep it at the top), `.rx-slots` = big `.rx-slot` + small `.rx-slot2`, glass squares when empty, tile in `--ic` = ITEMS[k].c when held, `.rx-ik` = use key + swap key / arrows (`SWAP_I`), `.swap` slide animation.
+- Lobby island v2 (owner 2026-12-18, "make actual models like SBR", for the Roblox lobby too): `blender/island2.py` (all globals `isl_`/`ISL_`,
+  `isl_build()` + `isl_export()` -> `public/models/island2.glb`; mood = C:/RobloxProject/docs/refs/LOBBY_26.jpg). Chiseled-block cliff + hanging
+  spikes, slab plaza, gold-trimmed rim wall, scaled shrine (voussoir arch, portal, crystal, lanterns, banners), blossom tree, court + net,
+  waterfalls, ivy cards / bushes / flowers / petals, 8 far islets + rock spires. Colours = vertex colours "Col". Bmesh tip: never `set()` of
+  BMVerts (wrappers don't hash stably): use `isl_new(bm, n0)`. Viewer = separate page `island.html` (`src/island/island.js`, dev key on the
+  live site like lab.html): toon + ink outlines, sunset sky, sprite cloud sea, portal / water / net / crystal shaders, banner wave, petals,
+  views Reference / Spawn / Top / Under / Walk. Not used by the main game yet; owner tests it first. Other lobby places come after his OK.

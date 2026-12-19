@@ -44,7 +44,9 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     const rip = req.headers.get("CF-Connecting-IP") || "";
-    if (rip && !(await rlOff(env)) && (!(await under(env.RL_ALL, rip)) || (req.method === "POST" && !(await under(env.RL_WRITE, rip)))))
+    // dev.html spin grants (dev-signed, checked in store.js) never count against the rate limit
+    const devGrant = req.method === "POST" && new URL(req.url).pathname === "/grant";
+    if (rip && !devGrant && !(await rlOff(env)) && (!(await under(env.RL_ALL, rip)) || (req.method === "POST" && !(await under(env.RL_WRITE, rip)))))
       return json({ error: "too many requests, slow down" }, 429);
     const url = new URL(req.url), parts = url.pathname.split("/").filter(Boolean);
     if (!parts.length || parts[0] === "health") return new Response("rally riot relay ok", { headers: CORS });

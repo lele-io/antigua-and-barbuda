@@ -155,3 +155,4 @@ body:has(.panel-sim) #chatBtn, body:has(.panel-sim) #chatDrawer { right: auto; l
 /* Steel Ball Run: the race's place / lap box owns the top left, the chat sits under it */
 body:has(.rx-hud) #chatHud { top: 128px; left: 22px; width: min(360px, calc(100vw - 44px)); }
 body:has(.rx-hud) #chatPop:not(.inhud) { top: 128px; left: 22px; }
+.chp-x { font-style: normal; font-size: .8em; margin-left: 4px; color: #fff; text-shadow: 0 0 10px var(--p2); }

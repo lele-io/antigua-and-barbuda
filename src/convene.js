@@ -272,7 +272,7 @@ export class HorizonConvene {
     this.narrow = w / hh < 1;
   }
 
-  once(id, at, fn) { if (this.t >= at && !this.events.has(id)) { this.events.add(id); fn(); } }
+  once(id, at, fn) { if (this.t >= at && !this.events.has(id)) { this.events.add(id); if (!this.quiet) fn(); } }   // quiet: a skip marks the passed sounds as played
 
   step(dt) {
     const t0 = this.t; this.t += dt; const t = this.t;

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rally Riot · Island lab</title>
+  <link rel="icon" href="/favicon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #2a2038; overflow: hidden; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; color: #fff; }
+    canvas { display: block; }
+    #hud { position: fixed; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100vw - 24px); }
+    #hud button { font: 600 13px system-ui, sans-serif; padding: 7px 12px; border-radius: 9px; border: 1px solid #ffffff40; background: #241a33cc; color: #fff; cursor: pointer; }
+    #hud button.on { background: #f0a24a; color: #241a33; border-color: #f0a24a; }
+    #tip { position: fixed; left: 12px; bottom: 12px; background: #241a33cc; padding: 8px 12px; border-radius: 9px; font-size: 13px; opacity: .9; }
+    #load { position: fixed; inset: 0; display: grid; place-items: center; font: 600 18px system-ui; }
+  </style>
+</head>
+<body>
+  <div id="load">Loading island…</div>
+  <div id="hud"></div>
+  <div id="tip"></div>
+  <script type="module" src="/src/island/entry.js"></script>
+</body>
+</html>

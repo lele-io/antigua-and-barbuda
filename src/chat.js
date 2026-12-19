@@ -218,23 +218,24 @@ function status() {
 
 // ---------------------------------------------------------------- big pulls (owner, 2026-12-15)
 // Pulling Event Horizon (gold) or Cupidium (pink) posts a big card in public chat for everyone. The pull waits in localStorage until the
-// cutscene is over (no spoiler) and chat is connected, so closing the game mid-cutscene doesn't lose it.
+// chat is connected, so closing the game doesn't lose it. Posted the moment you pull it (owner 2026-12-18), one card per racket per summon
+// with the count ("x14") when a batch had several.
 const PULLQ = "rallyriot.pullq";
 let pullHold = false;
-const pullQ = () => { try { const q = JSON.parse(localStorage.getItem(PULLQ)); return Array.isArray(q) ? q : []; } catch (e) { return []; } };
+const pullQ = () => { try { const q = JSON.parse(localStorage.getItem(PULLQ)); return Array.isArray(q) ? q.map((x) => (typeof x === "string" ? { r: x, c: 1 } : x)) : []; } catch (e) { return []; } };
 const setPullQ = (q) => { try { if (q.length) localStorage.setItem(PULLQ, JSON.stringify(q)); else localStorage.removeItem(PULLQ); } catch (e) {} };
-export function announcePull(id) { pullHold = true; if (!pullQ().includes(id)) setPullQ([...pullQ(), id]); }
+export function announcePull(id, c = 1) { const q = pullQ(), o = q.find((x) => x.r === id); if (o) o.c += c; else q.push({ r: id, c }); setPullQ(q); flushPulls(); }
 export function pullsShown() { pullHold = false; CH.lastAct = Date.now(); flushPulls(); }
 function flushPulls() {
   if (pullHold || !pullQ().length) return;
   if (CH.state !== "on") return chatConnect();   // "hi" comes back here
-  setPullQ(pullQ().filter((r) => !sendRaw({ k: "pull", r, ...myTitle() })));
+  setPullQ(pullQ().filter(({ r, c }) => !sendRaw({ k: "pull", r, c, ...myTitle() })));
 }
 const isPull = (m) => !!(m.pull && RACKET[m.pull] && RARITY[RACKET[m.pull].rarity]?.singular);
 function pullCard(m, hud) {
   const R = RACKET[m.pull], mine = isMe(m);
   return h(hud ? "div" : "button", { class: `chpull ${m.pull}` + (hud ? " hud" : ""), id: hud ? null : "chm-" + m.mid, title: hud || mine ? null : "Message " + m.n, onclick: hud || mine ? null : () => openDm(m.i, m.n) },
-    racketIcon(R), h("span", { class: "chp-t" }, h("span", { class: "chp-who" }, h("b", {}, m.n), " ", titleChip(m), " pulled"), h("strong", {}, R.name),
+    racketIcon(R), h("span", { class: "chp-t" }, h("span", { class: "chp-who" }, h("b", {}, m.n), " ", titleChip(m), " pulled"), h("strong", {}, R.name, m.c > 1 ? h("em", { class: "chp-x" }, ` x${m.c.toLocaleString("en-US")}`) : null),
       h("small", {}, `1 in ${RARITY[R.rarity].odds.toLocaleString("en-US")}`, hud ? null : ` · ${timeOf(m.t)}`)));
 }
 

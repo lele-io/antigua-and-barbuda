@@ -302,6 +302,7 @@ function flagsCard() {
   // (the Founding Titan switch was removed at the owner's ask; he stays off)
   const toy = !!S.flags.toyui, forms = S.flags.awforms !== false, art = S.flags.simart !== false, rl = !S.flags.rl_off, ts = !S.flags.ts_off;
   return h("div", { class: "card" }, h("h2", {}, "Game switches"),
+    h("div", { class: "row" }, h("b", {}, "Prank cutscene"), h("span", { class: "sub" }, "1 in 10,000 per racket pulled. Opens the game and plays it once."), h("a", { href: "./?prank", target: "_blank" }, h("button", { class: "hot" }, "Play it"))),
     h("div", { class: "row" }, h("b", {}, "UI style"), h("span", { class: "sub" }, toy ? "TOY: the sprite-sheet buttons and logo (cream, amaranth, cocoa)" : "CLASSIC: the original slanted buttons"),
       h("button", { class: "", disabled: !toy, onclick: () => set("toyui", false) }, "Classic"),
       h("button", { class: "hot", disabled: toy, onclick: () => set("toyui", true) }, "Toy")),
@@ -630,12 +631,12 @@ function spinsPage() {
     try { G.note = ok(await grantPost(p)); } catch (e) { G.note = e.message === "nokey" ? "No dev key on this device." : "Didn't work: " + (e.message || e); }
     G.busy = false; loadLog();
   };
-  const said = (j) => `${j.n > 0 ? "Gave" : "Took"} ${Math.abs(j.n)} ${TICKETS[j.k]} ${j.n > 0 ? "to" : "from"} ${j.name}: ${j.was} before, ${j.now} now.`;
+  const said = (j) => `${j.n > 0 ? "Gave" : "Took"} ${Math.abs(j.n).toLocaleString("en-US")} ${TICKETS[j.k]} ${j.n > 0 ? "to" : "from"} ${j.name}: ${j.was.toLocaleString("en-US")} before, ${j.now.toLocaleString("en-US")} now.`;
   const go = (sign) => {
     const u = G.u.trim(), n = Math.floor(+G.n);
     if (u.length < 2) { G.note = "Type a username."; return render(); }
-    if (!(n >= 1 && n <= 10000)) { G.note = "Amount: 1 to 10,000."; return render(); }
-    if (confirm(sign > 0 ? `Give ${n} ${TICKETS[G.k]} to ${u}?` : `Take ${n} ${TICKETS[G.k]} from ${u}?`)) run({ t: "spins", u, k: G.k, n: sign * n }, said);
+    if (!(n >= 1 && n <= 1e9)) { G.note = "Amount: 1 to 1,000,000,000."; return render(); }
+    if (confirm(sign > 0 ? `Give ${n.toLocaleString("en-US")} ${TICKETS[G.k]} to ${u}?` : `Take ${n.toLocaleString("en-US")} ${TICKETS[G.k]} from ${u}?`)) run({ t: "spins", u, k: G.k, n: sign * n }, said);
   };
   const what = (x) => x.rk ? `${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${TICKETS[x.k]}`;
   const f = (G.q || "").trim().toLowerCase(), list = (G.log || []).filter((x) => !f || String(x.u).toLowerCase().includes(f));
@@ -644,7 +645,7 @@ function spinsPage() {
     h("div", { class: "row" },
       h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: G.u, autocomplete: "off", spellcheck: "false", oninput: (e) => { G.u = e.target.value; } }),
       h("select", { "aria-label": "Ticket", onchange: (e) => { G.k = e.target.value; } }, ...Object.entries(TICKETS).map(([k, n]) => h("option", { value: k, selected: G.k === k }, n))),
-      h("input", { type: "number", "aria-label": "Amount", min: 1, max: 10000, style: "width:100px", value: G.n, oninput: (e) => { G.n = e.target.value; } }),
+      h("input", { type: "number", "aria-label": "Amount", min: 1, max: 1000000000, style: "width:130px", value: G.n, oninput: (e) => { G.n = e.target.value; } }),
       h("button", { class: "hot", disabled: G.busy, onclick: () => go(1) }, "Give"), h("button", { class: "bad", disabled: G.busy, onclick: () => go(-1) }, "Remove")),
     h("div", { class: "sub" }, G.note || "The player gets it the next time the game loads or they switch back to its tab.")),
   h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;margin-bottom:10px" }, h("h2", { style: "margin:0" }, "Transactions"), h("div", { class: "row" }, find, h("button", { onclick: loadLog }, "Refresh"))),

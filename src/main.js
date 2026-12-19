@@ -138,6 +138,8 @@ class Game {
     // dev.html "Watch" links: ?replay=<id>
     const rp = new URLSearchParams(location.search).get("replay");
     if (rp) this.watchReplay(rp, "video").catch((e) => this.toast(e.message));
+    // dev.html "Test prank": ?prank plays the prank cutscene once (prankconvene.js)
+    if (new URLSearchParams(location.search).has("prank")) { history.replaceState(null, "", location.pathname); import("./prankconvene.js").then((m) => m.playPrankConvene()); }
     // public chat (ported from One in a Cupidium) + the username prompt on first launch
     initChat({ toast: (t) => this.toast(t), onName: () => this.drawTopbar(), doing: () => !this.lobby && this.matchCfg ? (this.matchCfg.type === "online" ? "playing with friends" : "playing vs bots") : "in the menu" });
     this.renderer.setAnimationLoop((t) => this.frame(t));

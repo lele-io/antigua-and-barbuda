@@ -7,7 +7,7 @@ export default defineConfig(() => ({
   server: { port: 5173 },
   build: {
     rolldownOptions: {
-      input: { main: resolve(import.meta.dirname, "index.html"), dev: resolve(import.meta.dirname, "dev.html") },
+      input: { main: resolve(import.meta.dirname, "index.html"), dev: resolve(import.meta.dirname, "dev.html"), island: resolve(import.meta.dirname, "island.html") },
       // big libraries in their own files: they download in parallel with the game code and stay cached across game updates
       // (a deploy only changes the small game chunk, so returning players skip ~4 MB)
       output: { codeSplitting: { groups: [
