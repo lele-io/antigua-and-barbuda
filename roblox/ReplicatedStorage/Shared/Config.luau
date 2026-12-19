@@ -41,6 +41,17 @@ local M = {
 		bars = 0, -- letterbox height (share of the screen, top and bottom). 0: the summon is full screen (FIX_PHASE_A2 item 1)
 		duck = 0.3, -- lobby audio volume during the summon (share of its own volume); `hush` during the silence before the reveal
 		hush = 0.05,
+		-- the summon's look (docs/prompts/FIX_SUMMON_LOOK.md items 1 and 6): its own grade and bloom for the whole cutscene; from the
+		-- orb on the air thickens, the sky takes `skyTint` of the rarity colour and the exposure drops by `exposure`.
+		-- Props within `near` studs of the camera are hidden (parts bigger than `nearMax` studs across never are). The lobby's merged prop
+		-- meshes (`props`: the court with its lanterns, the stalls, the board, the shrine with the lanterns at the foot of its stairs) are
+		-- hidden as a group within `nearProps` studs: they stood ~15 studs from the start / crouch cameras and still filled half the
+		-- frame. Every court shot faces away from the shrine, so only its lanterns ever showed.
+		look = {
+			contrast = 0.15, saturation = 0.25, brightness = -0.05, bloom = 0.4, bloomAt = 0.95,
+			airDensity = 0.42, skyTint = 0.4, exposure = -0.6, near = 6, nearMax = 40,
+			props = { "I2Court", "I2Stalls", "I2Board", "I2Shrine" }, nearProps = 20,
+		},
 		-- seconds (docs/specs/summon_shots.md has the whole time-coded table)
 		t = {
 			bars = 0.15, crouch = 0.25, rise = 0.4, bow = 0.45, hitstop = 0.08, swipe = 0.18,

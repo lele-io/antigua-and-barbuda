@@ -13,6 +13,9 @@
 -- There is no skip (owner): canSkip(player) returns false until the "Fast Summon" pass exists.
 -- Everything random is rolled by the server (Progress A.summon / A.scroll); the taps only reveal what was rolled. Numbers: Config.SUMMON.
 -- Sounds: ReplicatedStorage.SummonSoundIds (the owner's uploaded set, C:/RobloxProject/audio/summon/README.md), Audio API.
+-- Look (docs/prompts/FIX_SUMMON_LOOK.md): its own grade + low bloom, a dark world behind the orb and the reveal (Config.SUMMON.look),
+-- thick ink-edged image rings / swirl / stars / rays (ReplicatedStorage.SummonArtIds), ink outlines (Highlight) on the hero objects,
+-- props near the camera hidden, the reveal = the racket's Loadout picture on a billboard until the real models exist.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -26,8 +29,9 @@ local C = require(Shared.Config)
 local Rackets = require(Shared.Rackets)
 local Tech = require(Shared.Techniques)
 local Luck = require(Shared.Luck)
-local RacketBuild = require(Shared.RacketBuild)
 local SOUND_IDS = require(RS:WaitForChild("SummonSoundIds"))
+local ART = require(RS:WaitForChild("SummonArtIds"))
+local Theme = require(Shared.Theme)
 local Convene = require(script.Parent.Convene)
 local LobbyMesh = require(script.Parent.LobbyMesh)
 local SmashPuppet = require(script.Parent.SmashPuppet)
@@ -162,14 +166,66 @@ local function part(props, parent)
 	p.Parent = parent or S.world
 	return p
 end
--- big white words with a thick ink edge
+-- big white words with a thick ink edge. props.shadow = true adds a dark drop shadow (a sibling that follows the word: moves,
+-- text, fades, punches and dies with it) for the full-width stamps (FIX_SUMMON_LOOK item 8)
+local SHADOW = setmetatable({}, { __mode = "k" })
+-- TextScaled and TextSize both stop at a 100 px font (UIScale does not get past it either), so a full-screen word whose box is taller
+-- than 100 px is drawn with RichText <font size="n">, n fitted to the box's height and width; the caller's plain text is kept in PLAIN
+local TextService = game:GetService("TextService")
+local PLAIN, SHOWN = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local function esc(s: string): string return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+local function bigText(t: TextLabel)
+	-- measured synchronously (a stamp may be on screen for half a second) with GothamBlack, a touch wider than GothamSSm Heavy
+	local function fit()
+		local plain = PLAIN[t]
+		local v = workspace.CurrentCamera.ViewportSize
+		local w, h = t.Size.X.Scale * v.X + t.Size.X.Offset, t.Size.Y.Scale * v.Y + t.Size.Y.Offset
+		local n = math.floor(h * 0.9)
+		local measure = t:GetAttribute("FitText") or plain -- a word typed letter by letter fits its whole text from the start
+		if measure ~= "" then
+			local b = TextService:GetTextSize(measure, 100, Enum.Font.GothamBlack, Vector2.new(100000, 100000))
+			if b.X > 0 then n = math.min(n, math.floor(100 * w * 0.96 / b.X)) end
+		end
+		SHOWN[t] = if plain == "" then "" else `<font size="{math.max(n, 8)}">{esc(plain)}</font>`
+		t.Text = SHOWN[t]
+	end
+	PLAIN[t] = t.Text
+	t.RichText, t.TextScaled, t.TextSize = true, false, 100
+	t:GetPropertyChangedSignal("Text"):Connect(function()
+		if t.Text == SHOWN[t] then return end
+		PLAIN[t] = t.Text
+		fit()
+	end)
+	t:GetPropertyChangedSignal("Size"):Connect(fit)
+	fit()
+end
 local function word(txt: string, props, parent)
 	local t = make("TextLabel", { BackgroundTransparency = 1, Text = txt, FontFace = HEAVY, TextColor3 = WHITE, TextScaled = true, Size = UDim2.fromScale(1, 0.1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
-	for k, v in props do if k ~= "stroke" then t[k] = v end end
-	local st = make("UIStroke", { Color = INK, Thickness = props.stroke or 4, LineJoinMode = Enum.LineJoinMode.Round }, t)
+	for k, v in props do if k ~= "stroke" and k ~= "shadow" then t[k] = v end end
+	local hpx = t.Size.Y.Scale * workspace.CurrentCamera.ViewportSize.Y + t.Size.Y.Offset
+	if parent == nil and hpx > 100 then bigText(t) end
+	local stroke = props.stroke or 4
+	local st = make("UIStroke", { Color = INK, Thickness = stroke, LineJoinMode = Enum.LineJoinMode.Round }, t)
 	st.Transparency = t.TextTransparency
 	t:GetPropertyChangedSignal("TextTransparency"):Connect(function() st.Transparency = t.TextTransparency end)
 	t.Parent = parent or S.gui
+	if props.shadow then
+		local off = math.max(3, (props.stroke or 4) * 0.9)
+		local sh = make("TextLabel", { BackgroundTransparency = 1, FontFace = HEAVY, TextScaled = true, TextColor3 = INK, AnchorPoint = t.AnchorPoint, ZIndex = t.ZIndex - 1 })
+		make("UIStroke", { Color = INK, Thickness = stroke, LineJoinMode = Enum.LineJoinMode.Round, Transparency = 0.3 }, sh)
+		local function sync()
+			sh.RichText, sh.TextScaled, sh.TextSize = t.RichText, t.TextScaled, t.TextSize
+			sh.Text, sh.Size, sh.Rotation, sh.Visible = t.Text, t.Size, t.Rotation, t.Visible
+			sh.Position = t.Position + UDim2.fromOffset(off, off * 1.2)
+			sh.TextTransparency = 0.3 + 0.7 * t.TextTransparency
+			sh.TextXAlignment, sh.TextYAlignment = t.TextXAlignment, t.TextYAlignment
+		end
+		sync()
+		for _, k in { "Text", "Size", "Position", "Rotation", "Visible", "TextTransparency" } do t:GetPropertyChangedSignal(k):Connect(sync) end
+		t.Destroying:Connect(function() sh:Destroy() end)
+		sh.Parent = t.Parent
+		SHADOW[t] = sh
+	end
 	return t
 end
 local function rainbowOn(o)
@@ -187,13 +243,49 @@ local function px(k: number): number return vs().Y * k end
 local function upright(): boolean return vs().X < vs().Y end
 -- scale punch: lands at `from`, overshoots to 115%, settles at 100%
 local function punch(o, from, t)
-	local sc = o:FindFirstChildOfClass("UIScale") or make("UIScale", {}, o)
-	sc.Scale = from or 1.15
-	tween(sc, t or 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+	for _, q in { o, SHADOW[o] } do
+		local sc = q:FindFirstChildOfClass("UIScale") or make("UIScale", {}, q)
+		sc.Scale = from or 1.15
+		tween(sc, t or 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
 end
 local function onScreen(p: Vector3): Vector2
 	local sp = workspace.CurrentCamera:WorldToViewportPoint(p)
 	return Vector2.new(sp.X, sp.Y)
+end
+
+-- ------------------------------------------------------------------ image shapes (FIX_SUMMON_LOOK item 2): chunky, ink edged, tinted
+-- one of ART's white-on-transparent shapes; ImageColor3 tints the white, the baked ink edge stays dark
+local function img(name: string, props, parent)
+	local i = make("ImageLabel", { Image = ART[name], BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) })
+	for k, v in props do i[k] = v end
+	i.Parent = parent or S.gui
+	return i
+end
+-- the ring image whose band draws closest to ~16 px at 1080p (1.5% of the screen height) at this size
+local RING_BAND = { { "ring_s", 56 / 512 }, { "ring_m", 30 / 512 }, { "ring_l", 16 / 512 } }
+local function ringFor(sizePx: number): string
+	local want, best, bd = px(0.015), "ring_m", math.huge
+	for _, q in RING_BAND do
+		local d = math.abs(sizePx * q[2] - want)
+		if d < bd then best, bd = q[1], d end
+	end
+	return ART[best]
+end
+-- a thick ring on screen (replaces the 1-2 px UIStroke circles). ring.size(px) resizes it and keeps the band thick.
+local function ringImg(at: UDim2, size: number, color: Color3, z: number?, parent: Instance?)
+	local r = img("ring_m", { Position = at, Size = UDim2.fromOffset(size, size), ImageColor3 = color, ZIndex = z or 30 }, parent)
+	local o = { gui = r }
+	function o.size(s: number)
+		r.Size = UDim2.fromOffset(s, s)
+		r.Image = ringFor(s)
+	end
+	o.size(size)
+	return o
+end
+-- the near-black outline on a hero object during its shot (FIX_SUMMON_LOOK item 3)
+local function inkOutline(target: Instance): Highlight
+	return make("Highlight", { FillTransparency = 1, OutlineColor = INK, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.Occluded }, target)
 end
 
 -- ------------------------------------------------------------------ models (loaded once, cloned per cutscene)
@@ -344,10 +436,35 @@ local function newOrb(at: CFrame, scale: number, isScroll: boolean?)
 		o.bottom = clone("SummonOrbBottom", at, scale)
 	end
 	local k = K * scale
-	o.core = part({ Shape = Enum.PartType.Ball, Size = V(1, 1, 1) * ORB_W * 0.8 * k, Material = Enum.Material.Neon, Color = WHITE, Transparency = 1 })
+	-- FIX_SUMMON_LOOK item 4: a glass shell round a glowing core in the rarity colour with a slow spiral turning inside it; never a
+	-- plain white ball. The shell is ForceField, not Glass: Glass refracts the lobby behind it and hides the see-through core.
+	if not isScroll then
+		for _, m in { o.top, o.bottom } do
+			for _, q in m:GetDescendants() do
+				if q:IsA("BasePart") then q.Material, q.Transparency, q.Reflectance = Enum.Material.ForceField, 0, 0 end
+				if q:IsA("SurfaceAppearance") or q:IsA("Texture") or q:IsA("Decal") then q:Destroy() end
+			end
+		end
+	end
+	o.core = part({ Shape = Enum.PartType.Ball, Size = V(1, 1, 1) * ORB_W * 0.62 * k, Material = Enum.Material.Neon, Color = WHITE, Transparency = if isScroll then 1 else 0 })
+	-- the spiral sits just in front of the (opaque) core, toward the camera, still inside the shell
+	o.swirlGui = make("BillboardGui", { Size = UDim2.fromScale(ORB_W * 0.9 * k, ORB_W * 0.9 * k), StudsOffset = V(0, 0, ORB_W * 0.33 * k), LightInfluence = 0, Brightness = 3 }, o.core)
+	o.swirl = img("orbswirl", { ImageTransparency = if isScroll then 1 else 0.1 }, o.swirlGui)
+	S.spinners = S.spinners or {}
+	table.insert(S.spinners, { o.swirl, 70 })
 	o.light = make("PointLight", { Range = 14 * scale, Brightness = 0, Color = WHITE, Shadows = false }, o.core)
-	o.hl = make("Highlight", { FillTransparency = 1, OutlineTransparency = 1, OutlineColor = WHITE, DepthMode = Enum.HighlightDepthMode.Occluded }, o.top)
-	o.hl2 = make("Highlight", { FillTransparency = 1, OutlineTransparency = 1, OutlineColor = WHITE, DepthMode = Enum.HighlightDepthMode.Occluded }, o.bottom)
+	o.hl = make("Highlight", { FillTransparency = 1, OutlineTransparency = 0, OutlineColor = INK, DepthMode = Enum.HighlightDepthMode.Occluded }, o.top)
+	o.hl2 = make("Highlight", { FillTransparency = 1, OutlineTransparency = 0, OutlineColor = INK, DepthMode = Enum.HighlightDepthMode.Occluded }, o.bottom)
+	-- the core, the spiral and the glass take the colour; the outline stays ink
+	function o.tint(c: Color3)
+		o.core.Color = c
+		o.swirl.ImageColor3 = c:Lerp(WHITE, 0.45)
+		if isScroll then return end
+		for _, m in { o.top, o.bottom } do
+			for _, q in m:GetDescendants() do if q:IsA("BasePart") then q.Color = WHITE:Lerp(c, 0.35) end end
+		end
+	end
+	o.tint(WHITE)
 	function o.place(cf: CFrame?)
 		if cf then o.root = cf end
 		local h = ORB_SPLIT * ORB_H * k
@@ -355,8 +472,9 @@ local function newOrb(at: CFrame, scale: number, isScroll: boolean?)
 		o.top:PivotTo(o.root * CFrame.new(o.spread * 0.3, h + o.lift + o.spread, -o.spread * 0.2) * CFrame.Angles(-o.tip, 0, 0) * CFrame.new(0, -h, 0))
 		o.core.CFrame = o.root * CFrame.new(0, ORB_H * 0.5 * k, 0)
 	end
-	function o.outline(c: Color3?, a: number)
-		for _, hl in { o.hl, o.hl2 } do hl.OutlineColor = c or hl.OutlineColor; hl.OutlineTransparency = 1 - a end
+	-- the outline is always ink now (FIX_SUMMON_LOOK item 3); the colour goes to the core and the glass
+	function o.outline(c: Color3?, _a: number)
+		if c then o.tint(c) end
 	end
 	function o.fill(c: Color3, a: number)
 		for _, hl in { o.hl, o.hl2 } do hl.FillColor, hl.FillTransparency = c, 1 - a end
@@ -367,6 +485,7 @@ local function newOrb(at: CFrame, scale: number, isScroll: boolean?)
 		end
 		o.hl.Enabled, o.hl2.Enabled = false, false
 		o.core.Transparency = 1
+		o.swirlGui.Enabled = false
 	end
 	function o.destroy() o.top:Destroy(); o.bottom:Destroy(); o.core:Destroy() end
 	o.place()
@@ -380,10 +499,14 @@ local function newBirdie(color: Color3, scale: number?)
 	local cork = part({ Shape = Enum.PartType.Ball, Size = V(0.32, 0.32, 0.32) * K * s, Color = WHITE, Material = Enum.Material.Neon }, m)
 	local feathers = {}
 	for _ = 1, 8 do table.insert(feathers, part({ Size = V(0.05, 0.42, 0.16) * K * s, Color = WHITE, Material = Enum.Material.SmoothPlastic }, m)) end
-	local a0 = make("Attachment", { Position = V(0, 0.2, 0) * K * s }, cork)
-	local a1 = make("Attachment", { Position = V(0, -0.2, 0) * K * s }, cork)
-	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(color), Lifetime = 0.35, LightEmission = 1, Transparency = NumberSequence.new(0.05, 1), FaceCamera = true, WidthScale = NumberSequence.new(1, 0) }, cork)
+	local a0 = make("Attachment", { Position = V(0, 0.1, 0) * K * s }, cork)
+	local a1 = make("Attachment", { Position = V(0, -0.1, 0) * K * s }, cork)
+	-- tapered to a point (FIX_SUMMON_LOOK item 7), in the zone's colour, not additive white: it reads as a coloured streak, not a cone
+	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(color), Lifetime = 0.22, LightEmission = 0.35, LightInfluence = 0, Brightness = 1.6,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.35), NumberSequenceKeypoint.new(1, 1) }), FaceCamera = true,
+		WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.55), NumberSequenceKeypoint.new(1, 0) }) }, cork)
 	local light = make("PointLight", { Color = color, Range = 16, Brightness = 3, Shadows = false }, cork)
+	inkOutline(m)
 	m.Parent = S.world
 	local b = { model = m, cork = cork, trail = trail, light = light, spin = 0 }
 	function b.place(at: Vector3, dir: Vector3)
@@ -433,30 +556,32 @@ local function whiteFx(name: string, at: Vector3, color: Color3, scale: number?)
 	task.delay(life + 0.1, function() host:Destroy() end)
 	return true
 end
--- spikes from a point on screen; ink = black manga impact lines instead of light
-local function starburst(color: Color3, at: Vector2?, scale: number?, ink: boolean?, life: number?)
-	local u = vs().Y / 100 * (scale or 1)
-	local c = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = if at then UDim2.fromOffset(at.X, at.Y) else UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(0, 0), ZIndex = 40 }, S.gui)
-	local n = if ink then 22 else 14
-	for i = 1, n do
-		local len = (if ink then 90 + math.random() * 60 elseif i % 2 == 0 then 70 else 45) * u
-		local a = i / n * math.pi * 2 + (if ink then math.random() * 0.2 else 0)
-		local off = if ink then 55 * u else 0
-		local s = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset((if ink then 2.2 else 4) * u, len), Position = UDim2.fromOffset(math.sin(a) * (off + len / 2), -math.cos(a) * (off + len / 2)), Rotation = math.deg(a), BackgroundColor3 = if ink then INK else color, BorderSizePixel = 0, ZIndex = if ink then 39 else 40 }, c)
-		make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, if ink then 0 else 1), NumberSequenceKeypoint.new(0.6, 0.2), NumberSequenceKeypoint.new(1, if ink then 1 else 0) }), Rotation = 90 }, s)
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, s)
-	end
-	local sc = make("UIScale", { Scale = 0.2 }, c)
-	tween(sc, 0.18, { Scale = 1.3 }, Enum.EasingStyle.Back)
+-- a chunky ink-edged starburst from a point on screen (the star image), popping out and fading (FIX_SUMMON_LOOK item 2)
+local function starburst(color: Color3, at: Vector2?, scale: number?, _ink: boolean?, life: number?)
+	local size = px(0.55) * (scale or 1)
+	local s = img("star", { Position = if at then UDim2.fromOffset(at.X, at.Y) else UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(size, size), ImageColor3 = color, Rotation = math.random(0, 360), ZIndex = 40 })
+	local sc = make("UIScale", { Scale = 0.2 }, s)
+	tween(sc, 0.18, { Scale = 1.15 }, Enum.EasingStyle.Back)
+	tween(s, life or 0.5, { Rotation = s.Rotation + 25 })
 	local l = life or 0.5
-	task.delay(l * 0.4, function() for _, s in c:GetChildren() do if s:IsA("Frame") then tween(s, l * 0.6, { BackgroundTransparency = 1 }) end end end)
-	task.delay(l + 0.05, function() c:Destroy() end)
+	task.delay(l * 0.45, function() if s.Parent then tween(s, l * 0.55, { ImageTransparency = 1 }) end end)
+	task.delay(l + 0.05, function() s:Destroy() end)
 end
-local function circle(at: UDim2, size: number, color: Color3, thick: number, z: number?)
-	local c = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(size, size), ZIndex = z or 30 }, S.gui)
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
-	local st = make("UIStroke", { Color = color, Thickness = thick }, c)
-	return c, st
+-- a thick ring (image) at a point; returns the ring object and its ImageLabel (tween ImageTransparency to fade)
+local function circle(at: UDim2, size: number, color: Color3, _thick: number?, z: number?)
+	local r = ringImg(at, size, color, z)
+	return r, r.gui
+end
+-- grows a ring from its size to `to` over t, keeping the band thick, fading out from `fadeFrom` (0..1 of t)
+local function growRing(r, from: number, to: number, t: number, fadeFrom: number?)
+	task.spawn(function()
+		anim(t, function(a)
+			if not r.gui.Parent then return end
+			r.size(from + (to - from) * ease(a))
+			r.gui.ImageTransparency = math.clamp((a - (fadeFrom or 0.3)) / (1 - (fadeFrom or 0.3)), 0, 1)
+		end)
+		r.gui:Destroy()
+	end)
 end
 -- the transition (FIX_PHASE_A2 item 11): a thick ink crescent sweeps across the whole screen with white speed streaks, never a fade
 local function swipe()
@@ -481,7 +606,7 @@ end
 -- the one big line, top centre (FIX_PHASE_A2 item 13): a new line replaces the old one
 local function headline(txt: string, color: Color3?, h: number?)
 	if S.head then S.head:Destroy() end
-	local w = word(txt, { Size = UDim2.fromScale(0.62, h or 0.1), Position = UDim2.fromScale(0.5, barH() + 0.09), ZIndex = 36, stroke = 6, TextColor3 = color or WHITE })
+	local w = word(txt, { Size = UDim2.fromScale(0.62, h or 0.1), Position = UDim2.fromScale(0.5, barH() + 0.09), ZIndex = 36, stroke = 6, TextColor3 = color or WHITE, shadow = true })
 	S.head = w
 	punch(w, 1.6, 0.22)
 	return w
@@ -498,10 +623,15 @@ local PIPS = {
 	[4] = { { -1, 1 }, { 1, 1 }, { -1, -1 }, { 1, -1 } }, [5] = { { -1, 1 }, { 1, 1 }, { 0, 0 }, { -1, -1 }, { 1, -1 } },
 	[6] = { { -1, 1 }, { -1, 0 }, { -1, -1 }, { 1, 1 }, { 1, 0 }, { 1, -1 } },
 }
-local function dieModel(gold: boolean?): Model
+-- FIX_SUMMON_LOOK item 4: a rounded cube in one saturated colour per die (its face value's colour), dark inset pips. `ink` = the same
+-- shape in flat black, drawn a little bigger behind the die as its thick outline.
+local function dieColor(face: number, gold: boolean?): Color3
+	return if gold then GOLD else Color3.fromHex(DIE_COL[face] or "#c77dff")
+end
+local function dieModel(gold: boolean?, face: number?, ink: boolean?): Model
 	local m = Instance.new("Model")
-	local body = if gold then GOLD else Color3.fromHex("#FFF4DC")
-	local pipC = if gold then WHITE else Color3.fromHex("#2A1A2E")
+	local body = if ink then INK else dieColor(face or 1, gold)
+	local pipC = INK
 	local r, e = 0.14, 1 - 2 * 0.14
 	local function p(props)
 		local q = make("Part", { Anchored = true, CanCollide = false, CastShadow = false, Material = Enum.Material.SmoothPlastic, Color = body, TopSurface = Enum.SurfaceType.Smooth, BottomSurface = Enum.SurfaceType.Smooth })
@@ -519,12 +649,14 @@ local function dieModel(gold: boolean?): Model
 			for _, c in { -1, 1 } do p({ Shape = Enum.PartType.Ball, Size = V(2 * r, 2 * r, 2 * r), CFrame = CFrame.new(a * e / 2, b * e / 2, c * e / 2) }) end
 		end
 	end
-	for face, nrm in FACE_N do
+	if ink then m.PrimaryPart = core; return m end
+	for f, nrm in FACE_N do
 		local u = if math.abs(nrm.Y) > 0.5 then V(1, 0, 0) else V(0, 1, 0):Cross(nrm)
 		local v = nrm:Cross(u)
-		for _, uv in PIPS[face] do
-			local at = nrm * 0.5 + u * uv[1] * 0.27 + v * uv[2] * 0.27
-			p({ Shape = Enum.PartType.Cylinder, Color = pipC, Size = V(0.06, 0.2, 0.2), CFrame = CFrame.fromMatrix(at, nrm, u) })
+		for _, uv in PIPS[f] do
+			-- inset: only a sliver stands proud of the face, so the pip reads as a dark dimple
+			local at = nrm * 0.49 + u * uv[1] * 0.27 + v * uv[2] * 0.27
+			p({ Shape = Enum.PartType.Cylinder, Color = pipC, Size = V(0.04, 0.22, 0.22), CFrame = CFrame.fromMatrix(at, nrm, u) })
 		end
 	end
 	m.PrimaryPart = core
@@ -532,19 +664,31 @@ local function dieModel(gold: boolean?): Model
 end
 local TILT = CFrame.Angles(math.rad(18), math.rad(-24), 0)
 local function die(face: number, size: number, gold: boolean?)
+	local col = dieColor(face, gold)
 	local d = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size * 1.25), BackgroundTransparency = 1, ZIndex = 20 })
-	local vp = make("ViewportFrame", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = 21, Ambient = Color3.fromRGB(150, 140, 160),
-		LightColor = Color3.fromRGB(255, 246, 230), LightDirection = V(-0.6, -1, -0.8) }, d)
+	-- rim light: a soft glow in the die's colour behind it; outline: the die again in flat ink, a little bigger, behind it
+	img("glow", { Size = UDim2.fromOffset(size * 1.5, size * 1.5), Position = UDim2.fromOffset(size / 2, size / 2), ImageColor3 = col, ImageTransparency = 0.25, ZIndex = 19 }, d)
+	local inkVp = make("ViewportFrame", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = 20, Ambient = BLACK, LightColor = BLACK, ImageColor3 = INK }, d)
+	local vp = make("ViewportFrame", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = 21, Ambient = Color3.fromRGB(175, 165, 180),
+		LightColor = Color3.fromRGB(255, 250, 240), LightDirection = V(-0.5, -1, -0.7) }, d)
 	local cam = make("Camera", { FieldOfView = 30, CFrame = CFrame.lookAt(V(0, 0, 2.5), V()) }, vp)
 	vp.CurrentCamera = cam
-	local m = dieModel(gold)
+	-- the ink copy is seen through a slightly narrower lens, so it draws ~8% bigger round the same centre
+	local icam = make("Camera", { FieldOfView = 27.8, CFrame = cam.CFrame }, inkVp)
+	inkVp.CurrentCamera = icam
+	local m = dieModel(gold, face)
 	m.Parent = vp
+	local mi = dieModel(gold, face, true)
+	for _, q in mi:GetDescendants() do if q:IsA("BasePart") then q.Material = Enum.Material.SmoothPlastic end end
+	mi.Parent = inkVp
 	local final = TILT * FACE_TO_CAM[math.clamp(face, 1, 6)]
 	local ax, ay = math.random() * 2 - 1, math.random() * 2 - 1
 	local function spin(a: number, wob: number?)
 		local left = 1 - a
 		local turn = CFrame.Angles(left * math.pi * (4 + ax), left * math.pi * (3 + ay), left * math.pi * 1.5)
-		m:PivotTo(turn * final * CFrame.Angles(wob or 0, 0, (wob or 0) * 0.6))
+		local cf = turn * final * CFrame.Angles(wob or 0, 0, (wob or 0) * 0.6)
+		m:PivotTo(cf)
+		mi:PivotTo(cf)
 	end
 	spin(0)
 	-- faces ADD UP to the luck total, so the tag says +N (it pops when the die lands)
@@ -558,7 +702,8 @@ local function effFov(f: number): number
 	local v = vs()
 	local asp = v.X / math.max(1, v.Y)
 	if asp >= 1 then return f end
-	return math.min(100, math.deg(2 * math.atan(math.tan(math.rad(f / 2)) * (16 / 9) / asp * 0.55)))
+	-- portrait: widen so a shot keeps most of its landscape width (0.7 of it: the orb ring and the player fit across a phone)
+	return math.min(100, math.deg(2 * math.atan(math.tan(math.rad(f / 2)) * (16 / 9) / asp * 0.7)))
 end
 local function setDOF(on: boolean, focus: number?)
 	if on then
@@ -616,12 +761,14 @@ local function stepToss(P, base: CFrame, hp: Vector3, tossStart: () -> ()): numb
 	local c0 = S.cam
 	P.pose(base, 0)
 	headline("SMASH IT!", nil, 0.11)
-	local target = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Size = UDim2.fromOffset(px(0.1), px(0.1)), ZIndex = 28, Visible = false }, S.gui)
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, target)
-	make("UIStroke", { Color = WHITE, Thickness = px(0.007), Transparency = 0.3 }, target)
-	local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Size = UDim2.fromOffset(px(0.4), px(0.4)), ZIndex = 29, Visible = false }, S.gui)
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ring)
-	local rs = make("UIStroke", { Color = WHITE, Thickness = px(0.012) }, ring)
+	-- the timing ring: thick ink-edged image rings (FIX_SUMMON_LOOK item 2). The target sits on the birdie, the ring closes onto it.
+	local tgt = ringImg(UDim2.fromScale(0.5, 0.5), px(0.12), WHITE, 28)
+	local target = tgt.gui
+	target.ImageTransparency, target.Visible = 0.25, false
+	local rg = ringImg(UDim2.fromScale(0.5, 0.5), px(0.4), WHITE, 29)
+	local ring = rg.gui
+	ring.Visible = false
+	local rs = ring -- the ring's colour / blink (ImageColor3 / ImageTransparency)
 	local pressed
 	local dev = if RunService:IsStudio() then me:GetAttribute("DevHit") else nil
 	local conn = UIS.InputBegan:Connect(function(i)
@@ -660,13 +807,13 @@ local function stepToss(P, base: CFrame, hp: Vector3, tossStart: () -> ()): numb
 			if beat > ticked and rt < 1 then
 				ticked = beat
 				snd("ring_tick", 0.5 + 0.1 * beat)
-				rs.Transparency = 0
+				rs.ImageTransparency = 0
 			end
 			local k = (beat - 1 + smooth(math.min(1, (rt * pulses - (beat - 1)) * 3))) / pulses
-			local sz = px(0.1) * (1 + 3 * math.max(0, 1 - k))
-			ring.Size = UDim2.fromOffset(sz, sz)
-			rs.Color = if rt > 0.9 and rt < 1.1 then GOLD else WHITE
-			rs.Transparency = math.min(0.25, rs.Transparency + 0.02)
+			local sz = px(0.12) * (1 + 2.6 * math.max(0, 1 - k))
+			rg.size(sz)
+			rs.ImageColor3 = if rt > 0.9 and rt < 1.1 then GOLD else WHITE
+			rs.ImageTransparency = math.min(0.15, rs.ImageTransparency + 0.02)
 		end
 		step()
 	end
@@ -726,6 +873,7 @@ local function stepSmash(P, base: CFrame, hp: Vector3, colorOf: () -> Color3, gr
 	local trail
 	local rk = P.model:FindFirstChild("RR_Racket")
 	if rk then
+		inkOutline(rk) -- FIX_SUMMON_LOOK item 3
 		local top, grip
 		for _, p in rk:GetDescendants() do
 			if p:IsA("BasePart") then
@@ -828,13 +976,11 @@ local function stepDice(luck)
 		end
 	end)
 	-- the ink swirl behind the dice, turning the whole time
-	local swirl = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(px(0.7), px(0.7)), ZIndex = 12 }, S.gui)
-	for i, k in { 1, 0.72 } do
-		local c = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(k, k), Rotation = i * 140, ZIndex = 12 }, swirl)
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
-		local st = make("UIStroke", { Color = if i == 1 then INK else WHITE, Thickness = px(0.05) * k, Transparency = if i == 1 then 0.15 else 0.4 }, c)
-		make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.85, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, st)
-	end
+	-- chunky ink-edged swoosh strokes (the swirl image, FIX_SUMMON_LOOK item 2) on a dark disc so the coloured dice pop off the sky
+	local swirl = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.min(px(0.95), vs().X * 0.9), math.min(px(0.95), vs().X * 0.9)), ZIndex = 12 }, S.gui)
+	img("glow", { Size = UDim2.fromScale(1.15, 1.15), ImageColor3 = INK, ImageTransparency = 0.35, ZIndex = 11 }, swirl)
+	img("swirl", { ImageColor3 = Color3.fromRGB(235, 238, 255), ZIndex = 12 }, swirl)
+	img("swirl", { Size = UDim2.fromScale(0.62, 0.62), Rotation = 150, ImageColor3 = Color3.fromRGB(150, 200, 255), ImageTransparency = 0.1, ZIndex = 12 }, swirl)
 	local swsc = make("UIScale", { Scale = 0.3 }, swirl)
 	tween(swsc, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
 	local spinning = true
@@ -850,7 +996,7 @@ local function stepDice(luck)
 	local sum = 0
 	for _, f in faces do sum += f end
 	local count = math.max(0, (luck.L or sum) - sum)
-	local label = word(`LUCK x{math.max(1, count)}`, { Size = UDim2.fromScale(0.5, 0.11), Position = UDim2.fromScale(0.5, 0.46), ZIndex = 34, stroke = 6 })
+	local label = word(`LUCK x{math.max(1, count)}`, { Size = UDim2.fromScale(0.5, 0.11), Position = UDim2.fromScale(0.5, 0.46), ZIndex = 34, stroke = 6, shadow = true })
 	rainbowOn(label)
 	punch(label, 1.7, 0.2)
 	snd("count_1", 0.6)
@@ -924,20 +1070,28 @@ local function newArch(z: number, rid: string, path)
 	local pivot = CFrame.new(c.X, c.Y - 1.6 * K, z)
 	local col = rcolor(rid)
 	local m = clone("SummonArch", pivot, 1)
-	local n = 9
-	for i = 1, n do
-		local a, b = (i - 1) / n * math.pi, i / n * math.pi
-		local r = 2.3 * K
-		local p0, p1 = V(math.cos(a) * r, 4.2 * K + math.sin(a) * r, 0), V(math.cos(b) * r, 4.2 * K + math.sin(b) * r, 0)
-		part({ Material = Enum.Material.Neon, Color = col, Size = V(0.18 * K, 0.18 * K, (p1 - p0).Magnitude + 0.1), CFrame = pivot * CFrame.lookAt((p0 + p1) / 2, p1) }, m)
+	-- FIX_SUMMON_LOOK item 7: the gate is a real arch in its tier's colour with a thick ink outline (Highlight) and a glowing inner
+	-- edge; the flat cyan side bars and the top card are gone
+	for _, q in m:GetDescendants() do
+		if q:IsA("BasePart") then q.Color = col:Lerp(WHITE, 0.15) end
+		if q:IsA("SurfaceAppearance") or q:IsA("Texture") or q:IsA("Decal") then q:Destroy() end
 	end
-	for _, sx in { -1, 1 } do
-		part({ Material = Enum.Material.Neon, Color = col, Size = V(0.16, 3.6, 0.5) * K, CFrame = pivot * CFrame.new(sx * 2.33 * K, 2.2 * K, 0) }, m)
-		-- a glowing card where the word plate was: colour only, no rarity text before the reveal
+	local function arc(r: number, thick: number, color: Color3, mat: Enum.Material, tr: number, legs: boolean)
+		local n = 14
+		for i = 1, n do
+			local a, b = (i - 1) / n * math.pi, i / n * math.pi
+			local p0, p1 = V(math.cos(a) * r, 4.2 * K + math.sin(a) * r, 0), V(math.cos(b) * r, 4.2 * K + math.sin(b) * r, 0)
+			part({ Material = mat, Color = color, Transparency = tr, Size = V(thick, thick, (p1 - p0).Magnitude + thick * 0.5), CFrame = pivot * CFrame.lookAt((p0 + p1) / 2, p1) }, m)
+		end
+		if legs then
+			for _, sx in { -1, 1 } do part({ Material = mat, Color = color, Transparency = tr, Size = V(thick, 4.2 * K, thick), CFrame = pivot * CFrame.new(sx * r, 2.1 * K, 0) }, m) end
+		end
 	end
-	part({ Material = Enum.Material.Neon, Color = col, Size = V(5.2, 1.1, 0.12) * K, CFrame = pivot * CFrame.new(0, 7.5 * K, 0) }, m)
+	arc(2.3 * K, 0.5 * K, col, Enum.Material.SmoothPlastic, 0, true) -- the solid band
+	arc(2.3 * K - 0.32 * K, 0.18 * K, col:Lerp(WHITE, 0.55), Enum.Material.Neon, 0.05, true) -- the glowing inner edge
+	inkOutline(m)
 	make("PointLight", { Color = col, Brightness = 3, Range = 30, Shadows = false }, m:FindFirstChildWhichIsA("BasePart"))
-	return { z = z, model = m, pivot = pivot }
+	return { z = z, model = m, pivot = pivot, color = col }
 end
 
 local function speedLines(on: boolean)
@@ -987,6 +1141,8 @@ local function stepFlight(rarity: string, gates: { string }, streaks)
 	local dur = math.min(T.flightMax, T.flight + T.perArch * n)
 	if S.luckLabel then tween(S.luckLabel, 0.15, { Position = UDim2.fromScale(0.5, -0.1) }) end
 	local sh = S.birdie
+	-- the trail takes the colour of the zone the birdie is in (the next gate's tier), FIX_SUMMON_LOOK item 7
+	if archList[1] then sh.color(archList[1].color) end
 	speedLines(true)
 	S.fov = 70
 	local zi = 0
@@ -1005,6 +1161,7 @@ local function stepFlight(rarity: string, gates: { string }, streaks)
 				g.passed = true
 				zi += 1
 				snd("arch_flyby", 0.6)
+				sh.color(g.color)
 				snd(oneOf("zone", zi, 4), 0.6)
 				S.shake = math.max(S.shake, 0.3)
 				local m = g.model
@@ -1015,7 +1172,8 @@ local function stepFlight(rarity: string, gates: { string }, streaks)
 	speedLines(false)
 	for _, g in archList do if g.model.Parent then g.model:Destroy() end end
 	-- MAX POWER stamps across the screen on arrival
-	local w = word("MAX POWER", { Size = UDim2.fromScale(if upright() then 0.92 else 0.7, 0.16), Position = UDim2.fromScale(0.5, 0.42), Rotation = -6, ZIndex = 44, stroke = 9, TextColor3 = rcolor(rarity) })
+	-- a full-width stamp: thick ink stroke + drop shadow (FIX_SUMMON_LOOK item 8)
+	local w = word("MAX POWER", { Size = UDim2.fromScale(0.94, 0.3), Position = UDim2.fromScale(0.5, 0.42), Rotation = -6, ZIndex = 44, stroke = 6, shadow = true, TextColor3 = rcolor(rarity) })
 	make("UIGradient", { Color = ColorSequence.new(WHITE, rcolor(rarity)), Rotation = 90 }, w)
 	punch(w, 2.4, 0.16)
 	snd("max_power", 0.9)
@@ -1096,17 +1254,12 @@ end
 
 -- Each upgrade has its OWN effect shape, longer and bigger with the tier (FIX_PHASE_A2 item 15). at = the orb on screen.
 local UPFX = {}
-UPFX[1] = function(at: Vector2, c: Color3, t: number) -- Uncommon: a four-point spark star
-	local f = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(at.X, at.Y), Size = UDim2.fromOffset(0, 0), ZIndex = 33 }, S.gui)
-	for i = 0, 3 do
-		local b = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(px(0.02), px(if i % 2 == 0 then 0.5 else 0.3)), Rotation = i * 45, BackgroundColor3 = c:Lerp(WHITE, 0.4), BorderSizePixel = 0, ZIndex = 33 }, f)
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, b)
-		make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }, b)
-	end
+UPFX[1] = function(at: Vector2, c: Color3, t: number) -- Uncommon: an ink-edged spark star pops and turns
+	local f = img("star", { Position = UDim2.fromOffset(at.X, at.Y), Size = UDim2.fromOffset(px(0.55), px(0.55)), ImageColor3 = c:Lerp(WHITE, 0.2), ZIndex = 33 })
 	local sc = make("UIScale", { Scale = 0.2 }, f)
 	tween(sc, t * 0.4, { Scale = 1.1 }, Enum.EasingStyle.Back)
 	tween(f, t, { Rotation = 45 })
-	task.delay(t * 0.5, function() for _, b in f:GetChildren() do if b:IsA("Frame") then tween(b, t * 0.5, { BackgroundTransparency = 1 }) end end end)
+	task.delay(t * 0.5, function() if f.Parent then tween(f, t * 0.5, { ImageTransparency = 1 }) end end)
 	task.delay(t + 0.05, function() f:Destroy() end)
 end
 UPFX[2] = function(at: Vector2, c: Color3, t: number) -- Rare: three slashes across the screen
@@ -1125,10 +1278,8 @@ end
 UPFX[3] = function(at: Vector2, c: Color3, t: number) -- Epic: three rings rolling out
 	for i = 1, 3 do
 		task.delay((i - 1) * t * 0.18, function()
-			local r, st = circle(UDim2.fromOffset(at.X, at.Y), px(0.08), c:Lerp(WHITE, 0.2), px(0.018), 33)
-			tween(r, t * 0.6, { Size = UDim2.fromOffset(px(0.95), px(0.95)) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			tween(st, t * 0.6, { Transparency = 1, Thickness = px(0.004) })
-			task.delay(t * 0.65, function() r:Destroy() end)
+			local r = circle(UDim2.fromOffset(at.X, at.Y), px(0.08), c:Lerp(WHITE, 0.2), nil, 33)
+			growRing(r, px(0.08), px(0.95), t * 0.6, 0.4)
 		end)
 	end
 end
@@ -1224,41 +1375,36 @@ end
 local function stepOrb(orb, q, kind: string, L: number)
 	local firstId, firstVal, plan = tapPlan(q, kind, L)
 	local c = rcolor(firstId)
-	-- odds counter, big, centred above the orb; the orb's ring
-	local top = orb.core.Position + V(0, ORB_H * 0.5 * K * orb.scale + 0.6 * K, 0)
-	local label = word(`1 in {commas(firstVal)}`, { Size = UDim2.fromScale(0.42, 0.1), Position = UDim2.fromScale(0.5, barH() + 0.16), ZIndex = 34, stroke = 6, TextColor3 = c })
+	-- odds counter: a full-width stamp (thick ink stroke + drop shadow, FIX_SUMMON_LOOK item 8) above the orb; the orb's ring
+	local label = word(`1 in {commas(firstVal)}`, { Size = UDim2.fromScale(0.9, 0.2), Position = UDim2.fromScale(0.5, barH() + 0.14), ZIndex = 34, stroke = 6, shadow = true, TextColor3 = c })
 	punch(label, 1.6, 0.2)
 	S.oneLabel = label
+	-- the rarity ring round the orb: a thick ink-edged image ring (was a 1-2 px stroke)
 	local ringGui = make("BillboardGui", { Size = UDim2.fromScale(ORB_W * 1.9 * K * orb.scale, ORB_W * 1.9 * K * orb.scale), LightInfluence = 0, AlwaysOnTop = false }, orb.core)
-	local ringF = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, ringGui)
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ringF)
-	local ringS = make("UIStroke", { Color = c, Thickness = px(0.012) }, ringF)
-	-- white light spikes behind the orb (a billboard further from the camera than the orb, so the orb hides its centre)
+	local ringS = img("ring_m", { ImageColor3 = c }, ringGui)
+	S.spinners = S.spinners or {}
+	-- white light spikes behind the orb (a billboard further from the camera than the orb, so the orb hides its centre): soft rays
+	-- turning slowly + an ink-edged star that pops on every tap
 	local back = part({ Size = V(0.2, 0.2, 0.2), Transparency = 1, CFrame = CFrame.new(orb.core.Position + (orb.core.Position - S.cam.Position).Unit * 1.5 * K) })
-	local spikes = make("BillboardGui", { Size = UDim2.fromScale(9 * K * orb.scale / 1.6, 9 * K * orb.scale / 1.6), LightInfluence = 0 }, back)
+	local spikes = make("BillboardGui", { Size = UDim2.fromScale(9 * K * orb.scale / 1.6, 9 * K * orb.scale / 1.6), LightInfluence = 0, Brightness = 1.4 }, back)
+	local rays = img("rays", { ImageColor3 = c:Lerp(WHITE, 0.35), ImageTransparency = 0.15, Size = UDim2.fromScale(1.3, 1.3) }, spikes)
+	table.insert(S.spinners, { rays, 12 })
 	local function spikeBurst(col: Color3, big: number)
-		local h = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, spikes)
-		for i = 1, 12 do
-			local a = math.rad(i / 12 * 360 + math.random(-10, 10))
-			local len = math.min(0.5, (0.22 + math.random() * 0.22) * big)
-			local s = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + math.sin(a) * len / 2, 0.5 - math.cos(a) * len / 2), Size = UDim2.fromScale(0.035, len),
-				Rotation = math.deg(a), BackgroundColor3 = col, BorderSizePixel = 0 }, h)
-			-- bright at the centre, fading out to the tip
-			make("UIGradient", { Transparency = NumberSequence.new(1, 0), Rotation = 90 }, s)
-		end
+		local h = img("star", { ImageColor3 = col, Rotation = math.random(0, 360), Size = UDim2.fromScale(0.42 * big, 0.42 * big), ZIndex = 2 }, spikes)
 		local sc = make("UIScale", { Scale = 0.4 }, h)
 		tween(sc, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
-		task.delay(0.12, function() for _, s in h:GetChildren() do if s:IsA("Frame") then tween(s, 0.25, { BackgroundTransparency = 1 }) end end end)
+		task.delay(0.08, function() if h.Parent then tween(h, 0.25, { ImageTransparency = 1 }) end end)
 		task.delay(0.4, function() h:Destroy() end)
 	end
 	tintSet(c, 0.5)
 	orb.outline(c, 0.6)
 	orb.light.Color, orb.light.Brightness = c, 1.5
 	S.beams.color(WHITE:Lerp(c, 0.5))
-	-- the TAP prompt: a pulsing ring with a hand-sized dot under the orb
+	S.darkWorld(c)
+	-- the TAP prompt: a pulsing thick ring with TAP in it, under the orb
 	local tapAt = onScreen(orb.root.Position - V(0, 0.4 * K, 0))
-	local prompt, pst = circle(UDim2.fromOffset(tapAt.X, math.min(vs().Y * 0.9, tapAt.Y + px(0.06))), px(0.09), WHITE, px(0.008), 33)
-	word("TAP", { Size = UDim2.fromScale(0.62, 0.36), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 34, stroke = 3 }, prompt)
+	local pr, prompt = circle(UDim2.fromOffset(tapAt.X, math.min(vs().Y * 0.88, tapAt.Y + px(0.06))), px(0.11), WHITE, nil, 33)
+	word("TAP", { Size = UDim2.fromScale(0.5, 0.3), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 34, stroke = 3 }, prompt)
 	local loop = snd("tension_loop", 0.55, true)
 	S.loop = loop
 	local taps = 0
@@ -1272,10 +1418,9 @@ local function stepOrb(orb, q, kind: string, L: number)
 	local fov0 = S.fov
 	while taps < #plan do
 		local t = now()
-		prompt.Rotation = 0
 		local pulse = 0.5 + 0.5 * math.sin(t * 9)
-		pst.Transparency = 0.1 + 0.4 * pulse
-		prompt.Size = UDim2.fromOffset(px(0.09) * (1 + 0.15 * pulse), px(0.09) * (1 + 0.15 * pulse))
+		prompt.ImageTransparency = 0.3 * pulse
+		pr.size(px(0.11) * (1 + 0.15 * pulse))
 		local go = false
 		if t >= lock then
 			if pending then go = true
@@ -1313,7 +1458,9 @@ local function stepOrb(orb, q, kind: string, L: number)
 				local fx = UPFX[math.clamp(tr, 1, 6)]
 				fx(at, nc, fxT)
 				label.TextColor3 = nc
-				ringS.Color = nc
+				ringS.ImageColor3 = nc
+				rays.ImageColor3 = nc:Lerp(WHITE, 0.35)
+				S.darkWorld(nc)
 				orb.outline(nc, 0.6 + 0.08 * (tr - tier0))
 				orb.light.Color, orb.light.Brightness = nc, 1.5 + (tr - tier0) * 0.6
 				-- the world takes the colour and keeps it
@@ -1374,47 +1521,34 @@ local function burstA(orb, color: Color3, tier: number)
 	snd("reveal_burst", 1)
 	hush(false)
 	-- a thin ring snaps out
-	local r, st = circle(UDim2.fromOffset(at.X, at.Y), px(0.06), WHITE, px(0.006), 42)
-	tween(r, 0.14, { Size = UDim2.fromOffset(px(0.9), px(0.9)) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	tween(st, 0.16, { Transparency = 1 })
-	task.delay(0.2, function() r:Destroy() end)
+	growRing(circle(UDim2.fromOffset(at.X, at.Y), px(0.06), WHITE, nil, 42), px(0.06), px(0.9), 0.16, 0.2)
 	whiteFx("burst", orb.core.Position, WHITE, K / 3)
 	orb.hide()
 	S.shake = 1
-	-- a pulsing white starburst; its spikes change every frame
+	-- a pulsing starburst, ink edged (FIX_SUMMON_LOOK item 2): a white star over a rarity-coloured one, both re-angled every frame so
+	-- the spikes change every frame; a small glow only at the centre (no full white blob)
 	local f = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(at.X, at.Y), Size = UDim2.fromOffset(0, 0), ZIndex = 40 }, S.gui)
-	local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(px(0.3), px(0.3)), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 41 }, f)
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, glow)
-	make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, glow)
-	local spikes = {}
-	for i = 1, 16 do
-		local s = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(px(0.02), px(0.3)), Rotation = i / 16 * 360, BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 40 }, f)
-		make("UIGradient", { Transparency = NumberSequence.new(1, 0), Rotation = 90 }, s)
-		table.insert(spikes, s)
-	end
+	local sCol = img("star", { ImageColor3 = color, ZIndex = 40 }, f)
+	local sWhite = img("star", { ImageColor3 = WHITE, ZIndex = 41 }, f)
+	local glow = img("glow", { ImageColor3 = WHITE, ImageTransparency = 0.2, ZIndex = 42 }, f)
 	anim(dur, function(a)
 		local pulse = 1 + 0.18 * math.sin(a * dur * 30)
-		for i, s in spikes do
-			local len = px(0.25 + math.random() * 0.45) * pulse * (0.6 + 0.4 * a)
-			local ang = math.rad(i / 16 * 360 + math.random(-8, 8))
-			s.Size = UDim2.fromOffset(px(0.012 + math.random() * 0.02), len)
-			s.Rotation = math.deg(ang)
-			s.Position = UDim2.fromOffset(math.sin(ang) * len / 2, -math.cos(ang) * len / 2)
-		end
-		glow.Size = UDim2.fromOffset(px(0.35) * pulse, px(0.35) * pulse)
+		local big = px(0.75) * pulse * (0.7 + 0.3 * a)
+		sCol.Size = UDim2.fromOffset(big * 1.25, big * 1.25)
+		sCol.Rotation = math.random(0, 360)
+		sWhite.Size = UDim2.fromOffset(big * (0.8 + math.random() * 0.15), big * (0.8 + math.random() * 0.15))
+		sWhite.Rotation = math.random(0, 360)
+		glow.Size = UDim2.fromOffset(px(0.25) * pulse, px(0.25) * pulse)
 		S.shake = math.max(S.shake, 0.25)
 	end)
 	-- streaks, a second shockwave ring, shards past the frame edges; the dais flashes the rarity colour
 	f:Destroy()
-	local r2, st2 = circle(UDim2.fromOffset(at.X, at.Y), px(0.1), WHITE:Lerp(color, 0.3), px(0.03), 42)
-	tween(r2, 0.3, { Size = UDim2.fromOffset(math.max(W, H) * 1.6, math.max(W, H) * 1.6) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	tween(st2, 0.3, { Transparency = 1 })
-	task.delay(0.32, function() r2:Destroy() end)
+	growRing(circle(UDim2.fromOffset(at.X, at.Y), px(0.1), WHITE:Lerp(color, 0.3), nil, 42), px(0.1), math.max(W, H) * 1.6, 0.32, 0.3)
 	screenShards(at, WHITE, 26, 0.4)
 	starburst(WHITE, at, 2.2, false, 0.3)
 	shards(orb.core.Position, WHITE, 18, 1.6)
-	flash(0.25, WHITE, 0.8)
-	tintSet(color, 5)
+	flash(0.2, WHITE, 0.55)
+	tintSet(color, 2) -- the rim flashes the colour; not so bright that the dais outshines the reveal
 	cloudGlow(color, 0.2)
 	local sw = part({ Shape = Enum.PartType.Cylinder, Size = V(0.1, 1, 1), Material = Enum.Material.Neon, Color = color, Transparency = 0.1, CFrame = CFrame.new(DAIS + V(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2) })
 	tween(sw, 0.5, { Size = V(0.1, 9 * K, 9 * K), Transparency = 1 })
@@ -1423,21 +1557,31 @@ local function burstA(orb, color: Color3, tier: number)
 end
 
 -- ------------------------------------------------------------------ the reveal model
-local function heroModel(q, isSkill: boolean, at: CFrame): Model
+-- FIX_SUMMON_LOOK item 5: never the part-built oval. Until the real racket models are in the game (PROMPT_RACKET_MODELS.md ->
+-- RacketMeshes), the reveal shows the racket's Loadout picture (Theme art racket_<id>) on a billboard: a black silhouette with a rim
+-- in the rarity colour first, then the picture in full colour with that rim as its glow. Rackets with no picture yet show the
+-- Loadout racket icon. Returns the model and, for a racket, the billboard parts { img, rim, size }.
+local HAS_PIC = { practice = true, birch = true, rec = true, gale = true, copper = true, pebble = true, tide = true, frost = true, thorn = true, storm = true, venom = true, comet = true,
+	solar = true, abyss = true, thunderhook = true, starfall = true, eclipse = true, seraph = true, pickle = true, aurora = true, genesis = true } -- = Menu.luau PIC
+local HERO_SIZE = 8 -- studs: the billboard square the picture fills
+local function heroModel(q, isSkill: boolean, at: CFrame): (Model, any)
 	if not isSkill then
-		local m = RacketBuild.build(q.id)
-		for _, p in m:GetDescendants() do if p:IsA("BasePart") then p.Anchored = true end end
-		m:ScaleTo(2.3)
+		local m = Instance.new("Model")
+		local anchor = part({ Size = V(0.2, 0.2, 0.2), Transparency = 1 }, m)
+		m.PrimaryPart = anchor
+		local color = rcolor(q.rarity)
+		local pic = if HAS_PIC[q.id] then Theme.art("racket_" .. q.id) else Theme.art("loadout")
+		-- the rim: the same picture tinted the rarity colour and brightened (Brightness), a little bigger, behind
+		local rimGui = make("BillboardGui", { Size = UDim2.fromScale(HERO_SIZE * 1.07, HERO_SIZE * 1.07), LightInfluence = 0, Brightness = 4, AlwaysOnTop = false, StudsOffsetWorldSpace = V(0, 0, -0.5) }, anchor) -- behind (the camera looks along -Z)
+		local rim = make("ImageLabel", { Image = pic, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ImageColor3 = color, ScaleType = Enum.ScaleType.Fit }, rimGui)
+		local gui = make("BillboardGui", { Size = UDim2.fromScale(HERO_SIZE, HERO_SIZE), LightInfluence = 0, AlwaysOnTop = false }, anchor)
+		local im = make("ImageLabel", { Image = pic, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit }, gui)
+		anchor.CFrame = at
 		m:PivotTo(at)
 		m.Parent = S.world
-		if q.fin == "shiny" then
-			for _, p in m:GetDescendants() do if p:IsA("BasePart") and p.Name ~= "Strings" then p.Reflectance = 0.25 end end
-			make("Sparkles", { SparkleColor = Color3.fromHex("#fff3a8") }, m.PrimaryPart)
-		elseif q.fin == "rainbow" then
-			S.rainbowParts = {}
-			for _, p in m:GetDescendants() do if p:IsA("BasePart") and (p.Name == "Rim" or p.Name == "Shaft") then table.insert(S.rainbowParts, p) end end
-		end
-		return m
+		if q.fin == "shiny" then make("Sparkles", { SparkleColor = Color3.fromHex("#fff3a8") }, anchor) end
+		if q.fin == "rainbow" then rim.ImageColor3 = WHITE; rainbowOn(rim) end
+		return m, { img = im, rim = rim, gui = gui, rimGui = rimGui, size = HERO_SIZE }
 	end
 	local s = Tech.BY_ID[q.id]
 	local m = Instance.new("Model")
@@ -1477,63 +1621,74 @@ local function clearGui(keep: { Instance }?)
 	S.head, S.luckLabel = nil, nil
 end
 
--- the racket over the dais: black silhouette backlit in the rarity colour, then burst B, then the full-colour reveal
+-- the racket over the dais: black silhouette backlit in the rarity colour, then burst B, then the full-colour reveal.
+-- FIX_SUMMON_LOOK item 5: a dark backdrop behind it, rays in the rarity colour, the racket ~45% of the screen height.
 local function stepRevealModel(q, isSkill: boolean, color: Color3, tier: number)
-	local heroAt = CFrame.new(DAIS + V(0, (if isSkill then 2.4 else 1.25) * K, 0))
-	local hero = heroModel(q, isSkill, heroAt)
-	local cf, sz = hero:GetBoundingBox()
-	local mid = cf.Position
-	local h = sz.Y
+	local heroAt = CFrame.new(DAIS + V(0, (if isSkill then 2.4 else 1.6) * K, 0))
+	local hero, pic = heroModel(q, isSkill, heroAt)
+	local mid, h
+	if pic then
+		mid, h = heroAt.Position, pic.size * 0.78 -- the Loadout pictures leave a margin: the racket is ~78% of the square
+	else
+		local cf, sz = hero:GetBoundingBox()
+		mid, h = cf.Position, sz.Y
+		inkOutline(hero)
+	end
 	local fov = 50
-	-- racket big and centred: ~55% of the height, a little above the middle (text sits under it)
-	local dist = h / (0.55 * 2 * math.tan(math.rad(effFov(fov) / 2)))
-	local look = mid - V(0, h * 0.18, 0)
-	local camFrom = V(mid.X, mid.Y - h * 0.05, mid.Z + dist)
+	local tanH = math.tan(math.rad(effFov(fov) / 2))
+	-- 45% of the screen height, its centre at 36% from the top (the text rows sit under it); on a portrait phone less, so the whole
+	-- picture square (the racket is ~78% of it) stays inside 92% of the screen width
+	local fill = if pic then math.min(0.45, 0.92 * 0.78 * vs().X / vs().Y) else math.min(0.45, 0.92 * vs().X / vs().Y)
+	local dist = h / (fill * 2 * tanH)
+	local dy = (0.5 - 0.36) * 2 * dist * tanH
+	local camFrom = V(mid.X, mid.Y - dy, mid.Z + dist)
+	local look = mid - V(0, dy, 0)
 	S.fov = fov
 	S.cam = CFrame.lookAt(camFrom, look)
 	setDOF(true, dist)
-	-- backlight: beams + a soft disc in the rarity colour
+	S.darkWorld(color)
+	-- backlight: beams, then a billboard behind the racket: a dark disc (the backdrop), rays in the rarity colour turning slowly,
+	-- and a darker core right behind the racket so it stands on dark, not on light
 	local beams = newBeams(12, 8 * K, color, 0.35, 3.6)
-	beams.look(0.3)
-	local gp = part({ Size = V(1, 1, 1), Transparency = 1, CFrame = CFrame.new(mid - V(0, 0, 2 * K)) })
-	local gb = make("BillboardGui", { Size = UDim2.fromScale(h * 1.7, h * 1.7), LightInfluence = 0 }, gp)
-	for i = 1, 5 do
-		local f = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(i / 5, i / 5), BackgroundColor3 = WHITE:Lerp(color, 0.3 + i * 0.12), BackgroundTransparency = 0.5 + i * 0.08, BorderSizePixel = 0 }, gb)
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
-	end
-	S.reveal = { beams = beams, hero = hero, heroAt = heroAt, t0 = now(), camFrom = camFrom, look = look, mid = mid }
+	beams.look(0.5)
+	local gp = part({ Size = V(1, 1, 1), Transparency = 1, CFrame = CFrame.new(mid - V(0, 0, 3 * K)) })
+	local back = make("BillboardGui", { Size = UDim2.fromScale(h * 3.4, h * 3.4), LightInfluence = 0, AlwaysOnTop = false }, gp)
+	img("glow", { ImageColor3 = INK, ImageTransparency = 0.05, ZIndex = 1 }, back)
+	img("glow", { ImageColor3 = INK, ImageTransparency = 0, Size = UDim2.fromScale(0.62, 0.62), ZIndex = 1 }, back)
+	local rays = img("rays", { ImageColor3 = color, Size = UDim2.fromScale(0.9, 0.9), ZIndex = 2 }, back)
+	local glow = img("glow", { ImageColor3 = INK, ImageTransparency = 0.1, Size = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }, back)
+	back.Brightness = 1.6
+	S.spinners = S.spinners or {}
+	table.insert(S.spinners, { rays, 14 })
+	S.reveal = { beams = beams, hero = hero, heroAt = heroAt, t0 = now(), camFrom = camFrom, look = look, mid = mid, pic = pic }
 	-- b) silhouette: a pure black shape with a glowing rim in the rarity colour
-	local hl = make("Highlight", { FillColor = BLACK, FillTransparency = 0, OutlineColor = color, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.Occluded }, hero)
+	local hl
+	if pic then
+		pic.img.ImageColor3 = BLACK
+		rays.ImageTransparency = 0.25
+	else
+		hl = make("Highlight", { FillColor = BLACK, FillTransparency = 0, OutlineColor = color, OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.Occluded }, hero)
+	end
 	hold(byTier(T.ghost, tier))
 	-- c) burst B in the rarity colour: shards everywhere, a spinning ring, the racket in full colour
-	hl:Destroy()
+	if hl then hl:Destroy() end
+	if pic then
+		pic.img.ImageColor3 = WHITE
+		pic.rim.ImageTransparency = 0.45
+		tween(rays, 0.3, { ImageTransparency = 0 })
+		punch(pic.img, 1.25, 0.3)
+	end
 	local at = onScreen(mid)
 	snd("fanfare", 0.85)
-	flash(0.3, color, 0.6)
+	flash(0.25, color, 0.45)
 	if not whiteFx("burst", mid, color, K / 3) then starburst(color, at, 1.5) end
 	screenShards(at, color, 30, 0.5)
 	shards(mid, color, 22, 1.4)
-	local ringM = Instance.new("Model")
-	ringM.Parent = S.world
-	local segs = {}
-	for _ = 1, 32 do table.insert(segs, part({ Material = Enum.Material.Neon, Color = color, Size = V(0.25, 0.25, 1) }, ringM)) end
-	task.spawn(function()
-		anim(0.7, function(a)
-			local rr = (0.6 + 1.6 * ease(a)) * h
-			local cfr = CFrame.lookAt(mid, camFrom) * CFrame.Angles(0, 0, a * 4)
-			for i, s in segs do
-				local a0, a1 = (i - 1) / #segs * math.pi * 2, i / #segs * math.pi * 2
-				local p0, p1 = (cfr * CFrame.new(math.cos(a0) * rr, math.sin(a0) * rr, 0)).Position, (cfr * CFrame.new(math.cos(a1) * rr, math.sin(a1) * rr, 0)).Position
-				s.Size = V(0.3, 0.3, (p1 - p0).Magnitude + 0.1)
-				s.CFrame = CFrame.lookAt((p0 + p1) / 2, p1)
-				s.Transparency = a
-			end
-		end)
-		ringM:Destroy()
-	end)
+	-- the ring rolls out round the racket: two thick ink-edged rings in the rarity colour
+	growRing(circle(UDim2.fromOffset(at.X, at.Y), px(0.3), color, nil, 41), px(0.3), px(1.5), 0.7, 0.35)
+	task.delay(0.1, function() if S and S.gui then growRing(circle(UDim2.fromOffset(at.X, at.Y), px(0.2), color:Lerp(WHITE, 0.4), nil, 41), px(0.2), px(1.1), 0.6, 0.3) end end)
 	S.shake = 0.8
 	if tier >= 3 then confetti() end
-	beams.look(0.4)
 	return gp
 end
 
@@ -1541,8 +1696,10 @@ end
 local function lines(q, isSkill: boolean, color: Color3)
 	local bh = barH()
 	local name = if isSkill then Tech.BY_ID[q.id].name else Rackets.BY_ID[q.id].name
-	local y0 = 0.7 - bh * 0.6
-	local nm = word("", { Size = UDim2.fromScale(0.72, 0.1), Position = UDim2.fromScale(0.5, y0), TextColor3 = color, ZIndex = 30, stroke = 6 })
+	local y0 = 0.665 - bh * 0.6
+	-- FIX_SUMMON_LOOK item 8: the name >= 9% of the screen height, rarity and odds >= 4%, all with a drop shadow
+	local nm = word("", { Size = UDim2.fromScale(0.95, 0.13), Position = UDim2.fromScale(0.5, y0), TextColor3 = color, ZIndex = 30, stroke = 6, shadow = true })
+	nm:SetAttribute("FitText", name)
 	if q.fin == "rainbow" then nm.TextColor3 = WHITE; rainbowOn(nm) end
 	for i = 2, #name + 1, 2 do
 		nm.Text = string.sub(name, 1, i)
@@ -1552,12 +1709,12 @@ local function lines(q, isSkill: boolean, color: Color3)
 	nm.Text = name
 	punch(nm, 1.15, 0.15)
 	task.wait(T.line)
-	local rar = word(string.upper(Rackets.RARITY[q.rarity].name) .. (if q.pity then "  ·  GUARANTEED" else ""), { Size = UDim2.fromScale(0.5, 0.05), Position = UDim2.fromScale(0.5, y0 + 0.08), TextColor3 = color, ZIndex = 30, stroke = 3 })
+	local rar = word(string.upper(Rackets.RARITY[q.rarity].name) .. (if q.pity then "  ·  GUARANTEED" else ""), { Size = UDim2.fromScale(0.8, 0.065), Position = UDim2.fromScale(0.5, y0 + 0.1), TextColor3 = color, ZIndex = 30, stroke = 4, shadow = true })
 	if q.fin == "rainbow" then rar.TextColor3 = WHITE; rainbowOn(rar) end
 	punch(rar, 1.15, 0.15)
 	snd("line_pop", 0.6)
 	task.wait(T.line)
-	local odds = word(`1 in {commas(q.oneIn or 1)}{if q.fin then "  ·  " .. FIN_TEXT[q.fin] else ""}`, { Size = UDim2.fromScale(0.4, 0.045), Position = UDim2.fromScale(0.5, y0 + 0.135), ZIndex = 30, stroke = 3 })
+	local odds = word(`1 in {commas(q.oneIn or 1)}{if q.fin then "  ·  " .. FIN_TEXT[q.fin] else ""}`, { Size = UDim2.fromScale(0.8, 0.06), Position = UDim2.fromScale(0.5, y0 + 0.165), ZIndex = 30, stroke = 4, shadow = true })
 	punch(odds, 1.15, 0.15)
 	snd("line_pop", 0.6)
 	task.wait(T.line)
@@ -1566,7 +1723,7 @@ local function lines(q, isSkill: boolean, color: Color3)
 	local tw = nm.TextBounds.X
 	local tagW = math.max(W * 0.1, px(0.1))
 	local tx = math.min(W / 2 + tw / 2 - tagW * 0.7, W - tagW - px(0.02))
-	local tag = word(if q.new then "NEW!" else `+{q.yen}`, { AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(tagW, px(0.05)), Position = UDim2.new(0, tx, y0 - 0.065, 0), Rotation = -8,
+	local tag = word(if q.new then "NEW!" else `+{q.yen}`, { AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(tagW, px(0.05)), Position = UDim2.new(0, tx, y0 - 0.075, 0), Rotation = -8,
 		TextColor3 = if q.new then Color3.fromHex("#4dff88") else Color3.fromRGB(220, 220, 230), ZIndex = 31, stroke = 3, TextXAlignment = Enum.TextXAlignment.Left })
 	punch(tag, 1.8, 0.2)
 	snd("line_pop", 0.6)
@@ -1723,7 +1880,61 @@ local function begin()
 	buildSet().folder.Parent = workspace
 	tintSet(WHITE, 0)
 	cloudGlow(nil, 0)
-	S.grade = make("ColorCorrectionEffect", { Name = "SummonGrade" }, Lighting)
+	-- FIX_SUMMON_LOOK item 1: the summon's own grade (saturated, contrasty, a touch darker) replaces the lobby's; bloom drops
+	S.fxSaved = {}
+	for _, e in Lighting:GetChildren() do
+		if e:IsA("ColorCorrectionEffect") and e.Enabled then table.insert(S.fxSaved, { e, "Enabled", true }); e.Enabled = false end
+		if e:IsA("BloomEffect") then
+			table.insert(S.fxSaved, { e, "Intensity", e.Intensity }); table.insert(S.fxSaved, { e, "Threshold", e.Threshold })
+			e.Intensity, e.Threshold = SU.look.bloom, SU.look.bloomAt
+		end
+	end
+	S.grade = make("ColorCorrectionEffect", { Name = "SummonGrade", Contrast = SU.look.contrast, Saturation = SU.look.saturation, Brightness = SU.look.brightness }, Lighting)
+	-- from the orb on: the world behind the hero goes dark (vignette, thicker air, sky tinted to the rarity colour, lower exposure) so
+	-- the orb and its rays are the brightest things on screen. Called again on each upgrade with the new colour.
+	function S.darkWorld(c: Color3)
+		if not (S.vig and S.vig.Parent) then
+			S.vig = img("vignette", { ZIndex = 1, ImageTransparency = 1 })
+			tween(S.vig, 0.3, { ImageTransparency = 0 })
+		end
+		local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+		if atm then
+			if not S.atm then S.atm = { atm, atm.Density, atm.Haze, atm.Color, atm.Decay, atm.Glare } end
+			local A = S.atm
+			tween(atm, 0.35, { Density = SU.look.airDensity, Haze = 1.6, Glare = 0,
+				Color = A[4]:Lerp(c, SU.look.skyTint):Lerp(BLACK, 0.3), Decay = A[5]:Lerp(c, SU.look.skyTint):Lerp(BLACK, 0.45) })
+		end
+		if not S.exp then
+			S.exp = Lighting.ExposureCompensation
+			tween(Lighting, 0.35, { ExposureCompensation = S.exp + SU.look.exposure })
+		end
+		tween(S.grade, 0.35, { TintColor = WHITE:Lerp(c, 0.1) })
+	end
+	-- FIX_SUMMON_LOOK item 6: lobby props (lanterns, stalls, the court edge) within SU.look.near studs of the camera vanish for the
+	-- summon (LocalTransparencyModifier, this client only). The big floors and islands are never hidden.
+	S.near, S.nearHidden = {}, {}
+	for _, p in workspace:GetDescendants() do
+		if p:IsA("BasePart") and not p:IsA("Terrain") and p.Size.Magnitude < SU.look.nearMax and not p:IsDescendantOf(S.world)
+			and not (SET and p:IsDescendantOf(SET.folder)) and not (holder and p:IsDescendantOf(holder)) then
+			local mdl = p:FindFirstAncestorOfClass("Model")
+			if not (mdl and Players:GetPlayerFromCharacter(mdl)) then table.insert(S.near, p) end
+		end
+	end
+	-- the lobby's props are merged meshes (one per group: the court with its lanterns and benches, the stalls, the board), so they
+	-- are hidden a whole group at a time while the camera is within SU.look.nearProps studs of any of the group's parts
+	S.groups = {}
+	local scene = workspace:FindFirstChild("Arena") and workspace.Arena:FindFirstChild("Scene")
+	for _, n in SU.look.props do
+		local g = scene and scene:FindFirstChild(n)
+		if g then
+			local list = {}
+			for _, p in g:GetDescendants() do if p:IsA("BasePart") then table.insert(list, p) end end
+			table.insert(S.groups, list)
+		end
+	end
+	local inGroup = {}
+	for _, list in S.groups do for _, p in list do inGroup[p] = true end end
+	for i = #S.near, 1, -1 do if inGroup[S.near[i]] then table.remove(S.near, i) end end
 	S.gui = make("ScreenGui", { Name = "SummonCine", IgnoreGuiInset = true, DisplayOrder = 60, ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.None }, pg)
 	S.barTop = make("Frame", { Size = UDim2.fromScale(1, barH()), BackgroundColor3 = BLACK, BorderSizePixel = 0, ZIndex = 60 }, S.gui)
 	S.barBot = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, barH()), BackgroundColor3 = BLACK, BorderSizePixel = 0, ZIndex = 60 }, S.gui)
@@ -1736,6 +1947,31 @@ local function begin()
 		local k = S.shake * S.shake
 		cam2.CFrame = S.cam * CFrame.Angles(math.noise(now() * 13, 1) * 0.03 * k, math.noise(now() * 13, 2) * 0.03 * k, math.noise(now() * 13, 3) * 0.05 * k)
 		cam2.FieldOfView = effFov(S.fov)
+		-- props too close to the camera disappear; they come back once the camera moves on
+		local cp, r = cam2.CFrame.Position, SU.look.near
+		for _, p in S.near do
+			local lp = p.CFrame:PointToObjectSpace(cp)
+			local hs = p.Size / 2
+			local d = (lp - V(math.clamp(lp.X, -hs.X, hs.X), math.clamp(lp.Y, -hs.Y, hs.Y), math.clamp(lp.Z, -hs.Z, hs.Z))).Magnitude
+			if d < r then
+				if not S.nearHidden[p] then S.nearHidden[p] = p.LocalTransparencyModifier; p.LocalTransparencyModifier = 1 end
+			elseif S.nearHidden[p] then
+				p.LocalTransparencyModifier = S.nearHidden[p]; S.nearHidden[p] = nil
+			end
+		end
+		for _, list in S.groups do
+			local close = false
+			for _, p in list do
+				local lp = p.CFrame:PointToObjectSpace(cp)
+				local hs = p.Size / 2
+				if (lp - V(math.clamp(lp.X, -hs.X, hs.X), math.clamp(lp.Y, -hs.Y, hs.Y), math.clamp(lp.Z, -hs.Z, hs.Z))).Magnitude < SU.look.nearProps then close = true; break end
+			end
+			for _, p in list do
+				if close and not S.nearHidden[p] then S.nearHidden[p] = p.LocalTransparencyModifier; p.LocalTransparencyModifier = 1
+				elseif not close and S.nearHidden[p] then p.LocalTransparencyModifier = S.nearHidden[p]; S.nearHidden[p] = nil end
+			end
+		end
+		for _, q in S.spinners or {} do if q[1].Parent then q[1].Rotation = (q[1].Rotation + dt * q[2]) % 360 end end
 		for _, g in S.rainbows do if g.Parent then g.Rotation = (g.Rotation + dt * 120) % 360 end end
 		if S.rainbowParts then
 			for i, p in S.rainbowParts do p.Color = Color3.fromHSV((now() * 0.35 + i * 0.07) % 1, 0.75, 1) end
@@ -1745,6 +1981,14 @@ local function begin()
 			-- never still: the racket spins slowly and bobs, the camera creeps in
 			local t = now() - R.t0
 			R.hero:PivotTo(R.heroAt * CFrame.new(0, 0.18 * math.sin(t * 2.2), 0) * CFrame.Angles(0, t * 1.1, 0))
+			-- the picture cannot turn in 3D: it sways and breathes instead
+			if R.pic then
+				local sway = 7 * math.sin(t * 1.4)
+				R.pic.img.Rotation, R.pic.rim.Rotation = sway, sway
+				local k = R.pic.size * (1 + 0.025 * math.sin(t * 2.2))
+				R.pic.gui.Size = UDim2.fromScale(k, k)
+				R.pic.rimGui.Size = UDim2.fromScale(k * 1.07, k * 1.07)
+			end
 			R.beams.place(CFrame.lookAt(R.mid - (R.camFrom - R.mid).Unit * 2.5 * K, R.camFrom) * CFrame.Angles(0, math.pi, 0), dt)
 			if S.fin == "rainbow" then R.beams.color(Color3.fromHSV((t * 0.3) % 1, 0.7, 1)) end
 			S.cam = CFrame.lookAt(R.camFrom:Lerp(R.look, math.min(0.1, t * 0.025)), R.look)
@@ -1783,6 +2027,14 @@ local function finish(mode: string?)
 	if SET then SET.folder.Parent = nil; cloudGlow(nil, 0) end
 	setDOF(false)
 	if S.grade then S.grade:Destroy() end
+	for _, q in S.fxSaved or {} do if q[1].Parent then q[1][q[2]] = q[3] end end
+	if S.atm and S.atm[1].Parent then
+		local A = S.atm
+		A[1].Density, A[1].Haze, A[1].Color, A[1].Decay, A[1].Glare = A[2], A[3], A[4], A[5], A[6]
+	end
+	if S.exp then Lighting.ExposureCompensation = S.exp end
+	for p, v in S.nearHidden or {} do if p.Parent then p.LocalTransparencyModifier = v end end
+	S.nearHidden = {}
 	for k, on in S.core do pcall(function() StarterGui:SetCoreGuiEnabled(k, on) end) end
 	for _, q in S.ducked do if q[1].Parent then tween(q[1], 0.6, { Volume = q[2] }) end end
 	local cam = workspace.CurrentCamera
@@ -1942,7 +2194,8 @@ function M.play(opts)
 			S.beams = newBeams(12, 11 * K, Color3.fromRGB(255, 244, 214))
 			local oh = ORB_H * K * 1.6
 			local fov = 50
-			local dist = oh / (0.34 * 2 * math.tan(math.rad(effFov(fov) / 2)))
+			-- the orb is 34% of the screen height; on a portrait phone less, so its ring (~1.6x the orb) stays inside the width
+			local dist = oh / (math.min(0.34, 0.5 * vs().X / vs().Y) * 2 * math.tan(math.rad(effFov(fov) / 2)))
 			local mid = DAIS + V(0, oh * 0.5, 0)
 			S.cam, S.fov = CFrame.lookAt(mid + V(0, oh * 0.35, dist), mid + V(0, oh * 0.25, 0)), fov
 			setDOF(true, dist)
