@@ -234,6 +234,8 @@ Net.Action.OnServerInvoke = function(p, name, ...)
 		if type(out) == "table" then out.profile = d; PlayerData.leaderstats(p) end
 		if name == "equip" then Parties.unready(p); Lobby.dress(p) end
 		if name == "summon" then Lobby.notePull(p, out) end
+		-- rage-quit safe: a pull is written to the data store at once, before the client plays the cutscene
+		if (name == "summon" or name == "scroll") and type(out) == "table" and not out.error then PlayerData.saveNow(p) end
 	else
 		out = "Unknown request"
 	end
@@ -336,10 +338,15 @@ end)
 if game:GetService("RunService"):IsStudio() then
 	local f = Instance.new("BindableFunction")
 	f.Name = "StudioTest"
-	-- path like "skills.flame" or "yen"; sets that field of the live profile
+	-- path like "skills.flame" or "yen"; sets that field of the live profile ("?path" reads it)
 	f.OnInvoke = function(p, path, value)
 		local d = PlayerData.get(p)
 		if not d then return false end
+		-- "?inv" reads a field instead (used by the rage-quit test: is the pull in the profile before the cutscene ends?)
+		if string.sub(path, 1, 1) == "?" then
+			for _, k in string.split(string.sub(path, 2), ".") do d = type(d) == "table" and d[k] or nil end
+			return d
+		end
 		local keys = string.split(path, ".")
 		for i = 1, #keys - 1 do
 			if type(d[keys[i]]) ~= "table" then d[keys[i]] = {} end

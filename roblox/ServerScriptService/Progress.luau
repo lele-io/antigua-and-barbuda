@@ -215,19 +215,24 @@ local function forced(): string?
 	local f = workspace:GetAttribute("ForceRarity")
 	return if type(f) == "string" and Rackets.RARITY[f] then f else nil
 end
-local function luckRoll()
-	local faces, total = Luck.roll(rng)
-	return { faces = faces, total = total }
+-- The Smash Summon's hit grade comes from the client ("good" / "great" / "perfect"); anything else counts as "good".
+-- A PERFECT adds one extra die (Config.SUMMON.perfect). luck.L = the multiplier that is really used for this pull.
+local HITS = { good = true, great = true, perfect = true }
+local function luckRoll(d, hit)
+	hit = if type(hit) == "string" and HITS[hit] then hit else "good"
+	local faces, total = Luck.roll(rng, hit == "perfect")
+	return { faces = faces, total = total, perfect = hit == "perfect" or nil, hit = hit, L = total }
 end
-function A.summon(d, kind, n)
+M.luckRoll = luckRoll
+function A.summon(d, kind, n, hit)
 	local T = type(kind) == "string" and TICKET[kind]
 	if not T or not (n == 1 or n == 10) then return "Unknown summon" end
 	if d[T[1]] < n then return "Not enough tickets" end
 	d[T[1]] -= n
-	local luck, out = luckRoll(), {}
+	local luck, out = luckRoll(d, hit), {}
 	for _ = 1, n do
 		local r, guaranteed
-		r, d.pity, guaranteed = Luck.racket(rng, T[2], d.pity, luck.total)
+		r, d.pity, guaranteed = Luck.racket(rng, T[2], d.pity, luck.L)
 		local f = forced()
 		if f then
 			local pool = {}
@@ -240,30 +245,30 @@ function A.summon(d, kind, n)
 		if not new then back = Rackets.DUPE[Rackets.RARITY[r.rarity].tier + 1]; d.yen += back end
 		local fin = Luck.finish(rng)
 		if fin and Luck.finRank(fin) > Luck.finRank(d.fin[r.id]) then d.fin[r.id] = fin end
-		table.insert(out, { id = r.id, new = new, yen = back, fin = fin, oneIn = Luck.oneIn(T[2], luck.total, r.rarity), pity = guaranteed or nil })
+		table.insert(out, { id = r.id, new = new, yen = back, fin = fin, oneIn = Luck.oneIn(T[2], luck.L, r.rarity), pity = guaranteed or nil })
 	end
 	M.questEvent(d, "summon", n)
 	return { rackets = out, luck = luck, kind = kind }
 end
-function A.scroll(d, n)
+function A.scroll(d, n, hit)
 	if not (n == 1 or n == 10) then return "Unknown summon" end
 	if d.scrolls < n then return "Not enough Technique Scrolls" end
 	d.scrolls -= n
-	local luck, out = luckRoll(), {}
+	local luck, out = luckRoll(d, hit), {}
 	for _ = 1, n do
-		local s = Luck.skill(rng, luck.total)
+		local s = Luck.skill(rng, luck.L)
 		local f = forced()
 		if f then
 			for _, q in Tech.LIST do if q.rarity == f and not q.pass and not q.boss then s = q; break end end
 		end
 		local new, back = not d.skills[s.id], 0
 		if new then d.skills[s.id] = true; if d.skill == "" then d.skill = s.id end else back = Tech.DUPE_YEN[s.rarity]; d.yen += back end
-		table.insert(out, { id = s.id, new = new, yen = back, oneIn = Luck.oneIn("scroll", luck.total, s.rarity) })
+		table.insert(out, { id = s.id, new = new, yen = back, oneIn = Luck.oneIn("scroll", luck.L, s.rarity) })
 	end
 	M.questEvent(d, "scroll", n)
 	return { skills = out, luck = luck, kind = "scroll" }
 end
--- the first full summon cutscene was watched: Skip shows from now on
+-- counts watched summon cutscenes (stats only: there is no skip, FIX_PHASE_A). The client also calls it to refresh its profile.
 function A.cineSeen(d)
 	d.cineSeen = math.min(99, (d.cineSeen or 0) + 1)
 	return {}

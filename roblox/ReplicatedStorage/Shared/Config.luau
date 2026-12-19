@@ -25,12 +25,24 @@ local M = {
 		boostFrom = { weight = 2, daily = 2, lucky = 3, scroll = 2 },
 		-- Finish on a racket pull (cosmetic look + a tiny match payout bonus while that racket is equipped). Rolled rainbow first.
 		finish = { rainbow = { oneIn = 200, payK = 0.05 }, shiny = { oneIn = 20, payK = 0.02 } },
-		skipAfter = 1, -- full views before the Skip button shows (saved per account)
+		-- Smash Summon (docs/prompts/FIX_PHASE_A.md): the player hits the birdie. A PERFECT hit adds one extra die with face `face`.
+		-- `rate` = the share of PERFECT hits Luck.luau assumes when it solves the base, so the AVERAGE odds stay what the ODDS popup says.
+		perfect = { face = 2, rate = 0.35 },
+		-- timing windows (seconds off the ideal moment) and the toss
+		smash = { perfect = 0.08, great = 0.18, toss = 1.7, ring = 1.15, auto = 3, earliest = 0.3 },
+		-- White layer VFX (PROMPT_SNIPE white layer method): image ids of the 4x4 flipbooks drawn by C:/RobloxProject/tools/vfx/white_layers.py
+		-- (models/export/vfx/vfx_<effect>_<layer>.png). 0 = not uploaded yet: the cutscene keeps its built-in starburst until all four are set.
+		vfx = {
+			impact = { glow = 0, rim = 0, mid = 0, core = 0, size = 9 },
+			burst = { glow = 0, rim = 0, mid = 0, core = 0, size = 16 },
+		},
+		bars = 0.06, -- letterbox height (share of the screen, top and bottom); none on phones held upright
 		-- seconds
 		t = {
-			bars = 0.2, wide = 0.9, flash = 0.4, dieGap = 0.5, dieLand = 0.35, total = 0.75,
-			sign = 0.42, bigWord = 0.9, shake = 0.42, finish = 0.8, tension = 0.9, crack = 0.7, launch = 1.5, white = 0.45,
-			letter = 0.06, card = 0.5, black = 0.3, showOff = 6, tenDrop = 0.12, tenCrack = 0.32,
+			bars = 0.15, word = 0.5, slowA = 0.35, slowB = 0.3, hitstop = 0.15, dieGap = 0.3, dieLand = 0.28, total = 0.45,
+			cruise = 0.35, gate = 0.4, maxPower = 0.7, land = 0.45, rise = 0.35, shake = 0.34, shakeMax = 1.6, finish = 0.6,
+			tension = 0.45, crack = 0.45, charge = 0.75, burst = 0.5, bigWord = 0.5, letter = 0.035, black = 0.3, showOff = 6,
+			tenDrop = 0.08, tenCrack = 0.24, clickAfter = 1,
 		},
 	},
 }

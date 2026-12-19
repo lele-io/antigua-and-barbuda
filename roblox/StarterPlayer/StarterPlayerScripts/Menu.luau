@@ -529,14 +529,17 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 	local function pull(kind, n)
 		return function()
 			if SummonCine.running then return end
-			local out = if kind == "scroll" then ask("scroll", n) else ask("summon", kind, n)
-			if not out then return end
+			-- tickets are checked here first (the toss happens before the server rolls); the server checks again
+			local field = ({ spin = "spins", lucky = "lucky", daily = "dspins", scroll = "scrolls" })[kind]
+			if (P()[field] or 0) < n then M.toast(if kind == "scroll" then "Not enough Technique Scrolls" else "Not enough tickets", "#ff8070"); return end
 			closeOverlay()
-			-- the summon cutscene (SummonCine.luau); Event Horizon / Cupidium play their own convene inside it
-			-- rackets end in the lobby with the new racket in hand (Phase A step 9); scrolls come back to this page
+			-- the Smash Summon (SummonCine.luau): toss -> hit grade -> the server rolls -> cutscene.
+			-- Event Horizon / Cupidium play their own convene inside it. Rackets end in the lobby with the new racket in hand
+			-- (Phase A step 9); scrolls come back to this page.
 			local toLobby = kind ~= "scroll"
-			SummonCine.play(out, {
-				canSkip = (P().cineSeen or 0) >= C.SUMMON.skipAfter,
+			SummonCine.play({
+				kind = kind, n = n,
+				request = function(hit) return if kind == "scroll" then ask("scroll", n, hit) else ask("summon", kind, n, hit) end,
 				ask = function(...) return ask(...) end,
 				onBlack = if toLobby then function() M.close() end else nil,
 			})
@@ -545,10 +548,12 @@ Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 	end
 	devPull = pull
 	local function ticket(name, note, have, kind)
-		local one, ten = button("x1", "main", pull(kind, 1), { Size = UDim2.new(0.5, -4, 0, 42) }), button("x10", "gold", pull(kind, 10), { Size = UDim2.new(0.5, -4, 0, 42) })
+		local one, ten = button("SMASH! x1", "main", pull(kind, 1), { Size = UDim2.new(0.5, -4, 0, 42), TextScaled = true }), button("SMASH! x10", "gold", pull(kind, 10), { Size = UDim2.new(0.5, -4, 0, 42), TextScaled = true })
 		if have < 1 then Kit.disable(one) end
 		if have < 10 then Kit.disable(ten) end
-		return tile(300, name, { note, `You have {have}`, row({ one, ten }) })
+		-- every random reward has its own ODDS button (each ticket boosts different tiers)
+		local odds = button("ODDS", "dark", function() oddsPopup(kind) end, { Size = UDim2.new(1, 0, 0, 30) })
+		return tile(300, name, { note, `You have {have}`, row({ one, ten }), odds })
 	end
 	local function buy(label, what)
 		local b = button(`{label}: {Kit.num(C.PRICES[what])} {Currency.NAME}`, "dark", function() act("buy", what) end, { Size = UDim2.fromOffset(230, 44), TextSize = 15 })
@@ -633,6 +638,14 @@ function oddsPopup(kind)
 			text(`{boostName}: {pct(Luck.boosted(key, e[1]) * 100)}`, 15, COL.sun, Kit.HEAD, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 1, 0), AutomaticSize = AUTO.None, TextXAlignment = Enum.TextXAlignment.Right, Parent = r })
 		end
 		table.insert(kids, box)
+	end
+	-- the Smash Summon hit (docs/prompts/FIX_PHASE_A.md): shown as its own numbers
+	local PF = C.SUMMON.perfect
+	sub("Your hit")
+	table.insert(kids, text(`GOOD and GREAT roll the dice above. PERFECT adds one more die (x{PF.face}). The base is set so the average over all hits (about {math.round(PF.rate * 100)}% PERFECT) gives the odds at the top.`, 14, COL.text))
+	if Luck.DIV[key] ~= 1 then
+		line("GOOD / GREAT hit", `{boostName} {pct(Luck.boostedAvg(key, Luck.DIST_PLAIN) * 100)}`, COL.text)
+		line("PERFECT hit", `{boostName} {pct(Luck.boostedAvg(key, Luck.DIST_PERFECT) * 100)}`, Color3.fromHex("#ffc83d"))
 	end
 	if key ~= "scroll" then
 		sub("Finish (racket look)")
@@ -1222,6 +1235,7 @@ if game:GetService("RunService"):IsStudio() then
 		local kind, n = string.match(type(v) == "string" and v or "", "^(%a+):(%d+)")
 		if not kind then return end
 		lp:SetAttribute("DevSummon", "")
+		ask("cineSeen") -- harmless action: brings back the current profile (DevGrant tickets) before the local ticket check
 		M.open("summon")
 		for _ = 1, 30 do if devPull then break end task.wait(0.1) end
 		if devPull then devPull(kind, tonumber(n))() end

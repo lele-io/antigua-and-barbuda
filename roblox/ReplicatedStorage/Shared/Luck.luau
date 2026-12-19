@@ -20,10 +20,16 @@ end
 M.COUNTS = sorted(S.dice.count) -- { { dice, chance } }
 M.FACES = sorted(S.dice.face) -- { { face, chance } }
 
--- every possible total with its chance
-local DIST = {}
+-- every possible total with its chance. PLAIN = GOOD / GREAT hit, PERFECT = one extra die (S.perfect.face) on top.
+-- DIST mixes the two with the assumed PERFECT share (S.perfect.rate): the base is solved on DIST, so the average stays the old rates.
+local function sortDist(acc)
+	local out = {}
+	for t, p in acc do table.insert(out, { t, p }) end
+	table.sort(out, function(a, b) return a[1] < b[1] end)
+	return out
+end
+local PLAIN = {}
 do
-	local acc = {}
 	for _, c in M.COUNTS do
 		local dist: { [number]: number } = { [0] = 1 }
 		for _ = 1, c[1] do
@@ -31,12 +37,19 @@ do
 			for t, p in dist do for _, f in M.FACES do nd[t + f[1]] = (nd[t + f[1]] or 0) + p * f[2] end end
 			dist = nd
 		end
-		for t, p in dist do acc[t] = (acc[t] or 0) + p * c[2] end
+		for t, p in dist do PLAIN[t] = (PLAIN[t] or 0) + p * c[2] end
 	end
-	for t, p in acc do table.insert(DIST, { t, p }) end
-	table.sort(DIST, function(a, b) return a[1] < b[1] end)
 end
-M.DIST = DIST -- { { total, chance } }
+local PF, PR = S.perfect.face, S.perfect.rate
+local PERF, MIX = {}, {}
+for t, p in PLAIN do
+	PERF[t + PF] = (PERF[t + PF] or 0) + p
+	MIX[t] = (MIX[t] or 0) + p * (1 - PR)
+	MIX[t + PF] = (MIX[t + PF] or 0) + p * PR
+end
+M.DIST_PLAIN, M.DIST_PERFECT = sortDist(PLAIN), sortDist(PERF)
+local DIST = sortDist(MIX)
+M.DIST = DIST -- { { total, chance } }, PERFECT hits mixed in at S.perfect.rate
 
 -- base weights per ticket kind ("weight" = Spin, "lucky", "daily", "scroll"), rarest last
 local BASE: { [string]: { { id: string, w: number, tier: number } } } = {}
@@ -81,11 +94,18 @@ function M.rates(kind: string, L: number): { [string]: number }
 	for id, w in out do out[id] = w / tot end
 	return out
 end
--- the real odds of one pull before the dice are rolled
-function M.average(kind: string): { [string]: number }
+-- the real odds of one pull before the dice are rolled. dist: nil = average over every hit (PERFECT at its assumed share),
+-- M.DIST_PLAIN = a GOOD / GREAT hit, M.DIST_PERFECT = a PERFECT hit.
+function M.average(kind: string, dist: { { number } }?): { [string]: number }
 	local avg = {}
-	for _, e in DIST do for id, p in M.rates(kind, e[1]) do avg[id] = (avg[id] or 0) + e[2] * p end end
+	for _, e in dist or DIST do for id, p in M.rates(kind, e[1]) do avg[id] = (avg[id] or 0) + e[2] * p end end
 	return avg
+end
+-- chance of the boosted rarities together, averaged over a dice distribution
+function M.boostedAvg(kind: string, dist: { { number } }): number
+	local s = 0
+	for _, e in dist do s += e[2] * M.boosted(kind, e[1]) end
+	return s
 end
 -- chance of the boosted rarities together at LUCK xL
 function M.boosted(kind: string, L: number): number
@@ -105,14 +125,15 @@ local function weighted(rng: Random, list: { { number } }): number
 	for _, q in list do x -= q[2]; if x <= 0 then return q[1] end end
 	return list[#list][1]
 end
--- { faces }, total
-function M.roll(rng: Random): ({ number }, number)
+-- { faces }, total. A PERFECT hit adds the extra die last.
+function M.roll(rng: Random, perfect: boolean?): ({ number }, number)
 	local faces, total = {}, 0
 	for _ = 1, weighted(rng, M.COUNTS) do
 		local f = weighted(rng, M.FACES)
 		table.insert(faces, f)
 		total += f
 	end
+	if perfect then table.insert(faces, PF); total += PF end
 	return faces, total
 end
 function M.pick(rng: Random, kind: string, L: number): string

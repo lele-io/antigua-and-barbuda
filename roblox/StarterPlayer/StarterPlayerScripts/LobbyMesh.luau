@@ -43,6 +43,7 @@ local LOOK = {
 	crystal = { mat = Enum.Material.Glass, t = 0.25, noShadow = true },
 	sign = { mat = Enum.Material.SmoothPlastic }, -- plain boards: IslandGuide puts the words on them
 	vc = { mat = Enum.Material.Plastic }, -- Storybook preview of a decimated model: its toon texture baked into per-face colours
+	ink = { mat = Enum.Material.SmoothPlastic, noShadow = true }, -- inverted-hull outline shell (summon dais / arch, models/summon_cine.py)
 }
 -- Storybook island (models/export/island2): every glow, crystal and portal piece is Neon in its own colour; waterfalls 0.3 see-through
 local NEON = { glow = true, crystal = true, portal = true }
