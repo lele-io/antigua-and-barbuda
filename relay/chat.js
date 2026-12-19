@@ -138,10 +138,11 @@ export class Chat extends DurableObject {
       if (this.ch.length !== n) await this.ctx.storage.put("chatH", this.ch);
       this.chatAll({ k: "del", i: who, mid }); return;
     }
-    if (m.k === "pull") {  // a big pull: `x` is for old tabs, new ones draw a card from `pull`. One per racket every 30 s per player
-      const r = String(m.r || ""); if (!Object.hasOwn(PULLS, r) || now - (a.pl?.[r] || 0) < 30e3) return;
+    if (m.k === "pull") {  // a big pull: `x` is for old tabs, new ones draw a card from `pull`. One per racket every 5 s per player (a batch sends one with its count `c`)
+      const r = String(m.r || ""); if (!Object.hasOwn(PULLS, r) || now - (a.pl?.[r] || 0) < 5e3) return;
       a.pl = { ...a.pl, [r]: now }; ws.serializeAttachment(a);
-      const out = { i: a.i, n: a.n, x: `pulled ${PULLS[r]}!`, t: now, mid: crypto.randomUUID().slice(0, 8), pull: r };
+      const c = Math.max(1, Math.min(1e9, Math.floor(+m.c) || 1));   // how many in that summon (a Spin all can pull several)
+      const out = { i: a.i, n: a.n, x: `pulled ${PULLS[r]}${c > 1 ? ` x${c}` : ""}!`, t: now, mid: crypto.randomUUID().slice(0, 8), pull: r, ...(c > 1 ? { c } : {}) };
       if (titleId(m.ti)) out.ti = m.ti;
       await this.chatLoad(); this.ch.push(out); if (this.ch.length > 60) this.ch = this.ch.slice(-60);
       await this.ctx.storage.put("chatH", this.ch);

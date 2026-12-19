@@ -430,7 +430,8 @@ export function openSummon(host, lobby, hud) {
         results.push({ r, isNew, refund });
       }
     });
-    for (const x of results) if (RARITY[x.r.rarity].singular) announcePull(x.r.id);   // public chat tells everyone, once the cutscene is over
+    const big = {}; for (const x of results) if (RARITY[x.r.rarity].singular) big[x.r.id] = (big[x.r.id] || 0) + 1;
+    for (const [id, c] of Object.entries(big)) announcePull(id, c);   // public chat tells everyone right away: one card per racket, "x14" for a batch
     questEvent("summon", n);
     hud && hud();
     wrap.style.display = "none";
