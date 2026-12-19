@@ -302,6 +302,7 @@ function flagsCard() {
   // (the Founding Titan switch was removed at the owner's ask; he stays off)
   const toy = !!S.flags.toyui, forms = S.flags.awforms !== false, art = S.flags.simart !== false, rl = !S.flags.rl_off, ts = !S.flags.ts_off;
   return h("div", { class: "card" }, h("h2", {}, "Game switches"),
+    h("div", { class: "row" }, h("b", {}, "Prank cutscene"), h("span", { class: "sub" }, "1 in 10,000 per racket pulled. Opens the game and plays it once."), h("a", { href: "./?prank", target: "_blank" }, h("button", { class: "hot" }, "Play it"))),
     h("div", { class: "row" }, h("b", {}, "UI style"), h("span", { class: "sub" }, toy ? "TOY: the sprite-sheet buttons and logo (cream, amaranth, cocoa)" : "CLASSIC: the original slanted buttons"),
       h("button", { class: "", disabled: !toy, onclick: () => set("toyui", false) }, "Classic"),
       h("button", { class: "hot", disabled: toy, onclick: () => set("toyui", true) }, "Toy")),
