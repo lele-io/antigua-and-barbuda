@@ -28,21 +28,31 @@ local M = {
 		-- Smash Summon (docs/prompts/FIX_PHASE_A.md): the player hits the birdie. A PERFECT hit adds one extra die with face `face`.
 		-- `rate` = the share of PERFECT hits Luck.luau assumes when it solves the base, so the AVERAGE odds stay what the ODDS popup says.
 		perfect = { face = 2, rate = 0.35 },
-		-- timing windows (seconds off the ideal moment) and the toss
-		smash = { perfect = 0.08, great = 0.18, toss = 1.7, ring = 1.15, auto = 3, earliest = 0.3 },
-		-- White layer VFX (PROMPT_SNIPE white layer method): image ids of the 4x4 flipbooks drawn by C:/RobloxProject/tools/vfx/white_layers.py
-		-- (models/export/vfx/vfx_<effect>_<layer>.png). 0 = not uploaded yet: the cutscene keeps its built-in starburst until all four are set.
+		-- timing windows (seconds off the ideal moment) and the toss. The SERVER grades the hit from its own clock: the client says when
+		-- the toss starts ("toss") and when the player pressed (the "summon" / "scroll" request); the server compares the gap between the
+		-- two arrivals with `toss` (network delay cancels out, `jitter` is extra slack for uneven delay). The client's own grade is ignored.
+		smash = { perfect = 0.08, great = 0.18, toss = 1.7, ring = 1.15, pulses = 3, auto = 3, earliest = 0.3, jitter = 0.04, expire = 12 },
+		-- White layer VFX (PROMPT_SNIPE white layer method): IMAGE ids of the 4x4 flipbooks drawn by C:/RobloxProject/tools/vfx/white_layers.py
+		-- (uploaded as decals, ids in C:/RobloxProject/models/export/vfx/SummonVfxIds.luau, resolved to their images in Studio 2026-12-19).
 		vfx = {
-			impact = { glow = 0, rim = 0, mid = 0, core = 0, size = 9 },
-			burst = { glow = 0, rim = 0, mid = 0, core = 0, size = 16 },
+			impact = { glow = 80030703883491, rim = 129682558590665, mid = 101347601191816, core = 98201685006047, size = 9 },
+			burst = { glow = 139178917176392, rim = 87021922691473, mid = 116998781090546, core = 87087499080680, size = 16 },
 		},
-		bars = 0.06, -- letterbox height (share of the screen, top and bottom); none on phones held upright
-		-- seconds
+		bars = 0, -- letterbox height (share of the screen, top and bottom). 0: the summon is full screen (FIX_PHASE_A2 item 1)
+		duck = 0.3, -- lobby audio volume during the summon (share of its own volume); `hush` during the silence before the reveal
+		hush = 0.05,
+		-- seconds (docs/specs/summon_shots.md has the whole time-coded table)
 		t = {
-			bars = 0.15, word = 0.5, slowA = 0.35, slowB = 0.3, hitstop = 0.15, dieGap = 0.3, dieLand = 0.28, total = 0.45,
-			cruise = 0.35, gate = 0.4, maxPower = 0.7, land = 0.45, rise = 0.35, shake = 0.34, shakeMax = 1.6, finish = 0.6,
-			tension = 0.45, crack = 0.45, charge = 0.75, burst = 0.5, bigWord = 0.5, letter = 0.035, black = 0.3, showOff = 6,
-			tenDrop = 0.08, tenCrack = 0.24, clickAfter = 1,
+			bars = 0.15, crouch = 0.25, rise = 0.4, bow = 0.45, hitstop = 0.08, swipe = 0.18,
+			luckIn = 0.3, dieGap = 0.16, dieLand = 0.22, slam = 0.25, diceOut = 0.16,
+			flight = 0.75, perArch = 0.08, flightMax = 1.25, maxPower = 0.35,
+			tapIdle = 1, tapMin = 0.16, silence = 0.4, letter = 0.06, line = 0.3,
+			-- per tier 0..6 (Common .. Transcendent): upgrade effect length, burst A starburst, silhouette, when the buttons show
+			fx = { 0.4, 0.4, 0.5, 0.7, 1.1, 1.3, 1.5 },
+			burstA = { 0.4, 0.45, 0.5, 0.6, 0.75, 0.8, 0.9 },
+			ghost = { 0.3, 0.35, 0.4, 0.5, 0.6, 0.7, 0.8 },
+			buttons = { 1.2, 1.4, 1.6, 1.8, 2.1, 2.2, 2.3 },
+			tenDrop = 0.06, tenCrack = 0.16, showOff = 6,
 		},
 	},
 }

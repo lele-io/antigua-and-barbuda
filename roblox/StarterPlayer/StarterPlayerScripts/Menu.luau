@@ -526,23 +526,35 @@ local oddsPopup -- below, with the other pop-ups
 local devPull -- Studio-only test hook, set by the Summon page code below
 Pages.summon = { "Summon", { "Rackets", "Techniques" }, function(t)
 	local p = P()
+	local field = { spin = "spins", lucky = "lucky", daily = "dspins", scroll = "scrolls" }
+	local function enough(kind, n) return (P()[field[kind]] or 0) >= n end
 	local function pull(kind, n)
 		return function()
 			if SummonCine.running then return end
 			-- tickets are checked here first (the toss happens before the server rolls); the server checks again
-			local field = ({ spin = "spins", lucky = "lucky", daily = "dspins", scroll = "scrolls" })[kind]
-			if (P()[field] or 0) < n then M.toast(if kind == "scroll" then "Not enough Technique Scrolls" else "Not enough tickets", "#ff8070"); return end
+			if not enough(kind, n) then M.toast(if kind == "scroll" then "Not enough Technique Scrolls" else "Not enough tickets", "#ff8070"); return end
 			closeOverlay()
-			-- the Smash Summon (SummonCine.luau): toss -> hit grade -> the server rolls -> cutscene.
-			-- Event Horizon / Cupidium play their own convene inside it. Rackets end in the lobby with the new racket in hand
-			-- (Phase A step 9); scrolls come back to this page.
+			-- the Smash Summon (SummonCine.luau): toss (the server grades the press on its own clock) -> the server rolls -> cutscene.
+			-- Event Horizon / Cupidium play their own convene inside it. BACK: rackets end in the lobby with the new racket in hand;
+			-- scrolls come back to this page. SUMMON AGAIN starts the next pull at once (no walk back to the shrine).
 			local toLobby = kind ~= "scroll"
-			SummonCine.play({
-				kind = kind, n = n,
-				request = function(hit) return if kind == "scroll" then ask("scroll", n, hit) else ask("summon", kind, n, hit) end,
-				ask = function(...) return ask(...) end,
-				onBlack = if toLobby then function() M.close() end else nil,
-			})
+			while true do
+				local again = SummonCine.play({
+					kind = kind, n = n,
+					toss = function() return ask("toss") end,
+					request = function() return if kind == "scroll" then ask("scroll", n) else ask("summon", kind, n) end,
+					ask = function(...) return ask(...) end,
+					onBack = if toLobby then function() M.close() end else nil,
+					canAgain = function() return enough(kind, n) end,
+				})
+				if again ~= "again" then break end
+				if not enough(kind, n) then
+					SummonCine.cancelAgain()
+					M.toast(if kind == "scroll" then "Not enough Technique Scrolls" else "Not enough tickets", "#ff8070")
+					if toLobby then M.close() end
+					break
+				end
+			end
 			if not toLobby then draw() end
 		end
 	end

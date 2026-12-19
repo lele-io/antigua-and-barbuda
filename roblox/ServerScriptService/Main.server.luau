@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Net = require(Shared.Net)
 local Ranks = require(Shared.Ranks)
 local Rackets = require(Shared.Rackets)
+local Config = require(Shared.Config)
 local PlayerData = require(script.Parent.PlayerData)
 local Progress = require(script.Parent.Progress)
 local Modes = require(script.Parent.Modes)
@@ -164,6 +165,24 @@ end
 
 -- ------------------------------------------------------------------ what a client may ask
 local Ask = {}
+-- Smash Summon hit timing, graded on the SERVER's clock (Config.SUMMON.smash): the client asks "toss" when the birdie leaves the
+-- portal and sends its pull request when the player presses. The gap between the two arrivals is the player's timing (the network
+-- delay is in both, so it cancels out). Whatever grade the client sends is ignored.
+local tossAt = {} -- [Player] = os.clock() of the last "toss"
+function Ask.toss(p)
+	tossAt[p] = os.clock()
+	return {}
+end
+local function serverGrade(p): string
+	local t0 = tossAt[p]
+	tossAt[p] = nil -- one toss, one pull
+	local Z = Config.SUMMON.smash
+	if not t0 then return "good" end
+	local dt = os.clock() - t0
+	if dt < Z.earliest or dt > Z.expire then return "good" end
+	local e = math.abs(dt - Z.toss)
+	return if e <= Z.perfect + Z.jitter then "perfect" elseif e <= Z.great + Z.jitter then "great" else "good"
+end
 function Ask.play(p, d, q)
 	local cfg = Modes.build(p, d, q)
 	if type(cfg) == "string" then return cfg end
@@ -230,7 +249,11 @@ Net.Action.OnServerInvoke = function(p, name, ...)
 		if not spend(p, "clips", 0.5, 6) then return { error = "Too fast, try again" } end
 		out = Clips.actions[name](p, d, ...)
 	elseif Progress.actions[name] then
-		out = Progress.actions[name](d, ...)
+		local args = table.pack(...)
+		-- the hit grade of a pull is the server's own (see serverGrade), never the client's
+		if name == "summon" then args[3], args.n = serverGrade(p), math.max(args.n, 3)
+		elseif name == "scroll" then args[2], args.n = serverGrade(p), math.max(args.n, 2) end
+		out = Progress.actions[name](d, table.unpack(args, 1, args.n))
 		if type(out) == "table" then out.profile = d; PlayerData.leaderstats(p) end
 		if name == "equip" then Parties.unready(p); Lobby.dress(p) end
 		if name == "summon" then Lobby.notePull(p, out) end
@@ -313,6 +336,7 @@ Players.PlayerRemoving:Connect(function(p)
 	Clips.leave(p)
 	PlayerData.leave(p)
 	buckets[p] = nil
+	tossAt[p] = nil
 end)
 RunService.Heartbeat:Connect(function(dt)
 	for m in table.clone(running) do

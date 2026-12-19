@@ -215,7 +215,7 @@ local function forced(): string?
 	local f = workspace:GetAttribute("ForceRarity")
 	return if type(f) == "string" and Rackets.RARITY[f] then f else nil
 end
--- The Smash Summon's hit grade comes from the client ("good" / "great" / "perfect"); anything else counts as "good".
+-- The Smash Summon's hit grade ("good" / "great" / "perfect") is graded by the server (Main.server serverGrade); anything else counts as "good".
 -- A PERFECT adds one extra die (Config.SUMMON.perfect). luck.L = the multiplier that is really used for this pull.
 local HITS = { good = true, great = true, perfect = true }
 local function luckRoll(d, hit)
