@@ -10,10 +10,15 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { popMaterial, popExtras, popHud, popSkyColors } from "./pop.js";
+
+// Map 1 "Storybook" (default) = toon + ink after LOBBY_26; Map 2 "Pop" (?map=pop) = hit-Roblox-game style, see pop.js
+const MAP = new URLSearchParams(location.search).get("map") === "pop" ? "pop" : "story";
+const POP = MAP === "pop";
 
 const BASE = import.meta.env.BASE_URL;
-const SUN_DIR = new THREE.Vector3(0.78, 0.1, -0.62).normalize();      // low sun, back right (as in LOBBY_26)
-const LIGHT_DIR = new THREE.Vector3(0.55, 0.62, -0.56).normalize();   // key light a bit higher so the plaza is lit
+const SUN_DIR = POP ? new THREE.Vector3(0.45, 0.55, -0.7).normalize() : new THREE.Vector3(0.78, 0.1, -0.62).normalize();   // storybook: low sun, back right (LOBBY_26)
+const LIGHT_DIR = POP ? new THREE.Vector3(0.4, 0.8, 0.45).normalize() : new THREE.Vector3(0.55, 0.62, -0.56).normalize();  // pop: midday, front-lit
 const INK = new THREE.Color("#3a2840");
 
 // ------------------------------------------------------------------ renderer / scene
@@ -25,7 +30,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog("#f2c3b4", 90, 520);
+scene.fog = POP ? new THREE.Fog("#9fd2ff", 260, 1100) : new THREE.Fog("#f2c3b4", 110, 620);
+if (POP) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92; }
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 3000);
 
 const composer = new EffectComposer(renderer);
@@ -64,18 +70,18 @@ const outlineMat = new THREE.ShaderMaterial({
 function buildSky() {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: SUN_DIR } },
+    uniforms: { sunDir: { value: SUN_DIR }, pal: { value: (() => { const P = POP ? popSkyColors() : null; return P ? [P.top, P.mid, P.warm, P.hor, P.below].map((c) => new THREE.Vector3(...c)) : [[0.32, 0.36, 0.72], [0.62, 0.55, 0.85], [0.98, 0.72, 0.62], [1.0, 0.84, 0.62], [0.86, 0.66, 0.78]].map((c) => new THREE.Vector3(...c)); })() } },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `uniform vec3 sunDir; varying vec3 vDir;
+    fragmentShader: `uniform vec3 sunDir; uniform vec3 pal[5]; varying vec3 vDir;
       void main(){
         float y = vDir.y;
-        vec3 top = vec3(0.32, 0.36, 0.72), mid = vec3(0.62, 0.55, 0.85), warm = vec3(0.98, 0.72, 0.62), hor = vec3(1.0, 0.84, 0.62), below = vec3(0.86, 0.66, 0.78);
+        vec3 top = pal[0], mid = pal[1], warm = pal[2], hor = pal[3], below = pal[4];
         vec3 c = mix(hor, warm, smoothstep(0.0, 0.1, y));
         c = mix(c, mid, smoothstep(0.08, 0.32, y));
         c = mix(c, top, smoothstep(0.3, 0.85, y));
         c = y < 0.0 ? mix(hor, below, smoothstep(0.0, 0.2, -y)) : c;
         float s = max(dot(vDir, sunDir), 0.0);
-        c = mix(c, vec3(1.0, 0.86, 0.6), pow(s, 6.0) * 0.45);           // warm half of the sky
+        c = mix(c, ${POP ? "vec3(0.9, 0.97, 1.0)" : "vec3(1.0, 0.86, 0.6)"}, pow(s, 6.0) * ${POP ? "0.25" : "0.45"});   // warm half of the sky
         c += vec3(1.0, 0.9, 0.7) * pow(s, 60.0) * 0.5;                  // glow
         c = mix(c, vec3(1.0, 0.97, 0.86), smoothstep(0.9965, 0.9975, s)); // sun disc
         gl_FragColor = vec4(c, 1.0);
@@ -109,15 +115,15 @@ function buildClouds() {
   };
   for (let i = 0; i < 70; i++) {          // sea of clouds under the island
     const a = r() * Math.PI * 2, d = 25 + r() * 320;
-    sprite(Math.cos(a) * d, -30 - r() * 22 + d * 0.02, Math.sin(a) * d, 60 + r() * 90, 0.95, "#ffe8e6");
+    sprite(Math.cos(a) * d, -30 - r() * 22 + d * 0.02, Math.sin(a) * d, 60 + r() * 90, 0.95, POP ? "#ffffff" : "#ffe8e6");
   }
   for (let i = 0; i < 34; i++) {          // horizon band
     const a = r() * Math.PI * 2, d = 420 + r() * 300;
-    sprite(Math.cos(a) * d, -10 + r() * 60, Math.sin(a) * d, 160 + r() * 160, 0.85, "#ffe0d8");
+    sprite(Math.cos(a) * d, -10 + r() * 60, Math.sin(a) * d, 160 + r() * 160, 0.85, POP ? "#f4fbff" : "#ffe0d8");
   }
   for (let i = 0; i < 10; i++) {          // a few close puffs drifting around the cliff
     const a = r() * Math.PI * 2, d = 48 + r() * 30;
-    sprite(Math.cos(a) * d, -6 - r() * 12, Math.sin(a) * d, 14 + r() * 12, 0.9, "#fff0ec");
+    sprite(Math.cos(a) * d, -6 - r() * 12, Math.sin(a) * d, 14 + r() * 12, 0.9, POP ? "#ffffff" : "#fff0ec");
   }
 }
 
@@ -283,9 +289,10 @@ function dress(root) {
     else if (n === "Flowers") o.material = toon(o.material, { side: THREE.DoubleSide, emissive: new THREE.Color(0.08, 0.08, 0.06) });
     else if (n === "Banner") { o.material = toon(o.material, { side: THREE.DoubleSide }); banner = o; }
     else o.material = toon(o.material);
+    if (POP && o.material.isMeshToonMaterial) { const pm = popMaterial(o, n); if (pm) o.material = pm; }
     if (!o.geometry.attributes.color) o.material.vertexColors = false;
     if (o.material.isMeshToonMaterial) texture(o.material, TEX_OF(n));
-    if (!NO_OUTLINE.has(n) && !/Water$/.test(n)) {
+    if (!POP && !NO_OUTLINE.has(n) && !/Water$/.test(n)) {
       const ol = new THREE.Mesh(o.geometry, outlineMat);
       ol.userData.outline = true; ol.castShadow = false; ol.receiveShadow = false;
       o.add(ol); outlines.push(ol);
@@ -355,8 +362,8 @@ function makeParticles() {
 }
 
 // ------------------------------------------------------------------ lights
-scene.add(new THREE.HemisphereLight("#c9c6ff", "#a07c8a", 1.1));
-const sun = new THREE.DirectionalLight("#ffd2a0", 2.4);
+scene.add(POP ? new THREE.HemisphereLight("#bfe0ff", "#7fae6a", 0.85) : new THREE.HemisphereLight("#c9c6ff", "#a07c8a", 1.1));
+const sun = POP ? new THREE.DirectionalLight("#fff3df", 2.3) : new THREE.DirectionalLight("#ffd2a0", 2.4);
 sun.position.copy(LIGHT_DIR).multiplyScalar(60);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
@@ -368,6 +375,8 @@ const fill = new THREE.DirectionalLight("#9fb8ff", 0.5); fill.position.set(-30, 
 buildSky();
 buildClouds();
 const tickParticles = makeParticles();
+let tickPop = null;
+if (POP) document.fonts.load("170px 'Lilita One'").catch(() => {}).finally(() => { tickPop = popExtras(scene); popHud(); });   // signs are canvas text: wait for the font
 
 // ------------------------------------------------------------------ views
 const VIEWS = {
@@ -423,6 +432,11 @@ function walkTick(dt) {
 
 // ------------------------------------------------------------------ HUD
 const hud = document.getElementById("hud"), tip = document.getElementById("tip");
+for (const [k, label] of [["story", "Map 1: Storybook"], ["pop", "Map 2: Pop"]]) {
+  const b = document.createElement("button"); b.textContent = label; b.classList.toggle("on", MAP === k);
+  b.onclick = () => { if (MAP !== k) location.search = k === "pop" ? "?map=pop" : ""; };
+  hud.append(b);
+}
 for (const v of [...Object.keys(VIEWS), "Walk"]) {
   const b = document.createElement("button"); b.textContent = v; b.dataset.v = v; b.onclick = () => setView(v); hud.append(b);
 }
@@ -462,6 +476,7 @@ renderer.setAnimationLoop((now) => {
   clock.t += dt; U.uTime.value = clock.t;
   if (walk.on) walkTick(dt); else controls.update();
   tickParticles(dt, clock.t);
+  if (tickPop) tickPop(dt, clock.t);
   if (banner && bannerB) bannerTick(banner, bannerB, clock.t);
   LANTERN_MAT.color.setRGB(1.6 + Math.sin(clock.t * 7) * 0.08 + Math.sin(clock.t * 13) * 0.05, 1.15, 0.6);
   if (toggles.Bloom) composer.render(); else renderer.render(scene, camera);
