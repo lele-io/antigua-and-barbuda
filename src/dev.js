@@ -641,7 +641,9 @@ function spinsPage() {
     // the relay takes at most 10,000 per grant: bigger amounts go in 10,000 chunks
     (async () => {
       if (G.busy) return; G.busy = true; let left = n, last = null;
-      try { while (left > 0) { const k = Math.min(10000, left); G.note = `Saving… ${(n - left).toLocaleString("en-US")} / ${n.toLocaleString("en-US")}`; render(); last = await grantPost({ t: "spins", u, k: G.k, n: sign * k }); left -= k; }
+      try { while (left > 0) { const k = Math.min(10000, left); G.note = `Saving… ${(n - left).toLocaleString("en-US")} / ${n.toLocaleString("en-US")}`; render(); // rate limited (the relay allows ~120 writes a minute per IP, shared with the game in other tabs): wait and try the same chunk again
+          for (let tries = 0; ; tries++) { try { last = await grantPost({ t: "spins", u, k: G.k, n: sign * k }); break; } catch (e) { if (!/too many|429/.test(e.message || "") || tries > 20) throw e; G.note = `Server says slow down: waiting 20 s… (${(n - left).toLocaleString("en-US")} / ${n.toLocaleString("en-US")} done)`; render(); await new Promise((r) => setTimeout(r, 20000)); } }
+          left -= k; await new Promise((r) => setTimeout(r, 400)); }
         G.note = `${sign > 0 ? "Gave" : "Took"} ${n.toLocaleString("en-US")} ${TICKETS[G.k]} ${sign > 0 ? "to" : "from"} ${last.name}: ${last.now.toLocaleString("en-US")} now.`; }
       catch (e) { G.note = `Stopped after ${(n - left).toLocaleString("en-US")}: ` + (e.message === "nokey" ? "No dev key on this device." : e.message || e); }
       G.busy = false; loadLog();
