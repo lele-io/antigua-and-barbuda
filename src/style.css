@@ -1483,3 +1483,5 @@ body:has(.clash[data-mode="slice"]:not(.ready)) #c { filter: blur(7px) brightnes
 .tr-b { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid rgba(255, 255, 255, .15); border-radius: 8px; padding: 7px 12px; font: 700 14px 'RR Body', system-ui, sans-serif; cursor: pointer; } .tr-b:hover { background: rgba(255, 255, 255, .18); }
 .tr-b.play { min-width: 46px; } .tr-b kbd { font-size: 11px; opacity: .7; border: 1px solid rgba(255, 255, 255, .3); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 body:has(.trim) .rpwrap { display: none; }
+.hz-skip { position: absolute; right: 28px; bottom: 26px; z-index: 5; padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .25); color: #fff; font: 700 15px 'RR Body', system-ui, sans-serif; pointer-events: none; opacity: 0; }
+.hz-skip.on { animation: hzskip 2s ease forwards; } @keyframes hzskip { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }

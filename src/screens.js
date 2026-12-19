@@ -15,7 +15,7 @@ import { STANDS, standMoves, standTech, equipSkill, jojoLive } from "./jojo/data
 import { TRAILS, TITLES, cos, titleCls } from "./cosmetics.js";
 import { binds, keyName } from "./keybinds.js";
 import { sfx } from "./sfx.js";
-import { playHorizon } from "./horizonplay.js";
+import { playHorizon, hzEscape } from "./horizonplay.js";
 import { announcePull, pullsShown } from "./chat.js";
 import { playCupidiumConvene } from "./cupidconvene.js";
 import { playPrankConvene, PRANK_CHANCE } from "./prankconvene.js";
@@ -476,7 +476,7 @@ function reveal(host, lobby, results, done) {
   // presses Continue / Done. Capture phase: the title screen's own Esc must not see it. A big-pull cutscene has no button: it plays on.
   const esc = (e) => {
     if (e.code !== "Escape") return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
-    const b = ["skipall", "skipanim", "go"].map((c) => box.querySelector("button." + c)).find(Boolean); b?.click();
+    if (hzEscape()) return; const b = ["skipall", "skipanim", "go"].map((c) => box.querySelector("button." + c)).find(Boolean); b?.click();
   };
   addEventListener("keydown", esc, true);
   const finish = () => { removeEventListener("keydown", esc, true); box.remove(); host.classList.remove("cine"); done(); };

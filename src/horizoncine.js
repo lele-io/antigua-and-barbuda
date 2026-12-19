@@ -3,6 +3,7 @@
 // rings, and the hole opens over the net: the court cracks apart, arches and rings spiral in, the camera is dragged round the hole, over the burning
 // disc and into the dark. Three beats, then the racket comes back out. Models: blender/horizon_cine.py, stage: hzstage.js.
 import * as THREE from "three";
+import { h } from "./ui.js";
 import { HzStage, V, ease, seg, lin, mix, track, makeHole, noiseTex, dots } from "./hzstage.js";
 import { sfx } from "./sfx.js";
 
@@ -25,6 +26,15 @@ const SPIRAL = `vec3 spiral(vec3 s, float k){ float a = atan(s.z, s.x) + 5.2 * k
   mat3 turn(vec3 a, float w){ float c = cos(w), s = sin(w), o = 1.0 - c; return mat3(o*a.x*a.x+c, o*a.x*a.y+a.z*s, o*a.z*a.x-a.y*s, o*a.x*a.y-a.z*s, o*a.y*a.y+c, o*a.y*a.z+a.x*s, o*a.z*a.x+a.y*s, o*a.y*a.z-a.x*s, o*a.z*a.z+c); }`;
 
 export class HorizonCine extends HzStage {
+  // Esc twice skips to the white flash (owner 2026-12-18: only the Event Horizon cutscene): the first press shows a hint for 2 s
+  esc() {
+    if (this.dead || this.t >= T.flash - 0.1) return false;
+    const now = performance.now();
+    if (now - (this.escAt || -1e9) < 2000) { this.t = T.flash - 0.05; this.quiet = true; this.sounds(); this.quiet = false; this.escAt = -1e9; this.skipHint?.remove(); return true; }
+    this.escAt = now; if (!this.skipHint) this.skipHint = h("div", { class: "hz-skip" }, "Press Esc again to skip");
+    this.el.append(this.skipHint); this.skipHint.classList.remove("on"); void this.skipHint.offsetWidth; this.skipHint.classList.add("on");
+    clearTimeout(this.skipTo); this.skipTo = setTimeout(() => this.skipHint?.remove(), 2000); return true;
+  }
   static packs = ["hz_cine"]; static tex = [["sky", "ui/hz_sky.webp"]];
   set(S) {
     const R = this.rnd, res = this.res, N = noiseTex();

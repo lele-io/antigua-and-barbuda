@@ -6,6 +6,9 @@
 import { lazy } from "./lazy.js";
 import { h } from "./ui.js";
 export const HZ_VERSION = "cine";
+let live = null;
+// Esc during the Event Horizon cutscene (screens.js reveal): press twice to skip (HorizonCine.esc); true = it used the key
+export const hzEscape = () => !!live?.esc?.();
 
 export async function playHorizon(opts) {
   const v = localStorage.getItem("rallyriot.hz") === "mosaic" ? "mosaic" : HZ_VERSION;
@@ -13,7 +16,7 @@ export async function playHorizon(opts) {
   for (let tries = 0; tries < 2; tries++) {
     try {
       const K = v === "mosaic" ? (await lazy("hzMosaic")).HorizonMosaic : (await lazy("hzCine")).HorizonCine; await K.load();
-      return await new Promise((res) => { new K({ ...opts, onDone: () => { opts?.onDone?.(); res(true); } }); black.remove(); });
+      return await new Promise((res) => { live = new K({ ...opts, onDone: () => { live = null; opts?.onDone?.(); res(true); } }); black.remove(); });
     } catch (e) { console.warn("Event Horizon convene", e); }
   }
   black.remove(); document.querySelectorAll(".hzc").forEach((x) => x.remove());
