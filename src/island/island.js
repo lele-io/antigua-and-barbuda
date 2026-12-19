@@ -127,7 +127,7 @@ const portalMat = new THREE.ShaderMaterial({
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `uniform float uTime; varying vec2 vUv;
     void main(){
-      vec2 p = (vUv - vec2(0.5, 0.62)) * vec2(1.0, 1.0);
+      vec2 p = vec2(vUv.x, 1.0 - vUv.y) - vec2(0.5, 0.62);
       float r = length(p), a = atan(p.y, p.x);
       float s1 = sin(a * 3.0 + r * 16.0 - uTime * 2.2);
       float s2 = sin(a * 5.0 - r * 34.0 + uTime * 3.1);
@@ -145,12 +145,13 @@ const waterMat = new THREE.ShaderMaterial({
   fragmentShader: `uniform float uTime; varying vec2 vUv;
     float h(float n){ return fract(sin(n) * 43758.5453); }
     void main(){
+      float d = 1.0 - vUv.y;                         // metres/3 down the fall (glTF flips V)
       float lane = floor(vUv.x * 14.0);
-      float f = fract(vUv.y * 0.9 - uTime * (1.1 + h(lane) * 0.5) + h(lane + 7.0));
+      float f = fract(d * 0.9 - uTime * (1.1 + h(lane) * 0.5) + h(lane + 7.0));
       float streak = smoothstep(0.0, 0.25, f) * smoothstep(1.0, 0.45, f);
       float edge = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-      vec3 c = mix(vec3(0.45, 0.7, 0.92), vec3(0.95, 0.98, 1.0), streak * 0.65 + smoothstep(0.35, 0.0, vUv.y) * 0.5);
-      float a = (0.45 + 0.4 * streak) * edge * smoothstep(8.0, 4.5, vUv.y);
+      vec3 c = mix(vec3(0.45, 0.7, 0.92), vec3(0.95, 0.98, 1.0), streak * 0.65 + smoothstep(0.35, 0.0, d) * 0.5);
+      float a = (0.45 + 0.4 * streak) * edge * smoothstep(8.0, 4.5, d);
       gl_FragColor = vec4(c * 0.92, a);
     }`,
 });
@@ -179,16 +180,91 @@ const crystalMat = new THREE.ShaderMaterial({
     }`,
 });
 
+// procedural surface texture (world-space, so no UVs needed): grain, speckles, cracks, strata, moss, blades, bark, wood, weave
+const TEX = { uTexOn: { value: 1 } };
+const TEX_GLSL = `
+uniform float uTexOn; varying vec3 vWP; varying vec3 vWN;
+float th(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float tn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(th(i), th(i + vec3(1,0,0)), f.x), mix(th(i + vec3(0,1,0)), th(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(th(i + vec3(0,0,1)), th(i + vec3(1,0,1)), f.x), mix(th(i + vec3(0,1,1)), th(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float tf(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * tn(p); p *= 2.03; a *= 0.5; } return s; }
+float tcell(vec3 p){ vec3 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+    vec3 g = vec3(x, y, z); vec3 o = vec3(th(i + g), th(i + g + 11.1), th(i + g + 23.7));
+    float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+  return d2 - d1; }
+vec3 texApply(vec3 c){
+  vec3 p = vWP, n = normalize(vWN);
+  float g = tf(p * 1.3);
+#if TEXK == 1      // cliff rock: big tone patches, strata, cracks, speckle, moss on ledges, darker toward the bottom
+  float crack = (1.0 - smoothstep(0.0, 0.05, tcell(p * 0.7))) * smoothstep(0.42, 0.6, tf(p * 0.4 + 3.0));
+  float band = 0.5 + 0.5 * sin(p.y * 4.2 + g * 3.0);
+  c *= (0.78 + 0.36 * g) * (0.93 + 0.07 * band) * (0.9 + 0.12 * tn(p * 16.0)) * (1.0 - 0.45 * crack);
+  c = mix(c, vec3(0.42, 0.56, 0.3) * (0.8 + 0.3 * g), smoothstep(0.55, 0.8, n.y) * smoothstep(0.45, 0.6, tf(p * 0.8)) * 0.85);
+#elif TEXK == 2    // dressed masonry: fine grain, chips, hairline cracks, moss creeping on tops
+  float crack = (1.0 - smoothstep(0.0, 0.035, tcell(p * 1.6))) * smoothstep(0.5, 0.65, tf(p * 0.7 + 5.0));
+  float chip = smoothstep(0.78, 0.85, tn(p * 9.0));
+  c *= (0.84 + 0.26 * g) * (0.92 + 0.1 * tn(p * 22.0)) * (1.0 - 0.4 * crack) * (1.0 - 0.18 * chip);
+  c = mix(c, vec3(0.4, 0.55, 0.28), smoothstep(0.7, 0.9, n.y) * smoothstep(0.55, 0.7, tf(p * 1.1)) * 0.8);
+#elif TEXK == 3    // plaza slabs: warm tone drift, dark + light speckles, hairline cracks, worn lighter centre path
+  float crack = (1.0 - smoothstep(0.0, 0.03, tcell(p * 1.1))) * smoothstep(0.55, 0.7, tf(p * 0.5 + 9.0));
+  float sp = tn(p * 34.0);
+  c *= (0.86 + 0.24 * g) * (1.0 - 0.14 * smoothstep(0.75, 0.9, sp)) * (1.0 + 0.08 * smoothstep(0.1, 0.0, sp)) * (1.0 - 0.38 * crack);
+  c = mix(c, c * vec3(1.06, 0.95, 1.0), smoothstep(0.55, 0.75, tf(p * 0.25)) * 0.6);
+#elif TEXK == 4    // grass: blade streaks + sun-bleached / dark patches
+  float bl = tn(vec3(p.x * 30.0, p.y * 3.0, p.z * 30.0));
+  c *= (0.8 + 0.35 * g) * (0.85 + 0.25 * bl);
+  c = mix(c, c * vec3(1.15, 1.08, 0.7), smoothstep(0.6, 0.75, tf(p * 0.5)) * 0.6);
+#elif TEXK == 5    // bark: vertical fissures
+  float f = tn(vec3(p.x * 9.0, p.y * 1.2, p.z * 9.0));
+  c *= (0.75 + 0.35 * g) * (0.7 + 0.45 * smoothstep(0.25, 0.6, f));
+#elif TEXK == 6    // blossom: petal clusters, lighter tips, darker gaps
+  float d = tn(p * 7.0), d2 = tn(p * 19.0);
+  c *= (0.88 + 0.22 * d) * (0.9 + 0.18 * d2);
+  c = mix(c, vec3(1.0, 0.92, 0.96), smoothstep(0.78, 0.92, d2) * 0.5);
+#elif TEXK == 7    // painted court: brushed paint + scuffs
+  c *= (0.94 + 0.1 * tn(vec3(p.x * 2.0, 0.0, p.z * 40.0))) * (1.0 - 0.12 * smoothstep(0.7, 0.85, tf(p * 3.0)));
+#elif TEXK == 8    // wood grain
+  float r = sin((p.x + p.z) * 26.0 + g * 6.0);
+  c *= (0.85 + 0.15 * r) * (0.88 + 0.2 * g);
+#elif TEXK == 9    // woven cloth
+  c *= 0.92 + 0.08 * sin(p.x * 160.0) * sin(p.y * 160.0) + 0.1 * (g - 0.5);
+#elif TEXK == 10   // brushed gold
+  c *= 0.85 + 0.35 * tn(vec3(p.x * 50.0, p.y * 3.0, p.z * 50.0));
+#endif
+  return c;
+}`;
+function texture(mat, k) {
+  if (!k) return mat;
+  mat.defines = { ...(mat.defines || {}), TEXK: k };
+  mat.customProgramCacheKey = () => "tex" + k;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTexOn = TEX.uTexOn;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP; varying vec3 vWN;")
+      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + TEX_GLSL)
+      .replace("#include <color_fragment>", "#include <color_fragment>\nif (uTexOn > 0.5) diffuseColor.rgb = texApply(diffuseColor.rgb);");
+  };
+  return mat;
+}
+const TEX_OF = (n) =>
+  /^(IslandCliff|IslandSpikes|IslandCore|Spires)$/.test(n) || /^Islet\d+Stone$/.test(n) ? 1 :
+  /^(RimWall|ShrineStone|CourtStone)$/.test(n) ? 2 : n === "Plaza" ? 3 :
+  /^(IslandTop|Bushes)$/.test(n) || /^Islet\d+Top$/.test(n) ? 4 : /Trunk$/.test(n) ? 5 : /Blossom$/.test(n) ? 6 :
+  n === "CourtFloor" ? 7 : n === "CourtWood" ? 8 : n === "Banner" ? 9 : /Gold/.test(n) ? 10 : 0;
+
 function toon(src, extra = {}) {
   return new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: RAMP, ...extra, name: src.name });
 }
 
 // which material names get which treatment
-const NO_OUTLINE = new Set(["Petals", "Flowers", "CourtLines", "Net", "Portal", "Waterfalls", "LanternGlow", "Crystal", "Leaves", "IslandCore", "NetGold", "RimGold", "ShrineGold", "Plaza"]);
-const NO_SHADOW_CAST = new Set(["Petals", "Flowers", "CourtLines", "Net", "Portal", "Waterfalls", "Plaza", "IslandTop"]);
+const NO_OUTLINE = new Set(["CourtFloor", "CourtGlow", "Petals", "Flowers", "CourtLines", "Net", "Portal", "Waterfalls", "LanternGlow", "Crystal", "Leaves", "IslandCore", "NetGold", "RimGold", "ShrineGold", "Plaza"]);
+const NO_SHADOW_CAST = new Set(["CourtFloor", "Petals", "Flowers", "CourtLines", "Net", "Portal", "Waterfalls", "Plaza", "IslandTop"]);
 
 const outlines = [];
-let banner = null, lanterns = null;
+let banner = null;
+const LANTERN_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.6) });
 function dress(root) {
   const meshes = [];
   root.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -201,13 +277,14 @@ function dress(root) {
     else if (/Water/.test(n)) { o.material = waterMat; o.renderOrder = 2; }
     else if (n === "Net") o.material = netMat;
     else if (n === "Crystal") o.material = crystalMat;
-    else if (n === "LanternGlow") { o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, 0.6) }); lanterns = o; }
+    else if (n === "LanternGlow" || n === "CourtGlow") { o.material = LANTERN_MAT; }
     else if (/Gold/.test(n)) o.material = toon(o.material, { emissive: new THREE.Color(0.35, 0.2, 0.04) });
     else if (/Blossom$/.test(n) || n === "Petals") o.material = toon(o.material, { emissive: new THREE.Color(0.16, 0.06, 0.1), side: n === "Petals" ? THREE.DoubleSide : THREE.FrontSide });
     else if (n === "Flowers") o.material = toon(o.material, { side: THREE.DoubleSide, emissive: new THREE.Color(0.08, 0.08, 0.06) });
     else if (n === "Banner") { o.material = toon(o.material, { side: THREE.DoubleSide }); banner = o; }
     else o.material = toon(o.material);
     if (!o.geometry.attributes.color) o.material.vertexColors = false;
+    if (o.material.isMeshToonMaterial) texture(o.material, TEX_OF(n));
     if (!NO_OUTLINE.has(n) && !/Water$/.test(n)) {
       const ol = new THREE.Mesh(o.geometry, outlineMat);
       ol.userData.outline = true; ol.castShadow = false; ol.receiveShadow = false;
@@ -296,6 +373,7 @@ const tickParticles = makeParticles();
 const VIEWS = {
   Reference: { pos: [13, 8.5, 31], tgt: [-2, 3, -4], fov: 50 },
   Spawn: { pos: [0, 1.7, 14], tgt: [0, 2.2, -6], fov: 60 },
+  Court: { pos: [0.5, 6.5, 11], tgt: [-7.6, 0.4, 3.4], fov: 50 },
   Top: { pos: [0, 52, 8], tgt: [0, 0, 0], fov: 45 },
   Under: { pos: [30, -14, 30], tgt: [0, -6, 0], fov: 45 },
 };
@@ -348,13 +426,14 @@ const hud = document.getElementById("hud"), tip = document.getElementById("tip")
 for (const v of [...Object.keys(VIEWS), "Walk"]) {
   const b = document.createElement("button"); b.textContent = v; b.dataset.v = v; b.onclick = () => setView(v); hud.append(b);
 }
-const toggles = { Outlines: true, Bloom: true, Shadows: true };
+const toggles = { Textures: true, Outlines: true, Bloom: true, Shadows: true };
 for (const k of Object.keys(toggles)) {
   const b = document.createElement("button"); b.textContent = k; b.classList.add("on");
   b.onclick = () => {
     toggles[k] = !toggles[k]; b.classList.toggle("on", toggles[k]);
     if (k === "Outlines") for (const o of outlines) o.visible = toggles[k];
     if (k === "Shadows") { sun.castShadow = toggles[k]; }
+    if (k === "Textures") TEX.uTexOn.value = toggles[k] ? 1 : 0;
   };
   hud.append(b);
 }
@@ -384,6 +463,6 @@ renderer.setAnimationLoop((now) => {
   if (walk.on) walkTick(dt); else controls.update();
   tickParticles(dt, clock.t);
   if (banner && bannerB) bannerTick(banner, bannerB, clock.t);
-  if (lanterns) lanterns.material.color.setRGB(1.6 + Math.sin(clock.t * 7) * 0.08 + Math.sin(clock.t * 13) * 0.05, 1.15, 0.6);
+  LANTERN_MAT.color.setRGB(1.6 + Math.sin(clock.t * 7) * 0.08 + Math.sin(clock.t * 13) * 0.05, 1.15, 0.6);
   if (toggles.Bloom) composer.render(); else renderer.render(scene, camera);
 });

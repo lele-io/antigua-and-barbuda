@@ -343,11 +343,13 @@ def isl_plaza(sc):
     isl_flat(o)
     return o
 
-ISL_KEEP = [(0, 11.0, 10.0, 5.3)]   # (cx, cy, half w, half h) rectangles kept free of slabs: shrine platform
+ISL_KEEP = [(0, 11.0, 10.0, 5.3, 0.0)]   # (cx, cy, half w, half h, yaw deg) rectangles kept free of slabs: shrine platform (+ court, added in isl_build)
 
 def isl_keepout(x, y):
-    for kx, ky, kw, kh in ISL_KEEP:
-        if abs(x - kx) < kw and abs(y - ky) < kh: return True
+    for kx, ky, kw, kh, yaw in ISL_KEEP:
+        a = math.radians(-yaw); dx, dy = x - kx, y - ky
+        lx, ly = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+        if abs(lx) < kw and abs(ly) < kh: return True
     return False
 
 def isl_wall(sc):
@@ -399,6 +401,9 @@ def isl_wall_col(p, n):
     return tuple(c * k for c in base)
 
 def isl_build():
+    del ISL_KEEP[1:]
+    cx, cy, yaw, W, L = ISL_COURT
+    ISL_KEEP.append((cx, cy, W / 2 + ISL_COURT_PAD[0] + 0.1, L / 2 + ISL_COURT_PAD[1] + 0.1, yaw))
     sc = isl_build_body()
     isl_plaza(sc)
     wo, go = isl_wall(sc)
@@ -711,52 +716,106 @@ def isl_tree(sc, base, seed=5, height=1.0, name="Tree", sub=3):
 
 
 # ------------------------------------------------------------------ practice court (lines on the stone, real net)
-ISL_COURT = (-8.0, -3.0, 4.6, 9.4)     # centre x, y, width (x), length (y); net across x at the centre
+ISL_COURT = (-7.9, -3.7, 115.0, 4.6, 9.4)     # centre x, y, yaw deg (local +y = long axis, points at the plaza centre), width, length
+ISL_COURT_PAD = (1.3, 1.5)                     # apron around the lines (x, y)
+
+def isl_court_m():
+    cx, cy, yaw = ISL_COURT[:3]
+    return Matrix.Translation((cx, cy, 0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
 
 def isl_court(sc):
-    cx, cy, W, L = ISL_COURT
-    lines, posts, gold, net = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
-    z, t = 0.085, 0.07
-    def strip(x0, y0, x1, y1):
-        c = ((x0 + x1) / 2, (y0 + y1) / 2, z)
-        isl_box(lines, c, (max(t, abs(x1 - x0)), max(t, abs(y1 - y0)), 0.03), bev=0)
+    """practice court on its own low terrace: painted two-tone floor, white lines, curb with gold caps, net, benches, lamp posts."""
+    _, _, _, W, L = ISL_COURT
+    px, py = ISL_COURT_PAD
+    rnd = random.Random(71)
+    floor, lines, posts, gold, net, stone, wood, glow = (bmesh.new() for _ in range(8))
     hw, hl = W / 2, L / 2
+    fz = 0.16                                            # terrace top
+    # terrace body + floor panels (apron light, playing area darker)
+    isl_box(stone, (0, 0, 0.06), (W + 2 * px + 0.5, L + 2 * py + 0.5, 0.2), bev=0.05)
+    isl_box(floor, (0, 0, fz - 0.01), (W + 2 * px, L + 2 * py, 0.04), bev=0.0)
+    isl_box(floor, (0, 0, fz + 0.005), (W, L, 0.02), bev=0.0)
+    # curb: chunky stones all around, gold cap on each corner
+    for side in range(4):
+        horiz = side % 2 == 0
+        length = (W + 2 * px + 0.5) if horiz else (L + 2 * py + 0.5)
+        off = ((L + 2 * py + 0.5) / 2) if horiz else ((W + 2 * px + 0.5) / 2)
+        sgn = 1 if side < 2 else -1
+        x = -length / 2
+        while x < length / 2 - 0.1:
+            w = min(rnd.uniform(1.1, 1.7), length / 2 - x)
+            c = (x + w / 2, sgn * off, 0.24) if horiz else (sgn * off, x + w / 2, 0.24)
+            size = (w - 0.04, 0.42, 0.34) if horiz else (0.42, w - 0.04, 0.34)
+            if not (horiz and sgn < 0 and abs(x + w / 2) < 1.0):          # gap in the curb on the plaza side = the way in
+                isl_box(stone, c, size, bev=0.06, jit=0.01, rnd=rnd)
+            x += w
     for sx in (-1, 1):
-        strip(cx + sx * hw, cy - hl, cx + sx * hw, cy + hl)                 # side lines
-        strip(cx + sx * (hw - 0.4), cy - hl, cx + sx * (hw - 0.4), cy + hl)   # singles lines
+        for sy in (-1, 1):
+            cx, cy = sx * ((W + 2 * px + 0.5) / 2), sy * ((L + 2 * py + 0.5) / 2)
+            isl_box(stone, (cx, cy, 0.3), (0.6, 0.6, 0.5), bev=0.06)
+            isl_box(gold, (cx, cy, 0.58), (0.36, 0.36, 0.08), bev=0.02)
+    # lines
+    z, t = fz + 0.02, 0.07
+    def strip(x0, y0, x1, y1):
+        isl_box(lines, ((x0 + x1) / 2, (y0 + y1) / 2, z), (max(t, abs(x1 - x0)), max(t, abs(y1 - y0)), 0.012), bev=0)
+    for sx in (-1, 1):
+        strip(sx * hw, -hl, sx * hw, hl); strip(sx * (hw - 0.42), -hl, sx * (hw - 0.42), hl)
     for sy in (-1, 1):
-        strip(cx - hw, cy + sy * hl, cx + hw, cy + sy * hl)                 # back lines
-        strip(cx - hw, cy + sy * (hl - 0.6), cx + hw, cy + sy * (hl - 0.6))   # long service
-        strip(cx - hw, cy + sy * 1.6, cx + hw, cy + sy * 1.6)               # short service
-        strip(cx, cy + sy * 1.6, cx, cy + sy * hl)                          # centre line
-    # posts: purple shaft, gold bands, gold knob, square base
-    H = 1.55
+        strip(-hw, sy * hl, hw, sy * hl); strip(-hw, sy * (hl - 0.72), hw, sy * (hl - 0.72))
+        strip(-hw, sy * 1.85, hw, sy * 1.85); strip(0, sy * 1.85, 0, sy * hl)
+    # posts + net across x at y = 0
+    H = 1.55 + fz
     for sx in (-1, 1):
-        px = cx + sx * (hw + 0.25)
-        isl_box(posts, (px, cy, 0.1), (0.36, 0.36, 0.08), bev=0.02)
-        isl_cyl(posts, (px, cy, 0.14), 0.06, H - 0.1, n=10)
-        for hz in (0.25, H - 0.05):
-            isl_cyl(gold, (px, cy, hz), 0.075, 0.05, n=10)
-        n0 = len(gold.verts)
-        bmesh.ops.create_uvsphere(gold, u_segments=10, v_segments=6, radius=0.09, matrix=Matrix.Translation((px, cy, H + 0.12)))
-    # net: one quad (web shader / alpha texture draws the mesh) + white tape on top
-    x0, x1 = cx - hw - 0.2, cx + hw + 0.2
-    zb, zt = H - 0.76, H - 0.02
-    vs = [net.verts.new(p) for p in ((x0, cy, zb), (x1, cy, zb), (x1, cy, zt), (x0, cy, zt))]
+        x = sx * (hw + 0.3)
+        isl_box(posts, (x, 0, fz + 0.05), (0.34, 0.34, 0.1), bev=0.02)
+        isl_cyl(posts, (x, 0, fz + 0.1), 0.06, H - fz - 0.1, n=10)
+        for hz in (fz + 0.3, H - 0.05): isl_cyl(gold, (x, 0, hz), 0.075, 0.05, n=10)
+        bmesh.ops.create_uvsphere(gold, u_segments=10, v_segments=6, radius=0.09, matrix=Matrix.Translation((x, 0, H + 0.12)))
+    x0, x1, zb, zt = -hw - 0.25, hw + 0.25, H - 0.76, H - 0.02
+    vs = [net.verts.new(p) for p in ((x0, 0, zb), (x1, 0, zb), (x1, 0, zt), (x0, 0, zt))]
     net.faces.new(vs)
-    isl_box(lines, ((x0 + x1) / 2, cy, zt + 0.02), (x1 - x0, 0.03, 0.05), bev=0)
+    isl_box(lines, (0, 0, zt + 0.02), (x1 - x0, 0.03, 0.05), bev=0)
+    # benches along the long sides (stone legs, wood seat) + a shuttle basket + two lamp posts at the net
+    for sx in (-1, 1):
+        bx = sx * ((W + 2 * px + 0.5) / 2 + 0.9)
+        for by in (-2.6, 2.6):
+            for k in (-0.7, 0.7): isl_box(stone, (bx, by + k, 0.25), (0.42, 0.22, 0.42), bev=0.04)
+            isl_box(wood, (bx, by, 0.5), (0.55, 1.9, 0.09), bev=0.02)
+        isl_lantern(stone, glow, gold, (sx * ((W + 2 * px + 0.5) / 2 + 0.4), 0, 0.06))
+    isl_cyl(wood, (hw + 0.95, -hl - 0.6, fz), 0.28, 0.5, n=12, r2=0.32)
+    for k in range(7):
+        a = k / 7 * math.tau
+        n0 = len(posts.verts)
+        bmesh.ops.create_cone(posts, cap_ends=True, segments=8, radius1=0.035, radius2=0.075, depth=0.12,
+                              matrix=Matrix.Translation((hw + 0.95 + math.cos(a) * 0.16, -hl - 0.6 + math.sin(a) * 0.16, fz + 0.56)))
+    M = isl_court_m()
     out = {}
-    for name, bm, mat in (("CourtLines", lines, isl_mat("CourtLine", (0.97, 0.96, 0.92))), ("NetPosts", posts, isl_mat("NetPost", (0.4, 0.24, 0.55))),
-                          ("NetGold", gold, bpy.data.materials["Gold"]), ("Net", net, isl_mat("Net", (0.95, 0.95, 0.95)))):
+    for name, bm, mat, col in (("CourtFloor", floor, isl_mat("CourtFloor", (0.5, 0.42, 0.66)), None),
+                               ("CourtLines", lines, isl_mat("CourtLine", (0.97, 0.96, 0.92)), (0.97, 0.96, 0.92)),
+                               ("NetPosts", posts, isl_mat("NetPost", (0.4, 0.24, 0.55)), (0.42, 0.26, 0.58)),
+                               ("NetGold", gold, bpy.data.materials["Gold"], (0.88, 0.64, 0.26)),
+                               ("Net", net, isl_mat("Net", (0.95, 0.95, 0.95)), (0.95, 0.95, 0.95)),
+                               ("CourtStone", stone, bpy.data.materials["IslWall"], None),
+                               ("CourtWood", wood, isl_mat("Wood", (0.55, 0.36, 0.24)), (0.56, 0.37, 0.25)),
+                               ("CourtGlow", glow, bpy.data.materials["LanternGlow"], (1, 0.8, 0.45))):
+        bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         o = isl_obj(name, bm, mat, sc); out[name] = o
+        if name != "Net": isl_flat(o)
+        if col: isl_paint(o, lambda p, n, c=col: c)
+    Mi = M.inverted()
+    def fcol(p, n):
+        q = Mi @ p
+        inside = abs(q.x) < hw and abs(q.y) < hl
+        return (0.42, 0.34, 0.6) if inside else (0.62, 0.56, 0.72)
+    isl_paint(out["CourtFloor"], fcol)
+    isl_paint(out["CourtStone"], isl_wall_col)
     me = out["Net"].data
     uv = me.uv_layers.new(name="UV")
     for poly in me.polygons:
         for li in poly.loop_indices:
-            v = me.vertices[me.loops[li].vertex_index].co
-            uv.data[li].uv = ((v.x - x0) / 0.08, (v.z - zb) / 0.08)     # one UV unit per 8 cm mesh cell
-    for k, c in (("CourtLines", (0.97, 0.96, 0.92)), ("NetPosts", (0.4, 0.24, 0.55)), ("NetGold", (0.88, 0.64, 0.26)), ("Net", (0.95, 0.95, 0.95))):
-        isl_paint(out[k], lambda p, n, c=c: c)
+            q = Mi @ me.vertices[me.loops[li].vertex_index].co
+            uv.data[li].uv = ((q.x - x0) / 0.08, (q.z - zb) / 0.08)
     return out
 
 # ------------------------------------------------------------------ waterfalls off the rim
@@ -893,7 +952,7 @@ def isl_greenery(sc):
     for _ in range(260):
         a = rnd.uniform(0, math.tau); r = rnd.uniform(0, 7.5) ** 1.0
         x, y = -11.6 + math.cos(a) * r + 3, 5.6 + math.sin(a) * r - 3
-        if math.hypot(x, y) > ISL_PLAZA_R - 0.8: continue
+        if math.hypot(x, y) > ISL_PLAZA_R - 0.8 or isl_keepout(x, y): continue
         yaw = rnd.uniform(0, math.tau)
         c = Vector((x, y, 0.085))
         d = Vector((math.cos(yaw), math.sin(yaw), 0)) * 0.07; e = Vector((-d.y, d.x, 0)) * 0.7
