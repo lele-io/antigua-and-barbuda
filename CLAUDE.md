@@ -744,7 +744,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   React = best of `CL_REACT_N` 3 rounds (`c.goAts` derived from goAt, so host "G" syncs them): NO points, fewest ms wins the round
   (`c.rts[id][i]` = rt or "x" early/late; clients send `rt` in clm; host `clashJudge` -> `c.rw` [L best, R best, winner], +1 to the owner's
   c.n, sent as clp `W`); winner `clashReactWinner` (rounds, then lower average); 2 up ends it; no guess floor (owner). Chips `.cl-rlog`.
-  Slice: `SLICE_BOMBS` 2 guaranteed (`S.bt` random moments, an owed bomb skips the SLICE_MAX wait) + the 15% roll.
+  Slice: `SLICE_BOMBS` [2, 3] = exactly 2 or 3 bombs a round (`S.bt` random moments, an owed bomb skips the SLICE_MAX wait), no random extras; spawns every 0.32-0.52 s, `SLICE_MAX` 5 (owner 2026-12-18).
   Patch notes red dot = newest patch number + its line count (lines added to the same day's patch light it again). Slice: `match.plainView` (main.js: bloom + grade off) + CSS blur on #c;
   bots cut 35-65%. Test: drive `m.tickClash` by hand with `g.view = null` (sim 216 ms: wins 8/8 vs Nightmare Sukuna, 273 ms loses).
 - Pass events (`NAV[m].pass` + `theme`, modes.js) are NOT in the Simulation list any more: Events → "Pass events" tab (events.js `passev`,

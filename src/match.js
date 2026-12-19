@@ -68,8 +68,8 @@ const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = 
 const SLICE_TRAIL = 0.3;   // s a cursor trail point stays (slice clash)
 // slice clash shuttlecocks: positions / speeds in % of the screen per second, g = gravity. Plain projectile arcs (fruit-ninja style):
 // thrown up at an angle from the bottom or from low on a side, they rise, peak and fall back out; the cork leads along the flight.
-const SLICE_BOMBS = 2;   // guaranteed bombs per slice round (more can still come from the 15% roll)
-const SLICE_MAX = 3;   // at most this many uncut shuttles on screen at once
+const SLICE_BOMBS = [2, 3];   // bombs per slice round: exactly 2 or 3, no random extras (owner 2026-12-18)
+const SLICE_MAX = 5;   // at most this many uncut shuttles on screen at once
 const SLICE_PATTERNS = ["toss", "toss", "side"];
 const rnd = (a, b) => a + Math.random() * (b - a), sgn = () => (Math.random() < 0.5 ? -1 : 1);
 function sliceSpawn(pat) {
@@ -1106,8 +1106,8 @@ export class Match {
   // slice: orbs fly up from the bottom in arcs; the cursor cuts whatever it passes through (no button needed) (+1), bombs cost 2. The mouse is set free
   // for this round (pointer lock off) and locks again on the next click.
   clashSlice(c, dt) {
-    // at least SLICE_BOMBS bombs a round (owner): two random moments; the first spawn after each one is a bomb unless one already came
-    const S = c.sl ||= { orbs: [], next: 0.1, last: null, pts: [], bombs: 0, bt: Array.from({ length: SLICE_BOMBS }, () => rnd(0.4, c.dur - 2.6)).sort((x, y) => x - y) };
+    // 2-3 bombs a round (owner): random moments; the first spawn after each one is a bomb, every other spawn is a shuttle
+    const S = c.sl ||= { orbs: [], next: 0.1, last: null, pts: [], bombs: 0, bt: Array.from({ length: SLICE_BOMBS[Math.floor(Math.random() * SLICE_BOMBS.length)] }, () => rnd(0.4, c.dur - 2.6)).sort((x, y) => x - y) };
     if (!S.on) {
       S.on = true; this.game.input.setWantLock(false); this.plainView = true;   // no bloom / grade (main.js); CSS blurs the 3D canvas
       S.cv = h("canvas", { class: "cl-trail" }); c.el?.append(S.cv);
@@ -1133,9 +1133,9 @@ export class Match {
     if (!owed && c.t >= S.next && c.t < c.dur - 0.8 && S.orbs.filter((o) => !o.cut).length >= SLICE_MAX) S.next = c.t + 0.15;   // screen full: wait
     if (c.t >= S.next && c.t < c.dur - 0.8) {   // spawn one pattern (SLICE_PATTERNS): where it comes from + how it moves
       const pat = SLICE_PATTERNS[Math.floor(Math.random() * SLICE_PATTERNS.length)];
-      S.next = c.t + (pat === "burst" ? 1 : 0.6) + Math.random() * 0.35;
+      S.next = c.t + (pat === "burst" ? 0.6 : 0.32) + Math.random() * 0.2;
       for (const o of sliceSpawn(pat)) {
-        o.bomb = S.bombs < S.bt.filter((t) => t <= c.t).length || Math.random() < 0.15; o.t = 0;
+        o.bomb = S.bombs < S.bt.filter((t) => t <= c.t).length; o.t = 0;
         if (o.bomb) S.bombs++; else S.n = (S.n || 0) + 1;
         o.el = h("div", { class: "cl-orb" + (o.bomb ? " bomb" : "") }); o.el.innerHTML = SHUTTLE_SVG; o.sk = o.el.firstChild;
         c.el?.append(o.el); S.orbs.push(o);
