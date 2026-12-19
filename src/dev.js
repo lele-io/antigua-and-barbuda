@@ -631,23 +631,12 @@ function spinsPage() {
     try { G.note = ok(await grantPost(p)); } catch (e) { G.note = e.message === "nokey" ? "No dev key on this device." : "Didn't work: " + (e.message || e); }
     G.busy = false; loadLog();
   };
-  const said = (j) => `${j.n > 0 ? "Gave" : "Took"} ${Math.abs(j.n)} ${TICKETS[j.k]} ${j.n > 0 ? "to" : "from"} ${j.name}: ${j.was} before, ${j.now} now.`;
+  const said = (j) => `${j.n > 0 ? "Gave" : "Took"} ${Math.abs(j.n).toLocaleString("en-US")} ${TICKETS[j.k]} ${j.n > 0 ? "to" : "from"} ${j.name}: ${j.was.toLocaleString("en-US")} before, ${j.now.toLocaleString("en-US")} now.`;
   const go = (sign) => {
     const u = G.u.trim(), n = Math.floor(+G.n);
     if (u.length < 2) { G.note = "Type a username."; return render(); }
-    if (!(n >= 1 && n <= 1000000)) { G.note = "Amount: 1 to 1,000,000."; return render(); }
-    if (!confirm(sign > 0 ? `Give ${n.toLocaleString("en-US")} ${TICKETS[G.k]} to ${u}?` : `Take ${n.toLocaleString("en-US")} ${TICKETS[G.k]} from ${u}?`)) return;
-    if (n <= 10000) return run({ t: "spins", u, k: G.k, n: sign * n }, said);
-    // the relay takes at most 10,000 per grant: bigger amounts go in 10,000 chunks
-    (async () => {
-      if (G.busy) return; G.busy = true; let left = n, last = null;
-      try { while (left > 0) { const k = Math.min(10000, left); G.note = `Saving… ${(n - left).toLocaleString("en-US")} / ${n.toLocaleString("en-US")}`; render(); // rate limited (the relay allows ~120 writes a minute per IP, shared with the game in other tabs): wait and try the same chunk again
-          for (let tries = 0; ; tries++) { try { last = await grantPost({ t: "spins", u, k: G.k, n: sign * k }); break; } catch (e) { if (!/too many|429/.test(e.message || "") || tries > 20) throw e; G.note = `Server says slow down: waiting 20 s… (${(n - left).toLocaleString("en-US")} / ${n.toLocaleString("en-US")} done)`; render(); await new Promise((r) => setTimeout(r, 20000)); } }
-          left -= k; await new Promise((r) => setTimeout(r, 400)); }
-        G.note = `${sign > 0 ? "Gave" : "Took"} ${n.toLocaleString("en-US")} ${TICKETS[G.k]} ${sign > 0 ? "to" : "from"} ${last.name}: ${last.now.toLocaleString("en-US")} now.`; }
-      catch (e) { G.note = `Stopped after ${(n - left).toLocaleString("en-US")}: ` + (e.message === "nokey" ? "No dev key on this device." : e.message || e); }
-      G.busy = false; loadLog();
-    })();
+    if (!(n >= 1 && n <= 1e9)) { G.note = "Amount: 1 to 1,000,000,000."; return render(); }
+    if (confirm(sign > 0 ? `Give ${n.toLocaleString("en-US")} ${TICKETS[G.k]} to ${u}?` : `Take ${n.toLocaleString("en-US")} ${TICKETS[G.k]} from ${u}?`)) run({ t: "spins", u, k: G.k, n: sign * n }, said);
   };
   const what = (x) => x.rk ? `${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${TICKETS[x.k]}`;
   const f = (G.q || "").trim().toLowerCase(), list = (G.log || []).filter((x) => !f || String(x.u).toLowerCase().includes(f));
@@ -656,7 +645,7 @@ function spinsPage() {
     h("div", { class: "row" },
       h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: G.u, autocomplete: "off", spellcheck: "false", oninput: (e) => { G.u = e.target.value; } }),
       h("select", { "aria-label": "Ticket", onchange: (e) => { G.k = e.target.value; } }, ...Object.entries(TICKETS).map(([k, n]) => h("option", { value: k, selected: G.k === k }, n))),
-      h("input", { type: "number", "aria-label": "Amount", min: 1, max: 1000000, style: "width:110px", value: G.n, oninput: (e) => { G.n = e.target.value; } }),
+      h("input", { type: "number", "aria-label": "Amount", min: 1, max: 1000000000, style: "width:130px", value: G.n, oninput: (e) => { G.n = e.target.value; } }),
       h("button", { class: "hot", disabled: G.busy, onclick: () => go(1) }, "Give"), h("button", { class: "bad", disabled: G.busy, onclick: () => go(-1) }, "Remove")),
     h("div", { class: "sub" }, G.note || "The player gets it the next time the game loads or they switch back to its tab.")),
   h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;margin-bottom:10px" }, h("h2", { style: "margin:0" }, "Transactions"), h("div", { class: "row" }, find, h("button", { onclick: loadLog }, "Refresh"))),

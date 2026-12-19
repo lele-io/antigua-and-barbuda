@@ -242,7 +242,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
         undo = await log.grantUndo(String(q.id || ""), true); if (!undo) return json({ error: "That one can't be undone (already undone?)." }, 409);
         u = undo.u; k = undo.k; n = -undo.n;
       }
-      if (!SPIN_KEYS.includes(k) || !Number.isInteger(n) || !n || Math.abs(n) > 10000) return json({ error: "bad payload" }, 400);
+      if (!SPIN_KEYS.includes(k) || !Number.isInteger(n) || !n || Math.abs(n) > 1e9) return json({ error: "bad payload" }, 400);
       let e;
       const r = await editSave(env, u, (p) => { const was = Math.max(0, Math.floor(+p[k] || 0)), now = Math.max(0, was + n); p[k] = now; e = { k, n: now - was, was, now }; });
       if (r.error) { if (undo) await log.grantUndo(undo.id, false); return json({ error: r.error }, r.st); }
