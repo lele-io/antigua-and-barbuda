@@ -1,5 +1,5 @@
 /* Gym Challenge: in-match rule chip + leader intro card (rules.js), badge award (award.js), event page (page.js). --gc / --gc2 = type colours */
-.gyrule { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(720px, 80vw);
+.gyrule { position: absolute; left: 50%; top: 148px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(720px, 80vw);
   padding: 6px 14px 6px 8px; border-radius: 999px; background: rgba(14, 10, 20, 0.72); border: 2px solid var(--gc); color: #fff; pointer-events: none;
   font: 600 13px/1.25 'RR Body', sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); z-index: 3; }
 .gyrule .gy-ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gc); color: #160f1c; flex: none; }

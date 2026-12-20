@@ -8,7 +8,7 @@ import "./gym.css";
 
 export function showBadgeAward(i, then) {
   const G = GYMS[i]; if (!G) { then?.(); return; }
-  const badge = h("div", {}); badge.innerHTML = badgeSvg(i, 200, true); badge.append(h("i", { class: "gya-shine" }));
+  const badge = h("div", {}); badge.innerHTML = badgeSvg(i, 200, true);
   const root = h("div", { class: "gyaward", style: `--gc:${G.color};--gc2:${G.color2};--bs:${BADGE_SPIN}s` }, h("div", { class: "gya-rays" }),
     h("div", { class: "gya-box" }, h("div", { class: "gya-badge" }, badge), h("small", {}, `Gym ${G.n} · ${G.type}`), h("h2", {}, G.badge),
       h("p", {}, `${G.leader}: "You earned it. Take this badge."`), h("em", {}, "Click to continue")));

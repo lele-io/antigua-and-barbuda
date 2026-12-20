@@ -62,8 +62,8 @@ const ARENAS = {
     },
   },
   gym_electric: {   // a power plant at dusk: grated deck, hazard-striped edge, Tesla pylons humming, generators, storm clouds
-    sky: ["#1a1830", "#6a5a8a", "#1a1420"], fog: ["#3a3450", 60, 260], hemi: ["#fff4d0", "#2a2840", 1.5], light: ["#ffe9b0", 1.8], sun: [-0.5, 0.7, 0.3],
-    courtA: "#3a3e4a", courtB: "#33363f", deck: ["#2a2c34", "#24262c"], flicker: true,
+    sky: ["#1a1830", "#6a5a8a", "#1a1420"], fog: ["#3a3450", 60, 260], hemi: ["#fff4d0", "#4a4868", 2.3], light: ["#ffe9b0", 2.1], sun: [-0.5, 0.7, 0.3],
+    courtA: "#4e5a70", courtB: "#465166", deck: ["#34363f", "#2e3038"], flicker: true,
     build(g, P) {
       plinth(g, "#2a2a30", "#ffd23d");
       for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) g.add(at(box(2.4, 0.05, 0.5, M(i % 2 ? "#ffd23d" : "#1f1b24")), i * 4.8, 0.37, s * (COURT.arenaZ + 0.8)));

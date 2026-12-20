@@ -515,7 +515,8 @@ export function simResult(r, cfg) {
     cfg.sim ? h("div", { class: "muted", style: "font:700 12px 'RR Body'" }, "Continue on the Simulation page.") : null);
   el.rewards = objs; el.lines = lines; el.next = next;
   // Gym Challenge: a new badge spins in over the end screen, then "Items Obtained" shows what the gym paid
-  if (badge != null) { const pay = objs.slice(); setTimeout(() => showBadgeAward(badge, () => { if (pay.length) showRewards(pay.flatMap((g) => rewardPop(g)), GYMS[badge].badge); }), 700); }
+  if (badge != null) { const pay = objs.slice(); const onEnd = () => !!document.querySelector(".screen.end");   // (left the end screen already: no pop-up over the next match)
+    setTimeout(() => onEnd() && showBadgeAward(badge, () => { if (pay.length && onEnd()) showRewards(pay.flatMap((g) => rewardPop(g)), GYMS[badge].badge); }), 700); }
   return el;
 }
 // item tiles for a list of reward objects (same kinds added up): the "Challenge Complete" end screen
