@@ -27,19 +27,19 @@ export const GYMS = [
     look: { skin: "#c27f55", hair: "spiky", hairColor: "#33263d", outfit: "jacket", c1: "#5a7a3a", c2: "#d9a35e", eyes: "#1f1b24", eyeStyle: "narrow", brows: "thick", mouth: "smile", build: "strong" } },
   { id: "ghost", n: 5, type: "Ghost", leader: "Morty", title: "The Mystic Seer of the Future", color: "#8a6aff", color2: "#d8c8ff", badge: "Fog Badge",
     taunt: "The shuttle fades... can you feel where it will come back?", rule: "Each shot vanishes in the middle of its flight for the team it flies at, with no ground marker; it comes back just before it lands.",
-    arena: "gym_ghost", level: 0.85, k: 1.1, pts: 9, skill: "pk_shackle", model: "gym_morty",
+    arena: "gym_ghost", level: 0.85, k: 1, pts: 9, skill: "pk_shackle", model: "gym_morty",
     look: { skin: "#ffe6d2", hair: "messy", hairColor: "#f4e2a1", outfit: "cloak", c1: "#3a3256", c2: "#8a63e0", eyes: "#8a63e0", eyeStyle: "narrow", brows: "soft", mouth: "neutral", build: "slim", hat: "headband", hatColor: "#3a3256", hatBand: "#8a63e0", neck: "scarf" } },
   { id: "ice", n: 6, type: "Ice", leader: "Pryce", title: "The Teacher of Winter's Harshness", color: "#8ae0ff", color2: "#eafaff", badge: "Glacier Badge",
     taunt: "Winter is patient. You are not.", rule: "Hail slows everyone a little; hailstones crash on marked spots and leave slippery frost behind.",
-    arena: "gym_ice", level: 1, k: 1.05, pts: 11, skill: "pk_roaroftime", model: "gym_pryce",
+    arena: "gym_ice", level: 1, k: 0.88, pts: 11, skill: "pk_roaroftime", model: "gym_pryce",
     look: { skin: "#f5c39d", hair: "crew", hairColor: "#f2f0ec", outfit: "jacket", c1: "#5a3a2a", c2: "#9aa3ad", eyes: "#1f1b24", eyeStyle: "narrow", brows: "thick", mouth: "neutral", build: "chubby", neck: "scarf" } },
   { id: "fire", n: 7, type: "Fire", leader: "Blaine", title: "The Hotheaded Quiz Master", color: "#ff6a2a", color2: "#ffd27a", badge: "Volcano Badge",
     taunt: "Hah! Hope you packed Burn Heal!", rule: "Patches of floor smoulder, then burst into flames: standing in fire burns you (slower, weaker shots).",
-    arena: "gym_fire", level: 1, k: 1.15, pts: 11, skill: "pk_eruption", model: "gym_blaine",
+    arena: "gym_fire", level: 1, k: 0.9, pts: 11, skill: "pk_eruption", model: "gym_blaine",
     look: { skin: "#e0a47a", hair: "crew", hairColor: "#f2f0ec", outfit: "polo", c1: "#f2f0ec", c2: "#d83a3f", eyes: "#1f1b24", eyeStyle: "narrow", brows: "raised", mouth: "grin", build: "slim", eyewear: "shades" } },
   { id: "dragon", n: 8, type: "Dragon", leader: "Clair", title: "The Blessed User of Dragon Pokémon", color: "#5a7aff", color2: "#7affd0", badge: "Rising Badge",
     taunt: "I'm the world's best Dragon master. Show me you deserve my badge.", rule: "Clair awakens twice in this match: her awakening bar starts part full and refills much faster after the first.",
-    arena: "gym_dragon", level: 1, k: 1.3, pts: 11, skill: "pk_dragonascent", model: "gym_clair",
+    arena: "gym_dragon", level: 1, k: 0.9, pts: 11, skill: "pk_dragonascent", model: "gym_clair",
     look: { skin: "#ffe6d2", hair: "long", hairColor: "#2d4a9e", outfit: "dress", c1: "#1f1b24", c2: "#2d4a9e", eyes: "#2d4a9e", eyeStyle: "sharp", brows: "angry", mouth: "smirk", build: "feminine", wrist: "bands" } },
 ];
 export const GYM = Object.fromEntries(GYMS.map((g, i) => [g.id, { ...g, i }]));
@@ -68,13 +68,13 @@ export const GYM_ALL = { lucky: 3, tok: 150 };   // all 8 badges in one season
 // spread = random offset (m). Waves only run during rallies.
 export const RULES = {
   water: { kind: "slick", acc: 10, dashK: 0.8, brake: 0.35, splash: 0.18 },
-  electric: { kind: "strike", every: [3.2, 4.6], warn: 1.0, r: 1.3, lead: 0.45, spread: 1.1, debuffs: { paralyzed: 1.6, gstun: 0.45 }, jitter: 0.55 },
+  electric: { kind: "strike", every: [3.2, 4.6], warn: 1.0, r: 1.3, lead: 0.45, spread: 1.1, debuffs: { paralyzed: 1.1, gstun: 0.45 }, jitter: 0.55 },
   psychic: { kind: "swerve", shift: [1.0, 2.4], late: 0.12, chance: 1 },
   rock: { kind: "rock", every: [4.0, 5.6], warn: 1.1, r: 0.95, lead: 0.4, spread: 1.4, stay: 5, rockR: 0.75, rockH: 1.5, debuffs: { gstun: 0.5 }, knock: 3.2, maxRocks: 4 },
   ghost: { kind: "ghost", fade: [0.3, 0.78] },
   ice: { kind: "hail", aura: "hailed", every: [2.6, 3.6], warn: 0.9, r: 0.9, lead: 0.35, spread: 1.6, debuffs: { frostbit: 1.2 }, patch: 6, patchR: 1.3, acc: 16, maxPatches: 6 },
   fire: { kind: "burn", every: [4.0, 5.2], warn: 1.2, r: 1.35, lead: 0.5, spread: 1.2, burn: 4, debuff: "burned", linger: 1.2, maxZones: 4 },
-  dragon: { kind: "awaken", awk0: 0.45, awkK: 2.4, times: 2 },
+  dragon: { kind: "awaken", awk0: 0.25, awkK: 1.6, times: 2 },
 };
 
 // gym debuffs (added to skills.js DEBUFF when a gym match starts; the HUD chip reads name / fx / color / dur)

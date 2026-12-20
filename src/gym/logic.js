@@ -71,7 +71,10 @@ export function ghostFade(fr, R = RULES.ghost) {
   return 1;
 }
 // Dragon: awakening gain multiplier for the leader (after `done` awakenings so far)
-export const awkGain = (R, done) => (R.kind === "awaken" && done >= 1 && done < (R.times || 2) + 1 ? R.awkK : 1);
+// the leader's awakening bar speed: every leader fills at LEADER_AWK (like match.js BOSS_AWK: a plain bot with a technique awakened
+// ~8 times a match); Clair (kind "awaken") gets awkK between her first and her last awakening and never fills past `times`
+export const LEADER_AWK = 0.65;
+export const awkGain = (R, done) => R.kind !== "awaken" ? LEADER_AWK : done >= (R.times || 2) ? 0 : done >= 1 ? LEADER_AWK * R.awkK : LEADER_AWK;
 // is a point inside any circle of a list ([{x, z, r}]), with a margin
 export const inZone = (x, z, zones, margin = 0) => zones.some((Z) => Math.hypot(x - Z.x, z - Z.z) < Z.r + margin);
 // push a goal out of every circle (bots): returns [x, z]

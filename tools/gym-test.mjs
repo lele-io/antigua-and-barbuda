@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GYMS, RULES, GYM_RW, GYM_ALL, GYM_DEBUFF } from "../src/gym/config.js";
-import { freshGym, gymOpen, recordWin, eliteOpen, badges, doneAll, schedule, spotFor, psychicShift, ghostHidden, ghostFade, awkGain, avoid, inZone, makeRng } from "../src/gym/logic.js";
+import { freshGym, gymOpen, recordWin, eliteOpen, badges, doneAll, schedule, spotFor, psychicShift, ghostHidden, ghostFade, awkGain, LEADER_AWK, avoid, inZone, makeRng } from "../src/gym/logic.js";
 import { solveShot, solveJuke, simulate, COURT } from "../src/shuttle.js";
 
 test("eight gyms in the designed order, each with a rule, a reward and rising difficulty", () => {
@@ -13,7 +13,7 @@ test("eight gyms in the designed order, each with a rule, a reward and rising di
   for (let i = 1; i < GYMS.length; i++) assert.ok(GYMS[i].level >= GYMS[i - 1].level, "level never drops");
   assert.equal(GYMS[0].level, 0.3, "gym 1 = Normal");
   assert.ok(GYMS[5].level === 1 && GYMS[6].level === 1 && GYMS[7].level === 1, "gyms 6-8 = Nightmare");
-  assert.ok(Math.abs(GYMS[6].k - 1.15) < 1e-9 && Math.abs(GYMS[7].k - 1.3) < 1e-9);
+  assert.ok(GYMS[5].k <= GYMS[6].k && GYMS[6].k <= GYMS[7].k, "Nightmare gyms: stat boost climbs (tuned by win-rate sims, DECISIONS.md)");
   for (const r of GYM_RW) assert.ok(r.tok > 0);
   for (const d of Object.values(GYM_DEBUFF)) assert.ok(d.name && d.dur > 0 && d.m);
 });
@@ -74,7 +74,7 @@ test("Psychic bend keeps every shot inside the court (solver check)", () => {
 test("ghost window, dragon awakening gain, bot avoidance", () => {
   assert.ok(!ghostHidden(0.1)); assert.ok(ghostHidden(0.5)); assert.ok(!ghostHidden(0.9));
   assert.equal(ghostFade(0.5), 1); assert.equal(ghostFade(0.05), 0);
-  const D = RULES.dragon; assert.equal(awkGain(D, 0), 1); assert.equal(awkGain(D, 1), D.awkK); assert.equal(awkGain(RULES.water, 1), 1);
+  const D = RULES.dragon; assert.equal(awkGain(D, 0), LEADER_AWK); assert.equal(awkGain(D, 1), LEADER_AWK * D.awkK); assert.equal(awkGain(D, D.times), 0); assert.equal(awkGain(RULES.water, 1), LEADER_AWK);
   const zones = [{ x: 3, z: 0, r: 1.3 }], [x, z] = avoid(3.2, 0.1, zones, 0.5);
   assert.ok(!inZone(x, z, zones, 0.49));
 });
