@@ -90,6 +90,7 @@ function holdBall() {
 function poseTrainer(t) {
   if (!rig) return; const a = arm.rotation.x;
   rig.reset();
+  if (thrU != null) { throwPose(thrU); return; }
   if (walk.run > 0.02 || walk.air) { poseRun(rig, { run: walk.run, phase: walk.ph, air: walk.air }); rig.set("ArmR", a < 0 ? a * 2.2 : a * 0.9 - Math.sin(walk.ph) * 0.6 * walk.run, 0, a < 0 ? 0.25 : -0.1); return; }
   rig.set("ArmR", a < 0 ? a * 2.2 : a * 0.9, 0, a < 0 ? 0.25 : -0.1); rig.set("ForearmR", a < 0 ? -0.9 * -a : 0.2);
   rig.set("ArmL", 0.1 + Math.sin(t * 1.6) * 0.03 + (a < 0 ? 0.5 * -a : 0), 0, 0.15);
@@ -97,7 +98,20 @@ function poseTrainer(t) {
   rig.bob(Math.sin(t * 1.6) * 0.006);
 }
 holdBall();
+// overhand throw, u: 0 ready (ball up in front) .. 0.55 wound up (ball behind the head, front leg up) .. 0.85 release .. 1 follow-through
+let thrU = null;
+const KEYS = [   // [u, armR x, forearm, spine twist, spine lean, armL x, front thigh, front shin, back thigh]
+  [0, 4.45, 1.1, -0.05, 0.02, -0.4, 0, 0.05, 0], [0.55, 2.6, 1.25, -0.3, -0.18, -1.5, -0.6, 0.95, 0.15],
+  [0.85, 4.25, 0.1, 0.25, 0.34, 0.2, -0.4, 0.25, 0.45], [1, 5.55, 0.25, 0.3, 0.42, 0.4, -0.25, 0.2, 0.5]];
+function throwPose(u) {
+  let i = 0; while (i < KEYS.length - 2 && u > KEYS[i + 1][0]) i++;
+  const A = KEYS[i], B = KEYS[i + 1], k0 = Math.max(0, Math.min(1, (u - A[0]) / (B[0] - A[0]))), k = k0 * k0 * (3 - 2 * k0), m = (j) => A[j] + (B[j] - A[j]) * k;
+  rig.set("ArmR", m(1), 0, 0.3); rig.set("ForearmR", m(2)); rig.set("Spine", m(4), m(3), 0); rig.set("Chest", m(4) * 0.4, m(3) * 0.5, 0);
+  rig.set("ArmL", m(5), 0, 0.2); rig.set("LegL", m(6), 0, 0.05); rig.set("ShinL", m(7)); rig.set("LegR", m(8), 0, -0.04); rig.set("ShinR", 0.2 + m(8) * 0.4);
+  rig.bob(-0.02 * Math.sin(Math.min(1, u) * Math.PI));
+}
 
+const THROW_T = 1.75, THR_WIND = 1.05;   // throw cutscene length / when the wind-up starts (the dice finish rolling first)
 // ---- wild Pokémon: per biome, SPAWN_PER_BIOME walkers whose species / path come from the shared clock (same for every player)
 const SEG = 6, WALK = 4;   // a walker walks WALK s then stands, per SEG s segment
 const wild = [];
@@ -388,6 +402,25 @@ function walkTick(dt) {
   near = null; let nd = 1e9; for (const n of NEAR()) { const d = Math.hypot(p.x - n[0].x, p.z - n[0].z); if (d < n[1] && d < nd) { nd = d; near = n; } }
 }
 const HUB_W = 52;
+// walking onto the throwing area: a short cutscene (swoop from a side close-up up over the shoulder to the field) + the edge lights up
+let intro = null, zoneArmed = false, zoneLit = 0;
+function zoneWatch() {
+  const p = trainer.position, Z = THROW_ZONE, inside = inZone();
+  if (!inside && (Math.abs(p.x) > Z.x + 1.2 || p.z > Z.z1 + 1.2)) zoneArmed = true;
+  if (inside && zoneArmed && !intro && !scoping && mode === "aim") {
+    zoneArmed = false; intro = { t: 0, from: camPos.clone(), look: camLook.clone(), z: Math.min(p.z, 2.2) };
+    fx.slam("THROWING AREA", "ps-pop", 1.3, "#ffd23d"); sfx.whoosh(); zoneLit = 2.2; keys.clear();
+  }
+}
+const INTRO_T = 1.5;
+function introTick(dt) {
+  const I = intro, p = trainer.position; I.t += dt;
+  // step up to the edge, turn to the field
+  const tz = Math.max(THROW_ZONE.z0 + 1.2, I.z - 0.8), dz = tz - p.z; if (Math.abs(dz) > 0.03 && I.t < 1) { p.z += Math.sign(dz) * Math.min(Math.abs(dz), dt * 3.5); walk.run += (0.6 - walk.run) * Math.min(1, dt * 10); walk.ph += dt * 9; } else walk.run *= Math.exp(-dt * 10);
+  let d = -walk.face; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.face += d * Math.min(1, dt * 6); trainer.rotation.y = -walk.face;
+  arm.rotation.x += (-0.7 * Math.min(1, I.t / 0.6) - arm.rotation.x) * Math.min(1, dt * 8);
+  if (I.t >= INTRO_T) { intro = null; camYaw = 0; camPitch = -0.12; fx.slam("Click to aim", "ps-pop small", 1.1); }
+}
 const eye = () => new THREE.Vector3(trainer.position.x, 1.75, trainer.position.z - 0.3);
 const aimDir = () => new THREE.Vector3(Math.sin(aimYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(aimYaw) * Math.cos(pitch));
 function scopeAim() {
@@ -446,27 +479,30 @@ function findLock(p) {
 
 function startThrow() {
   const target = lock ? new THREE.Vector3(lock.x, lock.y + lock.h * 0.5, lock.z) : aimPt.clone();
-  const ball = makeBall(L.ballOf(S), 0.16); const from = handPos(); ball.position.copy(from); scene.add(ball); held.visible = false;
+  const ball = makeBall(L.ballOf(S), 0.16); const from = handPos(); ball.position.copy(from); ball.visible = false; scene.add(ball);
   const d = Math.hypot(target.x - from.x, target.z - from.z), T = 0.55 + Math.sqrt(d) * 0.13, apex = Math.min(42, 1.6 + d * 0.2);
   const pages = C.BIOMES.filter((B) => L.pageDone(S, B.id));   // a finished Pokédex page = that area's ball trail (the farthest one wins)
   const dice = L.rollDice(rng);
-  flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: aimMax, zone: 0, trail: pages.length ? pages.at(-1).sun : L.ballOf(S).trail, dice, wait: 1.9 };
+  flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: aimMax, zone: 0, trail: pages.length ? pages.at(-1).sun : L.ballOf(S).trail, dice, wait: THROW_T, age: 0 };
   if (lock) lock.busy = true;
-  S.stats.throws++; fx.flash("#ffffff", 0.18, 0.5);
-  parts.emit(from.x, from.y, from.z, 26, { colors: ["#ffffff", flight.trail], speed: 6, size: 0.4, life: 0.5, gravity: 0, drag: 4 });
+  S.stats.throws++; thrU = 0; walk.run = 0; trainer.rotation.y = -Math.atan2(target.x - trainer.position.x, -(target.z - trainer.position.z)); walk.face = -trainer.rotation.y;
   luckShow(L.luckOf(S), dice);
   mode = "flight";
 }
 function updateFlight(dt) {
   const f = flight;
-  if (f.wait > 0) {   // luck roll: the ball hovers, spinning, just out of the raised hand; then it's thrown
-    f.wait -= dt; arm.rotation.x += (-0.75 - arm.rotation.x) * Math.min(1, dt * 10);
-    const dir = new THREE.Vector3(f.target.x - trainer.position.x, 0, f.target.z - trainer.position.z).normalize();
-    f.ball.position.copy(handPos()).addScaledVector(dir, 0.45).add(new THREE.Vector3(0, 0.25 + Math.sin(f.wait * 9) * 0.05, 0)); f.ball.rotation.y += dt * 14;
-    if (Math.random() < dt * 30) parts.emit(f.ball.position.x, f.ball.position.y, f.ball.position.z, 1, { color: f.trail, speed: 1.2, size: 0.18, life: 0.4, gravity: -1, drag: 2 });
-    if (f.wait <= 0) { f.from = f.ball.position.clone(); arm.rotation.x = 0.9; sfx.whoosh(); fx.kick(2); if (f.maxed) { fx.slam("MAX RANGE", "ps-max", 1.1, "#ff4a4a"); sfx.slam(); } }
+  if (f.wait > 0) {   // throw cutscene: ready with the ball up while the luck dice roll, wind up, whip, the ball leaves the hand at the release
+    f.wait -= dt; f.age += dt; const a = f.age;
+    thrU = a < THR_WIND ? 0 : a < THROW_T ? 0.85 * (a - THR_WIND) / (THROW_T - THR_WIND) : 0.85;
+    const hp = handPos(); if (Math.random() < dt * (a < THR_WIND ? 25 : 60)) parts.emit(hp.x, hp.y, hp.z, 1, { color: f.trail, speed: 1.2, size: 0.18, life: 0.4, gravity: -1, drag: 2 });
+    if (f.wait <= 0) {
+      held.visible = false; f.ball.visible = true; f.from = hp.clone(); f.ball.position.copy(hp); f.rel = 0;
+      sfx.whoosh(); fx.kick(3); fx.flash("#ffffff", 0.14, 0.35); parts.emit(hp.x, hp.y, hp.z, 22, { colors: ["#ffffff", f.trail], speed: 6, size: 0.35, life: 0.45, gravity: 0, drag: 4 });
+      if (f.maxed) { fx.slam("MAX RANGE", "ps-max", 1.1, "#ff4a4a"); sfx.slam(); }
+    }
     return;
   }
+  if (thrU != null) { f.rel = (f.rel || 0) + dt; thrU = 0.85 + 0.15 * Math.min(1, f.rel / 0.3); if (f.rel > 0.7) thrU = null; }
   f.t += dt; const k = Math.min(1, f.t / f.T);
   if (f.lock && f.lock.g) f.target.set(f.lock.x, f.lock.y + f.lock.h * 0.45, f.lock.z);
   const p = new THREE.Vector3().lerpVectors(f.from, f.target, k); p.y += 4 * f.apex * k * (1 - k); f.ball.position.copy(p);
@@ -523,8 +559,11 @@ const ray = new THREE.Raycaster();
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 // mouse look like the main game: click grabs the mouse (Esc / Alt frees it); throwing only from the paved throwing area at the edge
 canvas.addEventListener("pointerdown", (e) => {
+  if (e.button === 2 && scoping) { cancelScope(); return; }
   if (e.button !== 0) return;
   if (seq) { seq.click(); return; }
+  if (intro) return;
+  if (scoping) { if (holdT > 0.15 && mode === "aim") { scoping = holding = false; camYaw = aimYaw; startThrow(); } return; }
   if (panel) { closePanel(); return; }
   if (!locked()) {   // free cursor: a click on a building still opens it, anything else grabs the mouse
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
@@ -533,8 +572,9 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (mode !== "aim") return;
   if (!inZone()) { fx.slam("Go to the throwing area to throw!", "ps-pop small", 1.2); return; }
-  holding = true; holdT = 0; scoping = true; aimYaw = Math.max(-1.2, Math.min(1.2, camYaw)); walk.run = 0;
+  holding = true; holdT = 0; scoping = true; aimYaw = Math.max(-1.2, Math.min(1.2, camYaw)); walk.run = 0; sfx.pop();
 });
+function cancelScope() { scoping = holding = false; camYaw = aimYaw; }
 addEventListener("pointermove", (e) => {
   if (!scoping) { if (locked() && mode === "aim") { camYaw += e.movementX * 0.0026; camPitch = Math.max(-0.55, Math.min(0.4, camPitch - e.movementY * 0.002)); } return; }
   const k = 0.0021 * (camera.fov / C.SCOPE_FOV[0]);
@@ -542,17 +582,15 @@ addEventListener("pointermove", (e) => {
 });
 addEventListener("wheel", (e) => { if (scoping) zoom = Math.max(C.SCOPE_FOV[1], Math.min(C.SCOPE_FOV[0], zoom * Math.exp(e.deltaY * 0.0015))); }, { passive: true });
 addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-addEventListener("pointerup", (e) => {
-  if (!holding) return; holding = false; scoping = false; camYaw = aimYaw;
-  if (mode === "aim" && holdT > 0.08) startThrow();
-});
+document.addEventListener("pointerlockchange", () => { if (!locked() && scoping && lockedOnce) cancelScope(); if (locked()) lockedOnce = true; });
+let lockedOnce = false;
 addEventListener("keydown", (e) => {
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   keys.add(e.key.toLowerCase());
   if (e.key === "Alt") { e.preventDefault(); try { document.exitPointerLock?.(); } catch (er) {} }
   if (e.key === " " && mode === "aim" && !scoping && !walk.air && !panel) { walk.air = true; walk.vy = 8.5; e.preventDefault(); }
   if ((e.key === "e" || e.key === "E") && near && mode === "aim" && !scoping && !panel && !e.repeat) { sfx.ui(); near[3](); }
-  if (e.key === "Escape") closePanel();
+  if (e.key === "Escape") { closePanel(); if (scoping) cancelScope(); }
   if (e.key === "t" || e.key === "T") setMode(mode === "train" ? "aim" : "train");
 });
 
@@ -599,13 +637,13 @@ function forced(biomeId) {
 }
 
 // ---- main loop
-let last = performance.now(), T = 0, saveT = 0, hudT = 0;
+let slowK = 1, last = performance.now(), T = 0, saveT = 0, hudT = 0;
 const camPos = new THREE.Vector3(0, 5, 10), camLook = new THREE.Vector3(0, 1, -20);
 function frame() {
   if (stopped) return;
   requestAnimationFrame(frame);
   const tn = performance.now(), dt = Math.min(0.05, (tn - last) / 1000); last = tn; T += dt;
-  const wdt = dt * (seq ? seq.world : 1);
+  const wdt = dt * (seq ? seq.world : 1) * slowK;
   // money
   const inc = L.incomePerSec(S); if (inc) L.earn(S, inc * dt);
   open = L.biomesOpen(L.effRange(S));
@@ -619,11 +657,11 @@ function frame() {
       scRail.style.height = (100 * Math.log(C.SCOPE_FOV[0] / zoom) / Math.log(C.SCOPE_FOV[0] / C.SCOPE_FOV[1])).toFixed(1) + "%";
       scRead.innerHTML = ""; scRead.append(...[lock ? $("b", {}, lock.path.sp.name) : null, $("span", {}, Math.round(aimFar) + " m · " + L.biomeAtDist(Math.max(0, -aimPt.z)).name), aimMax ? $("em", {}, "MAX RANGE") : null].filter(Boolean));
       scope.classList.toggle("lock", !!lock);
-    } else { lock = null; walkTick(dt); }
+    } else { lock = null; if (intro) introTick(dt); else walkTick(dt); zoneWatch(); }
     if (scoping) { trainer.rotation.y = -aimYaw; walk.face = aimYaw; } trainer.visible = !scoping;
     arm.rotation.x += ((scoping ? -1.2 : 0) - arm.rotation.x) * Math.min(1, dt * 8);
-    hint.textContent = scoping ? (lock ? "Release to throw!" : "Move the mouse to aim · W / S zoom · release to throw") : near ? "E · " + near[2]
-      : !locked() ? "Click to look around · WASD walk" : inZone() ? "Hold click to aim · Esc frees the mouse" : "Walk to the throwing area at the edge to throw";
+    hint.textContent = intro ? "" : scoping ? (lock ? "Click to throw!" : "Move the mouse to aim · W / S zoom · click to throw · Esc cancels") : near ? "E · " + near[2]
+      : !locked() ? "Click to look around · WASD walk" : inZone() ? "Click to aim" : "Walk to the throwing area at the edge to throw";
     dot.classList.toggle("on", locked() && !scoping);
   } else { trainer.visible = true; landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; maxRing.visible = false; meterEl.classList.remove("on"); }
   scope.classList.toggle("on", scoping && mode === "aim"); leaveBtn.classList.toggle("on", mode === "train");
@@ -644,10 +682,22 @@ function frame() {
     wantPos = f.clone().addScaledVector(dir, seq.dist).setY(f.y + seq.height); wantLook = f.clone(); fov = 45;
   } else if (mode === "flight" && flight) {
     const b = flight.ball.position, dir = new THREE.Vector3(flight.target.x - flight.from.x, 0, flight.target.z - flight.from.z).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
-    if (flight.wait > 0) { wantPos = trainer.position.clone().addScaledVector(side, 4.2).add(new THREE.Vector3(0, 1.5, 0.6)); wantLook = trainer.position.clone().addScaledVector(dir, 2).setY(1.4); fov = 50; camPos.copy(wantPos); camLook.copy(wantLook); }
+    if (flight.wait > 0) {   // front 3/4 on the player while the dice roll, then swing round behind the shoulder for the throw
+      const tp = trainer.position, a = flight.age, k0 = Math.max(0, Math.min(1, (a - THR_WIND + 0.25) / 0.55)), k = k0 * k0 * (3 - 2 * k0);
+      const P0 = tp.clone().addScaledVector(dir, 3.1).addScaledVector(side, 1.7).setY(tp.y + 1.55), L0 = tp.clone().setY(tp.y + 1.3);
+      const P1 = tp.clone().addScaledVector(dir, -3.2).addScaledVector(side, 1.15).setY(tp.y + 2.1), L1 = tp.clone().addScaledVector(dir, 9).setY(tp.y + 0.2);
+      wantPos = P0.lerp(P1, k).add(new THREE.Vector3(0, Math.sin(k * Math.PI) * 0.6, 0)); wantLook = L0.lerp(L1, k); fov = 46 + k * 8; camPos.copy(wantPos); camLook.copy(wantLook);
+    }
     else { wantPos = b.clone().addScaledVector(dir, -4.5).addScaledVector(side, 1.2).setY(b.y + 1.6); wantLook = b.clone().addScaledVector(dir, 8); fov = 64; }
   } else if (mode === "train") {
     wantPos = new THREE.Vector3(TRAIN.stand.x + 2.5, 3.6, TRAIN.stand.z + 6); wantLook = new THREE.Vector3(TRAIN.target.x, 1.8, TRAIN.target.z);
+  } else if (intro) {
+    const p = trainer.position, k0 = Math.min(1, intro.t / INTRO_T), k = k0 * k0 * (3 - 2 * k0), s0 = Math.min(1, intro.t / 0.35);
+    const close = new THREE.Vector3(p.x + 3.1, 1.45, p.z - 1.9), closeL = new THREE.Vector3(p.x, 1.35, p.z);
+    const over = new THREE.Vector3(p.x + 0.9, 3.2, p.z + 3.6), overL = new THREE.Vector3(p.x, -DROP + 1, p.z - 26);
+    const k2 = Math.max(0, (k - 0.35) / 0.65), e2 = k2 * k2 * (3 - 2 * k2);
+    wantPos = intro.from.clone().lerp(close, s0).lerp(over, e2).add(new THREE.Vector3(0, Math.sin(e2 * Math.PI) * 1.4, 0)); wantLook = intro.look.clone().lerp(closeL, s0).lerp(overL, e2); fov = 48 + e2 * 7;
+    camPos.copy(wantPos); camLook.copy(wantLook);
   } else if (scoping) {
     const e = eye(); wantPos = e; wantLook = e.clone().add(aimDir()); fov = zoom; camPos.copy(wantPos); camLook.copy(wantLook);
   } else {
@@ -667,9 +717,10 @@ function frame() {
   fx.applyCam(camera, camera.fov, T, dt);
   world.update(dt, mode === "seq" && seq ? seq.focus.z : camLook.z, camPos);
   world.setGates(L.effRange(S));
+  zoneLit = Math.max(0, zoneLit - dt * 1.6); if (world.zoneMat) world.zoneMat.emissiveIntensity = (mode === "aim" && inZone() ? 0.45 + Math.sin(T * 4) * 0.2 : 0) + zoneLit;
   world.chest.rotation.y = Math.sin(T * 2) * 0.05; world.chest.position.y = L.chestReady(S) ? Math.abs(Math.sin(T * 3)) * 0.15 : 0;
   ranger.position.y = Math.abs(Math.sin(T * 2)) * 0.05;
-  playerBub.position.set(trainer.position.x, 2.5 + Math.sin(T * 2) * 0.05, trainer.position.z); playerBub.visible = inc > 0 && mode === "aim" && !scoping; playerBub.scale.set(1.2, 0.3, 1);
+  playerBub.position.set(trainer.position.x, 2.5 + Math.sin(T * 2) * 0.05, trainer.position.z); playerBub.visible = inc > 0 && mode === "aim" && !scoping && !intro; playerBub.scale.set(1.2, 0.3, 1);
   hudT -= dt; if (hudT < 0) { hudT = 0.25; drawHud(); }
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   renderer.render(scene, camera);
@@ -690,6 +741,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) save(
 if (DEV) window.__ps = { S, L, C, world, wild, get seq() { return seq; }, get mode() { return mode; },
   force: (tier, size, variant) => { devForce = { tier, size, variant }; },
   throwAt: (w) => { lock = w; aimMax = false; startThrow(); },
+  KEYS, get flight() { return flight; }, poseAt: (u) => { thrU = u; if (rig) throwPose(u); }, slow: (k) => { slowK = k; },
   cam: (yaw, p) => { camYaw = yaw; if (p != null) camPitch = p; },
   go: (x, z) => { trainer.position.set(x, 0, z); },
   scope: (on, yaw = 0, p = -0.07, z = 42) => { scoping = holding = on; aimYaw = yaw; pitch = p; zoom = z; },
