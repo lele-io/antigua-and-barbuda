@@ -381,7 +381,7 @@ class Game {
     // (`rolled`: decided once, also when this call comes back after the boss models below have loaded)
     const base = cfg.base || cfg;
     if (cfg.rolled) { /* already decided */ }
-    else if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && !cfg.endless && cfg.sim?.mode !== "gate" && Math.random() < 0.04) { const live = BOSS_IDS.filter(bossLive); cfg = { ...cfg, boss: live[Math.floor(Math.random() * live.length)], bossSurprise: true, base, rolled: true }; }
+    else if (cfg.type === "casual" && !cfg.boss && !cfg.players && !cfg.trial && !cfg.wall && !cfg.endless && cfg.sim?.mode !== "gate" && cfg.gym == null && Math.random() < 0.04) { const live = BOSS_IDS.filter(bossLive); cfg = { ...cfg, boss: live[Math.floor(Math.random() * live.length)], bossSurprise: true, base, rolled: true }; }
     else cfg = { ...cfg, base, rolled: true };
     // boss models load per match now (not on the title screen: menu lag); offline matches wait for theirs (cached after the first time)
     const bodies = cfg.type === "online" ? null : bodyModelsFor(cfg.players, cfg);
@@ -406,6 +406,8 @@ class Game {
     // Endless (owner): the bot is Mahoraga, its uploaded model ("mahoraga", dev.html → Boss models) at 2.2x like the bosses
     if (cfg.endless && !cfg.players) { const k = players.findIndex((q) => q.team === 1); if (k >= 0) players[k] = { ...players[k], name: "Mahoraga", model: "mahoraga", size: 2.2, hands: "sword", skill: "wheel", noAwaken: true }; }   // his own sword (part of the model), no racket
     if (cfg.foeName) { const f = players.find((q) => q.team === 1 && !q.boss); if (f) f.name = cfg.foeName; }   // Stardust Crusade fights (modes.js)
+    // Gym Challenge leaders (gym/page.js gymCfg): their type technique, look, optional uploaded model and a head start on the awakening bar
+    if (cfg.gym && !cfg.players) { const f = players.find((q) => q.team === 1 && !q.boss); if (f) { if (cfg.foeSkill != null) f.skill = cfg.foeSkill; if (cfg.foeLook) f.look = normalizeLook(cfg.foeLook); if (cfg.foeModel) f.model = cfg.foeModel; if (cfg.foeAwk) f.awk = cfg.foeAwk; } }
     needForMatch(players, cfg);   // uploaded transformation / weapon models this match may need start loading now (bossmodel.js)
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
@@ -416,6 +418,7 @@ class Game {
       bossIntro: !!cfg.boss || !!cfg.bosses, courtK: cfg.courtK || 1, oneRally: !!cfg.wall, endless: !!cfg.endless,
       timeLimit: cfg.timeLimit || 0, startScore: cfg.startScore, noMarker: !!cfg.noMarker, hawkEye: !!cfg.hawkEye, paceK: cfg.paceK,
       arena: cfg.arena, gravK: cfg.gravK,   // pass events (modes.js): force an arena ("cyber" / "moon"), scale the shuttle's gravity
+      gym: cfg.net ? undefined : cfg.gym, gymSeed: cfg.gymSeed,   // Gym Challenge court rule (offline only, gym/rules.js)
       // the recording waits in memory for the end screen's "Save replay?" (No = dropped)
       onEnd: (r) => { this.pendingClip = !r.aborted && m.rec?.frames.length ? m.rec.pack(cfg, names).catch(() => null) : null; setTimeout(() => this.endScreen(r, cfg), cfg.endless ? 0 : 450); },   // owner: the result comes up quicker (was 1.2 s)
     });
@@ -504,7 +507,7 @@ class Game {
         racketWon, clipBox,
         // owner (2026-12-12): Back · Next · Again, left to right, on every Simulation result (Next replaced Exit)
         h("div", { class: "we-btns" }, pill("Back", back, "To the Simulation page"),
-          simRes?.next ? pill("Next", () => this.startMatch(simRes.next), { holo: "Next hologram level", simu: "Next objective", moon: "Next leg", dust: "Next fight" }[cfg.sim.mode] || "Next challenge")
+          simRes?.next ? pill("Next", () => this.startMatch(simRes.next), { holo: "Next hologram level", simu: "Next objective", moon: "Next leg", dust: "Next fight", gym: "Next gym" }[cfg.sim.mode] || "Next challenge")
             : run && (cfg.sim.mode !== "tower" || towerLive()) && simLive(cfg.sim.mode) ? pill("Next", back, cfg.sim.mode === "tower" ? "Install chrome, then go up" : "Next stage of the run")
             // owner: Next only when there is a next level / objective / leg / floor in the same mode (never to another mode)
             : null,
@@ -601,7 +604,7 @@ class Game {
     const hud = new MatchHUD(this.ui, clip.names, false);
     const m = new Match(this, {
       teamSize: clip.size, localId: null, pointsToWin: clip.points, ui: hud, players: clip.players.map((pd) => ({ ...pd, kind: "remote" })),
-      spectate: true, names: clip.names, myName: profile().name, pace: 1, bossIntro: false, courtK: clip.courtK || 1, oneRally: !!clip.oneRally, arena: clip.arena, endless: !!clip.endless,
+      spectate: true, names: clip.names, myName: profile().name, pace: 1, bossIntro: false, courtK: clip.courtK || 1, oneRally: !!clip.oneRally, arena: clip.arena, endless: !!clip.endless, gym: clip.gym, gymSeed: clip.gymSeed,
       replay: { clip, view }, onEnd: () => {},
     });
     const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };

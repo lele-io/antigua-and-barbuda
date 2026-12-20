@@ -28,6 +28,8 @@ import { Liberation } from "./liberation.js";
 import { Hollows } from "./hollow.js";
 import { EndlessAdapter } from "./endless.js";
 import { BananaLord } from "./banana.js";
+import { GymRules } from "./gym/rules.js";
+import { buildGymArena } from "./gym/arenas.js";
 import { AwAbil, LN } from "./awabil.js";
 import { upd } from "./flags.js";
 import { rtBot, rtRefresh, rtRecord } from "./reactavg.js";
@@ -196,6 +198,7 @@ export class Match {
     if (ar === "random") ar = ARENA_POOL[Math.floor(Math.random() * ARENA_POOL.length)];   // The Ascendant
     if (ar === "cyber") this.env = buildCyberArena(s, this.courtK);
     else if (ar === "moon") this.env = buildMoonArena(s, this.courtK);
+    else if (ar && ar.startsWith("gym_")) this.env = buildGymArena(s, ar, this.courtK);   // Gym Challenge (gym/arenas.js)
     else if (ar) this.env = buildBossArena(s, ar, this.courtK);   // every other boss has its own home map (bossarena.js)
     else { this.courtObj = getModel("court"); s.add(this.courtObj); this.env = buildEnv(s, { shadowSize: 14 }); }
 
@@ -289,6 +292,8 @@ export class Match {
     // a boss that never plays (Founding Titan, bosses.js `behind`): his player is an invisible stand-in that only serves
     if (this.boss && bossDef(this.boss.boss).behind) { this.boss.behind = true; this.boss.root.visible = false; this.serveTeam = 1 - this.boss.team; this.resetPositions(); }
     this.heatT = 6; this.heats = [];
+    // Gym Challenge (Pokémon Rally Pass event): the gym's court rule, offline only (gym/rules.js); clips rebuild it from opts.gym
+    if (this.opts.gym && !this.net) this.gym = new GymRules(this, this.opts.gym, this.opts.gymSeed || 1);
     if (opts_bossIntro(this)) this.startBossIntro(); else this.setState("intro");
   }
 
@@ -439,7 +444,7 @@ export class Match {
     if (this.opts.timeLimit) this.tickClock();
     const input = this.game.input;
     if (this.state === "boss") { if (this.stateT > BOSS_INTRO) this.endBossIntro(); input.endTick(); return; }
-    if (this.state === "intro" && this.stateT > 1.6) this.setState("serve");
+    if (this.state === "intro" && this.stateT > 1.6 && !this.gym?.holdIntro()) this.setState("serve");   // (a gym leader's card holds it a little longer)
     if (this.state === "point" && this.stateT > 1.8 && this.authority) {
       if (this.winner() != null) this.finish(); else { this.setState("serve"); this.net?.send({ k: "serve", serveTeam: this.serveTeam, serveIdx: this.serveIdx, score: this.score, hitId: this.shuttle.hitId }); }
     }
@@ -480,6 +485,7 @@ export class Match {
     this.tickOdm(dt);
     this.cupid.tick();
     this.banana.tick(dt);   // Banana Lord: peels, ripening, monkeys (banana.js)
+    this.gym?.tick(dt);     // Gym Challenge hazards (gym/rules.js)
     this.ab.tick(dt);   // awakening abilities (awabil.js): zones, owner timers, decoys
     this.world.step();
 
@@ -508,7 +514,8 @@ export class Match {
     if (this.clash && rs) this.tickClash(dt * rs);
     // the game is paused during cutscenes and clashes (nothing recorded): hold the recording while they play in real time
     this.replay.update(this.cine || this.clash || this.thrCine ? 0 : Math.min(dt, 0.1));
-    this.rumbling?.update(dt * rs, () => {}, this.replay.rumble());   // recorded titans (older clips: they walk on their own, stopping when paused)
+    this.rumbling?.update(dt * rs, () => {}, this.replay.rumble());
+    this.gym?.replayTick(this.cine || this.clash || this.thrCine ? 0 : Math.min(dt, 0.1) * rs);   // recorded gym hazards (ReplayDriver.event "gz")   // recorded titans (older clips: they walk on their own, stopping when paused)
     if (inp.actPressed("menu")) this.requestLeave();
     inp.endTick();
     this.render(dt, 1);
@@ -750,6 +757,7 @@ export class Match {
   gainAwk(p, x) {
     if (!p || !AWAKEN[p.skill] || p.noAwaken || p.buffs.awaken || p.buffs.confiscated || p.buffs.burnout || !(p === this.local || p.kind === "bot")) return;
     if (p.boss) x *= BOSS_AWK;   // owner: bosses awakened far too often (Whitebeard twice by 2-4)
+    if (this.gym) x *= this.gym.awkK(p);   // Dragon gym: Clair refills fast for her second awakening
     const was = p.awk; p.awk = Math.min(1, p.awk + x);
     if (p === this.local && was < 1 && p.awk >= 1) { this.ui?.popGlowC?.("AWAKENING READY", AWAKEN_COLOR); sfx.ui(); }
   }
@@ -1847,7 +1855,7 @@ export class Match {
     const ln = !serving && this.ab.netCut(p), nh = COURT.netH, bk = serving ? 1 : this.banana.netK(p);
     if (ln) COURT.netH = nh * LN;
     if (bk !== 1) COURT.netH *= bk;   // Banana Split: the net moved toward this team (banana.js)
-    try { return this.ab.shot(p, this.computeShot0(p, aim, serving, closeness), serving); } finally { COURT.netH = nh; }
+    try { const H = this.computeShot0(p, aim, serving, closeness); return this.ab.shot(p, this.gym ? this.gym.shot(p, H, serving) : H, serving); } finally { COURT.netH = nh; }   // (Psychic gym: every shot bends, gym/rules.js)
   }
   computeShot0(p, aim, serving, closeness) {
     const sh = this.shuttle, from = [...sh.p];
@@ -2069,11 +2077,11 @@ export class Match {
   // the shuttle starts its swerve: a pastel-yellow puff + peach trail (its own colors, not the team's), and the landing marker moves
   onJuke() {
     const sh = this.shuttle, p = this.players.find((q) => q.id === sh.lastHitter);
-    const col = SWERVE_COLOR, at = new THREE.Vector3(...sh.p);
+    const gb = !!this.lastHit?.gb && this.gym, col = gb ? this.gym.G.color : SWERVE_COLOR, at = new THREE.Vector3(...sh.p);   // gb: the Psychic gym's bend
     sh.juked = sh.hitId;
-    this.fx.emit(at, col, 26, 5, 0.4); this.fx.ring(at, col, 1.2, 0.25, false); this.fx.setTrail(SWERVE_TRAIL, 1.2);
-    sfx.dash();
-    if (p === this.local) { this.ui?.popGlow("SWERVE!", SWERVE_TRAIL); this.stats.swerves++; }
+    this.fx.emit(at, col, 26, 5, 0.4); this.fx.ring(at, col, 1.2, 0.25, false); this.fx.setTrail(gb ? this.gym.G.color2 : SWERVE_TRAIL, 1.2);
+    if (gb) { this.gym.onBend(at); if (p === this.local) this.ui?.popGlow("PSYCHIC BEND!", this.gym.G.color); }
+    else { sfx.dash(); if (p === this.local) { this.ui?.popGlow("SWERVE!", SWERVE_TRAIL); this.stats.swerves++; } }
     if (this.landing && this.landing.id === sh.hitId) {
       const sim = simulate(sh, 6);
       this.landing.x = sim.end.p[0]; this.landing.z = sim.end.p[2]; this.landing.t = this.flightT + sim.time; this.cupid.swerved();
@@ -2402,7 +2410,8 @@ export class Match {
     // Phantom Shot: gone for the other team through the middle of its flight
     const lh = this.lastHit, ld0 = this.landing;
     const fr = lh?.ph && sh.flying && ld0 ? this.flightT / Math.max(0.2, ld0.t) : 0;
-    const hidden = fr > 0.18 && fr < 0.8 && !!this.local && this.local.team !== lh.team;
+    const gymHid = !!this.gym?.hides();   // Ghost gym: gone for the receiving team, ground marker too (gym/rules.js)
+    const hidden = gymHid || fr > 0.18 && fr < 0.8 && !!this.local && this.local.team !== lh.team;
     if (hidden !== this.shHidden) { this.shHidden = hidden; this.fx.emit(sp, SKILL.phantom.color, 30, 3, 0.4); }
     this.shuttleObj.visible = !hidden;
     // Quickhack (Rally Pass technique): your view glitches while you're short-circuited
@@ -2414,7 +2423,7 @@ export class Match {
     hm.opacity += (hk - hm.opacity) * Math.min(1, dt * 6); this.shHalo.scale.setScalar(bright ? 0.75 : 0.6);
     this.blob.position.set(sp.x, 0.07, sp.z);
     // (owner: Phantom Shot was too strong with nothing to read; with the update on, its shadow stays on the floor)
-    this.blob.visible = (sh.flying || this.state === "serve") && (!hidden || this.phShadow) && !this.opts.noMarker;
+    this.blob.visible = (sh.flying || this.state === "serve") && (!hidden || this.phShadow && !gymHid) && !this.opts.noMarker;
     this.blob.scale.setScalar(1 + Math.min(sp.y, 8) * 0.05);
     this.fx.update(dt, sp, sh.flying && !hidden);
     this.massFx.update(dt, sp, sh, hidden); this.hzFx.update(this.clock()); this.cupid.render(dt, sp, this.camera);
@@ -2433,7 +2442,7 @@ export class Match {
     // landing marker for shots coming at the local player's side
     {
       const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision || RACKET[Lp.racketId]?.perk?.id === "kiroshi" || this.opts.hawkEye && !this.opts.noMarker) && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
-      this.landMark.visible = show && !this.opts.noMarker;
+      this.landMark.visible = show && !this.opts.noMarker && !this.gym?.hides();
       if (show) {
         const left = Math.max(0, ld.t - this.flightT), k = 1 - left / Math.max(0.05, ld.t);
         this.landMark.position.x = ld.x; this.landMark.position.z = ld.z;
@@ -2605,7 +2614,7 @@ export class Match {
     if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
     this.bossEl?.remove(); this.game.setWarp?.(0);
     for (const g of this.afterimg.values()) g.dispose();
-    this.vfx.dispose(); this.hollows.dispose(); this.ab.dispose(); this.banana.dispose();
+    this.vfx.dispose(); this.hollows.dispose(); this.ab.dispose(); this.banana.dispose(); this.gym?.dispose();
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose(); this.rumbling?.dispose();

@@ -73,6 +73,7 @@ export class BotBrain {
       }
       // a juke fools the bot's prediction: it reacts to the swerve after (most of) its reaction delay
       if (sh.juked === sh.hitId && this.jukeSeen !== sh.hitId) { this.jukeSeen = sh.hitId; this.replanT = Math.max(this.replanT, this.react * 0.8); }
+      if (m.gym?.blindFor(p)) this.replanT = Math.max(this.replanT, 0.02);   // Ghost gym: the shuttle is gone for this team, no new read
       this.replanT -= dt;
       if (this.replanT <= 0) { this.plan = this.intercept(); this.replanT = 0.12; }
       if (this.plan && this.amChaser()) {
@@ -114,6 +115,7 @@ export class BotBrain {
 
     // drift a little toward the shuttle's side when idle, like a real player covering
     if (!this.plan || !this.amChaser()) { goal.z += (sh.p[2] - goal.z) * 0.25; }
+    if (m.gym) goal = m.gym.botGoal(p, goal, this.level);   // Gym Challenge: step out of telegraphs / fires / boulders, brake early on a slick floor
     const dx = goal.x - p.pos.x, dz = goal.z - p.pos.z, dl = Math.hypot(dx, dz);
     if (dl > 0.15) { const s = Math.min(1, dl / 0.6); inp.mx = (dx / dl) * s; inp.mz = (dz / dl) * s; }
     if (!urgent && !this.plan) { inp.mx *= 0.7; inp.mz *= 0.7; }

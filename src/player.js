@@ -286,8 +286,10 @@ export class Player {
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     const stuck = this.locked || this.buffs.cubound > 0;   // (rooted by a rose: the swing above still works)
     if (stuck) { mx = 0; mz = 0; if (this.buffs.cubound) { this.dashVel.set(0, 0, 0); this.dashT = 0; } }
+    const gym = this.match.gym; if (gym && this.kind !== "remote") [mx, mz] = gym.steer(this, mx, mz);   // Gym Challenge: paralysis jitter (gym/rules.js)
     const sp = d.move * (sw.st === "charge" ? 0.72 : 1) * (this.match.cupid?.moveK(this, mx, mz) ?? 1);
-    const acc = this.onGround ? (this.buffs.iced ? 11 : 70) : 22;   // (Ice World awakening: their court is a rink)
+    let acc = this.onGround ? (this.buffs.iced ? 11 : 70) : 22;   // (Ice World awakening: their court is a rink)
+    if (gym) acc = gym.acc(this, acc);   // Gym Challenge: the wet floor / frost patches
     this.vel.x += THREE.MathUtils.clamp(mx * sp - this.vel.x, -acc * dt, acc * dt);
     this.vel.z += THREE.MathUtils.clamp(mz * sp - this.vel.z, -acc * dt, acc * dt);
 
@@ -297,7 +299,7 @@ export class Player {
       if (Math.hypot(dx, dz) < 0.1) { dx = this.facing.x; dz = this.facing.z; }
       const l = Math.hypot(dx, dz) || 1;
       this.airDash = !this.onGround;
-      const boost = this.airDash ? 1.12 : 1; // air dashes carry a little farther (was 1.55 × 0.24 s: way too far)
+      const boost = (this.airDash ? 1.12 : 1) * (gym && !this.airDash ? gym.dashK(this) : 1); // air dashes carry a little farther (was 1.55 × 0.24 s: way too far); the Water gym's wet floor: a weaker start
       this.dashVel.set((dx / l) * d.dashSpeed * boost, 0, (dz / l) * d.dashSpeed * boost);
       this.dashT = this.airDash ? 0.19 : 0.17; this.dashCd = d.dashCd;
       if (this.airDash) this.vel.y = Math.max(this.vel.y, 0.8);

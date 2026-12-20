@@ -53,7 +53,7 @@ export class Recorder {
     for (let c = 0; c < w; c++) { const col = new Array(n); let prev = 0; for (let i = 0; i < n; i++) { const v = this.frames[i][c]; col[i] = v - prev; prev = v; } cols.push(col); }
     // (model / size / hands: Mahoraga and other model bodies; fv: transformation look; arena: forced arenas like Endless / moon / cyber)
     const players = m.opts.players.map(({ id, name, team, racket, rank, look, skill, boss, wall, model, size, hands, fv, trail, omni }) => ({ id, name, team, racket, rank, look, skill, boss, wall, model, size, hands, fv, trail, omni }));
-    const body = { v: 1, hz: REC_HZ, n, cols, ev: this.ev, players, names, size: m.opts.teamSize, points: m.pointsToWin, courtK: m.courtK, oneRally: !!m.opts.oneRally, arena: m.opts.arena, endless: !!m.opts.endless, rum: m.rumbling ? m.rumbling.walkers.length : 0 };
+    const body = { v: 1, hz: REC_HZ, n, cols, ev: this.ev, players, names, size: m.opts.teamSize, points: m.pointsToWin, courtK: m.courtK, oneRally: !!m.opts.oneRally, arena: m.opts.arena, endless: !!m.opts.endless, gym: m.opts.gym || undefined, gymSeed: m.opts.gymSeed || undefined, rum: m.rumbling ? m.rumbling.walkers.length : 0 };
     const data = await gzip(JSON.stringify(body));
     const meta = { names, score: [...m.score], dur: Math.round(n / REC_HZ), mode: modeLabel(cfg) };
     if (cfg?.wall) meta.rally = this.ev.filter((e) => e[1] === "h").length;   // The Wall: the clip card shows the rally length, not a score
@@ -64,6 +64,7 @@ export class Recorder {
 function modeLabel(cfg) {
   if (!cfg) return "Match";
   if (cfg.wall) return "vs The Wall";
+  if (cfg.gym) return "Gym Challenge";
   if (cfg.boss) return "Boss";
   if (cfg.trial) return "Court Trial";
   if (cfg.type === "online") return `Party ${cfg.size}v${cfg.size}`;
@@ -159,7 +160,7 @@ export class ReplayDriver {
     const m = this.m;
     m.endCine?.(); if (m.clash) { m.clash.el?.remove(); m.clash.L.D.close(); m.clash.R.D.close(); m.clash = null; }
     if (m.domain) { m.domain.close(); m.domain = null; }
-    this.apply(0, true); m.cupid.seek(this.clip.ev, this.lastF, this.clip.hz);
+    this.apply(0, true); m.cupid.seek(this.clip.ev, this.lastF, this.clip.hz); m.gym?.seek();
     // landed inside an awakening: bring its domain back (no cutscene) so the scene matches the moment
     const f = this.lastF, awake = (id) => { let b = ""; for (const [fr, s] of this.buffs.get(id) || []) { if (fr > f) break; b = s; } return b.split(",").includes("awaken"); };
     const last = this.clip.ev.filter((e) => e[1] === "aw" && e[0] <= f && awake(e[2])).pop();
@@ -238,6 +239,7 @@ export class ReplayDriver {
       if (W && hp && hp.team !== W.team && !W.used && m.clock() < W.until) { W.used = !W.multi; W.grabAt = m.clock(); W.hold = true; W.px = undefined; m.fx.ring(new THREE.Vector3(W.x, 0.3, W.z), "#c77dff", 3.4, 0.45); m.ui?.popGlowC?.("TIDAL LOCK!", "#c77dff"); }
       m.fx.emit(at, smash ? "#ff6b4a" : "#ffffff", smash ? 30 : 12, smash ? 6 : 3, 0.4);
       if (hp) m.cupid.onHit({ by: e[2], kind: e[3], c: e[4], pf: e[5], cu: e[7] || 0, p: [at.x, at.y, at.z] }, hp);   // Cupidium
+    } else if (e[1] === "gz") { m.gym?.spawn(e[2], e[3], e[4], e[5]);   // Gym Challenge hazard: [f, "gz", kind, x, z, n]
     } else if (e[1] === "cu") { m.cupid.replay(e);
     } else if (e[1] === "tw") {   // Tidal Lock well (Event Horizon R2+ smash): [f, "tw", by, x, z, flight time]
       const p = m.players.find((q) => q.id === e[2]); if (p) m.tidalWell(p, { x: e[3], z: e[4], t: e[5] });

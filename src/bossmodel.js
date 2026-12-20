@@ -65,6 +65,8 @@ export function needForMatch(players, cfg = {}) {
 }
 // Steel Ball Run horses + riders (src/sbr/models.js parses them itself: no 1.62 m fit)
 export const SBR_MODEL_IDS = ["sbr_valkyrie", "sbr_slowdancer", "sbr_gyro", "sbr_johnny"];
+// Gym Challenge leaders (src/gym/config.js GYM_MODEL_IDS): optional uploads; until then each leader is the game avatar in a themed look
+export { GYM_MODEL_IDS } from "./gym/config.js";
 export const modelUrl = (id) => indexIn.then(() => src.get(id) || null);
 let indexDone, indexReady = false; const indexIn = new Promise((r) => (indexDone = r));   // the list of uploaded models is known
 export async function preloadBossModel() {
@@ -105,6 +107,7 @@ export function bodyModelsFor(players, cfg = {}) {
   for (const q of players || []) { boss(q.boss); if (q.model) ids.add(q.model); }
   boss(cfg.boss); for (const b of cfg.bosses || []) boss(b);
   if (cfg.endless) ids.add("mahoraga");
+  if (cfg.foeModel) ids.add(cfg.foeModel);   // Gym Challenge leaders (gym_<name>, optional uploads)
   const need = [...ids].filter((id) => !models[id] && src.has(id));
   return need.length ? Promise.all(need.map(needModel)) : null;
 }
