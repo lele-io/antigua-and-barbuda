@@ -334,7 +334,8 @@ function startThrow() {
   const target = lock ? new THREE.Vector3(lock.x, lock.y + lock.h * 0.5, lock.z) : landingPoint().setY(groundY(landingPoint().x, landingPoint().z));
   const ball = makeBall(L.ballOf(S), 0.16); const from = handPos(); ball.position.copy(from); scene.add(ball); held.visible = false;
   const d = Math.hypot(target.x - from.x, target.z - from.z), T = 0.55 + Math.sqrt(d) * 0.13, apex = Math.min(42, 1.6 + d * 0.2);
-  flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: power > 0.96, zone: 0, trail: L.ballOf(S).trail };
+  const pages = C.BIOMES.filter((B) => L.pageDone(S, B.id));   // a finished Pokédex page = that area's ball trail (the farthest one wins)
+  flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: power > 0.96, zone: 0, trail: pages.length ? pages.at(-1).sun : L.ballOf(S).trail };
   if (lock) lock.busy = true;
   S.stats.throws++; sfx.whoosh(); fx.kick(2);
   if (flight.maxed) { fx.slam("MAX RANGE", "ps-max", 1.1, "#ff4a4a"); sfx.slam(); }
