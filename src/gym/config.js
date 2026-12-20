@@ -44,7 +44,7 @@ export const GYMS = [
 ];
 export const GYM = Object.fromEntries(GYMS.map((g, i) => [g.id, { ...g, i }]));
 export const GYM_MODEL_IDS = GYMS.map((g) => g.model);   // optional leader uploads (dev.html → Boss models; never in the repo)
-export const ELITE_NEED = GYMS.length;   // badges that open the Elite Four door (teaser: "Coming soon")
+export const ELITE_NEED = GYMS.length;   // badges that open the Elite Four door (src/elite: its own run event)
 
 // ---------------------------------------------------------------- rewards (paid once per pass season, first win of each gym)
 // grant() (pass.js) pays event tokens itself: never pay r.tok again next to it.

@@ -30,6 +30,8 @@ import { freshGym } from "./gym/logic.js";
 import { GYMS } from "./gym/config.js";
 import { gymInfo, gymCenter, gymStage, gymRewardRows, gymResult, gymProgress, gymDesc, gymRulesText } from "./gym/page.js";
 import { showBadgeAward } from "./gym/award.js";
+import { freshElite } from "./elite/logic.js";
+import { eliteInfo, eliteCenter, eliteStage, eliteRewardRows, eliteResult, eliteProgress, eliteDesc, eliteRulesText, showHallOfFame } from "./elite/page.js";
 import "./modes.css";
 import "./simwu.css";
 
@@ -117,6 +119,7 @@ function sim(p) {
   if (!S.sbr || S.sbr.week !== w) S.sbr = { week: w, best: Array(9).fill(0), gp: 0, got: [] }; while (S.sbr.best.length < 9) S.sbr.best.push(0);   // best = best place per stage (0 = not raced), gp = in the Grand Prix
   if (!S.dust || S.dust.week !== w) S.dust = { week: w, best: 0, got: [] };
   if (!S.gym || S.gym.week !== w) S.gym = freshGym(w);   // Gym Challenge (Pokémon pass): best = badges in order, got = gyms paid, all = 8-badge bonus
+  if (!S.elite || S.elite.week !== w) S.elite = freshElite(w);   // Elite Four (after the gyms): best, got, champ, clears, run, fame (elite/logic.js)
   if (!S.simu || S.simu.week !== w) S.simu = { week: w, done: {}, got: {}, all: false };
   if (!S.camp || S.camp.week !== w) S.camp = { week: w, day: "", tasks: [], stamps: 1, wheel: 0, w: 0, taken: [], log: [] };
   const C = S.camp, d = dayKey();
@@ -416,7 +419,7 @@ const dustCfg = (i) => { const D = DUST[i]; return { type: "casual", size: 1, le
 // ================================================================ results (main.endScreen)
 export function simResult(r, cfg) {
   if (r.aborted) return null;
-  const lines = [], objs = []; let rw = null, next = null, badge = null;
+  const lines = [], objs = []; let rw = null, next = null, badge = null, e4 = null;
   const giveAll = (p, g) => { giveAllReal(p, g); objs.push(g); };   // (the end screen shows these as item tiles)
   update((p) => {
     const S = sim(p);
@@ -495,6 +498,10 @@ export function simResult(r, cfg) {
       for (const g of o.pay) giveAll(p, g); if (o.pay.length) rw = o.pay.map(rwText).join(", ");
       if (o.next) next = o.next; if (o.badge != null) badge = o.badge;
     }
+    if (M.mode === "elite") {   // Elite Four run (elite/page.js): lives / Revive / item pick, rewards once per season, Hall of Fame
+      const o = eliteResult(S.elite, M, r.won); lines.push(...o.lines); e4 = o.e4;
+      for (const g of o.pay) giveAll(p, g); if (o.pay.length) rw = o.pay.map(rwText).join(", ");
+    }
     if (M.mode === "rush") {
       const sc = rushScore(r, cfg.level);
       lines.push(`Rush score: ${sc.toLocaleString()}`);
@@ -513,10 +520,13 @@ export function simResult(r, cfg) {
   if (!lines.length && !rw && !next) return null;
   const el = h("div", { class: "simres" }, ...lines.map((t) => h("div", {}, t)), rw ? h("div", { class: "simrw" }, "Rewards: ", h("b", {}, rw)) : null,
     cfg.sim ? h("div", { class: "muted", style: "font:700 12px 'RR Body'" }, "Continue on the Simulation page.") : null);
-  el.rewards = objs; el.lines = lines; el.next = next;
+  el.rewards = objs; el.lines = lines; el.next = next; el.e4 = e4;
   // Gym Challenge: a new badge spins in over the end screen, then "Items Obtained" shows what the gym paid
   if (badge != null) { const pay = objs.slice(); const onEnd = () => !!document.querySelector(".screen.end");   // (left the end screen already: no pop-up over the next match)
     setTimeout(() => onEnd() && showBadgeAward(badge, () => { if (pay.length && onEnd()) showRewards(pay.flatMap((g) => rewardPop(g)), GYMS[badge].badge); }), 700); }
+  // Elite Four: the Champion win opens the Hall of Fame, then "Items Obtained"
+  if (e4?.champion && e4.fame) { const pay = objs.slice(), S = simState(); const onEnd = () => !!document.querySelector(".screen.end");
+    setTimeout(() => onEnd() && showHallOfFame(e4.fame, { n: S.elite.fame.length, then: () => { if (pay.length && onEnd()) showRewards(pay.flatMap((g) => rewardPop(g)), "Champion"); } }), 700); }
   return el;
 }
 // item tiles for a list of reward objects (same kinds added up): the "Challenge Complete" end screen
@@ -555,6 +565,7 @@ const NAV = {   // one list, no Featured / Recurring / Permanent split (owner); 
   moon: { name: "Fly Me to the Moon", color: "#bcd0ff", tags: ["Leisure"], pass: true, theme: "cyber" },
   sbr: { name: "Steel Ball Run", color: "#ffc24a", tags: ["Leisure"], pass: true, theme: "jojo" },
   gym: { name: "Gym Challenge", color: "#ff5a4a", tags: ["Combat"], pass: true, theme: "poke" },   // Pokémon Rally Pass main event (src/gym/)
+  elite: { name: "Elite Four", color: "#ffcf6a", tags: ["Combat"], pass: true, theme: "poke" },   // after the gyms: 8 badges open it (src/elite/)
   dust: { name: "Stardust Crusade", color: "#c58bff", tags: ["Combat"], pass: true, theme: "jojo" },
   camp: { name: CAMP.name, color: CAMP.color, tags: ["Leisure"] },
   rush: { name: "Wasteland Rush", color: "#ff7a45", tags: ["Combat"] },
@@ -564,7 +575,7 @@ const NAV = {   // one list, no Featured / Recurring / Permanent split (owner); 
   holo: { name: "Tactical Holograms", color: "#5ce1ff", tags: ["Combat"], keep: true },
   crisis: { name: "Virtual Crisis", color: "#ff4d6d", tags: ["Modifiers"] },
 };
-const ALL_ORDER = ["gym", "sbr", "dust", "tower", "moon", "camp", "rush", "simu", "end", "gate", "holo", "crisis"];
+const ALL_ORDER = ["gym", "elite", "sbr", "dust", "tower", "moon", "camp", "rush", "simu", "end", "gate", "holo", "crisis"];
 // pass events (NAV `pass` + `theme`): THIS season's are in the Simulation list (owner 2026-12-14: JoJo pass events go in Simulation,
 // not Events); past passes' events are reruns in Events → Pass events (opening one goes straight to its stage, Back returns to Events)
 const navOn = (m) => !NAV[m].pass || NAV[m].theme === curTheme();
@@ -572,13 +583,14 @@ const navOn = (m) => !NAV[m].pass || NAV[m].theme === curTheme();
 export function passEvents() {
   const S = simState(), cur = curTheme();
   const prog = { tower: `Highest floor ${S.tower.best}/${TOWER.length}`, moon: `Legs cleared ${S.moon.best}/${MOON.length}`,
-    sbr: `Stages with a top 3: ${S.sbr.best.filter((b) => b && b <= 3).length}/9`, dust: `Fights won ${S.dust.best}/${DUST.length}`, gym: gymProgress(S.gym) };
+    sbr: `Stages with a top 3: ${S.sbr.best.filter((b) => b && b <= 3).length}/9`, dust: `Fights won ${S.dust.best}/${DUST.length}`, gym: gymProgress(S.gym), elite: eliteProgress(S.elite) };
   return ALL_ORDER.filter((m) => NAV[m].pass).map((id) => ({ id, theme: NAV[id].theme, name: NAV[id].name, color: NAV[id].color, now: NAV[id].theme === cur,
     art: ART[id], desc: PASS_DESC[id], prog: prog[id] || "" })).filter((e) => !e.now);
 }
 const PASS_DESC = { tower: "Climb 8 floors of Arasaka Tower to Adam Smasher. Pick chrome before every floor; it costs Humanity. One life.",
   moon: "Five legs from Night City to the moon. Lower gravity every leg, Nightmare bots all the way.",
   gym: gymDesc,
+  elite: eliteDesc,
   sbr: "Horse racing across America: nine stages with drifts, items and shortcuts, against rivals or friends.", dust: "Four fights on the road to Cairo. DIO waits at the end." };
 const order = () => ALL_ORDER.filter(navOn);
 // filled cream glyphs (24×24), drawn for this game in the spirit of the owner's reference icons
@@ -629,6 +641,7 @@ const ART = {
   tower: `<path d="M8 22V6l4-4 4 4v16"/><path d="M8 22h8M10 9h4M10 12h4M10 15h4M10 18h4"/><path d="M5 22V12h3M19 22V14h-3"/>`,
   moon: `<path d="M15 3a8.5 8.5 0 1 0 6 12.5A7 7 0 0 1 15 3z"/><circle cx="10" cy="14" r="1.2"/><circle cx="13" cy="9" r=".8"/><path d="M3 21c3-1 5-4 6-7"/>`,
   sbr: `<path d="M7 3c-3 4-4 9-2.5 13.5L7 21M17 3c3 4 4 9 2.5 13.5L17 21"/><path d="M7 3h2.5c-2 4-2.5 8-1.5 12l1.5 4.5L7 21M17 3h-2.5c2 4 2.5 8 1.5 12l-1.5 4.5L17 21"/><path d="M6 8h.8M5.800 12h.8M6.600 16h.8M17.200 8h.8M17.400 12h.8M16.600 16h.8"/>`,
+  elite: `<path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z"/><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1.6"/>`,
   gym: `<circle cx="12" cy="12" r="9"/><path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/><path d="M7 5.5l1.5 2M17 5.5l-1.5 2" opacity=".5"/>`,
   dust: `<path d="M12 2l2.200 6.800H21l-5.600 4.200 2.100 7L12 15.900 6.500 20l2.100-7L3 8.800h6.800z"/><path d="M12 6.500v6M9.500 11l2.5 1.5 2.5-1.5" opacity=".5"/>`,
   crisis: `<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 7v6M12 16v.5"/><path d="M3 7l9 5 9-5" opacity=".4"/>`,
@@ -704,6 +717,7 @@ const PREVIEW = {
   tower: { lucky: 7, scrolls: 5, tok: 350 }, moon: { lucky: 6, scrolls: 4, tok: 330 },
   sbr: { lucky: 16, scrolls: 15, spins: 16, yen: 7500, tok: 1450 }, dust: { lucky: 4, scrolls: 4, spins: 2, yen: 600, tok: 280 },
   gym: { lucky: 10, scrolls: 10, spins: 5, yen: 3300, tok: 715 },
+  elite: { lucky: 20, scrolls: 17, spins: 5, yen: 4000, tok: 1150 },
   crisis: { yen: 500, xp: 90 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
   end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 90 },
   camp: { lucky: 3, spins: 3, yen: 2000, scrolls: 1 },
@@ -772,7 +786,7 @@ export function openSim(host, play, onChange, start) {
       const dots = { camp: S.camp.tasks.filter((t) => t.done && !t.got).length + (S.camp.login ? 0 : 1), simu: simuWeek().filter((o) => S.simu.done[o.id] && !S.simu.got[o.id]).length };
       // owner: a finished event says so: every reward row claimed (or the mode's own finish line)
       const doneAll = { simu: S.simu.all, holo: liveBosses().every((id) => (S.holo[id] ?? -1) >= HOLO.length - 1), gate: S.gate.best >= GATE_FLOORS, rush: S.rush.got.length >= RUSH_RW.length };
-      for (const m of ["tower", "moon", "sbr", "dust", "end", "gym"]) if (groups[m]) doneAll[m] = groups[m].every((g) => g.rows.every((r) => r.got));
+      for (const m of ["tower", "moon", "sbr", "dust", "end", "gym", "elite"]) if (groups[m]) doneAll[m] = groups[m].every((g) => g.rows.every((r) => r.got));
       // every mode on one list (owner: no category rail, no Featured / Recurring labels)
       const tabs = h("div", { class: "wu-tabs" }, ...order().map((m) => [
         h("button", { class: "wu-tab" + (m === sel ? " on" : "") + (NAV[m].pass ? " pass" : "") + (doneAll[m] ? " done" : ""), style: `--tc:${NAV[m].color}`, onclick: () => pickMode(m) },
@@ -821,6 +835,7 @@ export function openSim(host, play, onChange, start) {
     if (id === "sbr") return { desc: "The race across America. Nine stages from San Diego to New York against eleven riders: drift for boosts, ride in their slipstream, take the shortcuts and open supply crates. The Full Race is all nine in a row, and the most points wins.",
       rows: [["Best Full Race place", S.sbr.gp ? ord_(S.sbr.gp) : "Not raced"], ["Rewards claimed", `${S.sbr.got.length}/${SBR_RW.length}`]], btn: proceed() };
     if (id === "gym") return { ...gymInfo(S.gym), btn: proceed() };
+    if (id === "elite") return { ...eliteInfo(S.elite, S.gym), btn: proceed(S.elite.run ? "Continue the run" : "Proceed") };
     if (id === "dust") return { desc: "The road from Japan to Egypt. Three of DIO's assassins stand in the way, then DIO himself waits in Cairo. Win a fight to unlock the next.",
       rows: [["Fights won", `${S.dust.best}/${DUST.length}`], ["Next opponent", DUST[Math.min(S.dust.best, DUST.length - 1)].name]], btn: proceed() };
     if (id === "rush") return { desc: `A ${RUSH_T / 60}-minute match against a bot. Every point, hit, smash, PERFECT and swerve scores; points you lose cost score. Reach score goals for rewards (once per pass season).`,
@@ -940,6 +955,7 @@ export function openSim(host, play, onChange, start) {
         ...MOON.map((L, i) => h("div", { class: "mn-stop" + (i < S.moon.best ? " done" : "") + (i === S.moon.best ? " cur" : ""), style: `left:${pts[i][0]}%;top:${pts[i][1]}%` }, h("b", {}, String(i + 1)), h("small", {}, L.name), h("em", {}, `${Math.round(L.g * 100)}% g`)))),
         h("div", { class: "wl-msg" }, S.moon.best >= MOON.length ? "You made it to the moon" : `Next stop: ${MOON[S.moon.best].name}`));
     }
+    if (id === "elite") return box("elite", ...eliteCenter(S.elite, S.gym, open()));   // the run strip (elite/page.js)
     if (id === "gym") return box("gym", ...gymCenter(S.gym, open()));   // the road through the eight gyms (gym/page.js)
     if (id === "sbr" || id === "dust") {   // the route: stops along the trail (races: your best place; crusade: the fights won)
       const race = id === "sbr", pts = [[14, 24], [38, 44], [62, 52], [84, 74]];
@@ -1020,6 +1036,7 @@ export function openSim(host, play, onChange, start) {
       moon: [{ name: "Fly Me to the Moon", rows: MOON.map((L, i) => row(`Clear ${L.name}`, S.moon.best, i + 1, MOON_RW[i], S.moon.got.includes(i))) }],
       sbr: [{ name: "Steel Ball Run", rows: SBR_RW.map((g, i) => { const b = SBR_STAGE(i) >= 0 ? S.sbr.best[SBR_STAGE(i)] : S.sbr.gp; return { text: SBR_GOAL[i], prog: b ? `Best: ${ord_(b)}` : "Not raced", r: g, got: S.sbr.got.includes(i) }; }) }],
       gym: gymRewardRows(S.gym, row),
+      elite: eliteRewardRows(S.elite, row),
       dust: [{ name: "Stardust Crusade", rows: DUST.map((d, i) => row(`Beat ${d.name}`, S.dust.best, i + 1, DUST_RW[i], S.dust.got.includes(i))) }],
       rush: [{ name: "Wasteland Rush", rows: RUSH_RW.map(([need, g], i) => row(`Reach ${need.toLocaleString()} points in Wasteland Rush`, S.rush.best, need, g, S.rush.got.includes(i))) }],
       end: [{ name: "Endstate Matrix", rows: Object.entries(END_RW).map(([f, g]) => row(`Beat ${f} bosses in one Matrix run`, S.end.best, +f, g, S.end.got.includes(+f))) }],
@@ -1047,7 +1064,8 @@ export function openSim(host, play, onChange, start) {
     if (id === "moon") return moonStage(S);
     if (id === "sbr") return sbrStage(S);
     if (id === "dust") return dustStage(S);
-    if (id === "gym") return gymStage(S.gym, { go, tilesOf, darkPill, rwBtn: rwBtn(rewardGroups(S).gym) });
+    if (id === "gym") return gymStage(S.gym, { go, tilesOf, darkPill, rwBtn: rwBtn(rewardGroups(S).gym), openElite: () => { sfx.ui(); sel = "elite"; stage = true; draw(); } });
+    if (id === "elite") return eliteStage(S.elite, S.gym, { go, tilesOf, darkPill, rwBtn: rwBtn(rewardGroups(S).elite), redraw: draw });
     if (id === "end") return endStage(S, p);
     if (id === "rush") return rushStage(S);
     if (id === "gate") return gateStage(S);
@@ -1251,6 +1269,7 @@ export function openSim(host, play, onChange, start) {
       moon: ["Five legs, in order. Win a leg to unlock the next; replay any time.", "Each leg lowers the shuttle's gravity (100% down to 45%): high shots hang in the air much longer.", "Every leg is a Nightmare bot with boosted speed, reach and shot power (×1.1 up to ×1.55).", "The last three legs are played on the moon. Every first clear pays once per pass season."],
       sbr: ["Hold Space and steer to drift (Space first, then left / right, works too). The sparks go blue, orange, then pink: let go for a bigger boost each time. Steering into the turn charges it faster.", "Press gas right as GO appears for a rocket start. Press Space in the air for a trick and a boost when you land.", "Ride behind somebody to charge a slingshot. Coins raise your top speed (up to 10); a hit drops some. Crates hold items: Shift or E uses yours.", "Cutting corners adds a time penalty; the marked shortcuts are fair.", "Pass XP goes by place, with extra for the fastest lap, a clean race and a new record. The listed rewards pay once per pass season, in any race but Time Trials."],
       gym: gymRulesText(),
+      elite: eliteRulesText(),
       dust: ["Four fights, in order. Win one to unlock the next; replay any time.", "Every opponent has boosted speed, reach and shot power (the × on their row).", "First wins pay once per pass season."],
       camp: [`Log in and finish the daily tasks to earn ${CAMP.cur}.`, `Each ${CAMP.one} spins the wheel once. A prize you win is greyed out and can't come up again.`, `Every wheel has one GRAND prize: land on it to win it plus everything left on that wheel, then the next wheel unlocks (${WHEELS.length} wheels). After the last one, an Encore wheel takes leftover ${CAMP.cur}.`, `Everything resets with the next Rally Pass season.`],
       rush: [`A ${RUSH_T / 60}-minute match; your score comes from what you do (see Scoring).`, "A harder opponent multiplies the whole score (×1 / ×1.5 / ×2).", "Score rewards are claimed automatically when your season best reaches them."],

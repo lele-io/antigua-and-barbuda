@@ -497,21 +497,25 @@ class Game {
     // Simulation matches: a "Challenge Complete" result (owner's WuWa reference): emblem, title band, item tiles, two white pills
     if (cfg.sim && !r.aborted) {
       const back = () => { this.goTitle(); this.openMenu("sim", cfg.sim.mode === "holo" ? "holo:" + cfg.sim.boss : cfg.sim.mode); };
+      const e4 = cfg.sim.mode === "elite" ? simRes?.e4 : null;   // Elite Four run state after this fight (elite/page.js eliteResult)
       const run = ["gate", "end", "tower"].includes(cfg.sim.mode), list = [...(reward?.yen ? [{ yen: reward.yen }] : []), ...(simRes?.rewards || [])];
       const pill = (t, fn, sub) => h("div", { class: "we-act" }, h("button", { class: "wu-pill", onclick: () => { sfx.ui(); fn(); } }, t), sub ? h("small", {}, sub) : null);
       this.ui.append(h("div", { class: "screen end wuend" + (won ? "" : " fail") },
-        h("div", { class: "we-emb" }), h("div", { class: "we-band" }, h("b", {}, won ? "Challenge Complete" : "Challenge Failed")), h("i", { class: "we-line" }),
+        h("div", { class: "we-emb" }), h("div", { class: "we-band" }, h("b", {}, e4?.champion ? "Champion!" : e4?.over ? "Run Over" : won ? "Challenge Complete" : "Challenge Failed")), h("i", { class: "we-line" }),
         h("div", { class: "we-score" }, `${r.score[0]} – ${r.score[1]}`),
         list.length ? rewardTiles(list) : h("div", { class: "we-none" }, "No rewards this time"),
         simRes?.lines?.length ? h("div", { class: "we-lines" }, ...simRes.lines.map((t) => h("div", {}, t))) : null,
         racketWon, clipBox,
         // owner (2026-12-12): Back · Next · Again, left to right, on every Simulation result (Next replaced Exit)
         h("div", { class: "we-btns" }, pill("Back", back, "To the Simulation page"),
-          simRes?.next ? pill("Next", () => this.startMatch(simRes.next), { holo: "Next hologram level", simu: "Next objective", moon: "Next leg", dust: "Next fight", gym: "Next gym" }[cfg.sim.mode] || "Next challenge")
+          // Elite Four: Next fight (item pick first) / Try again (a life or Revive left) / New run (run over)
+          e4 && !e4.stale ? (e4.pick ? pill("Next fight", back, "Pick an item first") : e4.retry ? pill("Try again", () => this.startMatch({ ...cfg, gymSeed: (Math.random() * 2147483647) | 0, e4: { items: [], lives: profile().sim?.elite?.run?.lives ?? 1 }, myMul: undefined, startScore: undefined }), e4.revived ? "Revive used: same fight" : "A life is gone: same fight")
+            : e4.over ? pill("New run", back, "Starts again at Will") : null)
+          : simRes?.next ? pill("Next", () => this.startMatch(simRes.next), { holo: "Next hologram level", simu: "Next objective", moon: "Next leg", dust: "Next fight", gym: "Next gym" }[cfg.sim.mode] || "Next challenge")
             : run && (cfg.sim.mode !== "tower" || towerLive()) && simLive(cfg.sim.mode) ? pill("Next", back, cfg.sim.mode === "tower" ? "Install chrome, then go up" : "Next stage of the run")
             // owner: Next only when there is a next level / objective / leg / floor in the same mode (never to another mode)
             : null,
-          !run ? pill("Again", () => this.startMatch(cfg.base || cfg), "Same challenge again") : null)));
+          !run && cfg.sim.mode !== "elite" ? pill("Again", () => this.startMatch(cfg.base || cfg), "Same challenge again") : null)));
       return;
     }
     // Endless (Mahoraga): its own result card (owner: the shared one said "Defeat" / "Menu" after you had already chosen to leave)

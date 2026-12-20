@@ -19,14 +19,14 @@ export const setPortraitRenderer = (r) => { R = r; ready(); };
 const cache = new Map(), waiting = new Map();
 const W = 384, H = 480;
 
-function build(id) {
-  const B = BOSSES[id] || {}, g = new THREE.Group();
+function build(id, B = BOSSES[id] || {}) {
+  const g = new THREE.Group();
   const av = makeAvatar(normalizeLook(B.look), new THREE.Color(B.color || "#ff4d6d"));
   if (B.armor) armorUp(av);
   g.add(av);
   // standing pose (arms down, like the title-screen avatar), and the real model follows it the way it does in a match
   const rig = new Rig(av), stub = { avatar: av, rig, hand: av.getObjectByName("HandR"), racketObj: null };
-  const real = attachBossModel(stub, id, { still: B.still });
+  const real = B.plain ? null : attachBossModel(stub, id, { still: B.still });   // (plain: a look only, e.g. the player in the Hall of Fame)
   if (real?.obj) g.userData.real = real.obj;
   poseAthlete(rig, { run: 0, phase: 0, air: false, dash: false, swing: "idle", charge: 0, armA: -0.55 });
   av.updateMatrixWorld(true);
@@ -34,9 +34,8 @@ function build(id) {
   return g;
 }
 
-function render(id) {
-  const B = BOSSES[id] || {};
-  const scene = new THREE.Scene(), fig = build(id);
+function render(id, B = BOSSES[id] || {}) {
+  const scene = new THREE.Scene(), fig = build(id, B);
   scene.add(fig);
   scene.add(new THREE.HemisphereLight("#fff4e6", "#2a2238", 1.6));
   const key = new THREE.DirectionalLight("#fff0dc", 2.6); key.position.set(2, 3, 4); scene.add(key);
@@ -93,5 +92,24 @@ export function bossPic(id, size = 56, cls = "") {
   if (cache.has(id)) { el.append(h("img", { src: cache.get(id), alt: B.name || "" })); return el; }
   el.append(glyph);
   bossPortrait(id).then((url) => { if (!url) return; el.innerHTML = ""; el.append(h("img", { src: url, alt: B.name || "" })); });
+  return el;
+}
+
+// any look as a portrait (Elite Four: the members' cards, the player in the Hall of Fame): key = cache key, same pipeline as bosses
+export function lookPic(key, look, color = "#ffcf6a", size = 56, cls = "", glyph = null) {
+  const id = "look:" + key, el = h("div", { class: "bpic " + cls, style: `--bc:${color}` });
+  if (cache.has(id)) { el.append(h("img", { src: cache.get(id), alt: "" })); return el; }
+  if (glyph) el.append(glyph);
+  let p = waiting.get(id);
+  if (!p) {
+    p = rendererIn.then(() => new Promise((res) => requestAnimationFrame(() => {
+      let url = null;
+      try { if (R) url = render(id, { look, color, plain: true }); } catch (e) { console.warn("portrait", key, e); }
+      if (url) cache.set(id, url);
+      waiting.delete(id); res(url);
+    })));
+    waiting.set(id, p);
+  }
+  p.then((url) => { if (!url) return; el.innerHTML = ""; el.append(h("img", { src: url, alt: "" })); });
   return el;
 }

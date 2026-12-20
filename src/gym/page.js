@@ -27,7 +27,7 @@ const el = (html, cls = "", tag = "span") => { const e = h(tag, { class: cls });
 export function gymInfo(S) {
   const n = badges(S), nx = GYMS[nextGym(S)];
   return { desc: `Eight gym leaders, one after another. Every gym has its own arena and one court rule that changes how you play: a wet floor, lightning, bending shots, falling boulders, a vanishing shuttle, hail, fire and a leader who awakens twice. Beat a leader to earn the badge and open the next gym. Eight badges open the Elite Four's door.`,
-    rows: [["Badges", `${n}/${GYMS.length}`], ["Next leader", n >= GYMS.length ? "Elite Four (coming soon)" : `${nx.leader} · ${nx.type}`]] };
+    rows: [["Badges", `${n}/${GYMS.length}`], ["Next leader", n >= GYMS.length ? "Elite Four: the door is open" : `${nx.leader} · ${nx.type}`]] };
 }
 export const gymProgress = (S) => `Badges ${badges(S)}/${GYMS.length}`;
 export const gymDesc = "Eight gym leaders in order, each with a court rule and a badge. Eight badges open the Elite Four's door.";
@@ -37,7 +37,7 @@ export const gymRulesText = () => [
   "Hazards always warn you first: a ring fills up on the floor (with a sound) about a second before it hits.",
   "Gym 1 is a Normal bot; the last three are Nightmare with boosted speed, reach and shot power (the × on their row).",
   "Each leader uses a technique of their type on about half the shots coming at them.",
-  `Rewards pay once per pass season; all eight badges pay a bonus. ${ELITE_NEED} badges open the Elite Four's door (coming soon).`,
+  `Rewards pay once per pass season; all eight badges pay a bonus. ${ELITE_NEED} badges open the Elite Four's door (its own event: Elite Four).`,
 ];
 
 // ---------------------------------------------------------------- route map: the eight gyms along a winding road, the League at the end
@@ -56,21 +56,21 @@ export function gymCenter(S, open) {
   });
   const E = PTS[8], eo = eliteOpen(S);
   map.append(h("div", { class: "gy-node elite" + (eo ? " open" : " locked"), style: `left:${E[0]}%;top:${E[1]}%` }, h("div", { class: "gy-dot" }, eo ? "★" : "🔒"), h("span", {}, "Elite Four")));
-  return [map, h("div", { class: "wl-msg" }, b >= GYMS.length ? "Eight badges! The Elite Four's door is open (coming soon)" : `Next: ${GYMS[b].leader}'s ${GYMS[b].type} gym`)];
+  return [map, h("div", { class: "wl-msg" }, b >= GYMS.length ? "Eight badges! The Elite Four's door is open" : `Next: ${GYMS[b].leader}'s ${GYMS[b].type} gym`)];
 }
 
 // ---------------------------------------------------------------- stage: Badge Case left, the gyms right
-export function badgeCase(S) {
+export function badgeCase(S, openElite) {
   const b = badges(S);
   const felt = h("div", { class: "gy-felt" }, ...GYMS.map((G, i) => { const s = h("div", { class: "gy-slot" + (i < b ? " lit" : ""), style: `--gc:${G.color};--d:${i * 0.4}s`, title: i < b ? G.badge : `${G.badge}: beat ${G.leader}` });
     s.innerHTML = badgeSvg(i, 58, i < b); s.append(h("span", { class: "gy-num" }, String(G.n))); return s; }));
   const eo = eliteOpen(S);
   return h("div", { class: "gy-case" }, h("h3", {}, "Badge Case", h("small", {}, `${b}/${GYMS.length} badges`)), felt,
-    h("div", { class: "gy-door" + (eo ? " open" : "") }, h("div", { class: "gy-dicon" }, eo ? "★" : "🔒"),
-      h("div", {}, h("b", {}, "Elite Four"), h("span", {}, eo ? "The door is open. Coming soon: four elite trainers and the Champion." : `Locked: earn all ${ELITE_NEED} badges to open the door.`))));
+    h("div", { class: "gy-door" + (eo ? " open" : ""), onclick: eo && openElite ? openElite : null, style: eo && openElite ? "cursor:pointer" : "" }, h("div", { class: "gy-dicon" }, eo ? "★" : "🔒"),
+      h("div", {}, h("b", {}, "Elite Four"), h("span", {}, eo ? "The door is open: four elite trainers and the Champion, one life. Click to enter." : `Locked: earn all ${ELITE_NEED} badges to open the door.`))));
 }
 // one row per gym: leader + type, the rule in one sentence, opponent level, rewards, Fight / Rematch / Locked
-export function gymStage(S, { go, tilesOf, darkPill, rwBtn }) {
+export function gymStage(S, { go, tilesOf, darkPill, rwBtn, openElite }) {
   warmGym();
   const b = badges(S);
   const rows = GYMS.map((G, i) => {
@@ -85,7 +85,7 @@ export function gymStage(S, { go, tilesOf, darkPill, rwBtn }) {
   });
   const allRow = h("div", { class: "gy-row" + (S.all ? "" : " locked"), style: "--gc:#d9b45a;--gc2:#f4e2a1" }, h("div", { class: "gy-rb" }, "★"),
     h("div", { class: "gy-tt" }, h("b", {}, "All eight badges"), h("span", {}, "Beat every leader this pass season for a bonus.")), tilesOf(GYM_ALL, !!S.all), h("div", { class: "wu-tact" }));
-  return { icon: "Combat", title: "Gym Challenge", sub: `${b}/${GYMS.length} badges`, right: rwBtn ? [rwBtn] : [], body: h("div", { class: "gy-stage" }, badgeCase(S), h("div", { class: "gy-list" }, ...rows, allRow)) };
+  return { icon: "Combat", title: "Gym Challenge", sub: `${b}/${GYMS.length} badges`, right: rwBtn ? [rwBtn] : [], body: h("div", { class: "gy-stage" }, badgeCase(S, openElite), h("div", { class: "gy-list" }, ...rows, allRow)) };
 }
 // reward list rows (modes rewardGroups)
 export const gymRewardRows = (S, row) => [{ name: "Gym Challenge", rows: [...GYMS.map((G, i) => row(`Beat ${G.leader} (${G.badge})`, badges(S), i + 1, GYM_RW[i], S.got.includes(i))), row("Earn all eight badges", badges(S), GYMS.length, GYM_ALL, !!S.all)] }];
@@ -100,7 +100,7 @@ export function gymResult(S, M, won) {
   out.lines.push(`${G.leader} defeated!`);
   if (r.badge) { out.lines.push(`You earned the ${G.badge} (${badges(S)}/${GYMS.length})`); out.badge = M.gym; }
   if (r.rw) out.pay.push(r.rw);
-  if (r.all) { out.pay.push(r.all); out.lines.push("All eight badges! The Elite Four's door is open (coming soon)."); }
+  if (r.all) { out.pay.push(r.all); out.lines.push("All eight badges! The Elite Four's door is open."); }
   if (M.gym + 1 < GYMS.length) out.next = gymCfg(M.gym + 1);
   return out;
 }
