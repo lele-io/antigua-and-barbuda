@@ -904,3 +904,26 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   still to do). Shuttle skins = new cosmetic `SKINS` (cosmetics.js, `p.cos.skins` / `p.cos.skin`, reward key `skin`, Loadout → Shuttles,
   `Match.skinShuttle` recolors Cork / Band / Feather on each hit by the hitter's `skin`, sent online like `trail`). Pass page theme `.ppage.poke`.
   The pass showcase class for a title reward is `titlerw` (plain `.title` is the title screen's layout class).
+- Gym Challenge (Pokémon Rally Pass main event, `src/gym/`, Simulation page `NAV.gym` theme "poke", state `profile.sim.gym` {week, best, got, all}
+  reset with the pass): 8 leaders in order (`GYMS` in config.js: level / foeMul `k` / points / technique / look / optional model `gym_<name>` on
+  dev.html → Boss models), each = arena (`arenas.js` `buildGymArena`, Match opts `arena: "gym_<id>"`, props from `public/models/gym_props.glb`
+  built HEADLESS by `blender/gym_props.py`, bump `GYM_PROPS_V` in props.js) + ONE court rule (`RULES[id].kind`: slick / strike / swerve / rock /
+  fade / hail / burn / awaken) run by `GymRules` (rules.js, `match.gym`, offline only, opts `gym` + `gymSeed`). Hooks: player.update `gym.acc` /
+  `steer` / `dashK`, bot.think `gym.botGoal` / `blindFor`, computeShot wrapper `gym.shot` (Psychic bend via solveJuke, hit `gb`), render
+  `gym.hides()` (Ghost), gainAwk `gym.awkK` (Clair). Hazards: seeded `schedule` (logic.js, rally time), both sides per wave, telegraph ring, recorded
+  as clip event `gz` (replays spawn from events). New debuffs `gstun` / `hailed` / `frostbit` / `burned` (`GYM_DEBUFF`). Rewards `GYM_RW` / `GYM_ALL`
+  once per season (`recordWin`), badge award `award.js` (end screen only) + Items Obtained; Badge Case / gym list / route map in page.js; Elite Four
+  = locked teaser at 8 badges. A ninth gym = GYMS + RULES entry (existing kind) + arena entry. Tests: `node --test tools/gym-test.mjs`, juke-scan
+  "gym psychic" block. Decisions: art-src/gym-challenge/DECISIONS.md.
+- Elite Four + Champion (Pokémon pass, after the gyms, `src/elite/`, Simulation `NAV.elite` theme "poke", state `profile.sim.elite` {week, best, got, champ,
+  clears, run, fame} reset with the pass): 8 badges (`doorOpen`) open a 5-fight run Will / Koga / Bruno / Karen / Champion Lance (`E4` in config.js: Nightmare,
+  first to 11, `k`, technique, look, optional model `e4_<name>` on dev.html → Boss models). ONE life; a loss uses a Full Restore life, then Revive, else
+  the run ends (`recordFight` in logic.js). After each win pick 1 of 3 `ITEMS` (seeded `drawItems`; Potion / X Attack / X Speed = next fight only via
+  `startScore` / `myMul`, Full Restore +1 life, Revive once). Runs on the Gym runtime: `GymRules` falls back to `E4_BY` / `E4_RULES`; new kind `mirror`
+  (Will: pink tint + chime `warn` s, then left/right swap `dur` s; human input reflected across the camera forward, bots z → -z, `mirrorMove`); Koga = burn
+  kind `look: "poison"` (debuff `poisoned`), Bruno rock, Karen ghost, Lance awaken ×2 + `omni` two techniques (match.useSkill → `omniNext`, alternates).
+  Techniques `e4_*` (elite/techs.js `installElite`, leader-only copies, own ART + G icons); title + trail `e4_champion`. Rooms = `eliteArenas()`
+  (elite/arenas.js, registered into gym/arenas.js ARENAS as `gym_e4_*`), props `public/models/elite_props.glb` from `blender/elite_props.py` (HEADLESS,
+  tinted in code: `gymProp(name, outline, tint, glowTint)`, bump `E4_PROPS_V`). UI elite/page.js: run strip, item cards, fight card, locked door, Hall of
+  Fame (`showHallOfFame`, player portrait via portrait.js `lookPic`); end screen Next fight / Try again / New run (main.js `e4`). Tests in gym-test.mjs.
+  Decisions + sims: art-src/elite-four/DECISIONS.md, REPORT.md.
