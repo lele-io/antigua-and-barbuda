@@ -1,15 +1,21 @@
-// Pokémon Season playtest page (pokemon.html). Catch Pokémon on a long field (biomes by distance), sell nothing: every catch pays
-// Poké Dollars, buy better balls in the Poké Mart, fill the Research Board, then battle other players with your catches.
+// Pokémon Season playtest page (pokemon.html). Catch Pokémon on a long field (biomes by distance), every catch pays Poké Dollars,
+// buy better balls in the Poké Mart, fill the Research Board, then battle other players with your catches.
 // Save = its own localStorage key (SAVE_KEY): the racket game's profile is not touched while this is a playtest.
+// Art / feel: world.js (biomes), models.js (Pokémon rigs + animation), catch.js (the catch sequence), fx.js (juice), sfx.js (sounds).
 import * as THREE from "three";
 import * as C from "./config.js";
 import * as L from "./logic.js";
-import { makeMon, animateMon, makeBall } from "./models.js";
+import { makeMon, animateMon, makeBall, nameplate } from "./models.js";
 import { makeBattle, resolve, botChoice, movesOf, active, statsOf } from "./battle.js";
+import { World, groundY } from "./world.js";
+import { CatchSeq } from "./catch.js";
+import { sfx, meter as meterTone, meterOff, setSound } from "./sfx.js";
+import * as fx from "./fx.js";
 import { connect } from "../net.js";
 
 const $ = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const k in attrs) { if (attrs[k] == null) continue; if (k.startsWith("on")) e[k] = attrs[k]; else if (k === "style") e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k]); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c); return e; };
 const fmt = (n) => Math.round(n).toLocaleString("en-US");
+const DEV = import.meta.env.DEV;
 
 // ---- season gate (flag + dates; ?force skips the dates for playtests)
 const now = Date.now(), force = new URLSearchParams(location.search).has("force");
@@ -18,179 +24,287 @@ if (!C.POKEMON_SEASON_ENABLED || (!force && (now < Date.parse(C.SEASON.start) ||
   throw new Error("season closed");
 }
 
-// ---- save
+// ---- save + settings
 let S;
 try { S = { ...L.freshState(), ...JSON.parse(localStorage.getItem(C.SAVE_KEY) || "{}") }; } catch (e) { S = L.freshState(); }
+S.settings = { gfx: "medium", reduce: false, sound: true, ...(S.settings || {}) }; S.seenBiome = S.seenBiome || ["meadow"];
 const save = () => { try { localStorage.setItem(C.SAVE_KEY, JSON.stringify(S)); } catch (e) {} };
 L.ensureResearch(S); save();
 const rng = L.makeRng();
+const G = C.GFX[S.settings.gfx] || C.GFX.medium;
+fx.opts.reduce = S.settings.reduce; fx.opts.particles = G.particles; setSound(S.settings.sound);
+const myName = (() => { try { return JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}").name || "A trainer"; } catch (e) { return "A trainer"; } })();
 
 // ---- three.js
 const canvas = $("canvas", { id: "pkc" }); document.body.append(canvas);
-const R = new THREE.WebGLRenderer({ canvas, antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.shadowMap.enabled = true;
-const scene = new THREE.Scene(); scene.background = new THREE.Color("#9fd6ff"); scene.fog = new THREE.Fog("#bfe4ff", 120, 420);
-const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 1200);
-scene.add(new THREE.HemisphereLight("#e8f4ff", "#5a7a3a", 1.4));
-const sun = new THREE.DirectionalLight("#fff2d8", 2.2); sun.position.set(30, 60, 20); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 200 }); scene.add(sun, sun.target);
+const R = new THREE.WebGLRenderer({ canvas, antialias: S.settings.gfx !== "low" }); R.setPixelRatio(Math.min(2, devicePixelRatio * G.pixelRatio));
+R.shadowMap.enabled = G.shadows; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog("#cfeaff", 140, 420);
+const BASE_FOV = 55, cam = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 2000); cam.position.set(0, 7, 9);
 const resize = () => { R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
 addEventListener("resize", resize); resize();
+const world = new World(scene, G);
+const parts = new fx.Particles(scene), smoke = new fx.Particles(scene, false);
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
-// field: -Z is away from the throwing line. One ground strip per biome + props.
-const at = (m, x, y, z) => (m.position.set(x, y, z), m);
-const W = C.FIELD_HALF_W, toon = (c) => new THREE.MeshToonMaterial({ color: c });
-const field = new THREE.Group(); scene.add(field);
-for (const b of C.BIOMES) {
-  const len = b.to - b.from;
-  for (let z = b.from; z < b.to; z += 10) {
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, Math.min(10, b.to - z)), toon(((z / 10) | 0) % 2 ? b.ground : b.ground2));
-    g.rotation.x = -Math.PI / 2; g.position.set(0, 0, -(z + Math.min(10, b.to - z) / 2)); g.receiveShadow = true; field.add(g);
-  }
-  // sign at the start of each biome
-  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128; const x = cv.getContext("2d");
-  x.fillStyle = "#3a2a1a"; x.fillRect(0, 0, 512, 128); x.fillStyle = "#ffe8b0"; x.font = "bold 54px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(b.name, 256, 52);
-  x.font = "bold 30px sans-serif"; x.fillStyle = "#ffd23d"; x.fillText(`${b.from}–${b.to} m`, 256, 102);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
-  sign.position.set(-W + 8, 4, -b.from - 1); field.add(sign);
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), toon("#5a3a20")); post.position.set(-W + 8, 1.5, -b.from - 1.1); field.add(post);
-  void len;
+// trainer on the deck behind the line; the right arm winds up and follows through
+const trainer = new THREE.Group(), arm = new THREE.Group(), toon = (c) => new THREE.MeshToonMaterial({ color: c });
+[[0.5, 0.7, 0.3, "#2a4a8a", 0.45], [0.5, 0.5, 0.35, "#e8303a", 1.05], [0.4, 0.4, 0.4, "#f2c8a0", 1.55], [0.46, 0.14, 0.46, "#e8303a", 1.8], [0.5, 0.06, 0.25, "#e8303a", 1.76, 0.2]].forEach(([w, h, d, c, y, z = 0]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(c)); m.position.set(0, y, z); m.castShadow = true; trainer.add(m); });
+arm.position.set(0.33, 1.25, 0); const am = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), toon("#f2c8a0")); am.position.y = -0.22; arm.add(am); trainer.add(arm);
+trainer.position.set(0, 0.4, 1.4); scene.add(trainer);
+
+// ---- floating letters ("!" when startled, "Z" while asleep)
+const letterTex = {};
+const letter = (ch, col) => { const k = ch + col; if (!letterTex[k]) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.font = "900 54px system-ui, sans-serif"; x.textAlign = "center"; x.lineWidth = 8; x.strokeStyle = "#1c2a44"; x.strokeText(ch, 32, 52); x.fillStyle = col; x.fillText(ch, 32, 52); letterTex[k] = new THREE.CanvasTexture(c); } return letterTex[k]; };
+const floaters = [];
+function float(ch, col, x, y, z, size, life, vy = 0.6) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: letter(ch, col), transparent: true, depthWrite: false })); s.scale.setScalar(size); s.position.set(x, y, z); scene.add(s); floaters.push({ s, t: 0, life, vy, size, x0: x }); }
+function tickFloaters(dt) {
+  for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t += dt; const k = f.t / f.life;
+    f.s.position.y += f.vy * dt; f.s.position.x = f.x0 + Math.sin(f.t * 3) * 0.2 * (f.vy > 0.3 ? 1 : 0);
+    f.s.scale.setScalar(f.size * (k < 0.15 ? k / 0.15 * 1.2 : 1)); f.s.material.opacity = k > 0.7 ? (1 - k) / 0.3 : 1;
+    if (k >= 1) { f.s.removeFromParent(); f.s.material.dispose(); floaters.splice(i, 1); } }
 }
-// plaza behind the throwing line (the camera looks over it)
-{ const g = new THREE.Mesh(new THREE.PlaneGeometry(W * 4, 120), toon("#d8c89a")); g.rotation.x = -Math.PI / 2; g.position.set(0, -0.01, 60); g.receiveShadow = true; field.add(g);
-  const sides = new THREE.Mesh(new THREE.PlaneGeometry(400, 800), toon("#5aa83a")); sides.rotation.x = -Math.PI / 2; sides.position.set(0, -0.05, -200); field.add(sides); }
-// distance markers every 20 m
-for (let d = 20; d <= 320; d += 20) {
-  const cv = document.createElement("canvas"); cv.width = 128; cv.height = 64; const x = cv.getContext("2d");
-  x.fillStyle = "#fff"; x.font = "bold 44px sans-serif"; x.textAlign = "center"; x.fillText(d + "m", 64, 48);
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set(s * (W - 3), 0.03, -d); field.add(m); }
-}
-// biome props (instanced, cheap)
-const scatter = (n, from, to, make) => { for (let i = 0; i < n; i++) { const o = make(); const side = rng() < 0.5 ? -1 : 1; o.position.set(side * (W - 2 - rng() * 6), 0, -(from + rng() * (to - from))); o.rotation.y = rng() * 6; field.add(o); } };
-const tree = () => { const g = new THREE.Group(); g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.8, 4, 0.8), toon("#6a4428")), 0, 2, 0)); const top = new THREE.Mesh(new THREE.ConeGeometry(2.6, 6, 6), toon("#2a7a3a")); top.position.y = 6; g.add(top); g.traverse((o) => (o.castShadow = true)); return g; };
-const rock = (c) => () => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1 + rng() * 2, 0), toon(c)); m.position.y = 0.5; m.castShadow = true; return m; };
-const pillar = () => { const g = new THREE.Group(), h = 6 + rng() * 10; g.add(at(new THREE.Mesh(new THREE.BoxGeometry(2, h, 2), toon("#b8bccc")), 0, h / 2, 0)); return g; };
-const flower = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.3), toon(["#ff6a8a", "#ffd23d", "#fff"][(rng() * 3) | 0])); m.position.y = 0.25; return m; };
-scatter(40, 0, 40, flower); scatter(50, 40, 90, tree); scatter(30, 90, 180, rock("#5a3028")); scatter(24, 180, 320, pillar);
-// lava cracks in the crater
-for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 6 + rng() * 8), new THREE.MeshBasicMaterial({ color: "#ff7a1a" })); m.rotation.set(-Math.PI / 2, 0, rng() * 3); m.position.set((rng() - 0.5) * W * 1.6, 0.02, -(95 + rng() * 80)); field.add(m); }
-// throwing line + trainer
-const line = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, 0.3), new THREE.MeshBasicMaterial({ color: "#fff" })); line.rotation.x = -Math.PI / 2; line.position.y = 0.02; scene.add(line);
-const trainer = new THREE.Group();
-[[0.5, 0.7, 0.3, "#2a4a8a", 0.45], [0.5, 0.5, 0.35, "#e8303a", 1.05], [0.4, 0.4, 0.4, "#f2c8a0", 1.55], [0.46, 0.14, 0.46, "#e8303a", 1.8]].forEach(([w, h, d, c, y]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon(c)); m.position.y = y; m.castShadow = true; trainer.add(m); });
-scene.add(trainer);
 
 // ---- wild Pokémon (each biome keeps its count; a caught one comes back after RESPAWN_S)
 const mons = [];
-function spawnMon(b) {
-  const roll = L.spawn(b.id, rng), sp = L.SPECIES_BY_ID[roll.species], sz = L.SIZE_BY_ID[roll.size];
-  const g = makeMon(sp, sz.scale * C.MON_VIS, roll.variant);
-  const m = { ...roll, biome: b, g, x: (rng() - 0.5) * (W * 2 - 16), z: -(b.from + 3 + rng() * (b.to - b.from - 6)), tx: 0, tz: 0, t: rng() * 9, busy: false };
-  m.tx = m.x; m.tz = m.z; g.position.set(m.x, 0, m.z); scene.add(g); mons.push(m); return m;
+const VICON = { shiny: "✦", dark: "☾", light: "☀" };
+let arceusUp = false;
+function spawnMon(b, o = {}) {
+  const roll = o.roll || L.spawn(b.id, rng), sp = L.SPECIES_BY_ID[roll.species], sz = L.SIZE_BY_ID[roll.size];
+  const g = makeMon(sp, sz.scale * C.MON_VIS, roll.variant), tier = C.TIERS[sp.tier], ti = C.TIER_ORDER.indexOf(sp.tier);
+  const x = o.x ?? (rng() - 0.5) * (C.FIELD_HALF_W * 2 - 16), z = o.z ?? -(b.from + 3 + rng() * (b.to - b.from - 6));
+  const m = { ...roll, biome: b, g, x, z, tx: x, tz: z, t: rng() * 9, busy: false, state: "idle", stT: 0, fxT: rng(), zT: 0 };
+  m.plate = nameplate(`${roll.variant ? "" : ""}${sp.name}`, `${sz.name} · ${tier.name}`, tier.color, ti >= 3, VICON[roll.variant]);
+  m.plateFancy = ti >= 3; scene.add(m.plate);
+  g.position.set(x, groundY(x, z), z); g.rotation.y = rng() * 6; scene.add(g); mons.push(m);
+  if (!o.quiet && roll.size === "colossal") colossalSpawn(m);
+  if (roll.species === "arceus") arceusSpawn(m, o.quiet);
+  return m;
 }
-for (const b of C.BIOMES) for (let i = 0; i < b.count; i++) spawnMon(b);
-function moveMons(dt) {
+function removeMon(m) { m.g.removeFromParent(); m.plate.removeFromParent(); m.plate.material.map.dispose(); m.plate.material.dispose(); mons.splice(mons.indexOf(m), 1); if (m.species === "arceus" && !mons.some((x) => x.species === "arceus")) world.arceusOn = false; }
+function colossalSpawn(m) {
+  sfx.rumble(); fx.shake(C.FEEL.shake.colossal * Math.max(0.3, 1 - Math.abs(m.z) / 200));
+  const y = groundY(m.x, m.z);
+  for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; smoke.emit(m.x + Math.cos(a) * 1.5, y + 0.3, m.z + Math.sin(a) * 1.5, 1, { color: "#c8b08a", speed: 0.1, size: 2.2, life: 1.4, gravity: -0.4 }); }
+  parts.emit(m.x, y + 0.5, m.z, 40, { color: "#e8d8b0", speed: 6, size: 0.5, life: 1, gravity: 6, spread: 0.4 });
+  toast(`A COLOSSAL ${L.SPECIES_BY_ID[m.species].name.toUpperCase()} appeared!`, "#ffd23d");
+}
+function arceusSpawn(m, quiet) {
+  world.arceusOn = true;
+  if (quiet) return;
+  sfx.chime(true); setTimeout(() => sfx.arceus(), 400); fx.flash("#ffe8a0", 1, 0.6); fx.shake(0.4);
+  fx.banner("ARCEUS HAS APPEARED", "SKY PILLAR RUINS", "#ffd23d", 6);
+}
+for (const b of C.BIOMES) for (let i = 0; i < b.count; i++) spawnMon(b, { quiet: true });
+let twinkleT = 0, stompT = 0;
+function moveMons(dt, T) {
+  const movers = [];
   for (const m of mons) {
-    m.t += dt; if (m.busy) { animateMon(m.g, m.t, false); continue; }
+    m.t += dt; const U = m.g.userData, d2 = m.g.position.distanceTo(cam.position), far = d2 > G.animDist;
+    if (m.busy) { m.plate.visible = false; continue; }
+    // brain: wander / idle / sleep / react
+    m.stT -= dt;
     const dx = m.tx - m.x, dz = m.tz - m.z, d = Math.hypot(dx, dz);
-    if (d < 0.3) { if (rng() < dt * 0.4) { m.tx = Math.max(-W + 6, Math.min(W - 6, m.x + (rng() - 0.5) * 16)); m.tz = Math.max(-m.biome.to + 3, Math.min(-m.biome.from - 3, m.z + (rng() - 0.5) * 16)); } }
-    else { const v = Math.min(d, C.WANDER_SPEED * dt); m.x += dx / d * v; m.z += dz / d * v; m.g.rotation.y = Math.atan2(dx, dz); }
-    m.g.position.set(m.x, 0, m.z); animateMon(m.g, m.t, d >= 0.3);
+    if (m.state === "sleep") { if (m.stT < 0) m.state = "idle"; }
+    else if (m.state === "react") { if (m.stT < 0) m.state = "idle"; }
+    else if (d < 0.3) { m.state = "idle"; if (rng() < dt * 0.35) { m.tx = Math.max(-C.FIELD_HALF_W + 6, Math.min(C.FIELD_HALF_W - 6, m.x + (rng() - 0.5) * 16)); m.tz = Math.max(-m.biome.to + 3, Math.min(-m.biome.from - 3, m.z + (rng() - 0.5) * 16)); }
+      else if (!U.high && rng() < dt * 0.025) { m.state = "sleep"; m.stT = 6 + rng() * 9; } }
+    else m.state = "walk";
+    if (m.state === "walk" || m.state === "react") {
+      const sp = C.WANDER_SPEED * U.speedK * (m.state === "react" ? 3 : 1) * (U.heavy ? 0.6 : 1), v = Math.min(d, sp * dt);
+      if (d > 0.01) { m.x += dx / d * v; m.z += dz / d * v; const want = Math.atan2(dx, dz); m.g.rotation.y += Math.atan2(Math.sin(want - m.g.rotation.y), Math.cos(want - m.g.rotation.y)) * Math.min(1, dt * 6); }
+      if (d < 0.3 && m.state === "react") m.state = "idle";
+    }
+    m.g.position.set(m.x, groundY(m.x, m.z), m.z);
+    const out = animateMon(m.g, m.t, dt, m.state, far);
+    if (out?.step && !far) { smoke.emit(m.x, m.g.position.y + 0.1, m.z, 3, { color: "#c8b08a", speed: 1.2, size: 0.6 * U.scale, life: 0.8, gravity: -0.2, spread: 0.3 });
+      if (d2 < 45) { fx.shake(C.FEEL.shake.stomp * (1 - d2 / 45) * Math.min(2, U.h / 2)); if ((stompT -= 1) < 0) { sfx.stomp(); stompT = 0; } } }
+    if (d < 0.3 && m.state !== "walk") {}
+    if (m.state === "walk" && d2 < 60) movers.push({ x: m.x, z: m.z, r: Math.max(0.8, U.h * 0.6), d: d2 });
+    // nameplate: above the head, bobbing; keeps about the same size on screen
+    const bob = Math.sin(T * 2 + m.fxT * 6) * (m.plateFancy ? 0.15 : 0.08);
+    m.plate.visible = d2 < (m.plateFancy ? 400 : 150); m.plate.position.set(m.x, m.g.position.y + U.h + 0.5 + U.h * 0.1 + bob, m.z);
+    const ps = Math.max(0.5, Math.min(7, d2 * 0.05)) * (m.plateFancy ? 1.15 : 1); m.plate.scale.set(2.4 * ps / 2.4, 0.675 * ps / 2.4, 1);
+    // Zzz, variant / aura particles (near ones only)
+    if (far) continue;
+    const y = m.g.position.y;
+    if (m.state === "sleep" && (m.zT -= dt) < 0) { m.zT = 1.1; float("Z", "#cfe6ff", m.x + 0.3, y + U.h * 0.9, m.z, 0.5 + U.h * 0.2, 1.8, 0.5); }
+    m.fxT -= dt; if (m.fxT > 0) continue;
+    if (m.variant === "shiny") { m.fxT = 0.9 + rng(); parts.emit(m.x + (rng() - 0.5) * U.h, y + rng() * U.h, m.z + (rng() - 0.5) * U.h, 6, { colors: ["#fff6a0", "#ffffff", "#ffd23d"], speed: 1.5, size: 0.25, life: 0.6, gravity: 0 }); if (d2 < 40 && (twinkleT -= 1) < 0) { sfx.twinkle(); twinkleT = 3; } }
+    else if (m.variant === "dark") { m.fxT = 0.12; smoke.emit(m.x + (rng() - 0.5) * U.h * 0.6, y + U.h * 0.3, m.z + (rng() - 0.5) * U.h * 0.6, 1, { color: "#2a1840", speed: 0.4, up: 0.9, size: 0.6 + U.h * 0.4, life: 1.3, gravity: -0.3 }); }
+    else if (m.variant === "light") { m.fxT = 0.3; parts.emit(m.x, y + U.h * 0.5, m.z, 2, { color: "#fff6c8", speed: 1.2, size: 0.25, life: 0.8, gravity: -0.5, jitter: U.h }); }
+    else m.fxT = 0.15;
+    if (U.high) parts.emit(m.x, y + 0.2, m.z, 2, { color: C.TIERS[L.SPECIES_BY_ID[m.species].tier].color, speed: 0.5, up: 1.5, size: 0.3, life: 1.2, gravity: -0.2, jitter: U.h * 0.8 });
   }
+  twinkleT -= dt; stompT -= dt * 4;
+  movers.sort((a, b) => a.d - b.d); world.setMovers(movers.slice(0, 8));
+}
+// startled: Pokémon near a ball that missed pop a "!" and scurry away
+function startle(x, z) {
+  for (const m of mons) { if (m.busy) continue; const d = Math.hypot(m.x - x, m.z - z); if (d > 7) continue;
+    const U = m.g.userData; float("!", "#ffd23d", m.x, m.g.position.y + U.h + 0.4, m.z, 0.7 + U.h * 0.2, 0.9, 0.3); sfx.pop();
+    const a = Math.atan2(m.x - x, m.z - z) + (rng() - 0.5) * 0.6; m.state = "react"; m.stT = 1.6;
+    m.tx = Math.max(-C.FIELD_HALF_W + 6, Math.min(C.FIELD_HALF_W - 6, m.x + Math.sin(a) * 8)); m.tz = Math.max(-m.biome.to + 3, Math.min(-m.biome.from - 3, m.z + Math.cos(a) * 8)); }
 }
 
 // ---- aiming + throwing: mouse x = direction, hold = power meter (oscillates), release = throw
-let yaw = 0, holding = false, holdT = 0, power = 0, flying = null, lastAim = { x: 0, z: -20 };
+let yaw = 0, holding = false, holdT = 0, power = 0, flying = null, seq = null, windup = 0, follow = 0, lastAim = { x: 0, z: -20, d: 20, y: 0 };
 const ballOf = () => L.BALL_BY_ID[S.ball];
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 32), new THREE.MeshBasicMaterial({ color: "#fff", transparent: true, opacity: 0.9, depthWrite: false }));
-ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; scene.add(ring);
-const arcGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 40 }, () => new THREE.Vector3()));
-const arc = new THREE.Line(arcGeo, new THREE.LineDashedMaterial({ color: "#fff", dashSize: 0.8, gapSize: 0.5, transparent: true, opacity: 0.8 })); scene.add(arc);
-const aimAt = (p) => { const d = Math.max(3, p * ballOf().range); return { x: Math.sin(yaw) * d, z: -Math.cos(yaw) * d, d }; };
-const arcPos = (a, u, out) => { const h = 2 + a.d * 0.22; return out.set(a.x * u, 1.6 + (0 - 1.6) * u + 4 * h * u * (1 - u), a.z * u); };
-canvas.addEventListener("pointermove", (e) => { yaw = Math.max(-0.5, Math.min(0.5, ((e.clientX / innerWidth) - 0.5) * 1.2)); });
-canvas.addEventListener("pointerdown", (e) => { if (e.button === 0 && !flying && !battleOpen()) { holding = true; holdT = 0; } });
-addEventListener("pointerup", () => { if (holding) { holding = false; throwBall(); } });
+ring.rotation.x = -Math.PI / 2; scene.add(ring);
+const ARC_N = 48, arcGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: ARC_N }, () => new THREE.Vector3()));
+const arc = new THREE.Line(arcGeo, new THREE.LineDashedMaterial({ color: "#fff", dashSize: 0.7, gapSize: 0.45, transparent: true, opacity: 0.9 })); arc.frustumCulled = false; scene.add(arc);
+let rangeLine = null;
+function drawRange() {   // max-range arc on the ground for the current ball
+  if (rangeLine) { rangeLine.geometry.dispose(); rangeLine.removeFromParent(); }
+  const r = ballOf().range, pts = [];
+  for (let i = 0; i <= 80; i++) { const a = -0.62 + 1.24 * i / 80, x = Math.sin(a) * r, z = -Math.cos(a) * r; pts.push(new THREE.Vector3(x, groundY(x, z) + 0.25, z)); }
+  rangeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: "#ffd23d", dashSize: 1.6, gapSize: 1, transparent: true, opacity: 0.85 }));
+  rangeLine.computeLineDistances(); scene.add(rangeLine);
+}
+drawRange();
+const aimAt = (p) => { const d = Math.max(3, p * ballOf().range), x = Math.sin(yaw) * d, z = -Math.cos(yaw) * d; return { x, z, d, y: groundY(x, z) }; };
+const START = new THREE.Vector3(0.35, 2.4, 1.3);
+const arcPos = (a, u, out) => { const h = 2 + a.d * 0.22; return out.set(START.x + (a.x - START.x) * u, START.y + (a.y + 0.22 - START.y) * u + 4 * h * u * (1 - u), START.z + (a.z - START.z) * u); };
+const busy = () => flying || seq || windup > 0;
+canvas.addEventListener("pointermove", (e) => { if (!seq) yaw = Math.max(-0.6, Math.min(0.6, ((e.clientX / innerWidth) - 0.5) * 1.3)); });
+const ray = new THREE.Raycaster();
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  if (seq) return seq.click();
+  ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 }, cam);
+  const hit = ray.intersectObjects(world.clickables, false)[0];
+  if (hit) { sfx.ui(); return openPanel(hit.object.userData.click); }
+  if (!busy() && !battleOpen()) { holding = true; holdT = 0; }
+});
+addEventListener("pointerup", () => { if (holding) { holding = false; meterOff(); startThrow(); } });
 function targetOf(a) {   // the wild Pokémon the ring is over (scaled hit radius)
   let best = null, bd = 1e9;
   for (const m of mons) { if (m.busy) continue; const r = Math.max(1, C.HIT_RADIUS * L.SIZE_BY_ID[m.size].scale * C.MON_VIS), d = Math.hypot(m.x - a.x, m.z - a.z); if (d < r && d < bd) { bd = d; best = m; } }
   return best;
 }
+function startThrow() { windup = C.FEEL.windup; lastAim = aimAt(power); }
 function throwBall() {
-  const a = aimAt(power), mesh = makeBall(ballOf(), 0.22); scene.add(mesh);
-  flying = { a, mesh, t: 0, dur: 0.5 + a.d / 70 };
-  S.throws++; L.researchEvent(S, { type: "throw" }); save(); hud();
+  const a = lastAim, def = ballOf(), mesh = makeBall(def, 0.22); scene.add(mesh); mesh.position.copy(START);
+  flying = { a, mesh, t: 0, dur: 0.5 + a.d / 70, def, lastTen: 0, biome: null };
+  sfx.whoosh(); follow = 0.3;
+  S.throws++; researchEv({ type: "throw" }); save(); hud();
 }
-const tmp = new THREE.Vector3();
+function biomeOf(d) { return C.BIOMES.find((b) => d >= b.from && d < b.to) || C.BIOMES[C.BIOMES.length - 1]; }
 function tickBall(dt) {
   if (!flying) return;
   const f = flying; f.t += dt;
-  if (f.phase === "shake") {
-    f.st += dt; const k = Math.floor(f.st / (C.SHAKE_S / 3));
-    f.mesh.rotation.z = Math.sin(f.st * 18) * 0.5 * (k < 3 ? 1 : 0);
-    if (f.st >= C.SHAKE_S) finishCatch(f);
+  const u = Math.min(1, f.t / f.dur); arcPos(f.a, u, f.mesh.position); f.mesh.rotation.x -= dt * 18; f.mesh.rotation.z += dt * 5;
+  parts.emit(f.mesh.position.x, f.mesh.position.y, f.mesh.position.z, 1, { color: C.FEEL.trail[f.def.id], speed: 0.2, size: 0.35, life: 0.35, gravity: 0 });
+  // the distance ticks up while it flies (10 m steps), biome name as it passes
+  const dd = f.a.d * u, ten = Math.floor(dd / 10);
+  if (ten > f.lastTen) { f.lastTen = ten; sfx.tick(Math.min(20, ten)); }
+  const bio = biomeOf(dd); f.biome = bio;
+  meter.style.display = ""; meter.classList.add("fly"); meter.firstChild.style.width = (100 * dd / f.def.range) + "%"; meter.dataset.d = `${Math.round(dd)} m · ${bio.name}`;
+  if (u < 1) return;
+  meter.classList.remove("fly"); meter.style.display = "none";
+  unlockBiome(biomeOf(f.a.d));
+  const m = targetOf(f.a);
+  flying = null;
+  if (!m) {   // miss: bounce, roll, poof; nearby Pokémon get startled
+    toast("Missed!", "#ffffff"); sfx.bounce(0.7); startle(f.a.x, f.a.z);
+    const mesh = f.mesh, p0 = mesh.position.clone(), dir = tmp2.set(f.a.x, 0, f.a.z).normalize().clone(); let t = 0;
+    misses.push((dt) => { t += dt; const k = Math.min(1, t / 0.6); mesh.position.set(p0.x + dir.x * k * 2, groundY(mesh.position.x, mesh.position.z) + 0.22 + Math.abs(Math.sin(k * Math.PI * 2)) * 0.5 * (1 - k), p0.z + dir.z * k * 2); mesh.rotation.x -= dt * 10;
+      if (k >= 1) { sfx.pop(); parts.emit(mesh.position.x, mesh.position.y, mesh.position.z, 12, { color: "#ffffff", speed: 2.5, size: 0.35, life: 0.4, gravity: 0 }); mesh.removeFromParent(); return true; } });
     return;
   }
-  const u = Math.min(1, f.t / f.dur); arcPos(f.a, u, f.mesh.position); f.mesh.rotation.x -= dt * 14;
-  if (u < 1) return;
-  const m = targetOf(f.a);
-  if (!m) { toast("Missed!", "#ffffff"); scene.remove(f.mesh); flying = null; return; }
-  // in the ball: shrink the Pokémon, shake, then the result
-  m.busy = true; f.m = m; f.res = L.attempt(m, S.ball, rng); f.phase = "shake"; f.st = 0;
-  f.mesh.position.set(m.x, 0.22, m.z); m.g.visible = false;
+  m.busy = true; m.plate.visible = false;
+  let res = L.attempt(m, S.ball, rng);
+  if (devForce !== null) res = { ...res, caught: devForce, pay: devForce ? L.payout(L.SPECIES_BY_ID[m.species].tier, m.size, m.variant) : 0 };
+  seq = new CatchSeq({ scene, parts, mon: m, ball: f.mesh, ballDef: f.def, res, name: monName(m),
+    onPay: (pay) => payChip(pay),
+    onBanner: () => hub?.send({ k: "brag", from: BT.me, who: myName, mon: monName(m), tier: L.SPECIES_BY_ID[m.species].tier }),
+    onDone: (caught) => { seq = null; finishCatch(m, res, caught); } });
 }
-function finishCatch(f) {
-  const m = f.m, sp = L.SPECIES_BY_ID[m.species];
-  if (f.res.caught) {
+const misses = [];
+function unlockBiome(b) {
+  if (S.seenBiome.includes(b.id)) return;
+  S.seenBiome.push(b.id); save();
+  sfx.fanfare(); fx.nameCard(`${b.name.toUpperCase()} UNLOCKED`, `${b.from}–${b.to} m`); fx.flash("#ffffff", 0.3, 0.3);
+}
+function finishCatch(m, res, caught) {
+  const sp = L.SPECIES_BY_ID[m.species];
+  if (caught) {
     const mon = { uid: "m" + (S.uid++), species: m.species, size: m.size, variant: m.variant, at: Date.now() };
-    S.collection.push(mon); S.catches++; S.dollars += f.res.pay; S.earned += f.res.pay;
+    S.collection.push(mon); S.catches++; S.dollars += res.pay; S.earned += res.pay;
     S.dex[m.species] = (S.dex[m.species] || 0) + 1;
     if (!S.best || L.rarityScore(mon) > L.rarityScore(S.best)) S.best = mon;
-    L.researchEvent(S, { type: "catch", mon, pay: f.res.pay });
+    researchEv({ type: "catch", mon, pay: res.pay });
     save();
-    const tier = C.TIERS[sp.tier];
-    toast(`Gotcha! ${monName(m)} · +${fmt(f.res.pay)} ₽`, tier.color);
-    if (C.TIER_ORDER.indexOf(sp.tier) >= 2) bigCatch(m, f.res.pay);
-    scene.remove(m.g); mons.splice(mons.indexOf(m), 1);
+    toast(`Gotcha! ${monName(m)} · +${fmt(res.pay)} ₽`, C.TIERS[sp.tier].color);
+    removeMon(m);
     setTimeout(() => spawnMon(m.biome), C.RESPAWN_S * 1000);
   } else {
-    toast(`${sp.name} broke free! (1 in ${fmt(f.res.odds)})`, "#ff8a8a");
-    m.g.visible = true; m.busy = false; m.tx = Math.max(-W + 6, Math.min(W - 6, m.x + (rng() - 0.5) * 20));
+    m.busy = false; m.state = "react"; m.stT = 1.4; startle(m.x, m.z);
+    m.tx = Math.max(-C.FIELD_HALF_W + 6, Math.min(C.FIELD_HALF_W - 6, m.x + (rng() - 0.5) * 20));
   }
-  scene.remove(f.mesh); flying = null; hud();
+  hud();
 }
 const monName = (m) => { const sp = L.SPECIES_BY_ID[m.species], sz = L.SIZE_BY_ID[m.size]; return [m.variant && L.VARIANT_BY_ID[m.variant].name, sz.id !== "normal" && sz.name, sp.name].filter(Boolean).join(" "); };
+// research progress: a task that finishes gets a "COMPLETE" stamp with a thump
+function researchEv(ev) {
+  const R0 = L.ensureResearch(S), before = R0.tasks.filter((t) => t.done).length;
+  L.researchEvent(S, ev);
+  if (L.ensureResearch(S).tasks.filter((t) => t.done).length > before) { setTimeout(() => { fx.slam("RESEARCH COMPLETE", "stamp", 1.8, "#5ad85a"); sfx.stamp(); fx.shake(0.12); }, seq ? 0 : 0); }
+  boardDirty = true;
+}
+let boardDirty = true;
+function drawBoard() {
+  const R0 = L.ensureResearch(S);
+  world.setBoard(R0.tasks.map((t) => { const T = C.RESEARCH_POOL.find((x) => x.id === t.id); return { text: T.text, sub: `${fmt(t.n)} / ${fmt(T.n)} · ${fmt(T.pay)} ₽${t.claimed ? " · claimed" : t.done ? " · CLAIM!" : ""}`, done: t.done }; }));
+  boardDirty = false;
+}
 
 // ---- DOM HUD
 const ui = $("div", { id: "pkui" }); document.body.append(ui);
 const top = $("div", { class: "pk-top" }), card = $("div", { class: "pk-card" }), meter = $("div", { class: "pk-meter" }, $("i")), toasts = $("div", { class: "pk-toasts" });
 const nav = $("div", { class: "pk-nav" });
 ui.append(top, card, meter, toasts, nav);
-const PANELS = { mart: "Poké Mart", dex: "Collection", research: "Research", battle: "Battle" };
-for (const k in PANELS) nav.append($("button", { onclick: () => openPanel(k) }, PANELS[k]));
-nav.append($("button", { class: "dev", title: "Playtest only", onclick: () => { S.dollars += 100000; save(); hud(); } }, "+100,000 ₽ (playtest)"));
+const PANELS = { mart: "Poké Mart", dex: "Collection", research: "Research", battle: "Battle", settings: "Settings" };
+for (const k in PANELS) nav.append($("button", { "data-k": k, onclick: () => { sfx.ui(); openPanel(k); } }, PANELS[k]));
+if (DEV) nav.append($("button", { class: "dev", title: "Playtest only", onclick: () => { S.dollars += 100000; save(); hud(); } }, "+100,000 ₽ (dev)"));
+let shownMoney = S.dollars, moneyEl = null, coinT = 0;
 function hud() {
   const R0 = L.ensureResearch(S), ready = R0.tasks.filter((t) => t.done && !t.claimed).length;
+  moneyEl = $("b", { class: "money" }, `₽ ${fmt(shownMoney)}`);
   top.replaceChildren(...[
-    $("b", {}, `₽ ${fmt(S.dollars)}`),
-    $("span", {}, `Ball: `, $("select", { onchange: (e) => { S.ball = e.target.value; save(); hud(); } }, ...C.BALLS.filter((b) => S.balls.includes(b.id)).map((b) => { const o = $("option", { value: b.id }, `${b.name} (×${b.luck} luck, ${b.range} m)`); if (b.id === S.ball) o.selected = true; return o; }))),
+    moneyEl,
+    $("span", {}, `Ball: `, $("select", { onchange: (e) => { S.ball = e.target.value; save(); hud(); drawRange(); sfx.ui(); } }, ...C.BALLS.filter((b) => S.balls.includes(b.id)).map((b) => { const o = $("option", { value: b.id }, `${b.name} (×${b.luck} luck, ${b.range} m)`); if (b.id === S.ball) o.selected = true; return o; }))),
     $("span", {}, `Caught ${fmt(S.catches)} · Throws ${fmt(S.throws)}`),
     S.best ? $("span", { class: "best" }, `Best: ${monName(S.best)}`) : null].filter(Boolean));
-  nav.children[2].classList.toggle("dot", ready > 0);
+  nav.querySelector('[data-k="research"]').classList.toggle("dot", ready > 0);
+  boardDirty = true;
 }
+function tickMoney(dt) {   // the money counts up / down to the real value
+  if (!moneyEl || shownMoney === S.dollars) return;
+  const diff = S.dollars - shownMoney, step = Math.sign(diff) * Math.max(1, Math.abs(diff) * Math.min(1, dt * 6));
+  shownMoney = Math.abs(step) >= Math.abs(diff) ? S.dollars : shownMoney + step;
+  moneyEl.textContent = `₽ ${fmt(shownMoney)}`; moneyEl.classList.toggle("up", diff > 0);
+  if (diff > 0 && (coinT -= dt) < 0) { sfx.coin((Math.random() * 5) | 0); coinT = 0.07; }
+}
+function payChip(pay) { const e = $("div", { class: "pk-paychip" }, `+₽ ${fmt(pay)}`); ui.append(e); setTimeout(() => e.remove(), 1300); }
 function toast(t, c = "#fff") { const e = $("div", { style: `--c:${c}` }, t); toasts.prepend(e); setTimeout(() => e.remove(), 3200); while (toasts.children.length > 5) toasts.lastChild.remove(); }
-function bigCatch(m, pay) {
-  const sp = L.SPECIES_BY_ID[m.species], tier = C.TIERS[sp.tier];
-  const e = $("div", { class: "pk-big", style: `--c:${tier.color}` }, $("small", {}, tier.name.toUpperCase() + " CATCH!"), $("b", {}, monName(m)), $("span", {}, `+${fmt(pay)} ₽`));
-  ui.append(e); setTimeout(() => e.remove(), 3500);
-}
 function drawCard(a) {
-  const m = targetOf(a);
+  const m = !flying && !seq && targetOf(a);
   card.style.display = m ? "" : "none"; if (!m) return;
   const sp = L.SPECIES_BY_ID[m.species], tier = C.TIERS[sp.tier], sz = L.SIZE_BY_ID[m.size], v = m.variant && L.VARIANT_BY_ID[m.variant];
   card.style.setProperty("--c", tier.color);
+  const key = m.uid0 || (m.uid0 = Math.random());
+  if (card.dataset.key == key + S.ball) return; card.dataset.key = key + S.ball;
   card.replaceChildren($("b", {}, L.oddsLabel(m, S.ball)), $("span", {}, `${sz.name} ×${sz.mult}${v ? ` · ${v.name} ×${v.mult}` : ""} · pays ${fmt(L.payout(sp.tier, m.size, m.variant))} ₽`));
+  card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
 }
 
+// ---- hub: Legendary+ catches show a banner for everyone on the page
+let hub = null;
+try { hub = connect("pk-hub", "p" + Math.random().toString(36).slice(2, 9)); hub.ready.catch(() => (hub = null)); hub.on((m) => { if (m.k === "brag" && m.from !== BT.me) { fx.banner(m.mon, `${m.who} caught a ${C.TIERS[m.tier]?.name || ""}!`, C.TIERS[m.tier]?.color || "#ffd23d"); sfx.chime(); } }); } catch (e) { hub = null; }
+// dev-only: force the next result / spawn a tier right in front (for recordings)
+let devForce = null, devPow = null, devCam = null;
 // ---- panels
 let panel = null;
 const battleOpen = () => panel && panel.dataset.k === "battle" && BT.live;
@@ -210,7 +324,7 @@ function drawPanel() {
   if (k === "dex") {
     body.append($("p", {}, `${Object.keys(S.dex).length} / ${C.SPECIES.length} species · ${S.collection.length} Pokémon`));
     const grid = $("div", { class: "pk-dex" });
-    for (const sp of C.SPECIES) { const n = S.dex[sp.id] || 0, t = C.TIERS[sp.tier]; grid.append($("div", { class: "pk-dx" + (n ? "" : " no"), style: `--c:${t.color}` }, $("b", {}, n ? sp.name : "???"), $("small", {}, `${t.name} · ${C.BIOMES.find((b) => b.id === sp.biome).name}`), $("span", {}, n ? `×${n}` : `1 in ${fmt(t.odds)}`))); }
+    C.SPECIES.forEach((sp, i) => { const n = S.dex[sp.id] || 0, t = C.TIERS[sp.tier]; grid.append($("div", { class: "pk-dx" + (n ? "" : " no"), style: `--c:${t.color};--i:${i}` }, $("b", {}, n ? sp.name : "???"), $("small", {}, `${t.name} · ${C.BIOMES.find((b) => b.id === sp.biome).name}`), $("span", {}, n ? `×${n}` : `1 in ${fmt(t.odds)}`))); });
     body.append(grid, $("h4", {}, "Rarest catches"));
     for (const m of [...S.collection].sort((a, b) => L.rarityScore(b) - L.rarityScore(a)).slice(0, 12)) body.append($("div", { class: "pk-row small" }, $("b", {}, monName(m)), $("small", {}, `${C.TIERS[L.SPECIES_BY_ID[m.species].tier].name} · ${C.TYPE_OF[m.species]} · HP ${statsOf(m).hp} ATK ${statsOf(m).atk} SPD ${statsOf(m).spd}`)));
   }
@@ -219,9 +333,18 @@ function drawPanel() {
     body.append($("p", {}, `New tasks at 00:00 UTC (in ${Math.max(0, Math.ceil((next - Date.now()) / 36e5))} h)`));
     for (const t of R0.tasks) { const T = C.RESEARCH_POOL.find((x) => x.id === t.id);
       body.append($("div", { class: "pk-row" }, $("div", {}, $("b", {}, T.text), $("small", {}, `${fmt(t.n)} / ${fmt(T.n)} · ${fmt(T.pay)} ₽`), $("div", { class: "bar" }, $("i", { style: `width:${100 * t.n / T.n}%` }))),
-        $("button", { disabled: t.done && !t.claimed ? null : "", onclick: () => { const p = L.claimResearch(S, t.id); if (p) { save(); hud(); toast(`+${fmt(p)} ₽`, "#ffd23d"); drawPanel(); } } }, t.claimed ? "Claimed" : t.done ? "Claim" : "…"))); }
+        $("button", { disabled: t.done && !t.claimed ? null : "", onclick: (e) => { const p = L.claimResearch(S, t.id); if (p) { save(); payChip(p); sfx.stamp(); fx.shake(0.1); const row = e.target.closest(".pk-row"); row.append($("div", { class: "pk-stamp" }, "COMPLETE")); setTimeout(() => { hud(); drawPanel(); }, 900); } } }, t.claimed ? "Claimed" : t.done ? "Claim" : "…"),
+        t.claimed ? $("div", { class: "pk-stamp still" }, "COMPLETE") : null)); }
   }
   if (k === "battle") drawBattle(body);
+  if (k === "settings") {
+    const seg = (label, key, opts, onSet) => $("div", { class: "pk-row" }, $("div", {}, $("b", {}, label)), ...opts.map(([v, t]) => $("button", { class: S.settings[key] === v ? "on" : "", onclick: () => { S.settings[key] = v; save(); sfx.ui(); onSet && onSet(v); drawPanel(); } }, t)));
+    body.append(
+      seg("Graphics", "gfx", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], () => location.reload()),
+      $("p", { class: "note" }, "Low: no shadows or tall grass, fewer particles. Changing it reloads the page."),
+      seg("Screen shake & flashes", "reduce", [[false, "Full"], [true, "Reduced"]], (v) => (fx.opts.reduce = v)),
+      seg("Sound", "sound", [[true, "On"], [false, "Off"]], (v) => setSound(v)));
+  }
 }
 
 // ---- battles
@@ -334,33 +457,70 @@ function showBattle() {
 function hideBattle() { if (!BT.view) return; for (const k of ["a", "b"]) if (BT.view[k]) stage.remove(BT.view[k].g); BT.view = null; }
 function flash(s) { if (!BT.view) return; for (const k of ["a", "b"]) if (BT.view[k]?.s === s) BT.view[k].hit = 0.4; }
 
+
 // ---- loop
-let last = performance.now(), T = 0;
+let last = performance.now(), T = 0, WT = 0;
+const camGoal = new THREE.Vector3(), lookGoal = new THREE.Vector3(), look = new THREE.Vector3(0, 0, -12);
+const cRed = new THREE.Color("#ff5a3a"), cYel = new THREE.Color("#ffd23d"), cGrn = new THREE.Color("#5ad85a");
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t; T += dt;
-  moveMons(dt);
+  const ws = seq ? seq.world : 1, wdt = dt * ws; WT += wdt;
+  moveMons(wdt, WT);
+  for (let i = misses.length - 1; i >= 0; i--) if (misses[i](dt)) misses.splice(i, 1);
+  // trainer: wind-up, then throw, then follow-through
+  if (windup > 0) { windup -= dt; arm.rotation.x = -2.6 * (1 - Math.max(0, windup) / C.FEEL.windup); trainer.children[1].rotation.y = 0.3; if (windup <= 0) { windup = 0; throwBall(); } }
+  else if (follow > 0) { follow -= dt; arm.rotation.x = -2.6 + 3.8 * (1 - follow / 0.3); trainer.children[1].rotation.y = -0.2; }
+  else { arm.rotation.x *= 0.85; trainer.children[1].rotation.y *= 0.85; }
   if (BT.view) {
-    for (const k of ["a", "b"]) { const v = BT.view[k]; if (!v) continue; animateMon(v.g, T + (k === "a" ? 0 : 1.3), false); v.hit = Math.max(0, (v.hit || 0) - dt); v.g.position.x = v.hit ? Math.sin(T * 60) * 0.25 : 0; }
+    for (const k of ["a", "b"]) { const v = BT.view[k]; if (!v) continue; animateMon(v.g, T + (k === "a" ? 0 : 1.3), dt, "idle"); v.hit = Math.max(0, (v.hit || 0) - dt); v.g.position.x = v.hit ? Math.sin(T * 60) * 0.25 : 0; }
     cam.position.lerp(tmp.set(400 + 6, 3.5, 7.5), 0.1); cam.lookAt(400 - 1.5, 0.8, 0);
     ring.visible = arc.visible = false; card.style.display = "none"; meter.style.display = "none";
+    lookGoal.set(0, 0, -10);
   } else {
-    if (holding) { holdT += dt; power = (1 - Math.cos(holdT * 2.4)) / 2; }
-    const a = flying ? flying.a : aimAt(holding ? power : 0.5);
-    if (!flying) lastAim = a;
-    ring.visible = true; ring.position.set(a.x, 0.05, a.z); ring.scale.setScalar(Math.max(1, a.d / 30));
-    arc.visible = holding; if (holding) { const p = arcGeo.attributes.position; for (let i = 0; i < 40; i++) { arcPos(a, i / 39, tmp); p.setXYZ(i, tmp.x, tmp.y, tmp.z); } p.needsUpdate = true; arc.computeLineDistances(); }
-    meter.style.display = holding ? "" : "none"; meter.firstChild.style.width = (power * 100) + "%";
-    meter.dataset.d = `${Math.round(a.d)} m · ${C.BIOMES.find((b) => a.d >= b.from && a.d < b.to)?.name || ""}`;
+    if (holding) { holdT += dt; power = (1 - Math.cos(holdT * 2.4)) / 2; meterTone(power); }
+    const a = flying ? flying.a : seq ? lastAim : aimAt(holding ? power : devPow ?? 0.5);
+    if (!flying && !seq && windup <= 0) lastAim = a;
+    const tg = !flying && !seq && targetOf(a);
+    ring.visible = !seq; ring.position.set(a.x, a.y + 0.12, a.z); ring.scale.setScalar(Math.max(1, a.d / 30) * (1 + Math.sin(T * 6) * 0.06));
+    ring.material.color.set(tg ? C.TIERS[L.SPECIES_BY_ID[tg.species].tier].color : "#ffffff");
+    arc.visible = holding; if (holding) { const p = arcGeo.attributes.position; for (let i = 0; i < ARC_N; i++) { arcPos(a, i / (ARC_N - 1), tmp); p.setXYZ(i, tmp.x, tmp.y, tmp.z); } p.needsUpdate = true; arc.computeLineDistances();
+      arc.material.color.copy(power < 0.5 ? cGrn.clone().lerp(cYel, power * 2) : cYel.clone().lerp(cRed, (power - 0.5) * 2)); }
+    if (!flying) { meter.style.display = holding ? "" : "none"; meter.firstChild.style.width = (power * 100) + "%"; meter.classList.toggle("max", power > 0.97);
+      meter.dataset.d = power > 0.97 ? "MAX RANGE!" : `${Math.round(a.d)} m · ${biomeOf(a.d).name}`; }
     trainer.rotation.y = -yaw;
-    const look = flying ? flying.mesh.position : tmp.set(lastAim.x * 0.6, 0, lastAim.z * 0.6);
-    const back = 8 + lastAim.d * 0.1, h = 6 + lastAim.d * 0.16;
-    cam.position.lerp(new THREE.Vector3(-Math.sin(yaw) * back, h, Math.cos(yaw) * back), 0.08); cam.lookAt(look.x, 0, look.z);
-    sun.position.set(cam.position.x + 30, 60, lastAim.z * 0.6 + 20); sun.target.position.set(lastAim.x * 0.6, 0, lastAim.z * 0.6);
+    // camera: behind the trainer while aiming, chasing the ball in flight, close on the ball during a catch
+    if (seq) { const f = seq.focus, d = seq.dist; camGoal.set(f.x + 0.25 * d, f.y + d * 0.42, f.z + d); lookGoal.copy(f); }
+    else if (flying) { const p = flying.mesh.position; camGoal.set(p.x * 0.7, p.y + 3 + flying.a.d * 0.04, p.z + 8 + flying.a.d * 0.06); lookGoal.copy(p); }
+    else { const back = 8 + lastAim.d * 0.1, h = 6 + lastAim.d * 0.16; camGoal.set(-Math.sin(yaw) * back, h, Math.cos(yaw) * back + 1.5); lookGoal.set(lastAim.x * 0.6, lastAim.y * 0.6, lastAim.z * 0.6); }
+    if (devCam) { camGoal.copy(devCam[0]); lookGoal.copy(devCam[1]); }
+    const k = seq ? 0.07 : flying ? 0.12 : 0.08;
+    cam.position.lerp(camGoal, k); look.lerp(lookGoal, k * 1.5); cam.lookAt(look);
     drawCard(a);
   }
-  tickBall(dt);
+  fx.applyCam(cam, BASE_FOV, T, dt);
+  tickBall(dt); if (seq) seq.update(dt);
+  parts.update(wdt || dt * 0.02); smoke.update(wdt || dt * 0.02); tickFloaters(wdt);
+  world.update(WT, wdt, Math.max(0, -look.z), cam);
+  if (boardDirty) drawBoard();
+  tickMoney(dt);
   R.render(scene, cam);
-  requestAnimationFrame(frame);
+  raf = requestAnimationFrame(frame);
 }
-hud(); requestAnimationFrame(frame);
-window.__pk = { S, mons, BT, choose, throwAt(x, z) { if (flying) return false; yaw = Math.atan2(x, -z); power = Math.hypot(x, z) / ballOf().range; lastAim = aimAt(power); throwBall(); }, openPanel };
+let raf = 0;
+hud(); raf = requestAnimationFrame(frame);
+// leaving the page: free the GPU and sockets
+addEventListener("pagehide", () => { cancelAnimationFrame(raf); meterOff(); hub?.close(); BT.conn?.close(); world.dispose(); parts.dispose(); smoke.dispose(); R.dispose(); });
+window.__pk = { S, mons, BT, choose, openPanel, world, cam,
+  get seq() { return seq; },
+  throwAt(x, z) { if (busy()) return false; yaw = Math.atan2(x, -z); power = Math.hypot(x, z) / ballOf().range; lastAim = aimAt(power); startThrow(); return true; },
+};
+if (DEV) Object.assign(window.__pk, {
+  force(v) { devForce = v; },
+  view(p, l) { devCam = p ? [new THREE.Vector3(...p), new THREE.Vector3(...l)] : null; },
+  aim(d, y = 0) { if (!S.balls.includes("master")) S.balls.push("master"); S.ball = "master"; drawRange(); yaw = y; devPow = d / ballOf().range; hud(); },   // true = next throws catch, false = break free, null = real odds
+  spawnTier(tier, o = {}) {      // put a Pokémon of that tier right in front of the line
+    const sp = C.SPECIES.find((s) => s.tier === tier && (!o.species || s.id === o.species)) || C.SPECIES.find((s) => s.tier === tier);
+    const b = biomeOf(-(o.z ?? -14));
+    return spawnMon(b, { roll: { species: sp.id, size: o.size || "normal", variant: o.variant || null }, x: o.x ?? 0, z: o.z ?? -14 });
+  },
+});

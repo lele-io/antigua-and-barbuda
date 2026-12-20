@@ -870,3 +870,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   00:00 UTC, atomic `trade`), battle.js deterministic turn battles (both clients `resolve` with seed room+turn, like the shuttle),
   models.js blocky primitive Pokémon, page.js field / throwing / panels / battles (relay room `pk-<CODE>`, messages carry `from`: the relay
   adds nothing). Own save `rallyriot.pokemon.v1` (the game profile is untouched). Tests: `node --test tools/pokemon-test.mjs`.
+  Art / feel pass (owner's spec, refs in art-src/refs/pokemon-season/, never loaded): `FEEL` + `GFX` (Low / Medium / High) in config.js;
+  world.js `World` (heightmap `groundY`, biome blend `biomeWeights` + `MOOD` sky / fog / light by look distance, instanced props, wind grass
+  that parts around moving Pokémon, deck + clickable Research Board / Poké Mart stall, Arceus purple-pillar mood `arceusOn`); models.js
+  part rigs + `animateMon(g, t, dt, state)` idle / walk / react / sleep, `nameplate`; catch.js `CatchSeq` (generator: hit, beam, shakes,
+  catch card / break free; sets `world` time scale + camera `focus`/`dist`); fx.js particles / shake / DOM beats; sfx.js synthesized sounds.
+  Legendary+ catches broadcast `{k:"brag"}` on relay room `pk-hub`. Dev only (`npm run dev`): `__pk.force(true|false|null)`,
+  `__pk.spawnTier(tier, {species,size,variant,x,z})`, `__pk.aim(d)`, `__pk.view([x,y,z],[lx,ly,lz])` (null = normal camera).

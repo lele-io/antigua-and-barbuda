@@ -152,3 +152,37 @@ export const SIZE_STAT = { tiny: 0.8, small: 0.9, normal: 1, large: 1.1, huge: 1
 export const SIZE_SPEED = { tiny: 1.25, small: 1.1, normal: 1, large: 0.95, huge: 0.9, colossal: 0.85 };
 export const VARIANT_STAT = 1.1;
 export const BATTLE_PAY = { win: 600, loss: 100, practiceWin: 150 };
+
+// ---- feel (art_animation_and_feel spec; timings off the Snipe For Animals notes, art-src/refs/pokemon-season/video/notes.md)
+export const FEEL = {
+  windup: 0.14,                 // arm pulled back before the ball leaves (anticipation)
+  hitstop: 0.07,                // world freeze on the hit (50-80 ms)
+  suck: 0.38,                   // the Pokémon is pulled into the ball
+  drop: 0.32,                   // ball falls + bounces after snapping shut
+  // per tier: shakes on a catch, seconds between shakes, slow-mo scale, darker edges, heartbeat, camera push-in, auto-continue (s, 0 = wait for click)
+  tier: {
+    common:    { shakes: 1, gap: 0.42, slow: 1,    vig: 0,    heart: false, push: 0,    auto: 1.6 },
+    rare:      { shakes: 2, gap: 0.55, slow: 1,    vig: 0,    heart: false, push: 0.1,  auto: 2.2 },
+    epic:      { shakes: 3, gap: 0.75, slow: 1,    vig: 0.55, heart: false, push: 0.25, auto: 0 },
+    legendary: { shakes: 3, gap: 1.05, slow: 0.4,  vig: 0.75, heart: true,  push: 0.5,  auto: 0 },
+    mythical:  { shakes: 3, gap: 1.15, slow: 0.35, vig: 0.8,  heart: true,  push: 0.55, auto: 0 },
+    godly:     { shakes: 3, gap: 1.3,  slow: 0.3,  vig: 0.85, heart: true,  push: 0.6,  auto: 0 },
+  },
+  shakeTilt: [0.28, 0.42, 0.58],   // each wobble leans further
+  tagGap: 0.32,                 // size / variant tags slam in this far apart (between shakes)
+  typeStep: 0.06,               // name typed: one letter per step
+  lineGap: 0.3,                 // tier line, then payout, then each multiplier
+  countUp: 0.7,                 // payout count-up time
+  confetti: { common: 30, rare: 50, epic: 90, legendary: 160, mythical: 200, godly: 260 },
+  stars: 14,                    // impact stars on the hit
+  fovKick: 6,                   // degrees on the hit
+  shake: { hit: 0.25, catch: 0.35, colossal: 0.6, stomp: 0.12 },   // camera shake strength (× the reduce-shake setting)
+  trail: { poke: "#ffffff", great: "#4a9aff", ultra: "#ffd23d", master: "#c27aff" },
+  bannerTiers: ["legendary", "mythical", "godly"],   // these catches show a banner to everyone on the page
+};
+// graphics: low / medium / high
+export const GFX = {
+  low:    { pixelRatio: 0.75, shadows: false, particles: 0.35, grass: 0,    props: 0.5, animDist: 70,  shadowSize: 1024 },
+  medium: { pixelRatio: 1,    shadows: true,  particles: 0.7,  grass: 1200, props: 0.8, animDist: 120, shadowSize: 1024 },
+  high:   { pixelRatio: 1.5,  shadows: true,  particles: 1,    grass: 2600, props: 1,   animDist: 220, shadowSize: 2048 },
+};
