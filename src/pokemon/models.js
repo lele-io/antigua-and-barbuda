@@ -5,6 +5,8 @@
 // (canvas 16×16, NearestFilter) + vertex-colour gradients (darker back, lighter belly) so blocks aren't flat.
 import * as THREE from "three";
 import { pkModel, pkPlay } from "./pkmodels.js";
+import { BIG_SQUASH, DRAWN_MAX } from "./config.js";
+export const drawnH = (h) => (h <= 1 ? h : 1 + (h - 1) * BIG_SQUASH);
 
 let ramp = null;
 export const toonRamp = () => { if (!ramp) { ramp = new THREE.DataTexture(new Uint8Array([80, 155, 215, 255]), 4, 1, THREE.RedFormat); ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true; } return ramp; };
@@ -214,23 +216,25 @@ export function groundGlow(color, r, opacity = 0.7) {
 export function makeMon(sp, scale = 1, variant = null) {
   VAR = variant; PATTERN = PAT[sp.look.shape]; R = {};
   const L = variant === "shiny" ? shinyLook(sp.look) : sp.look;
-  const P = pkModel(sp.id, sp.h);   // the real model, when the owner uploaded one (pkmodels.js)
+  const H = drawnH(sp.h);
+  const P = pkModel(sp.id, H);   // the real model, when the owner uploaded one (pkmodels.js)
   let inner, rig, s0 = 1;
   if (P) { inner = P.wrap; rig = {}; R = null; VAR = null; if (variant) variantMats(inner, variant); }
   else {
     inner = new THREE.Group(); SHAPES[L.shape](L, inner);
     rig = R; VAR = null; R = null;
-    const bb = new THREE.Box3().setFromObject(inner), h0 = Math.max(bb.max.y - bb.min.y, (bb.max.z - bb.min.z) * 0.5) || 1;   // long ones (serpents) measured by half their length
-    s0 = sp.h / h0; inner.scale.setScalar(s0);
+    const bb = new THREE.Box3().setFromObject(inner), h0 = Math.max(bb.max.y - bb.min.y, (bb.max.z - bb.min.z) * (L.shape === "serpent" ? 1 : 0.5)) || 1;   // serpents measured by their length (the Pokédex height of a snake is its length)
+    s0 = H / h0; inner.scale.setScalar(s0);
   }
   const g = new THREE.Group(); g.add(inner);
   const high = sp.tier === "legendary" || sp.tier === "mythical" || sp.tier === "godly";
-  if (variant === "light") { const h = glowSprite("#fff2c0", sp.h * 2.2, 0.5); h.position.y = sp.h * 0.55; g.add(h); g.add(groundGlow("#fff6c8", sp.h * 1.1)); }
-  let gg = null; if (high) { gg = groundGlow(sp.tier === "godly" ? "#ffd23d" : sp.tier === "mythical" ? "#ff6ad5" : "#ffc83a", Math.max(0.8, sp.h * 0.9)); g.add(gg); }
+  if (variant === "light") { const h = glowSprite("#fff2c0", H * 2.2, 0.5); h.position.y = H * 0.55; g.add(h); g.add(groundGlow("#fff6c8", H * 1.1)); }
+  let gg = null; if (high) { gg = groundGlow(sp.tier === "godly" ? "#ffd23d" : sp.tier === "mythical" ? "#ff6ad5" : "#ffc83a", Math.max(0.8, H * 0.9)); g.add(gg); }
+  { const tot = H * scale; if (tot > DRAWN_MAX) scale = (DRAWN_MAX + (tot - DRAWN_MAX) * 0.3) / H; }   // Huge / Colossal big ones stop growing so fast
   g.scale.setScalar(scale);
   Object.assign(g.userData, {
-    inner, rig, pk: P, sp, variant, h: sp.h * scale, scale, high, s0, gglow: gg,
-    heavy: sp.h * scale >= 2.2 || !!sp.look.fat,
+    inner, rig, pk: P, sp, variant, h: H * scale, scale, high, s0, gglow: gg,
+    heavy: H * scale / 2 >= 2.4 || !!sp.look.fat,   // real size (scale includes the ×2 field enlargement MON_VIS)
     float: !!L.float || (high && (L.shape === "biped" || L.shape === "blob")) || (L.shape === "blob" && !!L.ghost),
     flyer: L.shape === "bird", speedK: 1 / Math.sqrt(Math.max(0.4, scale)) * (sp.h < 0.7 ? 1.2 : 1),
     blinkT: Math.random() * 3, lookT: Math.random() * 4, lookY: 0, hopPh: Math.random(), stepPh: 0, lastStep: 0, seed: Math.random() * 10,

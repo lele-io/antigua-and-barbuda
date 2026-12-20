@@ -65,7 +65,7 @@ export const sfx = {
   chime: (deep = false) => [0, 7, 12, 19].forEach((s, i) => tone(NOTE((deep ? 43 : 79) + s), deep ? 2.2 : 1, { gain: deep ? 0.3 : 0.12, at: i * 0.09 })),
   twinkle: () => [0, 7, 12, 16, 19].forEach((s, i) => tone(NOTE(96 + s), 0.15, { gain: 0.04, at: i * 0.04 })),
   stamp: () => { tone(90, 0.2, { gain: 0.45, f2: 50 }); noise(0.08, { gain: 0.3, from: 1500, to: 300, type: "lowpass" }); },
-  stomp: () => tone(55, 0.25, { gain: 0.45, f2: 35 }),
+  stomp: () => tone(55, 0.25, { gain: 0.2, f2: 35 }),
   rumble: () => noise(1.4, { gain: 0.35, from: 120, to: 60, type: "lowpass" }),
   ui: () => tone(660, 0.05, { type: "triangle", gain: 0.06 }),
   bang: () => { tone(60, 0.5, { gain: 0.5, f2: 40 }); noise(0.4, { gain: 0.3, from: 800, to: 100, type: "lowpass" }); },

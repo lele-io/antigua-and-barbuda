@@ -117,13 +117,13 @@ export class CatchSeq {
     odds.classList.add("away"); this.dom.slice(1).forEach((e) => e.classList.add("away"));
     fx.vignette(0);
     // the Pokémon pops back out above the ball as a silhouette, then colours in
-    const show = new THREE.Vector3(b.position.x, b.position.y + 0.4, b.position.z), disp = Math.min(U.scale, 2.6 / Math.max(0.3, U.sp.h));
+    const show = new THREE.Vector3(b.position.x, b.position.y + 0.4, b.position.z), disp = Math.min(U.scale, 2.6 / Math.max(0.3, (U.h / U.scale)));
     g.visible = true; g.position.copy(show); g.rotation.y = 0;
-    this.focus.set(show.x, show.y + disp * U.sp.h * 0.5, show.z); this.dist = 2.6 + disp * U.sp.h * 1.4;
+    this.focus.set(show.x, show.y + disp * (U.h / U.scale) * 0.5, show.z); this.dist = 2.6 + disp * (U.h / U.scale) * 1.4;
     yield* this.tw(0.3, (k) => g.scale.setScalar(disp * back(k) + 0.001));
     yield* this.wait(FEEL.reveal);
     this.silhouette(false); sfx.pop(); fx.flash("#ffffff", 0.2, 0.4);
-    P.emit(show.x, show.y + U.sp.h * disp * 0.5, show.z, 30, { colors: ["#ffffff", this.col], speed: 4, size: 0.35, life: 0.7, gravity: 0.5 });
+    P.emit(show.x, show.y + (U.h / U.scale) * disp * 0.5, show.z, 30, { colors: ["#ffffff", this.col], speed: 4, size: 0.35, life: 0.7, gravity: 0.5 });
     this.loop = (dt) => (g.rotation.y += dt * 0.8);
     // card: GOTCHA! + typed name + tier line + payout with stacking multipliers
     const card = this.keep(document.createElement("div")); card.className = "pkfx-catch t-" + this.tier; card.style.setProperty("--c", this.col);

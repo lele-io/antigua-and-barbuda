@@ -121,7 +121,7 @@ function moveMons(dt, T) {
     m.g.position.set(m.x, groundY(m.x, m.z), m.z);
     const out = animateMon(m.g, m.t, dt, m.state, far);
     if (out?.step && !far) { smoke.emit(m.x, m.g.position.y + 0.1, m.z, 3, { color: "#c8b08a", speed: 1.2, size: 0.6 * U.scale, life: 0.8, gravity: -0.2, spread: 0.3 });
-      if (d2 < 45) { fx.shake(C.FEEL.shake.stomp * (1 - d2 / 45) * Math.min(2, U.h / 2)); if (stompT <= 0) { sfx.stomp(); stompT = 0.35; } } }
+      if (d2 < 45) { fx.shake(C.FEEL.shake.stomp * (1 - d2 / 45) * Math.min(2, U.h / 2)); if (d2 < 18 && stompT <= 0) { sfx.stomp(); stompT = C.FEEL.stompGap; } } }
     if (d < 0.3 && m.state !== "walk") {}
     if (m.state === "walk" && d2 < 60) movers.push({ x: m.x, z: m.z, r: Math.max(0.8, U.h * 0.6), d: d2 });
     // nameplate: above the head, bobbing; keeps about the same size on screen

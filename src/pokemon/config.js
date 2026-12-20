@@ -53,6 +53,8 @@ export const RESPAWN_S = 4;              // a caught Pokémon is replaced after 
 export const WANDER_SPEED = 1.4;         // m/s
 export const HIT_RADIUS = 2.2;            // a ball landing this close counts (× size scale, at least 1.8 m)
 export const LOCK_R = 6;                 // aim lock-on: the nearest Pokémon this close to the aim point (+5% of the distance) is targeted, stops walking and the ball homes in on it
+export const BIG_SQUASH = 0.4;           // drawn height = real height up to 1 m, then only this much per extra metre (a 4 m Dragonair ×2 field ×2.5 Huge was a 20 m wall)
+export const DRAWN_MAX = 6;              // drawn size (m, after MON_VIS × size) above this only grows 30% as fast
 export const METER_SPEED = 1.3;          // power meter swing speed (was 2.4: too fast to time)
 export const MON_VIS = 2;               // wild Pokémon are drawn this much bigger than real height so they read on a 320 m field           // metres × the Pokémon's size scale (at least 1 m)
 export const SHAKE_S = 1.8;              // ball shake time before the result
@@ -179,6 +181,7 @@ export const FEEL = {
   reveal: 0.5,                  // caught: silhouette shown this long before it colours in
   freeWait: 1.6,                // broke free: "BROKE FREE!" stays this long
   twinkle: 10,                  // shiny twinkle sound: at most once per this many seconds, only within 25 m
+  stompGap: 2.5,                // heavy footstep sound: at most once per this many seconds, only within 18 m (was every step: a constant thud)
   confetti: { common: 30, rare: 50, epic: 90, legendary: 160, mythical: 200, godly: 260 },
   stars: 14,                    // impact stars on the hit
   fovKick: 6,                   // degrees on the hit
