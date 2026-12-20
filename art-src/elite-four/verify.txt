@@ -1,0 +1,55 @@
+== npm run build
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 1.27s[39m
+== node tools/tune.mjs
+drive mid        err 0.01 time 0.87 pitch 16 apex 1.9 net 1.90 ms 3.8
+drop             err 0.00 time 1.54 pitch 56 apex 4.6 net 3.00 ms 4.3
+smash            err 0.01 time 0.29 pitch -19 apex 3.1 net 2.09 ms 1.1
+smash far        err 0.07 time 0.52 pitch -7 apex 3.0 net 1.80 ms 3.2
+spin curve       err 0.13 time 0.92 pitch 13 apex 2.0 net 1.99 ms 2.8
+low from front   err 0.00 time 1.39 pitch 54 apex 3.4 net 2.32 ms 3.4
+== node tools/juke-scan.mjs
+common     built 35/39 shift accuracy 1.000 out 0
+uncommon   built 35/38 shift accuracy 1.000 out 0
+rare       built 35/40 shift accuracy 1.000 out 0
+epic       built 37/39 shift accuracy 1.000 out 0
+legendary  built 33/38 shift accuracy 1.000 out 0
+mythical   built 34/38 shift accuracy 1.001 out 0
+transcendent built 32/38 shift accuracy 1.000 out 0
+singular   built 35/39 shift accuracy 1.000 out 0
+cupidium   built 29/34 shift accuracy 1.000 out 0
+gym psychic built 150/150 out 0
+== node tools/apex-scan.mjs
+│ 6       │ 4.4  │ false │ '0.80' │ '-8.3,0.8,-1.4' │ '2.1,2.7'  │ 1.58 │ '0.00' │
+│ 7       │ 4.4  │ false │ '0.28' │ '-6.1,1.2,-3.9' │ '1.5,3.1'  │ 1.54 │ '0.00' │
+└─────────┴──────┴───────┴────────┴─────────────────┴────────────┴──────┴────────┘
+smashes: 33 max apex 3.9 fastest flight 0.22 s
+solve ms avg 1.9 worst 5
+apex over 8 m: 0 / 150
+== node --test tools/gym-test.mjs
+✔ elite: mirrored-controls window timing and the mirror itself (0.3421ms)
+✔ elite: Lance alternates two techniques (0.4169ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 893.3968
+max apex in random shots: 5 (cap MAX_APEX 5.0)
+
+== rerun after balance (2026-12-20)
+npm run build ✓ · node --test tools/gym-test.mjs: 16 pass / 0 fail (elite k test now checks a 0.75..1.1 band, see DECISIONS)
+
+== browser (npm run dev :5193, pointer lock blocked + audio muted by init script)
+replays (clip packed with Recorder.pack, played with watchReplay): Will mirror 2/2 gz events respawned · Koga poison 4/4 · Bruno rocks 6/6
+frame ms incl. gl.finish, median / p95 (60 frames; first frames carry shader compiles):
+  Will   pre 6.9 / 57.8   mirror on 5.5 / 8.3
+  Koga   pre 7.3 / 25.8   puddles   6.2 / 9.1
+  Bruno  pre 5.9 / 24.7   rocks     6.1 / 7.6
+  Karen  pre 6.6 / 25.4   dark      6.5 / 24.2
+  Lance  pre 6.3 / 26.0   awakened (domain up) 8.1 / 21.3 ; during a domain clash 30.5 / 35.8 (existing clash panels, not Elite code)
+  gym rooms for comparison (gym REPORT): 4.4 - 5.2 median
+end screens: win → "Next fight" · loss with Revive → "Try again" · loss, run over → "New run" · Champion → Hall of Fame + Items Obtained; save after Champion: champ true, clears 1, fame[0] with picks, run null, title + trail e4_champion granted
+small screen 375×812: stage scrolls (1571 px content in 1271 px)

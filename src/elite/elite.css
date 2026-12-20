@@ -165,7 +165,7 @@
 @media (max-width: 900px) {
   .e4-stage { grid-template-columns: 1fr; }
   .e4-foe { grid-template-columns: 1fr; }
-  .e4-foe-art { min-height: 200px; }
+  .e4-foe-art { min-height: 0; height: 220px; }
   .e4-strip { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
   .e4-node { min-width: 58px; }
   .e4-foe-tx h2 { font-size: 34px; }
