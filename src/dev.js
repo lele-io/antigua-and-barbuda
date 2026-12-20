@@ -7,6 +7,7 @@ import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
 import { STAND_MODEL_IDS } from "./jojo/data.js";
 import { GYM_MODEL_IDS } from "./gym/config.js";
+import { E4_MODEL_IDS } from "./elite/config.js";
 import { SPECIES } from "./pokemon/config.js";
 import { POLLS, RANK_POLL, STAND_POLL, TITLE_POLL, LENGTH_POLL } from "./poll.js";
 import { RACKETS, RARITY, isBossWeapon } from "./rackets.js";
@@ -372,6 +373,7 @@ const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan", "founder", ...Ob
   ...[].flatMap((k) => [2, 3, 4, 5].map((n) => "aw_" + k + "_" + n)), "awt_quickhack", "perona_ghost", "kumacy", "mahoraga", "aww_asura_l", "aww_asura_m",
   "ab_lion", "ab_mikasa", "ab_susanoo", "ab_yoyo",   // awakening ability helpers (keep in step with AB_MODELS in bossmodel.js)
   "sbr_valkyrie", "sbr_slowdancer", "sbr_gyro", "sbr_johnny",   // Steel Ball Run horses + riders (SBR_MODEL_IDS in bossmodel.js)
+  ...E4_MODEL_IDS,   // Elite Four members (elite/config.js): optional, like the gym leaders
   ...GYM_MODEL_IDS,   // Gym Challenge leaders (gym/config.js): optional, the avatar look stays until one is uploaded
   ...SPECIES.map((sp) => "pk_" + sp.id),   // Pokémon Season: real Pokémon models (pokemon/pkmodels.js), the blocky look stays for species without one
   ...STAND_MODEL_IDS];   // JoJo pass Stands (jojo/data.js): upload them any time, the game uses them once the JoJo season starts

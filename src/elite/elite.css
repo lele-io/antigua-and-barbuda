@@ -1,0 +1,22 @@
+/* Elite Four + Champion (src/elite): in-match pieces (mirror tint, intro card variant) and the run screens on the Simulation page */
+
+/* ---------------------------------------------------------------- Will's mirror: pink tint + edge glow; the tag says what is swapped */
+.e4tint { position: absolute; inset: 0; pointer-events: none; z-index: 12; opacity: 0; transition: opacity 0.18s;
+  background: radial-gradient(ellipse at 50% 50%, transparent 45%, color-mix(in srgb, var(--mt) 45%, transparent) 100%); box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--mt) 70%, transparent); }
+.e4tint.warn { opacity: 1; animation: e4tWarn 0.25s ease-in-out infinite alternate; }
+.e4tint.on { opacity: 1; background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--mt) 10%, transparent) 30%, color-mix(in srgb, var(--mt) 55%, transparent) 100%); }
+.e4t-tag { position: absolute; left: 50%; top: 34%; transform: translateX(-50%) scale(0.7); display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: 999px;
+  background: rgba(30, 8, 26, 0.86); border: 2px solid var(--mt); color: #fff; font: 700 18px 'RR Display', sans-serif; opacity: 0; transition: opacity 0.15s, transform 0.2s cubic-bezier(.2, 1.6, .4, 1); }
+.e4t-tag b { font-size: 26px; color: var(--mt); }
+.e4tint.warn .e4t-tag { opacity: 0.75; transform: translateX(-50%) scale(0.85); }
+.e4tint.on .e4t-tag { opacity: 1; transform: translateX(-50%) scale(1) scaleX(-1); }
+.e4tint.on .e4t-tag > * { transform: scaleX(-1); }
+@keyframes e4tWarn { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------------- intro card (gym card + the member's seat and this fight's items) */
+.gyintro.e4 { background: linear-gradient(90deg, rgba(10, 6, 16, 0.92), rgba(24, 10, 30, 0.6) 50%, rgba(10, 6, 16, 0.92)); }
+.gyintro.e4 .gyi-slab { background: linear-gradient(160deg, var(--gc), color-mix(in srgb, var(--gc) 55%, #120a18)); color: #fff; }
+.gyintro.e4 .gyi-slab b { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+.gyintro.e4 .gyi-main { border-color: #d9b45a; box-shadow: 0 0 0 2px var(--gc) inset; }
+.gyintro.e4 .gyi-main h1 { text-shadow: 4px 4px 0 var(--gc), 0 0 40px color-mix(in srgb, var(--gc) 70%, transparent); }
+.gyi-badge.e4 span { max-width: 210px; text-align: center; color: #ffe9a0; }

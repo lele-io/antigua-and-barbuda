@@ -64,7 +64,7 @@ export class Recorder {
 function modeLabel(cfg) {
   if (!cfg) return "Match";
   if (cfg.wall) return "vs The Wall";
-  if (cfg.gym) return "Gym Challenge";
+  if (cfg.gym) return String(cfg.gym).startsWith("e4_") ? "Elite Four" : "Gym Challenge";
   if (cfg.boss) return "Boss";
   if (cfg.trial) return "Court Trial";
   if (cfg.type === "online") return `Party ${cfg.size}v${cfg.size}`;

@@ -19,9 +19,12 @@ import { gymAudio } from "./audio.js";
 import { badgeSvg, typeSvg } from "./badges.js";
 import { gymProp } from "./props.js";
 import "./gym.css";
+import { E4_BY, E4_RULES, E4_DEBUFF, ITEMS, MIRROR_TINT } from "../elite/config.js";
+import { mirrorMove } from "../elite/logic.js";
+import { eliteCrest } from "../elite/art.js";
 
 const PARALYZED = { name: "Paralyzed", color: "#ffd23d", dur: 2, fx: "40% slower, slow dash", m: { move: 0.6, dashCd: 2 } };
-const WARN_SND = { strike: "warnZap", rock: "warnRock", hail: "warnHail", burn: "warnFire" };
+const WARN_SND = { strike: "warnZap", rock: "warnRock", hail: "warnHail", burn: "warnFire", poison: "warnPoison", mirror: "warnMirror" };
 const basic = (c, op = 1, add = false) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
 
 // one shared frost texture (white crystal scratches on a soft disc)
@@ -37,7 +40,9 @@ function frostTexture() {
   frostTex = new THREE.CanvasTexture(c); frostTex.colorSpace = THREE.SRGBColorSpace; return frostTex;
 }
 // burning floor: animated noise flames (additive), radius 1
-function fireMat() {
+const FIRE_COL = { fire: ["vec3(0.9, 0.15, 0.02)", "vec3(1.0, 0.85, 0.3)"], poison: ["vec3(0.42, 0.08, 0.7)", "vec3(0.72, 1.0, 0.36)"] };
+function fireMat(look = "fire") {
+  const [c0, c1] = FIRE_COL[look] || FIRE_COL.fire;
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     uniforms: { t: { value: 0 }, k: { value: 0 } },
     vertexShader: `varying vec2 vU; void main(){ vU = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -47,15 +52,16 @@ function fireMat() {
       void main(){ float r = length(vU); if (r > 1.0) discard;
         float f = n(vU * 3.0 + vec2(0.0, -t * 2.2)) * 0.6 + n(vU * 7.0 + vec2(t * 0.7, -t * 3.5)) * 0.4;
         float edge = smoothstep(1.0, 0.55, r), hot = smoothstep(0.35, 0.95, f * edge + 0.15);
-        vec3 c = mix(vec3(0.9, 0.15, 0.02), vec3(1.0, 0.85, 0.3), hot);
+        vec3 c = mix(${c0}, ${c1}, hot);
         gl_FragColor = vec4(c * (0.6 + hot), (0.25 + hot * 0.75) * edge * k); }` });
 }
 
 export class GymRules {
   constructor(m, id, seed) {
-    this.m = m; this.id = id; this.G = GYM[id]; this.R = RULES[id]; this.seed = seed >>> 0;
+    this.m = m; this.id = id; this.G = GYM[id] || E4_BY[id]; this.R = RULES[id] || E4_RULES[id]; this.seed = seed >>> 0;   // (Elite Four members run on the same rules: elite/config.js)
+    this.elite = !!this.G.elite; this.look = this.R.look || this.R.kind;
     this.replay = !!m.opts.replay;
-    Object.assign(DEBUFF, GYM_DEBUFF); if (!DEBUFF.paralyzed) DEBUFF.paralyzed = PARALYZED;
+    Object.assign(DEBUFF, GYM_DEBUFF, E4_DEBUFF); if (!DEBUFF.paralyzed) DEBUFF.paralyzed = PARALYZED;
     this.waves = this.replay ? [] : schedule(this.seed, this.R); this.wi = 0; this.rt = 0;
     this.haz = []; this.patches = []; this.ambT = 0; this.splT = 0; this.awkN = 0; this.wasAw = false; this.hidden = false;
     this.leader = m.players.find((q) => q.team === 1) || null;
@@ -72,13 +78,27 @@ export class GymRules {
     const ui = this.m.ui; if (!ui?.root) return;
     const G = this.G;
     this.chip = h("div", { class: "gyrule", style: `--gc:${G.color};--gc2:${G.color2}` });
-    this.chip.innerHTML = `<span class="gy-ic">${typeSvg(G.id, 18)}</span><b>${G.type} Gym · ${G.leader}</b><span class="gy-rt">${G.rule}</span>`;
+    this.chip.innerHTML = this.elite ? `<span class="gy-ic">${eliteCrest(G.n, 18)}</span><b>${G.n === 5 ? "Champion" : "Elite Four"} · ${G.leader}</b><span class="gy-rt">${G.rule}</span>`
+      : `<span class="gy-ic">${typeSvg(G.id, 18)}</span><b>${G.type} Gym · ${G.leader}</b><span class="gy-rt">${G.rule}</span>`;
+    if (this.R.kind === "mirror") { this.tint = h("div", { class: "e4tint", style: `--mt:${MIRROR_TINT}` }, h("div", { class: "e4t-tag" }, h("b", {}, "⇄"), h("span", {}, "LEFT ↔ RIGHT"))); ui.root.append(this.tint); }
     ui.root.append(this.chip);
   }
   showIntro() {
     const ui = this.m.ui; if (!ui?.root) return;
     const G = this.G;
-    const el = this.introEl = h("div", { class: "gyintro", style: `--gc:${G.color};--gc2:${G.color2};--it:${INTRO_T}s` });
+    const el = this.introEl = h("div", { class: "gyintro" + (this.elite ? " e4" : ""), style: `--gc:${G.color};--gc2:${G.color2};--it:${INTRO_T}s` });
+    if (this.elite) {   // Elite Four card: the seat instead of the gym number, the run's items for this fight instead of the badge
+      const items = (this.m.opts.e4?.items || []).map((id) => ITEMS[id]).filter(Boolean), lives = this.m.opts.e4?.lives;
+      el.innerHTML = `<div class="gyi-slab"><span class="gyi-type">${eliteCrest(G.n, 64)}</span><b>${G.type.toUpperCase()}</b><small>${G.n === 5 ? "CHAMPION" : `ELITE FOUR · ${G.n} OF 4`}</small></div>
+      <div class="gyi-main"><small>${G.seat} · ${G.title}</small><h1>${G.leader}</h1><q>${G.taunt}</q>
+        <div class="gyi-rule"><em>COURT RULE</em><span>${G.rule}</span></div></div>
+      <div class="gyi-badge e4"><div class="gyi-bspin">${eliteCrest(G.n, 110, true)}</div><span>${items.length ? "This fight: " + items.map((I) => I.name).join(" + ") : "No item this fight"}${lives != null ? ` · ${lives} ${lives === 1 ? "life" : "lives"}` : ""}</span></div>`;
+      ui.root.append(el);
+      gymAudio.play("e4intro"); setTimeout(() => { gymAudio.play("slam"); this.m.fx?.shake(0.3); this.m.fovKick = Math.max(this.m.fovKick || 0, 9); }, 420);
+      setTimeout(() => el.classList.add("out"), (INTRO_T - 0.45) * 1000);
+      setTimeout(() => el.remove(), INTRO_T * 1000 + 200);
+      return;
+    }
     el.innerHTML = `<div class="gyi-slab"><span class="gyi-type">${typeSvg(G.id, 64)}</span><b>${G.type.toUpperCase()}</b><small>GYM ${G.n} OF 8</small></div>
       <div class="gyi-main"><small>${G.title}</small><h1>${G.leader}</h1><q>${G.taunt}</q>
         <div class="gyi-rule"><em>COURT RULE</em><span>${G.rule}</span></div></div>
@@ -114,6 +134,7 @@ export class GymRules {
 
   wave(n) {
     const m = this.m, R = this.R;
+    if (R.kind === "mirror") { this.spawn("mirror", 0, 0, n); return; }   // Will: one event for the whole court (everyone swaps)
     for (const side of [-1, 1]) {
       // the nearest player on that half (both halves get one: the rule hurts both teams)
       const on = m.players.filter((q) => q.side === side && !q.behind);
@@ -128,6 +149,13 @@ export class GymRules {
   // a telegraph appears; `n` keeps the recorded event unique (replays)
   spawn(kind, x, z, n = 0) {
     const R = this.R, m = this.m, col = this.G.color;
+    if (kind === "mirror") {   // Will: screen tint + chime now, the swap after warn s (no floor decal: it hits everyone)
+      const H = { kind, x: 0, z: 0, n, t: 0, warn: R.warn, hit: false, done: false };
+      this.haz.push(H); m.rec?.event("gz", kind, 0, 0, n);
+      this.tint?.classList.add("warn"); gymAudio.play("warnMirror");
+      m.ui?.pop("MIRROR INCOMING!", this.G.color);
+      return H;
+    }
     const H = { kind, x, z, n, t: 0, r: R.r, warn: R.warn, g: new THREE.Group(), hit: false, done: false };
     H.g.position.set(x, 0, z);
     // decal: an outer ring that pulses, a disc that fills up to the ring as the hit gets closer, a dark core (readable on any floor)
@@ -140,22 +168,27 @@ export class GymRules {
       H.rock.rotation.y = ((n * 2.39) % 6.28); H.rock.visible = false; H.g.add(H.rock);
     }
     if (kind === "hail") { H.stone = new THREE.Mesh(this.geo.rock, this.iceMat); H.stone.scale.setScalar(0.32); H.stone.visible = false; H.g.add(H.stone); }
-    if (kind === "burn") { H.flame = new THREE.Mesh(this.geo.disc, fireMat()); H.flame.rotation.x = -Math.PI / 2; H.flame.position.y = 0.07; H.flame.scale.setScalar(H.r); H.flame.renderOrder = 7; H.g.add(H.flame); }
+    if (kind === "burn") { H.flame = new THREE.Mesh(this.geo.disc, fireMat(this.look)); H.flame.rotation.x = -Math.PI / 2; H.flame.position.y = 0.07; H.flame.scale.setScalar(H.r); H.flame.renderOrder = 7; H.g.add(H.flame); }
     m.scene.add(H.g); this.haz.push(H);
     m.rec?.event("gz", kind, x, z, n);
     // sound: louder when it is on your half
     const near = m.local ? Math.max(0.35, 1 - Math.hypot(m.local.pos.x - x, m.local.pos.z - z) / 14) : 0.6;
-    gymAudio.play(WARN_SND[kind] || "warn", { v: near });
-    if (m.local && Math.hypot(m.local.pos.x - x, m.local.pos.z - z) < H.r + 1.2) m.ui?.pop({ strike: "LIGHTNING! Move!", rock: "BOULDER! Move!", hail: "HAILSTONE!", burn: "FIRE! Get out!" }[kind] || "MOVE!", this.G.color);
+    gymAudio.play(WARN_SND[this.look] || WARN_SND[kind] || "warn", { v: near });
+    if (m.local && Math.hypot(m.local.pos.x - x, m.local.pos.z - z) < H.r + 1.2) m.ui?.pop({ strike: "LIGHTNING! Move!", rock: "BOULDER! Move!", hail: "HAILSTONE!", burn: "FIRE! Get out!", poison: "POISON! Get out!" }[this.look === "poison" ? "poison" : kind] || "MOVE!", this.G.color);
     return H;
   }
-  drop(H) { this.m.scene.remove(H.g); if (H.col) { try { this.m.world.removeCollider(H.col, false); } catch (e) { /* world gone */ } H.col = null; } H.flame?.material.dispose(); }
+  drop(H) { if (H.kind === "mirror") { this.tint?.classList.remove("warn", "on"); return; } this.m.scene.remove(H.g); if (H.col) { try { this.m.world.removeCollider(H.col, false); } catch (e) { /* world gone */ } H.col = null; } H.flame?.material.dispose(); }
 
   // every hazard's life: warn -> hit -> (rock stays / fire burns) -> gone. live = apply effects (not in replays)
   step(dt, live) {
     const m = this.m, R = this.R, now = m.clock();
     for (const H of this.haz) {
       H.t += dt;
+      if (H.kind === "mirror") {   // telegraph -> swapped for dur s -> normal
+        if (!H.hit && H.t >= H.warn) { H.hit = true; H.hitT = H.t; this.impact(H, live); }
+        if (H.hit && H.t - H.hitT >= R.dur) { H.done = true; gymAudio.play("unmirror", { v: 0.7 }); }
+        continue;
+      }
       const k = Math.min(1, H.t / H.warn), pulse = 0.5 + 0.5 * Math.sin(now * (10 + k * 18));
       if (!H.hit) {
         H.fill.scale.setScalar(H.r * Math.max(0.08, k)); H.ring.material.opacity = 0.55 + 0.45 * pulse; H.ring.scale.setScalar(H.r * (1.06 - 0.06 * k));
@@ -179,7 +212,7 @@ export class GymRules {
         const left = R.burn - a, f = Math.min(1, a / 0.15) * Math.min(1, left / 0.5);
         H.flame.material.uniforms.t.value = now; H.flame.material.uniforms.k.value = Math.max(0, f);
         H.ring.material.opacity = 0.7 * f; H.fill.material.opacity = 0.12 * f;
-        if ((H.emT = (H.emT || 0) - dt) <= 0) { H.emT = 0.12; m.fx.emit(new THREE.Vector3(H.x + (Math.random() - 0.5) * H.r, 0.2, H.z + (Math.random() - 0.5) * H.r), Math.random() < 0.5 ? "#ff8a2a" : "#ffd27a", 3, 1.2, 0.9, 3, -1.5); }
+        if ((H.emT = (H.emT || 0) - dt) <= 0) { H.emT = 0.12; m.fx.emit(new THREE.Vector3(H.x + (Math.random() - 0.5) * H.r, 0.2, H.z + (Math.random() - 0.5) * H.r), this.look === "poison" ? (Math.random() < 0.5 ? "#b06aff" : "#c8ff7a") : Math.random() < 0.5 ? "#ff8a2a" : "#ffd27a", 3, 1.2, 0.9, 3, -1.5); }
         if (live) for (const q of m.players) if (Math.hypot(q.pos.x - H.x, q.pos.z - H.z) < H.r && q.pos.y < 1.2) this.debuff(q, R.debuff, R.linger, a > 0.05 && !(q.buffs[R.debuff] > 0));
         if (left <= 0) H.done = true;
       }
@@ -195,6 +228,13 @@ export class GymRules {
 
   impact(H, live) {
     const m = this.m, R = this.R, at = new THREE.Vector3(H.x, 0.1, H.z), col = this.G.color;
+    if (H.kind === "mirror") {
+      this.tint?.classList.remove("warn"); this.tint?.classList.add("on");
+      gymAudio.play("mirror"); m.fx.shake(0.18); m.fovKick = Math.max(m.fovKick || 0, 5);
+      m.ui?.banner?.("MIRRORED!", this.G.color, R.dur, "left and right are swapped");
+      for (const q of m.players) if (!q.behind) { m.fx.ring(q.pos.clone().setY(0.1), this.G.color2, 1.8, 0.4, false); m.fx.emit(q.pos.clone().setY(1.2), this.G.color, 14, 3, 0.5); }
+      return;
+    }
     const near = m.local ? Math.max(0, 1 - Math.hypot(m.local.pos.x - H.x, m.local.pos.z - H.z) / 10) : 0.3;
     const hits = live ? m.players.filter((q) => Math.hypot(q.pos.x - H.x, q.pos.z - H.z) < H.r + 0.15 && !q.behind) : [];
     if (H.kind === "strike") {
@@ -236,8 +276,9 @@ export class GymRules {
       P.g.position.set(H.x, 0, H.z); P.g.add(P.m); m.scene.add(P.g); this.patches.push(P);
     }
     if (H.kind === "burn") {
-      m.fx.emit(at.clone().setY(0.3), "#ff6a2a", 50, 5, 0.6, 3, -1); m.fx.emit(at.clone().setY(0.6), "#ffd27a", 30, 3, 0.8, 4, -2); m.fx.ring(at, "#ff6a2a", H.r * 2.6, 0.45);
-      m.fx.shake(0.1 + 0.3 * near); this.flash(at, "#ff7a2a", 5, 0.3); gymAudio.play("ignite", { v: 0.5 + 0.5 * near });
+      const P = this.look === "poison", c0 = P ? "#9a4ae0" : "#ff6a2a", c1 = P ? "#c8ff7a" : "#ffd27a";
+      m.fx.emit(at.clone().setY(0.3), c0, 50, 5, 0.6, 3, -1); m.fx.emit(at.clone().setY(0.6), c1, 30, 3, 0.8, 4, -2); m.fx.ring(at, c0, H.r * 2.6, 0.45);
+      m.fx.shake(0.1 + 0.3 * near); this.flash(at, P ? "#a65aff" : "#ff7a2a", 5, 0.3); gymAudio.play(P ? "poison" : "ignite", { v: 0.5 + 0.5 * near });
     }
   }
   // a gym debuff (each client its own player; offline = everyone), with the HUD chip + banner for the local player
@@ -248,6 +289,7 @@ export class GymRules {
     this.m.vfx.hitOn(q, D.color);
     if (q === this.m.local) { this.m.ui?.debuffHit?.(k); this.m.fx.shake(0.25); }
     if (k === "burned" && q === this.m.local) gymAudio.play("burn");
+    if (k === "poisoned" && q === this.m.local) gymAudio.play("bubble");
   }
   flash(at, color, intensity, life) {
     const L = new THREE.PointLight(color, intensity, 12, 1.6); L.position.copy(at).setY(2); this.m.scene.add(L);
@@ -274,6 +316,11 @@ export class GymRules {
     if (id === "fire" && Math.random() < 0.5) m.fx.emit(new THREE.Vector3(rx() * 1.4, 0.2, rz() * 1.4), "#ff8a2a", 2, 0.6, 1.6, 2.2, -0.6);
     if (id === "electric" && Math.random() < 0.25) m.fx.emit(new THREE.Vector3(rx() * 1.2, 0.1, (Math.random() < 0.5 ? -1 : 1) * (COURT.halfW + 0.6)), "#fff6a0", 6, 3, 0.2, 2, 4);
     if (id === "psychic" && Math.random() < 0.4) m.fx.emit(new THREE.Vector3(rx(), 0.2, rz()), "#ff9af0", 2, 0.3, 1.8, 0.8, -0.2);
+    if (id === "e4_will" && Math.random() < 0.35) m.fx.emit(new THREE.Vector3(rx(), 0.3, rz()), Math.random() < 0.5 ? "#ff8ad8" : "#ffd0f0", 2, 0.3, 1.8, 0.9, -0.2);
+    if (id === "e4_koga" && Math.random() < 0.4) m.fx.emit(new THREE.Vector3(rx() * 1.3, 0.1, rz() * 1.3), Math.random() < 0.5 ? "#9a4ae0" : "#c8ff7a", 2, 0.4, 1.4, 1, -0.6);
+    if (id === "e4_bruno" && Math.random() < 0.25) m.fx.emit(new THREE.Vector3(rx() * 1.2, 0.2, rz() * 1.2), "#d8c0a0", 2, 0.6, 1.2, 0.5, 2);
+    if (id === "e4_karen" && Math.random() < 0.35) m.fx.emit(new THREE.Vector3(rx(), 0.4, rz()), Math.random() < 0.7 ? "#3a2a5a" : "#ffd84a", 2, 0.3, 1.8, 0.8, -0.3);
+    if (id === "e4_lance" && Math.random() < 0.35) m.fx.emit(new THREE.Vector3(rx() * 1.3, 0.2, rz() * 1.3), Math.random() < 0.5 ? "#ff7a3a" : "#ffcf6a", 2, 0.5, 1.6, 1.8, -0.5);
     if (id === "dragon" && Math.random() < 0.3) m.fx.emit(new THREE.Vector3(rx() * 1.3, 0.2, rz() * 1.3), "#7affd0", 2, 0.5, 1.6, 1.6, -0.5);
   }
 
@@ -289,6 +336,7 @@ export class GymRules {
   dashK() { return this.R.kind === "slick" ? this.R.dashK : 1; }
   // paralysis: the stick input wanders (a new twitch every ~0.12 s)
   steer(p, mx, mz) {
+    if (this.mirrored() && (mx || mz)) [mx, mz] = mirrorMove(mx, mz, p === this.m.local && this.m.cam ? this.m.cam.yaw : null);   // Will: everyone, bots too
     if (!this.R.jitter || !(p.buffs.paralyzed > 0) || (!mx && !mz)) return [mx, mz];
     const J = p.gymJit ||= { a: 0, k: 1, t: 0 };
     if ((J.t -= 1 / 60) <= 0) { J.t = 0.12; J.a = (Math.random() - 0.5) * 2 * this.R.jitter; J.k = 0.55 + Math.random() * 0.45; }
@@ -296,11 +344,15 @@ export class GymRules {
     return [(mx * c - mz * s) * J.k, (mx * s + mz * c) * J.k];
   }
 
+  // Will: left / right are swapped right now (a mirror wave past its telegraph, during a rally)
+  mirrored() { return this.R.kind === "mirror" && this.m.state === "rally" && this.haz.some((H) => H.kind === "mirror" && H.hit && !H.done); }
+
   // ---------------------------------------------------------------- bot hooks (bot.js)
   // circles a bot of this level has noticed (telegraphs after BOT_SEE, burning fires, standing boulders)
   dangers(level) {
     const see = Math.max(0.08, BOT_SEE[0] - BOT_SEE[1] * level), R = this.R, out = [];
     for (const H of this.haz) {
+      if (H.kind === "mirror") continue;   // (no floor circle)
       if (!H.hit && H.t >= see) out.push({ x: H.x, z: H.z, r: H.r });
       else if (H.hit && H.kind === "burn") out.push({ x: H.x, z: H.z, r: H.r });
       else if (H.hit && H.kind === "rock" && H.col) out.push({ x: H.x, z: H.z, r: R.rockR + 0.35 });
@@ -343,7 +395,7 @@ export class GymRules {
   awkK(p) { return p === this.leader ? awkGain(this.R, this.awkN) : 1; }
 
   dispose() {
-    this.seek(); this.chip?.remove(); this.introEl?.remove();
+    this.seek(); this.chip?.remove(); this.introEl?.remove(); this.tint?.remove();
     for (const g of Object.values(this.geo)) g.dispose();
   }
 }

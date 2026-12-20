@@ -67,6 +67,7 @@ export function needForMatch(players, cfg = {}) {
 export const SBR_MODEL_IDS = ["sbr_valkyrie", "sbr_slowdancer", "sbr_gyro", "sbr_johnny"];
 // Gym Challenge leaders (src/gym/config.js GYM_MODEL_IDS): optional uploads; until then each leader is the game avatar in a themed look
 export { GYM_MODEL_IDS } from "./gym/config.js";
+export { E4_MODEL_IDS } from "./elite/config.js";   // Elite Four members (e4_<name>, optional uploads, same pattern)
 export const modelUrl = (id) => indexIn.then(() => src.get(id) || null);
 let indexDone, indexReady = false; const indexIn = new Promise((r) => (indexDone = r));   // the list of uploaded models is known
 export async function preloadBossModel() {

@@ -48,6 +48,18 @@ class GymAudio {
       case "fade": T(980, 420, 0.4, 0.07, "sine"); Z(0.4, 3000, 2, 0.12, "bandpass", 0, 900); break;
       case "unfade": T(420, 980, 0.25, 0.08, "sine"); break;
       case "dragon": T(70, 50, 1.2, 0.6, "sawtooth"); T(105, 80, 1.2, 0.3, "square"); Z(1.2, 300, 0.6, 0.7, "lowpass", 0, 1200); break;
+      // Elite Four: Will's mirror (a glassy rising chime, then a reversed swell), Koga's poison (low bubbling hiss)
+      case "warnMirror": [0, 7, 12, 19].forEach((x, i) => T(N(76 + x), N(76 + x), 0.35, 0.07, "sine", i * 0.08)); Z(0.9, 4200, 3, 0.12, "bandpass", 0, 9000); break;
+      case "mirror": T(N(88), N(64), 0.4, 0.12, "triangle"); T(N(64), N(88), 0.4, 0.09, "triangle"); Z(0.35, 6000, 2, 0.25, "highpass"); T(70, 45, 0.3, 0.5, "sine"); break;
+      case "unmirror": T(N(76), N(83), 0.25, 0.07, "sine"); break;
+      case "warnPoison": for (let i = 0; i < 6; i++) T(180 * rnd(0.4), 420 * rnd(0.3), 0.16, 0.07, "sine", i * 0.16); Z(1.1, 700, 1.4, 0.25, "bandpass", 0, 300); break;
+      case "poison": Z(0.7, 900, 0.8, 0.6, "bandpass", 0, 250); T(160, 70, 0.5, 0.25, "sawtooth"); for (let i = 0; i < 4; i++) T(300 * rnd(0.5), 700 * rnd(0.3), 0.1, 0.08, "sine", 0.05 + i * 0.08); break;
+      case "bubble": for (let i = 0; i < 3; i++) T(220 * rnd(0.5), 520 * rnd(0.3), 0.1, 0.07, "sine", i * 0.07); break;
+      case "e4intro": [0, 3, 7, 12].forEach((s, i) => T(N(50 + s), N(50 + s), 0.7, 0.13, "sawtooth", i * 0.11)); T(60, 30, 0.9, 0.7, "sine"); Z(0.9, 1800, 0.6, 0.45, "lowpass", 0, 300); break;
+      case "item": T(N(79), N(79), 0.12, 0.1, "square"); T(N(84), N(84), 0.12, 0.1, "square", 0.08); T(N(91), N(91), 0.3, 0.08, "triangle", 0.16); break;
+      case "flip": Z(0.12, 3000, 1.2, 0.25, "bandpass", 0, 1200); break;
+      case "stamp": T(110, 40, 0.3, 0.8, "sine"); Z(0.12, 1200, 0.8, 0.6, "bandpass"); break;
+      case "champion": [0, 4, 7, 12, 7, 12, 16, 19, 24].forEach((s, i) => T(N(60 + s), N(60 + s), 0.55, 0.11, i % 2 ? "triangle" : "square", i * 0.12)); T(55, 30, 1.2, 0.6, "sine"); Z(1.4, 7000, 1, 0.22, "highpass", 0.6); break;
       // presentation
       case "intro": [0, 7, 12].forEach((s, i) => T(N(57 + s), N(57 + s), 0.5, 0.14, "square", i * 0.09)); T(80, 40, 0.6, 0.6, "sine"); Z(0.5, 2800, 0.7, 0.4, "highpass", 0, 900); break;
       case "slam": T(90, 36, 0.35, 0.8, "sine"); Z(0.2, 900, 0.8, 0.7, "bandpass"); break;

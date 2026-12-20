@@ -271,6 +271,13 @@ export const skillRarityColor = (id) => (SKILL[id] ? RARITY[SKILL[id].rarity].co
 
 // small emblem per skill (24px line art, currentColor)
 const G = {
+  // Elite Four techniques (elite/techs.js)
+  e4_futuresight: `<path d="M2 12c4-6 16-6 20 0-4 6-16 6-20 0z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3"/>`,
+  e4_toxic: `<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/><circle cx="10" cy="14" r=".8"/><circle cx="14" cy="14" r=".8"/><circle cx="19" cy="5" r="1.4"/>`,
+  e4_dynamicpunch: `<rect x="5" y="8" width="11" height="9" rx="2.5"/><path d="M8 8V6M11 8V6M14 8V6M16 12l6-2M16 15l6 2M5 12H2"/>`,
+  e4_faintattack: `<path d="M15 4a8 8 0 1 0 5 13 6.5 6.5 0 0 1-5-13z"/><circle cx="7" cy="7" r=".8"/><path d="M3 21l3-2M21 21l-3-2"/>`,
+  e4_hyperbeam: `<circle cx="6" cy="12" r="4"/><path d="M10 9.5h12M10 14.5h12M10 12h12"/>`,
+  e4_dragondance: `<path d="M3 19c2-8 16-8 18 0"/><path d="M7 15c1.5-5 8.5-5 10 0"/><path d="M12 2l2.5 3.5L12 9 9.5 5.5z"/>`,
   pk_thunderbolt: `<path d="M13 2L6 13h5l-2 9 8-12h-5l3-8z"/>`,
   pk_psystrike: `<circle cx="12" cy="12" r="9"/><path d="M12 5c0 4-2 7-5 9M12 5c0 4 2 7 5 9"/><circle cx="12" cy="14" r="2"/>`,
   pk_eruption: `<path d="M3 21l6-9h6l6 9z"/><path d="M10 12c-1-4 2-5 2-9 2 3 3 6 2 9"/>`,

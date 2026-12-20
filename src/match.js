@@ -30,6 +30,7 @@ import { EndlessAdapter } from "./endless.js";
 import { BananaLord } from "./banana.js";
 import { GymRules } from "./gym/rules.js";
 import { buildGymArena } from "./gym/arenas.js";
+import { omniNext } from "./elite/logic.js";
 import { AwAbil, LN } from "./awabil.js";
 import { upd } from "./flags.js";
 import { rtBot, rtRefresh, rtRecord } from "./reactavg.js";
@@ -736,7 +737,7 @@ export class Match {
     this.skillGoes(p, S);
     if (this.net && (p === this.local || p.kind === "bot")) this.net.send({ k: "sk", id: p.id, s: S.id });
     // The Ascendant (modes.js): wields every boss technique, one after another (keeps the current one while awakened)
-    if (p.omni && !p.buffs.awaken) { const next = p.omni.filter((id) => id !== S.id); p.skill = next[Math.floor(Math.random() * next.length)] || p.skill; }
+    if (p.omni && !p.buffs.awaken) p.skill = omniNext(p.omni, S.id, Math.random()) || p.skill;   // (Elite Four Lance: two techniques = they alternate)
   }
   // ---------------------------------------------------------------- awakenings (skills.js AWAKEN)
   // BOSS_AWK (top of file): bosses fill their awakening bar at this fraction of the normal rate

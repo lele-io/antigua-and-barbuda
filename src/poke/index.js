@@ -7,6 +7,7 @@ import { TRAILS, TITLES, SKINS } from "../cosmetics.js";
 import { DOMAIN_OF } from "../domain.js";
 import { LIB_OF } from "../liberation.js";
 import { installLeaderTechs } from "../gym/techs.js";
+import { installElite } from "../elite/techs.js";
 
 let on = false;
 export function pokeOn() {
@@ -25,6 +26,7 @@ export function pokeOn() {
   for (const [id, [name, color, mon]] of Object.entries(POKE_TRAILS)) TRAILS["pk_" + id] ||= { name, color, text: `${mon}'s ${name}: your shots leave its color.` };
   for (const [id, [name, top, bottom, band, feather]] of Object.entries(POKE_SKINS)) SKINS["pk_" + id] ||= { name, top, bottom, band, feather };
   installLeaderTechs();   // Gym Challenge leaders' own techniques (gym/techs.js), built on the pass techniques above
+  installElite();         // Elite Four techniques + the Champion title / trail (elite/techs.js)
 }
 export function bootPoke(onStart) {
   if (pokeLive()) { pokeOn(); return; }
