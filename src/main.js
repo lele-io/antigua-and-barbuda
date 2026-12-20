@@ -25,6 +25,7 @@ import { ACTIONS, binds, setBind, resetBinds, keyName } from "./keybinds.js";
 import { matchRewards } from "./economy.js";
 import { openPass, claimable } from "./pass.js";
 import { bootJojo } from "./jojo/index.js";
+import { bootPoke } from "./poke/index.js";
 import { initChat, chatVisible, chatInGame, setName } from "./chat.js";
 import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
@@ -47,7 +48,7 @@ import { openEvents, eventsClaimable, recordTrial, TRIAL, starText } from "./eve
 import { SKILL, skillGlyph } from "./skills.js";
 import { gfx, pixelRatio, potatoScene, POTATO_FPS } from "./gfx.js";
 import { raceSet, setRaceSet } from "./sbr/store.js";
-import { trailColor, titleOf, grantNamed, titleCls, titlePopup } from "./cosmetics.js";
+import { trailColor, skinId, titleOf, grantNamed, titleCls, titlePopup } from "./cosmetics.js";
 import { applyCfgMods, simResult, openSim, simClaimable, rewardTiles } from "./modes.js";
 import { challengeTab } from "./challenge.js";
 import { openTrade, tradeWaiting } from "./trade.js";
@@ -396,7 +397,7 @@ class Game {
     chatInGame(true, { onTyping: (on) => { if (on) { this.input.keys.clear(); this.input.mouse.down = false; } } });
     // (Simulation modes may pick the racket / technique for this match: cfg.racket / cfg.skill; "" = no technique)
     const myRk = cfg.racket || p.equipped, mySk = cfg.skill != null ? cfg.skill : mySkill(p);   // (a technique Stand brings its own)
-    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: myRk, rank: (p.ranks || {})[myRk] || 0, skill: mySk, kind: "local", look: this.look(), trail: trailColor(), fv: (p.formVar || {})[mySk] | 0 },
+    const players = cfg.players || [{ id: "me", name: p.name, team: 0, racket: myRk, rank: (p.ranks || {})[myRk] || 0, skill: mySk, kind: "local", look: this.look(), trail: trailColor(), skin: skinId(), fv: (p.formVar || {})[mySk] | 0 },
       ...this.botPlayers(cfg.size, cfg.level, cfg.solo ? 0 : cfg.size - 1, !!cfg.wall)];
     if (cfg.boss && !cfg.players && !cfg.bosses) { const k = players.findIndex((q) => q.team === 1); players[k] = this.bossPlayer(players[k].id, cfg.boss); if (cfg.bossLevel != null) players[k].level = cfg.bossLevel; }   // bossLevel: a tougher brain (Court Trials)
     // Boss Brawl: every enemy seat is a boss (cfg.bosses)
@@ -775,6 +776,7 @@ loadFlags();
 gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
   applyBarLabels();   // the pulled save may carry a different setting
   // JoJo pass: on now if its season started (before the Game reads techniques / rackets), else it switches itself on at JOJO_START
+  bootPoke(() => { g.toast("The Pokémon Rally Pass has started! 100 tiers, XP x1.5. Open the Pass."); g.drawTopbar?.(); });
   bootJojo(() => { g.toast("The JoJo's Bizarre Adventure Rally Pass has started! Open the Pass."); g.drawTopbar?.(); });
   const g = new Game();
   // boss models (shipped + uploaded); boss portraits (portrait.js) are drawn only once they are in

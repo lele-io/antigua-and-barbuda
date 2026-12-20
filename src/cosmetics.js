@@ -13,6 +13,8 @@ export const TRAILS = {
   psycho: { name: "Cyberpsycho", color: "#ff1f3d", text: "Your shots leave a red glitching streak." },
   moon: { name: "To the Moon", color: "#e8ecff", text: "Your shots leave a pale moonlight trail." },
 };
+// shuttle skins (Pokémon season): the shuttle takes the hitter's colors (match.applyHit). { name, top, bottom, band, feather }
+export const SKINS = {};
 export const TITLES = {
   edgerunner: { name: "Edgerunner", color: "#fcee0a" },
   netrunner: { name: "Netrunner", color: "#00f0ff" },
@@ -54,11 +56,14 @@ export const titleCls = (T) => (T?.fx ? " tfx-" + T.fx : "");
 export const cos = (p = profile()) => p.cos || { trails: {}, titles: {}, trail: "", title: "" };
 export function giveCos(p, kind, id) {
   p.cos = p.cos || { trails: {}, titles: {}, trail: "", title: "" };
-  const set = kind === "trail" ? p.cos.trails : p.cos.titles;
+  if (kind === "skin") p.cos.skins = p.cos.skins || {};
+  const set = kind === "trail" ? p.cos.trails : kind === "skin" ? p.cos.skins : p.cos.titles;
   const had = !!set[id]; set[id] = 1;
   if (kind === "trail" && !p.cos.trail) p.cos.trail = id;
   if (kind === "title" && !p.cos.title) p.cos.title = id;
+  if (kind === "skin" && !p.cos.skin) p.cos.skin = id;
   return !had;
 }
 export const trailColor = (p = profile()) => TRAILS[cos(p).trail]?.color || null;
 export const titleOf = (p = profile()) => TITLES[cos(p).title] || null;
+export const skinId = (p = profile()) => (SKINS[cos(p).skin] ? cos(p).skin : "");

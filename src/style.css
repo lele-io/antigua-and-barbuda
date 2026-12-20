@@ -1491,3 +1491,6 @@ body:has(.trim) .rpwrap { display: none; }
   box-shadow: -3px -2px 0 -1px rgba(255,255,255,.55), 3px -2px 0 -1px rgba(255,255,255,.55); animation: bfly var(--d) linear var(--l) infinite; }
 @keyframes bfly { 0% { transform: translate(0, 0); } 25% { transform: translate(40px, -30px); } 50% { transform: translate(-20px, -60px); }
   75% { transform: translate(-50px, -10px); } 100% { transform: translate(0, 0); } }
+/* shuttle skins (Loadout → Shuttles, Pokémon season) */
+.skncard .skinart { margin: 4px 0 2px; }
+.snprev { display: flex; justify-content: center; padding: 10px 0; margin: 10px 0 4px; border-radius: 12px; background: radial-gradient(circle, rgba(255, 255, 255, .08), rgba(0, 0, 0, .35) 70%); }

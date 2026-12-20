@@ -4,6 +4,7 @@
 import { h } from "./ui.js";
 import { acctGet, acctSet } from "./save.js";
 import { jojoLive } from "./jojo/data.js";
+import { pokeLive } from "./poke/data.js";
 import "./news.css";
 
 // Oldest first: patch N = its place in this list (Patch 1 = the first day).
@@ -207,6 +208,19 @@ const UPD = [
         "Epic: Lucilla (Clear As Day: the flash slows their charge), Denia (Final Act), Lynae (Prismatic Overblast: buffs your whole team), Qiuyuan (Sundering Strike: a swerving cut), Carlotta (Era of New Wave: 22% faster shot), Changli (Radiance of Fealty: charge twice as fast)",
         "Every one has its own awakening, named after the character's kit (Pillars Across Heaven, Snowforged Blades, Stellarealm, Twilight Tango...)",
         "New domains: Manifold Sanctum, the stage, daybreak, prism city, bamboo grove, forsaken waltz, crimson bloom and the Loong's light"] } },
+  // shows up when the Pokémon season starts (pokeLive)
+  { d: "Dec 28", t: "Pokémon Rally Pass", c: "#ff5a4a", when: pokeLive,
+    s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.5 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)"] },
+    x: { "Pokémon Rally Pass": ["The season after JoJo is all Pokémon: 9 regions (Kanto to Paldea), 11 tiers each, and Arceus at tier 100",
+        "100 tiers instead of 50, still 2 weeks long, so every bit of pass XP counts 1.5 times (on top of Gold's +25%)",
+        "Free track per region: the starter's racket, a technique, two trails, a title and a shuttle skin",
+        "Gold track per region: the legendary's racket, a shiny racket, a legendary technique, two trails, a title and a shuttle skin",
+        "Past tier 100, every 400 XP still pays a bonus reward"],
+      "Techniques": ["Free: Thunderbolt (paralyze), Eruption, Blaze Kick, Aura Sphere (a sure PERFECT), Drill Run, Water Shuriken (vanishes mid-flight), Spirit Shackle, Pyro Ball, Make It Rain",
+        "Gold: Psystrike, Aeroblast (always swerves), Dragon Ascent (a smash from any height), Roar of Time, Fusion Bolt, Geomancy (buffs your whole team), Prismatic Laser, Behemoth Blade, Collision Course",
+        "Each one has an awakening named after the Pokémon's strongest form: Gigantamax Pikachu, Mega Mewtwo Y, Ash-Greninja, Ultra Necrozma, Crowned Zacian..."],
+      "Shuttle skins": ["New Loadout tab: Shuttles. The shuttle takes your skin's colors every time you hit it, online too",
+        "18 skins: Poké Ball, Great Ball, Ultra Ball, Master Ball, Voltorb, Jirachi, Gholdengo coin and more"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)

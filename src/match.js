@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SKINS } from "./cosmetics.js";
 import { getModel } from "./assets.js";
 import { Player, TIER_COLORS, chargeTier } from "./player.js";
 import { BotBrain, tierFor, wallStage } from "./bot.js";
@@ -291,6 +292,17 @@ export class Match {
     if (opts_bossIntro(this)) this.startBossIntro(); else this.setState("intro");
   }
 
+  // shuttle skin (cosmetics.js SKINS): recolor the shuttle's Cork / Band / Feather materials; "" = the normal shuttle
+  skinShuttle(id) {
+    const S = SKINS[id] || null, key = S ? id : "";
+    if (key === (this.skinNow || "")) return; this.skinNow = key;
+    this.shuttleObj.traverse((o) => {
+      if (!o.isMesh || !o.material?.color || o.userData.outline) return;
+      if (!o.userData.c0) { o.material = o.material.clone(); o.userData.c0 = o.material.color.clone(); }
+      const n = o.material.name, c = !S ? null : n === "Cork" ? S.top : n === "Band" ? S.band : n === "Feather" ? S.feather : null;
+      if (c) o.material.color.set(c); else o.material.color.copy(o.userData.c0);
+    });
+  }
   // ---------------------------------------------------------------- Ironclad's entrance (opts.bossIntro)
   startBossIntro() {
     this.setState("boss");
@@ -1903,7 +1915,7 @@ export class Match {
     if (smash && this.mahoN(p) >= 2) speed *= 0.82;   // Mahoraga's domain: adapted to your smash   // Executioner's Sword (Deadly Sentencing)
     const cyc = !serving && A.cyclone;
     if (cyc) { speed *= 1.1; sk = sk || "cyclone"; delete A.cyclone; }
-    let ph = !serving && A.phantom ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
+    let ph = (!serving && A.phantom) || W?.ph ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
     if (ph) delete A.phantom;
     if (!serving && A.darkness) { delete A.darkness; ph = 1; speed *= 1.15; sk = sk || "darkness"; }   // (legacy) Dimension Slash
     if (!serving && A.quake) { delete A.quake; speed *= 1.15; sk = sk || "quake"; }                  // Whitebeard: the air cracks on contact
@@ -2160,6 +2172,7 @@ export class Match {
     // Rally Pass shuttle trail cosmetic (cosmetics.js): the hitter's own trail color, unless a technique colors the shot
     const trail = p && !h.sk && this.opts.players?.find((q) => q.id === p.id)?.trail;
     if (trail) this.fx.setTrail(trail, Math.max(this.fx.trailBoost, 0.9));
+    if (p) this.skinShuttle(this.opts.players?.find((q) => q.id === p.id)?.skin);   // shuttle skin cosmetic (Pokémon season)
     if (h.ms) this.fx.setTrail("#7a3cff", 1 + h.ms * 0.2);   // Mass: heavy violet trail (massfx adds the dark smoke)
     if (h.gc) { this.fx.setTrail("#ffd08a", 1 + h.gc * 0.04); this.massFx.core(new THREE.Vector3(...h.p), h.gc); }   // Galactic Core: white-gold core trail
     this.cupid.onHit(h, p);

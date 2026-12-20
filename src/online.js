@@ -2,7 +2,7 @@
 // spectate as a ghost). The room doubles as the game room:
 // the host sends {k:"start", roster} and everyone builds the same Match.
 import { STANDS, jojoLive, mySkill, standTech, equipSkill } from "./jojo/data.js";
-import { trailColor } from "./cosmetics.js";
+import { trailColor, skinId } from "./cosmetics.js";
 // the transformation look this player picked for their technique (Loadout → Techniques, profile.formVar)
 // equipped Stand (JoJo pass): sent like the technique so everyone sees and plays against it
 const myStand = () => { const q = profile(); return jojoLive() && q.stand && q.stands?.[q.stand] && STANDS[q.stand] ? q.stand : ""; };
@@ -123,7 +123,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const party = makeParty(game, conn, code, me, isHost, pub);
   const myLook = normalizeLook(p.look);
   // party loadout (owner 2026-12-13): racket + technique can be changed in the lobby; guests press Ready, the host (always ready, owner 2026-12-16) has Start in that spot
-  const mine = () => { const q = profile(); return { name: q.name, racket: q.equipped, rank: (q.ranks || {})[q.equipped] || 0, skill: mySkill(q), look: myLook, trail: trailColor() || "", fv: myFv(), stand: myStand(), ready }; };
+  const mine = () => { const q = profile(); return { name: q.name, skin: skinId(q), racket: q.equipped, rank: (q.ranks || {})[q.equipped] || 0, skill: mySkill(q), look: myLook, trail: trailColor() || "", fv: myFv(), stand: myStand(), ready }; };
   let ready = isHost, connected = false;
   const members = new Map(), specs = new Map();
   if (spectate) specs.set(me, { name: p.name }); else members.set(me, mine());
@@ -198,7 +198,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
   if (isHost) party.bump();
   start.dataset.conn = 1; connected = true;
-  function hi(to) { const m = mine(); conn.send({ k: "hi", from: me, name: m.name, racket: m.racket, rank: m.rank, skill: m.skill, look: myLook, trail: m.trail, fv: m.fv, stand: m.stand, ready: spectate ? false : ready, host: isHost, spec: spectate }, to); }
+  function hi(to) { const m = mine(); conn.send({ k: "hi", from: me, name: m.name, racket: m.racket, rank: m.rank, skill: m.skill, look: myLook, trail: m.trail, skin: m.skin, fv: m.fv, stand: m.stand, ready: spectate ? false : ready, host: isHost, spec: spectate }, to); }
   const off = conn.on((m) => {
     if (m.k === "hello") { if (!isHost && !m.members.length) info.textContent = "No party with that code (yet)."; hi(); }
     if (m.k === "join") hi(m.id);
@@ -206,7 +206,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
       if (m.host) hostId = m.from;
       // a party holds 6 players; anyone past that (or asking to watch) spectates
       if (m.spec || (!members.has(m.from) && members.size >= 6)) specs.set(m.from, { name: m.name });
-      else members.set(m.from, { name: m.name, racket: m.racket, rank: m.rank | 0, skill: String(m.skill || ""), look: normalizeLook(m.look), trail: /^#[0-9a-f]{6}$/i.test(m.trail || "") ? m.trail : "", fv: Math.max(0, Math.min(4, m.fv | 0)), stand: okStand(m.stand), ready: !!m.ready });
+      else members.set(m.from, { name: m.name, racket: m.racket, rank: m.rank | 0, skill: String(m.skill || ""), look: normalizeLook(m.look), trail: /^#[0-9a-f]{6}$/i.test(m.trail || "") ? m.trail : "", skin: /^pk_[a-z]{2,20}$/.test(m.skin || "") ? m.skin : "", fv: Math.max(0, Math.min(4, m.fv | 0)), stand: okStand(m.stand), ready: !!m.ready });
       draw(); if (isHost) party.bump();
     }
     if (m.k === "leave") { members.delete(m.id); specs.delete(m.id); if (m.id === hostId) info.textContent = "The host left."; draw(); if (isHost) party.bump(); }
@@ -225,7 +225,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   function go() {
     if (![...members.values()].every((m) => m.ready)) return;
     const boss = mode === "boss";
-    const humans = [...members].slice(0, boss ? 4 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, trail: m.trail || "", fv: m.fv | 0, stand: m.stand || "", team: boss ? 0 : i % 2 }));
+    const humans = [...members].slice(0, boss ? 4 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, trail: m.trail || "", skin: m.skin || "", fv: m.fv | 0, stand: m.stand || "", team: boss ? 0 : i % 2 }));
     const n = boss ? humans.length : size;
     const ros = boss ? [...humans, { ...game.bossPlayer("boss", bossId), team: 1, bot: true }] : roster(humans, size);
     const msg = { k: "start", size: n, roster: ros, host: me, points: n === 1 ? 11 : 15 };
@@ -267,7 +267,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, spec
   if (party) { party.cfg = { k: "start", host: hostId, size, roster, points }; setTimeout(() => party.bump(), 0); }
   const players = roster.map((p) => ({
     id: p.id, name: p.name, team: p.team, racket: p.racket, rank: Math.max(0, Math.min(4, p.rank | 0)), skill: p.id === me ? mySkill(profile()) : p.boss ? bossDef(p.boss).skill || "" : "", look: normalizeLook(p.look),
-    kind: p.id === me ? "local" : p.bot && isHost ? "bot" : "remote", level: p.level ?? 0.45, boss: p.boss || undefined, trail: /^#[0-9a-f]{6}$/i.test(p.trail || "") ? p.trail : "", fv: Math.max(0, Math.min(4, p.fv | 0)),
+    kind: p.id === me ? "local" : p.bot && isHost ? "bot" : "remote", level: p.level ?? 0.45, boss: p.boss || undefined, trail: /^#[0-9a-f]{6}$/i.test(p.trail || "") ? p.trail : "", skin: /^pk_[a-z]{2,20}$/.test(p.skin || "") ? p.skin : "", fv: Math.max(0, Math.min(4, p.fv | 0)),
     stand: p.id === me ? myStand() : okStand(p.stand),
   }));
   const boss = roster.find((p) => p.boss);   // party vs Ironclad

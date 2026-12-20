@@ -12,7 +12,8 @@ import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph, te
 import { item, yenAmt } from "./tickets.js";
 import { questEvent, standArt } from "./pass.js";
 import { STANDS, standMoves, standTech, equipSkill, jojoLive } from "./jojo/data.js";
-import { TRAILS, TITLES, cos, titleCls } from "./cosmetics.js";
+import { TRAILS, TITLES, SKINS, cos, titleCls } from "./cosmetics.js";
+import { skinArt } from "./pass.js";
 import { binds, keyName } from "./keybinds.js";
 import { sfx } from "./sfx.js";
 import { playHorizon, hzEscape } from "./horizonplay.js";
@@ -169,7 +170,7 @@ export function openLoadout(host, lobby, onChange) {
   let lastTap = { k: null, t: 0 };
   const tap2 = (k) => { const t = performance.now(), hit = lastTap.k === k && t - lastTap.t < 400; lastTap = hit ? { k: null, t: 0 } : { k, t }; if (hit) onChange && onChange(); return hit; };
   const p = profile();
-  let sel = p.equipped, section = "rackets", fusing = false, skSel = p.skill || Object.keys(p.skills || {})[0] || null, stSel = p.stand || Object.keys(p.stands || {})[0] || "star", trSel = cos().trail || "", tiSel = cos().title || "";
+  let sel = p.equipped, section = "rackets", fusing = false, skSel = p.skill || Object.keys(p.skills || {})[0] || null, stSel = p.stand || Object.keys(p.stands || {})[0] || "star", trSel = cos().trail || "", snSel = cos().skin || "", tiSel = cos().title || "";
   const detail = h("div", { class: "detail" });
   const grid = h("div", { class: "rgrid" });
   const bar = h("div", { class: "tabs" });
@@ -177,7 +178,7 @@ export function openLoadout(host, lobby, onChange) {
   let sellArm = 0, sold = "";   // "Sell duplicates" needs a second click within 4 s
   const drawBar = () => {
     bar.innerHTML = "";
-    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"], ...(jojoLive() ? [["stands", "Stands"]] : []), ["trails", "Trails"], ["titles", "Titles"]])
+    for (const [k, n] of [["rackets", "Rackets"], ["skills", "Techniques"], ...(jojoLive() ? [["stands", "Stands"]] : []), ["trails", "Trails"], ...(Object.keys(SKINS).length ? [["skins", "Shuttles"]] : []), ["titles", "Titles"]])
       bar.append(h("button", { class: section === k ? "on" : "", onclick: () => { section = k; fusing = false; sfx.ui(); draw(); } }, n));
     if (section !== "rackets") return;
     const ids = RACKETS.map((r) => r.id).filter((id) => spareCopies(id) > 0);
@@ -209,6 +210,15 @@ export function openLoadout(host, lobby, onChange) {
         if (T.personal && !own) continue;   // someone's personal title: only its owner sees it
         grid.append(h("button", { class: "rcard ticard" + (own ? "" : " locked") + (id === tiSel ? " sel" : "") + (id === (c.title || "") ? " eq" : ""), style: `--tc:${T.color}`,
           onclick: () => { tiSel = id; if (tap2("ti" + id) && own) update((q) => { q.cos = { ...cos(q), title: id }; }); sfx.ui(); draw(); } }, h("span", { class: "ttart" + titleCls(T) }, T.name), own ? null : h("div", { class: "cnt" }, "PASS")));
+      }
+      return;
+    }
+    if (section === "skins") {
+      const c = cos();
+      for (const [id, S] of [["", { name: "Classic" }], ...Object.entries(SKINS)]) {
+        const own = !id || !!c.skins?.[id];
+        grid.append(h("button", { class: "rcard skncard" + (own ? "" : " locked") + (id === snSel ? " sel" : "") + (id === (c.skin || "") ? " eq" : ""),
+          onclick: () => { snSel = id; if (tap2("sn" + id) && own) update((q) => { q.cos = { ...cos(q), skin: id }; }); sfx.ui(); draw(); } }, skinArt(id, "", 54), h("div", { class: "rn" }, S.name), own ? null : h("div", { class: "cnt" }, "PASS")));
       }
       return;
     }
@@ -312,6 +322,16 @@ export function openLoadout(host, lobby, onChange) {
           eq ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", disabled: !own, onclick: () => { update((q) => { q.cos = { ...cos(q), title: tiSel }; }); sfx.ui(); onChange && onChange(); draw(); } }, own ? "Equip" : "Locked")),
         h("div", { class: "muted", style: "margin:8px 0" }, "Shown under your name on your player card and on your in-match name tag."),
         own ? "" : h("div", { class: "muted", style: "font-size:13px" }, "Unlock it in the Rally Pass (Edgerunners season)."));
+      return;
+    }
+    if (section === "skins") {
+      const c = cos(), S = SKINS[snSel] || { name: "Classic" }, own = !snSel || !!c.skins?.[snSel], eq = (c.skin || "") === snSel;
+      detail.append(
+        h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dname", style: `color:${S.band || "#ffb347"}` }, S.name), h("span", { class: "chip" }, "Shuttle skin")),
+          eq ? h("span", { class: "chip" }, "Equipped") : h("button", { class: "btn hot", disabled: !own, onclick: () => { update((q) => { q.cos = { ...cos(q), skin: snSel }; }); sfx.ui(); onChange && onChange(); draw(); } }, own ? "Equip" : "Locked")),
+        h("div", { class: "snprev" }, skinArt(snSel, "", 150)),
+        h("div", { class: "muted", style: "margin:8px 0" }, "The shuttle takes these colors every time you hit it, online too."),
+        own ? "" : h("div", { class: "muted", style: "font-size:13px" }, "Unlock it in the Rally Pass (Pokémon season)."));
       return;
     }
     if (section === "trails") {

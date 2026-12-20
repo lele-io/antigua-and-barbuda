@@ -243,3 +243,32 @@
 .pp-card:has(.pp-cname):has(.pp-cplus) { gap: 3px; }
 .pp-card:has(.pp-cname):has(.pp-cplus) .pp-cico { zoom: .85; }
 .pp-cplus .tok.sm { width: 12px; height: 12px; vertical-align: -2px; }
+
+/* Pokémon season (2026-12-20): Poké Ball red / white, region chapters along the 100-tier track */
+.ppage.poke { --pg: #ffd23d; --pg2: #ff4a3a; --pline: rgba(255, 210, 61, .18);
+  background: radial-gradient(80% 70% at 10% 25%, rgba(255, 74, 58, .26), transparent 55%), radial-gradient(70% 70% at 95% 100%, rgba(58, 138, 255, .2), transparent 60%),
+    radial-gradient(circle at 50% 50%, transparent 0 16px, rgba(255, 255, 255, .025) 17px 19px, transparent 20px) 0 0 / 64px 64px,
+    linear-gradient(160deg, rgba(30, 12, 16, .98), rgba(10, 8, 22, .99)); }
+.ppage.poke::before { content: ""; position: absolute; right: 3%; top: 7%; width: 220px; height: 220px; border-radius: 50%; pointer-events: none; opacity: .12;
+  background: radial-gradient(circle, #fff 0 18px, #16121c 19px 30px, transparent 31px), linear-gradient(180deg, #ff4a3a 0 46%, #16121c 46% 54%, #fff 54%);
+  animation: pkspin 14s linear infinite; }
+@keyframes pkspin { to { transform: rotate(360deg); } }
+.poke .pp-name { color: #ffd23d; letter-spacing: .03em; text-shadow: 3px 3px 0 #2a5ab8, -1px -1px 0 #2a5ab8, 0 0 16px rgba(255, 210, 61, .45); }
+.poke .pp-season b { color: #ff6a5a; letter-spacing: .12em; }
+.poke .pp-badge { border-color: #ffd23d; background: linear-gradient(180deg, rgba(255, 74, 58, .38) 0 48%, rgba(22, 18, 28, .9) 48% 54%, rgba(255, 255, 255, .14) 54%); box-shadow: 0 0 16px rgba(255, 74, 58, .4); }
+.poke .pp-bar i { background: linear-gradient(90deg, #ff4a3a, #ffd23d); box-shadow: 0 0 12px rgba(255, 210, 61, .45); }
+.poke .pp-card.g { background: linear-gradient(180deg, rgba(255, 210, 61, .16), rgba(255, 210, 61, .03)); border-color: rgba(255, 210, 61, .38); }
+.poke .pp-rl.g { color: #ffd23d; border-color: rgba(255, 210, 61, .45); background: rgba(255, 210, 61, .08); }
+.poke .pp-goldbox { border-color: rgba(255, 210, 61, .5); background: linear-gradient(90deg, rgba(255, 210, 61, .14), rgba(255, 74, 58, .06)); }
+.poke .pp-gname { color: #ffd23d; }
+.poke .pp-halo { background: radial-gradient(circle, rgba(255, 74, 58, .26), transparent 62%); border-color: rgba(255, 210, 61, .3); }
+.poke .pp-card.racket, .poke .pp-card.skill, .poke .pp-card.trail, .poke .pp-card.titlerw, .poke .pp-card.skin { background: linear-gradient(180deg, rgba(255, 74, 58, .2), rgba(255, 74, 58, .03)); border-color: rgba(255, 106, 90, .45); }
+.poke .pp-card.racket::after, .poke .pp-card.trail::after, .poke .pp-card.skin::after { background: #ffd23d; }
+.pp-sw.poke { --sw: #ff6a5a; }
+.pp-col.regstart { position: relative; margin-left: 18px; }
+.pp-col.regstart::before { content: ""; position: absolute; left: -11px; top: 26px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--rgc, #ffd23d); opacity: .5; }
+.pp-reg { position: absolute; left: -8px; top: -20px; z-index: 2; padding: 1px 9px; border-radius: 6px; font: 700 13px 'RR Display'; letter-spacing: .06em; white-space: nowrap;
+  color: #16121c; background: var(--rg); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+.skinart { display: inline-flex; align-items: center; justify-content: center; }
+.skinart svg { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
+.poke .pp-track { padding-top: 22px; }
