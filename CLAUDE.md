@@ -864,3 +864,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   BMVerts (wrappers don't hash stably): use `isl_new(bm, n0)`. Viewer = separate page `island.html` (`src/island/island.js`, dev key on the
   live site like lab.html): toon + ink outlines, sunset sky, sprite cloud sea, portal / water / net / crystal shaders, banner wave, petals,
   views Reference / Spawn / Top / Under / Walk. Not used by the main game yet; owner tests it first. Other lobby places come after his OK.
+- Pokémon Season playtest page (owner 2026-12-19, `pokemon.html`, dev key on the live site, `src/pokemon/`): config.js = every number (tiers,
+  sizes, variants, balls, biomes by distance, species looks, research pool, battle stats; `POKEMON_SEASON_ENABLED` + `SEASON` dates, `?force`
+  skips the dates), logic.js pure rules (seeded mulberry32 `makeRng`, odds = max(2, round(base / luck)), payout, research board reset at
+  00:00 UTC, atomic `trade`), battle.js deterministic turn battles (both clients `resolve` with seed room+turn, like the shuttle),
+  models.js blocky primitive Pokémon, page.js field / throwing / panels / battles (relay room `pk-<CODE>`, messages carry `from`: the relay
+  adds nothing). Own save `rallyriot.pokemon.v1` (the game profile is untouched). Tests: `node --test tools/pokemon-test.mjs`.
