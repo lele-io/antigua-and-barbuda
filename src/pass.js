@@ -86,12 +86,15 @@ export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()
 export const weekStart = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };   // Monday
 export const seasonKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;   // monthly (Court Trials)
 export const seasonName = (d = new Date()) => d.toLocaleString("en", { month: "long" });
-// pass seasons: two-week blocks of Monday-starting weeks (everyone shares the same boundaries)
-const passNo = (d = new Date()) => Math.floor(weekNo(d) / SEASON_WEEKS);
+// pass seasons: two-week blocks of Monday-starting weeks (everyone shares the same boundaries). (owner 2026-12-20) the grid moves one
+// week from SHIFT_WEEK (Mon 2026-12-21, the Pokémon pass start): the JoJo season S1486 ends after one week, S1487 = Dec 21 - Jan 3.
+const SHIFT_WEEK = 2973;
+const passNo = (d = new Date()) => { const w = weekNo(d); return Math.floor((w >= SHIFT_WEEK ? w + 1 : w) / SEASON_WEEKS); };
 export const passKey = (d = new Date()) => "S" + passNo(d);
 export function passEnd(d = new Date()) {
-  const ws = weekStart(d), left = SEASON_WEEKS - (((weekNo(d) % SEASON_WEEKS) + SEASON_WEEKS) % SEASON_WEEKS);
-  ws.setDate(ws.getDate() + 7 * left); return ws;
+  const ws = weekStart(d), cur = passNo(d);
+  do ws.setDate(ws.getDate() + 7); while (passNo(ws) === cur);
+  return ws;
 }
 export function untilText(ms) {
   const hrs = Math.max(0, ms) / 3.6e6;

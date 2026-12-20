@@ -209,7 +209,7 @@ const UPD = [
         "Every one has its own awakening, named after the character's kit (Pillars Across Heaven, Snowforged Blades, Stellarealm, Twilight Tango...)",
         "New domains: Manifold Sanctum, the stage, daybreak, prism city, bamboo grove, forsaken waltz, crimson bloom and the Loong's light"] } },
   // shows up when the Pokémon season starts (pokeLive)
-  { d: "Dec 28", t: "Pokémon Rally Pass", c: "#ff5a4a", when: pokeLive,
+  { d: "Dec 21", t: "Pokémon Rally Pass", c: "#ff5a4a", when: pokeLive,
     s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.5 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)"] },
     x: { "Pokémon Rally Pass": ["The season after JoJo is all Pokémon: 9 regions (Kanto to Paldea), 11 tiers each, and Arceus at tier 100",
         "100 tiers instead of 50, still 2 weeks long, so every bit of pass XP counts 1.5 times (on top of Gold's +25%)",

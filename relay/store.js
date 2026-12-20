@@ -35,6 +35,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { devOk } from "./chat.js";
 import { rlSwitch } from "./index.js";
+import { pksOp } from "./pks.js";
 // Cloudflare Turnstile token check (account creation)
 async function turnstileOk(secret, token, ip) {
   if (!token || token.length > 4096) return false;
@@ -362,6 +363,8 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
 // "__approved__": { gate: {p, sig, at} }.  "__acct__<name>": { a: {s: salt, h: sha256(salt+key)}, f: failures, s0.. / sn: gzipped save pieces }.
 // "__rate__": at most 10 new accounts per hour per network.
 export class Store extends DurableObject {
+  // "__pks__": Pokémon Season trades + board (pks.js)
+  async pks(op, me, name, j) { return pksOp(this.ctx.storage, op, me, name, j || {}); }
   // reaction-time pool: d = {deviceId: [mean, count, last seen]}; avg = mean of the device means (max 2000 devices, oldest dropped)
   async rtGet() {
     const d = (await this.ctx.storage.get("d")) || {}, m = Object.values(d).map((x) => x[0]);
