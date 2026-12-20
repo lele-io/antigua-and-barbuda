@@ -130,10 +130,16 @@ export function loadPokeRackets() {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = toToon(o.material); } });
     addOutlines(g.scene, (o) => /Strings|Accent|Tape|Gem|Plate|Cheek|Eye/.test(o.name));
     models.racket_poke = g.scene;
+    const d = await loader.loadAsync(import.meta.env.BASE_URL + "models/domain_poke.glb?v=" + POKE_RK_V);   // domain centrepieces (blender/poke_domains.py)
+    d.scene.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.material = toToon(o.material); } });
+    addOutlines(d.scene, (o) => o.material.emissiveIntensity > 1);
+    models.domain_poke = d.scene;
   })().catch((e) => { console.warn("Pokémon rackets failed to load", e); }).finally(() => { pokeDone = true; });
 }
 const POKE_RK_V = "2026-12-20a";
 export const pokeRacketsPending = () => !!pokeP && !pokeDone;
+// one Pokémon domain centrepiece ("pkd_<name>"), a fresh copy (domainprops disposes what it built: geometry is shared, three re-uploads it)
+export function pokeDomainPiece(name) { const src = models.domain_poke?.getObjectByName(name); if (!src) return null; const o = src.clone(true); o.position.set(0, 0, 0); return o; }
 // deep clone with private copies of the materials we recolor
 function cloneWith(name, tint = {}) {
   const o = models[name].clone(true);

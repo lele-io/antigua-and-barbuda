@@ -88,6 +88,19 @@ export const POKE_AWAKEN = {
 export const POKE_DOMAIN = { pk_thunderbolt: "storm", pk_psystrike: "void", pk_eruption: "fire", pk_aeroblast: "ocean", pk_blazekick: "fire", pk_dragonascent: "space",
   pk_aurasphere: "court", pk_roaroftime: "timestop", pk_drillrun: "ruins", pk_boltstrike: "storm", pk_shuriken: "ocean", pk_geomancy: "forest", pk_shackle: "thriller",
   pk_prismlaser: "space", pk_pyroball: "fire", pk_behemoth: "moon", pk_makeitrain: "court", pk_collision: "rage" };
+// own domains (owner 2026-12-20): theme "pkd_<name>" = sky / floor / particles + the scatter of an existing set + a Blender centrepiece
+// (blender/poke_domains.py → domain_poke.glb node "pkd_<name>", placed behind the owner by poke/index.js). [base sky theme, scatter set, sky overrides]
+export const POKE_DOM = {
+  pk_thunderbolt: ["storm", "storm", { bot: "#8a7a10", floor2: "#ffe94d" }], pk_psystrike: ["void", "abyss", { bot: "#5a1a8a", floor2: "#c86aff", pc: "#e0b0ff" }],
+  pk_eruption: ["fire", "fire", {}], pk_aeroblast: ["ocean", "ocean", { top: "#0a2a4a", floor2: "#bfe6ff" }],
+  pk_blazekick: ["fire", "stone", { bot: "#c83a1a", floor2: "#ffb03a" }], pk_dragonascent: ["space", "space", { bot: "#1a5a3a", floor2: "#6affb0", pc: "#c8ffe0" }],
+  pk_aurasphere: ["compass", "stone", { bot: "#2a4a9a", floor2: "#8ab8ff", part: "motes", pc: "#bfe0ff" }], pk_roaroftime: ["timestop", "ruins", { top: "#0a1430", bot: "#4a6ac8", floor2: "#9ae8ff", invert: false }],
+  pk_drillrun: ["stone", "stone", { bot: "#8a6a4a", floor2: "#e8c890" }], pk_boltstrike: ["storm", "blackflash", { top: "#000004", bot: "#0a2a5a", floor2: "#4ab8ff", pc: "#9ad8ff" }],
+  pk_shuriken: ["ocean", "ocean", { top: "#061428", bot: "#2a6aa8", part: "bubbles" }], pk_geomancy: ["forest", "forest", { bot: "#2a6aa8", floor2: "#ff9ad8", pc: "#ffe0ff" }],
+  pk_shackle: ["thriller", "forest", { top: "#06100a", bot: "#2a5a2a", floor2: "#7ad06a", part: "leaves", pc: "#a6ff8a" }], pk_prismlaser: ["loong", "space", { top: "#0a0806", floor2: "#fff27a" }],
+  pk_pyroball: ["fire", "stone", { top: "#0a0a14", bot: "#ff6a2a" }], pk_behemoth: ["moon", "moon", { bot: "#1a2a5a", floor2: "#6ac8ff", pc: "#bfe0ff" }],
+  pk_makeitrain: ["loong", "cartoon", { top: "#1a1204", bot: "#c8962a", floor2: "#ffd23d", part: "motes", pc: "#ffe27a" }], pk_collision: ["rage", "abyss", { bot: "#a83a1a", floor2: "#a0f0ff", pc: "#ffb08a" }],
+};
 export const POKE_LIB = { pk_thunderbolt: "beam", pk_psystrike: "gaze", pk_eruption: "roar", pk_aeroblast: "ascend", pk_blazekick: "dash", pk_dragonascent: "slam",
   pk_aurasphere: "beam", pk_roaroftime: "gaze", pk_drillrun: "dash", pk_boltstrike: "roar", pk_shuriken: "iaido", pk_geomancy: "joy", pk_shackle: "iaido",
   pk_prismlaser: "beam", pk_pyroball: "dash", pk_behemoth: "iaido", pk_makeitrain: "joy", pk_collision: "dash" };

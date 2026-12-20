@@ -783,7 +783,7 @@ def pkr_export(folder):
     for r in roots: r.location.x = 0.0
     for o in s.objects: o.select_set(o in roots or (o.parent in roots))
     path = os.path.join(folder, "racket_poke.glb")
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True,
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True, export_yup=True,
                               export_meshopt_compression_enable=True)
     print("exported", path, os.path.getsize(path), "bytes")
     return path

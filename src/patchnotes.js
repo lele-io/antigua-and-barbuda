@@ -210,7 +210,7 @@ const UPD = [
         "New domains: Manifold Sanctum, the stage, daybreak, prism city, bamboo grove, forsaken waltz, crimson bloom and the Loong's light"] } },
   // shows up when the Pokémon season starts (pokeLive)
   { d: "Dec 21", t: "Pokémon Rally Pass", c: "#ff5a4a", when: pokeLive,
-    s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.5 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)", "Gym Challenge: 8 gym leaders", "Elite Four + Champion", "All 28 Pokémon rackets have their own models"] },
+    s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.5 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)", "Gym Challenge: 8 gym leaders", "Elite Four + Champion", "All 28 Pokémon rackets have their own models", "18 new awakening domains"] },
     x: { "Pokémon Rally Pass": ["The season after JoJo is all Pokémon: 9 regions (Kanto to Paldea), 11 tiers each, and Arceus at tier 100",
         "100 tiers instead of 50, still 2 weeks long, so every bit of pass XP counts 1.5 times (on top of Gold's +25%)",
         "Free track per region: the starter's racket, a technique, two trails, a title and a shuttle skin",
@@ -222,6 +222,7 @@ const UPD = [
         "Each one has an awakening named after the Pokémon's strongest form: Gigantamax Pikachu, Mega Mewtwo Y, Ash-Greninja, Ultra Necrozma, Crowned Zacian..."],
       "Shuttle skins": ["New Loadout tab: Shuttles. The shuttle takes your skin's colors every time you hit it, online too",
         "18 skins: Poké Ball, Great Ball, Ultra Ball, Master Ball, Voltorb, Jirachi, Gholdengo coin and more"],
+      "Awakening domains": ["Every Pokémon technique opens its own domain with its own landmark: Power Plant bolt, Cerulean Cave crystals, an erupting volcano, Whirl Islands, Sky Pillar, Spear Pillar, Dragonspiral Tower, the tree of life, the Crowned Sword, Gholdengo's vault, Area Zero..."],
       "Pass events (Simulation)": ["Gym Challenge: beat 8 gym leaders in order, each gym has its own type rule and arena, and every win pays a badge",
         "Elite Four + Champion: 5 fights in a row with one life, pick 1 of 3 items between fights, and the Champion swaps between two techniques",
         "Win it all to get into the Hall of Fame, plus a Champion title and trail"] } },
