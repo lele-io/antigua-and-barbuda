@@ -259,7 +259,7 @@ const SIMU_POOL = [
   { id: "swerve", text: "Swerve 5 shots in a win vs a Hard bot", cfg: { size: 1, level: 0.4 }, ok: (r) => r.won && r.stats.swerves >= 5 },
   { id: "streak", text: "Score 6 points in a row vs an Expert bot", cfg: { size: 1, level: 0.85 }, ok: (r) => (r.stats.streak || 0) >= 6 },
   { id: "nodash", text: "Beat a Normal bot without dashing", cfg: { size: 1, level: 0.3 }, ok: (r) => r.won && !r.stats.dashes },
-  { id: "heavy", text: "Beat Dio with Heavy Feet on", cfg: { size: 1, level: 0.85, boss: "dio", mods: ["heavy"] }, ok: (r) => r.won },
+  { id: "heavy", text: "Beat Kaguya with Heavy Feet on", cfg: { size: 1, level: 0.85, boss: "kaguya", mods: ["heavy"] }, ok: (r) => r.won },
   { id: "blind", text: "Beat an Expert bot with Blind Spot on", cfg: { size: 1, level: 0.85, mods: ["blind"] }, ok: (r) => r.won },
   { id: "shut", text: "Win vs a Hard bot conceding 2 points or fewer", cfg: { size: 1, level: 0.4 }, ok: (r) => r.won && r.score[1] <= 2 },
 ];

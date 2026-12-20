@@ -71,6 +71,22 @@ Object.assign(BOSSES, {
     look: { skin: "#ffe6d2", hair: "middle", hairColor: "#f4e2a1", outfit: "jacket", c1: "#f2cf3d", c2: "#3f9e6e", eyes: "#d83a3f", eyeStyle: "sharp", brows: "raised",
       mouth: "grin", face: "none", build: "strong", hat: "headband", eyewear: "none", neck: "none", wrist: "none", hatColor: "#3f9e6e", hatBand: "#3f9e6e" },
   },
+  // Banana Lord (owner 2026-12-19: "add all the ideas, make him op"): peels, ripening rage, monkey minions, Bunch Shot (banana.js)
+  banana: {
+    name: "BANANA LORD", title: "Final Form", color: "#ffd83a", arena: "mobydick", scale: 1.6, level: 1, mult: 5, racket: "bananarang", racketReward: "bananarang", skill: "bunch",
+    tag: "THE FRUIT THAT ROSE", sub: "You thought this was a joke? Peel before me.", tapes: ["🍌 BANANA LORD · FINAL FORM · ", "PEEL SLIP · ROTTEN RAGE · MONKEY BUSINESS · "],
+    blurb: "His shots leave peels where they land, his monkeys dive for your shots, and he gets stronger as he ripens. Win before he rots.",
+    look: { skin: "#ffd83a", hair: "crew", hairColor: "#6a4a20", outfit: "tank", c1: "#ffd83a", c2: "#6a4a20", eyes: "#2a9a3a", eyeStyle: "fierce", brows: "angry",
+      mouth: "grin", face: "none", build: "chubby", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#6a4a20", hatBand: "#ffd83a" },
+  },
+  // Kaguya (Naruto, owner 2026-12-19): replaced DIO in the roster (a player found DIO's The World duplicated The World Stand)
+  kaguya: {
+    name: "KAGUYA", title: "Progenitor of Chakra", color: "#c9b8ff", arena: "valley", scale: 1.3, level: 0.85, mult: 3.5, racket: "abyss", skill: "amenominaka",
+    tag: "NARUTO · RABBIT GODDESS", sub: "This world is my garden.", tapes: ["◉ RINNE SHARINGAN · BYAKUGAN · ", "AMENOMINAKA · ALL-KILLING ASH BONES · "],
+    blurb: "Amenominaka drops you into another dimension: crushing gravity, slow legs. Her awakening rains ash bones on your side.",
+    look: { skin: "#f4ecf0", hair: "long", hairColor: "#f4f0f8", outfit: "cloak", c1: "#f4f0f8", c2: "#6a4aa8", eyes: "#e8e4f8", eyeStyle: "sharp", brows: "soft",
+      mouth: "neutral", face: "none", build: "slim", hat: "none", eyewear: "none", neck: "none", wrist: "none", hatColor: "#f4f0f8", hatBand: "#c9b8ff" },
+  },
   akaza: {
     name: "AKAZA", title: "Upper Rank Three", color: "#ff4a7a", arena: "train", scale: 1.1, level: 0.85, mult: 3.5, racket: "storm", skill: "compass", hands: "compass",
     tag: "DEMON SLAYER · UPPER MOON", sub: "Become a demon and rally with me forever!", tapes: ["❄ UPPER RANK THREE · ", "DESTRUCTIVE DEATH · COMPASS NEEDLE · "],
@@ -107,7 +123,7 @@ Object.assign(BOSSES, {
 // arena "random": a random boss home map each fight (match.build).
 BOSSES.omni = {
   name: "THE ASCENDANT", title: "Bearer of Every Technique", color: "#f4f0ff", arena: "random", scale: 1.35, level: 1, mult: 8, racket: "genesis", skill: "verdict", special: true,
-  omni: ["verdict", "bungee", "shrine", "hypnosis", "deathbeam", "susanoo", "zawarudo", "compass", "quake", "decay", "rumbling"],
+  omni: ["verdict", "bungee", "shrine", "hypnosis", "deathbeam", "susanoo", "amenominaka", "compass", "quake", "decay", "rumbling"],
   tag: "FINAL CHALLENGE · EVERY TECHNIQUE", sub: "Every domain. Every curse. Every power. All at once.", tapes: ["✦ ALL TECHNIQUES ONLINE · ", "SENTENCE · CLEAVE · TIME STOP · DECAY · QUAKE · "],
   blurb: "Wields every boss technique, one after another, and awakens into any of their domains.",
   look: { skin: "#e8e4f4", hair: "long", hairColor: "#f4f0ff", outfit: "cloak", c1: "#1a1030", c2: "#f4f0ff", eyes: "#8ffcff", eyeStyle: "sharp", brows: "raised",
@@ -117,10 +133,10 @@ export const BOSS_IDS = Object.keys(BOSSES).filter((id) => !BOSSES[id].special);
 export const ARENA_POOL = ["colony", "heavens", "shibuya", "karakura", "conquest", "valley", "cairo", "train", "mobydick", "kamino"];
 // bosses switched off on dev.html (relay /flags, flags.js): kept in the code, hidden from every menu and never picked as a surprise.
 // Founding Titan is off unless the flag `founder` is true.
-export const BOSS_OFF = new Set(["founder"]);
+export const BOSS_OFF = new Set(["founder", "dio"]);   // DIO: replaced by Kaguya (owner 2026-12-19); still fought in the JoJo pass events
 export const bossLive = (id) => !BOSS_OFF.has(id);
 // easiest to hardest, from the bot-vs-boss balance runs (Play → Bosses lists them in this order)
-export const BOSS_ORDER = ["frieza", "dio", "aizen", "hisoka", "ironclad", "higuruma", "sukuna", "akaza", "whitebeard", "madara", "shigaraki", "founder"];
+export const BOSS_ORDER = ["frieza", "kaguya", "aizen", "hisoka", "ironclad", "higuruma", "sukuna", "akaza", "whitebeard", "madara", "shigaraki", "banana", "founder"];
 // a boss technique in a PLAYER's hands is a tiny bit weaker the easier its boss is (owner's ask): easiest ×0.9 .. hardest ×1
 // (durations × k, cooldown ÷ k). The bosses themselves always use the full version.
 export function techK(p, skillBoss) {

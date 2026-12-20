@@ -15,13 +15,13 @@ import { upd } from "./flags.js";
 export const LIB_OF = {
   splitter: "slam", demon: "slam", meteor: "slam", quake: "slam", verdict: "slam", anti: "slam", gravity: "slam",
   asura: "onigiri", wheel: "roar", blink: "iaido", thunder: "iaido", cyclone: "iaido", shrine: "iaido", mirage: "iaido", phantom: "iaido",
-  domain: "gaze", infinity: "gaze", hypnosis: "gaze", zawarudo: "gaze", darkness: "gaze", vision: "gaze",
+  domain: "gaze", infinity: "gaze", hypnosis: "gaze", zawarudo: "gaze", amenominaka: "gaze", darkness: "gaze", vision: "gaze",
   spark: "beam", deathbeam: "beam", quickhack: "beam", flame: "beam", decay: "beam",
   valkyrie: "ascend", zephyr: "ascend", flow: "ascend", portal: "ascend", thorns: "ascend", hollow: "ascend", feather: "ascend", wind: "ascend",
   titan: "giant", colossal: "giant", susanoo: "giant", rumbling: "giant",
   haki: "roar", berserk: "roar", armored: "roar", compass: "roar", wall: "roar",
   overclock: "dash", bolt: "dash", odm: "dash",
-  rubber: "joy", bungee: "joy",
+  rubber: "joy", bungee: "joy", bunch: "roar", robin: "joy",
   frost: "frost",
 };
 

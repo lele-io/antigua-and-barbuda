@@ -166,6 +166,7 @@ export class Player {
     if (RACKET[this.racketId]?.perk?.id === "piston") d.shot *= 1.04;   // Gorilla Arms
     if (b.hacked) { d.move *= 0.7; d.reach *= 0.85; }                   // Quickhack: Short Circuit (Rally Pass technique)
     if (b.wind) d.move *= 1.25;
+    if (b.robin) { d.move *= 1.15; d.chargeTime *= 0.7; d.shot *= 1.1; }   // Robin's song (whole team: match.skillGoes)
     if (b.wall) d.reach *= 1.5;
     if (b.flow) { d.reach *= 1.35; d.chargeTime *= 0.5; }
     if (b.meteor) d.jump *= 1.22;   // apex height ~1.5x
@@ -187,6 +188,11 @@ export class Player {
     if (b.zephyr) { d.move *= 1.2; d.jump *= 1.12; d.dashCd *= 0.5; }   // Wind Magic: Spirit of Zephyr
     if (b.timestop) { d.move *= 0.3; d.jump *= 0.5; d.dashCd *= 2.5; }  // DIO: The World (owner: a full freeze was a free point; now heavy, not stuck)
     if (b.quaked) { d.move *= 0.5; d.jump *= 0.4; d.dashCd *= 3; }      // Whitebeard: Gura Gura no Mi
+    if (b.slipped) { d.move *= 0.35; d.jump *= 0.5; d.reach *= 0.85; }  // Banana Lord: stepped on a peel (banana.js)
+    if (b.split) { d.reach *= 0.8; d.move *= 0.85; d.chargeTime *= 1.3; } // Banana Lord's awakening: Banana Split
+    if (this.ripe) { const k = this.ripe === 2 ? 1.18 : 1.07; d.move *= k; d.shot *= k; d.reach *= this.ripe === 2 ? 1.1 : 1; }   // Banana Lord ripening
+    if (b.shifted) { d.move *= 0.5; d.jump *= 0.6; d.dashCd *= 2; }    // Kaguya: Amenominaka
+    if (b.ashbone) { d.reach *= 0.8; d.move *= 0.85; }                 // Kaguya's awakening
     if (b.decayed) { d.reach *= 0.75; d.shot *= 0.85; }                 // Shigaraki: Decay
     if (b.trampled) { d.move *= 0.6; d.dashCd *= 3; }                   // Founding Titan: The Rumbling
     if (b.susanoo) { d.reach *= 1.5; d.shot *= 1.12; }                  // Madara: Susanoo

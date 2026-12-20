@@ -1485,3 +1485,9 @@ body:has(.clash[data-mode="slice"]:not(.ready)) #c { filter: blur(7px) brightnes
 body:has(.trim) .rpwrap { display: none; }
 .hz-skip { position: absolute; right: 28px; bottom: 26px; z-index: 5; padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .25); color: #fff; font: 700 15px 'RR Body', system-ui, sans-serif; pointer-events: none; opacity: 0; }
 .hz-skip.on { animation: hzskip 2s ease forwards; } @keyframes hzskip { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+/* Banana Lord's Rotten Rage: fruit flies buzz round the screen edge (banana.js flies) */
+#ui > .bflies { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.bflies i { position: absolute; left: var(--x); top: var(--y); width: 7px; height: 5px; border-radius: 50%; background: #1c140c;
+  box-shadow: -3px -2px 0 -1px rgba(255,255,255,.55), 3px -2px 0 -1px rgba(255,255,255,.55); animation: bfly var(--d) linear var(--l) infinite; }
+@keyframes bfly { 0% { transform: translate(0, 0); } 25% { transform: translate(40px, -30px); } 50% { transform: translate(-20px, -60px); }
+  75% { transform: translate(-50px, -10px); } 100% { transform: translate(0, 0); } }

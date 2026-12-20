@@ -58,6 +58,9 @@ export const SKILLS = [
   // One Piece: Zoro's Three Sword Style (owner's ask)
   { id: "asura", name: "Nine Sword Style: Asura", rarity: "legendary", cd: 24, dur: 6, color: "#5fd08a", fx: "bolt",
     text: "Three heads, six arms, nine swords: for 6 s you reach 40% further, your shots cut 12% faster and every contact is PERFECT." },
+  // Gacha characters (owner 2026-12-19): Honkai: Star Rail's Robin
+  { id: "robin", name: "Vox Harmonique, Opus Sacrum", rarity: "legendary", cd: 26, dur: 7, color: "#ffd98a",
+    text: "Robin's song lifts your whole team for 7 s: everyone moves 15% faster, charges 30% faster and hits 10% harder." },
   { id: "thorns", name: "Plant Magic: Thorny Bind", rarity: "legendary", cd: 26, dur: 0, color: "#4fd06a", text: "Thorny vines bind the other team's feet for 3 s: 25% slower and they can barely dash." },
   // boss techniques (bosses.js): never summoned; beating the boss once gives you theirs (`boss` = the boss id)
   { id: "verdict", name: "Deadly Sentencing", rarity: "mythical", cd: 26, dur: 0, arm: true, color: "#e8c35a", boss: "higuruma",
@@ -78,6 +81,10 @@ export const SKILLS = [
     text: "Senses every shot for 7 s: 25% faster, +20% reach and charges in half the time." },
   { id: "quake", name: "Gura Gura no Mi", rarity: "mythical", cd: 18, dur: 0, arm: true, color: "#cfe8ff", boss: "whitebeard",
     text: "Your next hit cracks the air like glass: time stops for a second while the crack spreads, then the other team is knocked off balance for 2 s (50% slower, can barely jump or dash) and the shot flies 15% faster." },
+  { id: "bunch", name: "Bunch Shot", rarity: "mythical", cd: 16, dur: 0, arm: true, color: "#ffd83a", boss: "banana",
+    text: "Your next shot splits into a bunch: it always swerves away from the receiver and two decoy bananas fly beside it." },
+  { id: "amenominaka", name: "Amenominaka", rarity: "mythical", cd: 22, dur: 0, color: "#c9b8ff", boss: "kaguya",
+    text: "Drop the other team into another dimension for 3 s: crushing gravity, 50% slower, weak jumps and a slow dash." },
   { id: "decay", name: "Decay", rarity: "mythical", cd: 20, dur: 0, color: "#9aa3ad", boss: "shigaraki",
     text: "Everything he touches crumbles: the other team gets 25% less reach and 15% weaker shots for 4 s." },
   { id: "rumbling", name: "The Rumbling", rarity: "mythical", cd: 16, dur: 0, color: "#e8d8b8", boss: "founder",
@@ -97,6 +104,10 @@ export const DEBUFF = {
   burnout: { name: "Burnout", color: "#8a8a92", dur: 6, fx: "no technique, no awakening" },          // lost a domain clash: technique + awakening sealed
   quaked: { name: "Quaked", color: "#cfe8ff", dur: 2, fx: "50% slower, weak jump, slow dash" },            // Whitebeard: Gura Gura no Mi
   timestop: { name: "Time Stopped", color: "#ffd23d", dur: 0.9, fx: "70% slower, weak jump, slow dash" },  // DIO: The World
+  slipped: { name: "Slipped", color: "#ffd83a", dur: 0.9, fx: "65% slower, weak jump, less reach" },                // Banana Lord: peel
+  split: { name: "Banana Split", color: "#ffe680", dur: 4, fx: "20% less reach, slower, slow charge" },                  // Banana Lord's awakening
+  shifted: { name: "Dimension Shifted", color: "#c9b8ff", dur: 3, fx: "50% slower, weak jump, slow dash" },          // Kaguya: Amenominaka
+  ashbone: { name: "All-Killing Ash Bones", color: "#e8e2d4", dur: 4, fx: "20% less reach, 15% slower" },               // Kaguya's awakening
   decayed: { name: "Decayed", color: "#9aa3ad", dur: 4, fx: "25% less reach, weaker shots" },          // Shigaraki: Decay
   trampled: { name: "Trampled", color: "#e8d8b8", dur: 2.5, fx: "40% slower, slow dash" },      // Founding Titan: The Rumbling
   confiscated: { name: "Confiscated", color: "#e8c35a", dur: 6, fx: "no technique / awakening, 15% less reach" },   // Deadly Sentencing: no technique / awakening, -15% reach
@@ -121,7 +132,7 @@ export const DEBUFF = {
   rubbered: { name: "Rubber Court", color: "#ffffff", dur: 10, fx: "you bounce when you land" },
 };
 // which technique puts which debuff on the other team
-export const DEBUFF_BY = { hollow: "negative", frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", rumbling: "trampled", quickhack: "hacked" };
+export const DEBUFF_BY = { amenominaka: "shifted", hollow: "negative", frost: "frozen", haki: "pressed", domain: "domain", verdict: "confiscated", bungee: "gummed", colossal: "scorched", thorns: "rooted", shrine: "cleaved", zawarudo: "timestop", decay: "decayed", rumbling: "trampled", quickhack: "hacked" };
 // Awakenings: fill the Awakening bar (hits, PERFECTs, smashes, points, using your technique), then press the Awaken key
 // (default G). For `dur` seconds your technique never runs out (timed buffs stay on, next-shot techniques re-arm after every
 // shot, instant ones recharge every AWAKEN_INSTANT_CD s) plus the multipliers in `m`. Rarer techniques get longer, stronger
@@ -145,6 +156,7 @@ export const AWAKEN = {
   demon: { name: "Union Mode", dur: 10, m: { reach: 1.1, move: 1.1 }, text: "Black Form the whole time, with even more reach and speed." },
   // legendary: 12 s, big extras
   gravity: { name: "Meteor", dur: 12, m: { shot: 1.1, reach: 1.15 }, text: "Every shot is a Gravity Blade; +15% reach, 10% harder shots." },
+  robin: { name: "Sway to the Rhythm", dur: 12, m: { shot: 1.06, move: 1.06 }, text: "The song never stops: your team keeps the Robin buff the whole time, and you hit and move 6% more on top." },
   flow: { name: "Chemical Reaction", dur: 12, m: { move: 1.2, dashCd: 0.5 }, text: "Flow the whole time, 20% faster, dash twice as often." },
   frost: { name: "Heaven-Piercing Ice Wall", dur: 12, m: { reach: 1.15 }, text: "Ice World recharges every 3 s, +15% reach." },
   splitter: { name: "Mugetsu", dur: 12, m: { shot: 1.12, move: 1.12 }, text: "Every hit is a Getsuga Tensho smash; 12% faster and harder." },
@@ -176,6 +188,8 @@ export const AWAKEN = {
   compass: { name: "Destructive Death: Annihilation Type", dur: 10, m: { shot: 1.1 }, text: "Compass Needle the whole time, 10% harder shots." },
   quake: { name: "Island Shaker", ref: 1.25, dur: 10, m: { shot: 1.12, reach: 1.1 }, text: "Every hit cracks the air (shorter freezes); harder shots, more reach." },
   rumbling: { name: "Keep Moving Forward", dur: 12, m: { reach: 1.15 }, debuff: "trampled", text: "Twice the wall titans; the other team stays trampled the whole time." },
+  bunch: { name: "Banana Split", ref: 1.35, dur: 12, m: { shot: 1.12, move: 1.12, reach: 1.1 }, debuff: "split", text: "The court splits: the other team stays split (less reach, slower) the whole time, and every peel lands in pairs." },
+  amenominaka: { name: "Expansive Truth-Seeking Ball", ref: 1.3, dur: 12, m: { reach: 1.15, shot: 1.1 }, debuff: "ashbone", text: "Ash bones rain on the other team the whole time (less reach, slower); +15% reach, 10% harder shots." },
   decay: { name: "Catastrophe", dur: 10, m: { reach: 1.1 }, debuff: "decayed", text: "The court crumbles: the other team stays decayed the whole time." },
   darkness: { name: "Black Moon", dur: 10, m: { move: 1.12, shot: 1.08 }, text: "Every shot is a Dimension Slash; faster feet, harder shots." },
   infinity: { name: "Unlimited Void", ref: 1.35, dur: 12, m: { reach: 1.1, move: 1.1 }, debuff: "domain", text: "Infinity the whole time, and the other team is dropped into Unlimited Void (reach -30%, slow charge)." },
@@ -216,6 +230,7 @@ const G = {
   mirage: `<path d="M5 19c0-8 4-14 14-14"/><path d="M5 19c3-1 6-4 7-8" stroke-dasharray="2 2.5"/><circle cx="19" cy="5" r="1.8" fill="currentColor"/>`,
   meteor: `<circle cx="15" cy="15" r="4"/><path d="M12 12L4 4M14.5 11L9 3M11 14.5L3 9"/>`,
   gravity: `<circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="9" ry="3.5"/><path d="M12 3v4M12 17v4M9 19l3 2 3-2"/>`,
+  robin: `<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.4"/><circle cx="17" cy="16" r="2.4"/><path d="M3 9c1-2 3-3 5-3M21 7c-1-2-3-3-5-3" opacity=".6"/>`,
   flow: `<path d="M3 12c3-6 6-6 9 0s6 6 9 0"/><path d="M3 17c3-6 6-6 9 0s6 6 9 0" opacity=".5"/><circle cx="12" cy="6" r="1.6" fill="currentColor"/>`,
   feather: `<path d="M20 4C11 4 6 9 5 19"/><path d="M20 4c0 8-5 12-12 12"/><path d="M9 12h5M7 15h4"/>`,
   bolt: `<path d="M3 18h5M2 14h4"/><path d="M14 2L8 12h5l-3 10 9-13h-6z"/>`,
@@ -249,6 +264,8 @@ const G = {
   compass: `<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 7l2 5-2 5-2-5z" fill="currentColor"/>`,
   quake: `<circle cx="12" cy="12" r="9"/><path d="M12 3l-1 5 3 3-3 3 2 7M3 12l5-1 3 1M21 12l-5 1-2-1M7 5l2 3M17 19l-2-3"/>`,
   rumbling: `<path d="M3 20h18"/><path d="M5 20l3-9 3 4 3-7 3 5 2-3 2 10"/><path d="M8 6c0-1 .5-2 1.5-2M14 3c1 0 1.5 1 1.5 2" opacity=".6"/>`,
+  bunch: `<path d="M5 6c0 9 5 14 14 14M8 5c0 8 4 12 12 13M11 4c0 7 3 10 10 11"/><path d="M4 4l2 2"/>`,
+  amenominaka: `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6" opacity=".6"/>`,
   decay: `<path d="M8 21V11a2 2 0 0 1 4 0V9a2 2 0 0 1 4 0v4a2 2 0 0 1 4 0v4c0 2-2 4-5 4z"/><path d="M5 6l1 1M3 10h2M8 3l.5 1.5" stroke-dasharray="1 2"/>`,
   darkness: `<path d="M16 3a9 9 0 1 0 5 14A7 7 0 0 1 16 3z"/><path d="M4 20L20 4" stroke-dasharray="2 2"/>`,
   verdict: `<path d="M12 3v18M7 21h10"/><path d="M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>`,

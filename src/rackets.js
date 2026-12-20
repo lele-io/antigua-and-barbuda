@@ -75,6 +75,9 @@ export const RACKETS = [
   // Whitebeard's bisento (not a racket at all): built in code (assets.makeBisento), yours after you beat him
   { ...R("murakumo", "Murakumogiri", "mythical", "bisento", "#2a2a30", "#ffcf5c", [10, 8, 9, 10, 8, 9, 6], "A bisento that shakes the sky. Swings like a racket, somehow."),
     exclusive: "whitebeard", perk: { id: "tremor", name: "Tremor", text: "your smashes shake the court: the other team is slowed for 0.6 s." } },
+  // Banana Lord's racket: a banana with strings (assets.makeBananaRacket); his peels come with it
+  { ...R("bananarang", "Bananarang", "mythical", "banana", "#ffd83a", "#6a4a20", [10, 9, 9, 10, 9, 9, 8], "Ripe, curved and a little slippery."),
+    exclusive: "banana", perk: { id: "peel", name: "Peel Slip", text: "your smashes leave a banana peel where they land: the other team skids if they step on it." } },
   // Higuruma's gavel (turns into the Executioner's Sword while its owner is awakened: `awakenModel`) and Sukuna's Kamutoke
   { ...R("gavel", "Judge's Gavel", "mythical", "gavel", "#6a3e22", "#e8c35a", [9, 8, 8, 10, 9, 9, 7], "Order in the court. Awakened, it becomes the Executioner's Sword."),
     exclusive: "higuruma", awakenModel: "execsword" },
@@ -121,7 +124,7 @@ const PAINT = {
   storm: ["#8a9bff", "flames"], venom: ["#b6ff3d", "stripes"], comet: ["#ffd23d", "flames"],
   solar: ["#fff1a8", "gradient"], abyss: ["#6b5cff", "stars"], thunderhook: ["#4ef2ff", "split", "storm"],
   starfall: ["#ff5ce1", "stars"], eclipse: ["#ff3d3d", "split"], seraph: ["#5cfff0", "gradient"],
-  pickle: ["#ffe14d", "solid", "paddle"], edgerunner: ["#ff2d6e", "split"], murakumo: ["#c9ccd6", "solid", "bisento"], gavel: ["#3a2214", "solid", "gavel"], kamutoke: ["#c8102e", "solid", "kamutoke"], gunbai: ["#f2f0ec", "solid", "gunbai"], kyoka: ["#8a63e0", "solid", "katana"], joker: ["#1f1b24", "solid", "card"], monowire: ["#ffa11f", "solid", "monowire"], mantis: ["#ff2d6e", "solid", "mantis"], gorilla: ["#8a8f9a", "solid", "gorilla"], guts: ["#1a1a24", "solid", "guts"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
+  pickle: ["#ffe14d", "solid", "paddle"], edgerunner: ["#ff2d6e", "split"], murakumo: ["#c9ccd6", "solid", "bisento"], gavel: ["#3a2214", "solid", "gavel"], bananarang: ["#ffe680", "solid", "banana"], kamutoke: ["#c8102e", "solid", "kamutoke"], gunbai: ["#f2f0ec", "solid", "gunbai"], kyoka: ["#8a63e0", "solid", "katana"], joker: ["#1f1b24", "solid", "card"], monowire: ["#ffa11f", "solid", "monowire"], mantis: ["#ff2d6e", "solid", "mantis"], gorilla: ["#8a8f9a", "solid", "gorilla"], guts: ["#1a1a24", "solid", "guts"], aurora: ["#ff9df5", "prism"], genesis: ["#8ffcff", "prism", "seraph"],
 };
 for (const r of RACKETS) {
   const [frame2, pattern, fam] = PAINT[r.id] || ["#ffffff", "solid"];

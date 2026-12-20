@@ -246,6 +246,31 @@ function makePaddle(r) {
   return g;
 }
 
+// Banana Lord's Bananarang: the handle is a curved banana (stem at the butt), the head an oval peel-yellow frame with brown tips
+function makeBananaRacket(r) {
+  const g = new THREE.Group(), toon = (c, e) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), emissive: e ? new THREE.Color(c) : new THREE.Color(0), emissiveIntensity: e || 1 });
+  const handle = new THREE.CatmullRomCurve3([[0, 0, 0], [0.03, 0.1, 0.01], [0.035, 0.2, 0.012], [0.02, 0.28, 0.006], [0, 0.32, 0]].map((v) => new THREE.Vector3(...v)));
+  const hm = new THREE.Mesh(new THREE.TubeGeometry(handle, 24, 0.024, 7, false), toon(r.frame)); hm.material.name = "Grip";
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.02, 0.05, 6), toon("#6a4a20")); stem.position.y = -0.02; stem.material.name = "Accent";
+  const ring = new THREE.EllipseCurve(0, 0.5, 0.115, 0.17, 0, Math.PI * 2, false, 0);
+  const pts = ring.getPoints(48).map((v) => new THREE.Vector3(v.x, v.y, 0));
+  const frame = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, 0.016, 7, true), toon(r.frame)); frame.material.name = "Frame";
+  const tipT = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), toon("#3a2410")); tipT.position.set(0, 0.672, 0);
+  const strM = new THREE.MeshBasicMaterial({ color: "#fff6cc", transparent: true, opacity: 0.85 }); strM.name = "Strings";
+  for (let k = -6; k <= 6; k++) {
+    const x = k * 0.016, h = 0.17 * Math.sqrt(Math.max(0, 1 - (x / 0.115) ** 2));
+    const v = new THREE.Mesh(new THREE.BoxGeometry(0.002, h * 2, 0.002), strM); v.position.set(x, 0.5, 0); g.add(v);
+    const y = k * 0.025, w = 0.115 * Math.sqrt(Math.max(0, 1 - (y / 0.17) ** 2));
+    const hh = new THREE.Mesh(new THREE.BoxGeometry(w * 2, 0.002, 0.002), strM); hh.position.set(0, 0.5 + y, 0); g.add(hh);
+  }
+  for (const [x, y] of [[-0.09, 0.4], [0.1, 0.56], [-0.05, 0.64], [0.07, 0.38]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), toon("#6a4a20")); s.position.set(x, y, 0.012); s.scale.z = 0.4; g.add(s); }
+  g.add(hm, stem, frame, tipT);
+  for (const m of [hm, frame]) { const ol = new THREE.Mesh(m.geometry, outlineMaterial()); ol.userData.outline = true; m.add(ol); }
+  g.traverse((o) => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+  g.userData.accent = new THREE.Color(r.accent);
+  return g;
+}
+
 // Whitebeard's bisento (Murakumogiri): long dark pole, golden collar, broad curved blade. Same layout as the rackets
 // (butt at the origin, up +Y); about 1.6x a racket's length so it reads as a polearm in a 1.7x boss's hand.
 function makeBisento(r) {
@@ -584,6 +609,7 @@ export function makeRacket(id, model) {
   }
   if (r.model === "paddle") return makePaddle(r);
   if (r.model === "bisento") return makeBisento(r);
+  if (r.model === "banana") return makeBananaRacket(r);
   if (r.model === "gavel") return makeGavel(r);
   if (r.model === "execsword") return makeExecSword(r);
   if (r.model === "kamutoke") return makeKamutoke(r);

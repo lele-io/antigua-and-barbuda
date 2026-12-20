@@ -8,6 +8,23 @@ const bolt = (d, c, w = 0) => `<path d="${d}" fill="${c}" ${w ? o(w) : ""}/>`;
 const ball = (cx, cy, r, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" ${o()}/>`;
 
 export const ART = {
+  // Bunch Shot (Banana Lord): three bananas fanned out from one stem
+  bunch: `<path d="M30 8c-14 6-20 22-16 40 2 6 6 8 10 6-4-14 0-30 10-40z" fill="#ffd83a" ${o(2.2)}/>
+    <path d="M32 8c-6 10-8 26-2 44 2 5 7 6 9 2-6-14-6-30-3-44z" fill="#ffe680" ${o(2.2)}/>
+    <path d="M34 8c8 8 16 22 16 40 0 5-3 8-7 7 2-16-2-30-12-44z" fill="#ffd23d" ${o(2.2)}/>
+    <rect x="28" y="3" width="9" height="7" rx="2" fill="#6a4a20" ${o(1.6)}/><path d="M21 50l3 2M38 52l2 1M45 52l2-1" stroke="#6a4a20" stroke-width="2" stroke-linecap="round"/>`,
+  // Amenominaka (Kaguya): her Rinne-Sharingan third eye over a portal into another dimension
+  amenominaka: `<circle cx="32" cy="34" r="24" fill="#2a1a4a" ${o(2.4)}/><circle cx="32" cy="34" r="17" fill="none" stroke="#c9b8ff" stroke-width="2.4" stroke-dasharray="5 4"/>
+    <path d="M14 34c6-9 30-9 36 0-6 9-30 9-36 0z" fill="#f4f0ff" ${o(2)}/><circle cx="32" cy="34" r="7" fill="#d8303a" ${o(1.6)}/>
+    <circle cx="32" cy="34" r="3.4" fill="none" stroke="${K}" stroke-width="1.4"/><circle cx="32" cy="34" r="1.2" fill="${K}"/>
+    <path d="M32 2v8M22 5l3 6M42 5l-3 6" stroke="#f4f0ff" stroke-width="2.4" stroke-linecap="round"/>`,
+  // Robin (Honkai: Star Rail): her halo-winged head over a golden music note
+  robin: `<ellipse cx="32" cy="9" rx="13" ry="4" fill="none" stroke="#ffe08a" stroke-width="3"/>
+    <path d="M10 30c-6-4-7-12-3-16 3 6 8 8 13 9M54 30c6-4 7-12 3-16-3 6-8 8-13 9" fill="#fff4e0" ${o()}/>
+    <path d="M24 46V20l22-5v26" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 46V20l22-5v26" fill="none" stroke="#ffd98a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="18.5" cy="47" rx="7" ry="5.5" fill="#ffd98a" ${o(2.2)}/><ellipse cx="40.5" cy="42" rx="7" ry="5.5" fill="#ffd98a" ${o(2.2)}/>
+    <path d="M8 56c6-3 10-3 14 0M42 58c5-3 9-3 13 0" stroke="#f2a9c8" stroke-width="2.4" stroke-linecap="round" fill="none"/>`,
   // ---- JoJo Rally Pass (2026-12-15)
   // ORA Rush: Star Platinum's studded purple fist, with more fists and speed lines behind it
   ora: `<path d="M2 14h14M2 24h9M2 42h9M2 52h14M62 8L50 14M62 56l-12-6" stroke="#c9b8ff" stroke-width="2.6" stroke-linecap="round"/>

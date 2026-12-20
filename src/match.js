@@ -26,6 +26,7 @@ import { buildMoonArena } from "./moonarena.js";
 import { Liberation } from "./liberation.js";
 import { Hollows } from "./hollow.js";
 import { EndlessAdapter } from "./endless.js";
+import { BananaLord } from "./banana.js";
 import { AwAbil, LN } from "./awabil.js";
 import { upd } from "./flags.js";
 import { rtBot, rtRefresh, rtRecord } from "./reactavg.js";
@@ -232,7 +233,7 @@ export class Match {
     this.landMark.position.y = 0.075; this.landMark.visible = false; s.add(this.landMark);
     this.fx = new FX(s);
     this.massFx = new MassFX(s); this.hzFx = new HzFX(s); this.cupid = new CupidPowers(this);
-    this.phShadow = upd("oth"); this.vfx = new SkillVFX(s, this.fx); this.hollows = new Hollows(this); this.ab = new AwAbil(this); if (this.opts.endless) this.endless = new EndlessAdapter(this);
+    this.phShadow = upd("oth"); this.vfx = new SkillVFX(s, this.fx); this.hollows = new Hollows(this); this.ab = new AwAbil(this); this.banana = new BananaLord(this); if (this.opts.endless) this.endless = new EndlessAdapter(this);
 
     this.players = this.opts.players.map((pd, i) => new Player(this, { ...pd, slot: i }));
     this.wallGame = this.players.some((q) => q.wall);   // The Wall: net clips roll over (stepShuttle)
@@ -466,6 +467,7 @@ export class Match {
     input.endTick();
     this.tickOdm(dt);
     this.cupid.tick();
+    this.banana.tick(dt);   // Banana Lord: peels, ripening, monkeys (banana.js)
     this.ab.tick(dt);   // awakening abilities (awabil.js): zones, owner timers, decoys
     this.world.step();
 
@@ -538,7 +540,7 @@ export class Match {
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
-    if (this.wallSave() || this.titanSave() || this.kumaSave() || this.ghostSave() || this.photonSave() || this.horizonSave() || this.cupid.save() || this.ab.save()) return;
+    if (this.wallSave() || this.titanSave() || this.kumaSave() || this.banana.save() || this.ghostSave() || this.photonSave() || this.horizonSave() || this.cupid.save() || this.ab.save()) return;
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
     if (this.state !== "rally" || !this.authority) {
       // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
@@ -575,7 +577,7 @@ export class Match {
 
   onPoint(team, reason, at, v) {
     this.state = "point"; this.stateT = 0;
-    this.rec?.event("p", team, reason, v || 0); this.cupid.onPoint(team, v);
+    this.rec?.event("p", team, reason, v || 0); this.cupid.onPoint(team, v); this.banana.clearPoint();
     this.shuttle.flying = false;
     const mine = this.local ? team === this.local.team : team === 0;
     for (const q of this.players) this.gainAwk(q, q.team === team ? 0.1 : 0.04);   // points (a little for the team that lost it, too)
@@ -1370,6 +1372,14 @@ export class Match {
     // Gura Gura no Mi (armed): a low rumble now, the real crack comes on the next hit (quakeCrack)
     if (S.id === "rumbling") { this.fx.shake(1.2); sfx.boom(); this.ui?.popGlowC?.("THE RUMBLING", S.color); }
     if (S.id === "hollow") { this.hollows.launch(p); if (this.local && this.local.team !== p.team) setTimeout(() => this.ui?.popGlowC?.("I'm so sorry I was even born…", "#ff9ad5"), 420); }
+    // Robin: the song lifts every teammate too (each client buffs its own player / the host's bots)
+    if (S.id === "robin") {
+      for (const q of this.players) if (q.team === p.team && q !== p) {
+        this.vfx.hitOn(q, S.color);
+        if (q === this.local || q.kind === "bot") { q.buffs.robin = Math.max(q.buffs.robin || 0, (p.buffs.awaken > 0 ? AWAKEN.robin.dur : S.dur) * techK(p, S.boss)); q.refreshD(); }
+      }
+      this.fx.ring(p.pos.clone().setY(0.06), S.color, 7, 0.8); this.fx.emit(p.pos.clone().setY(2.2), "#fff4d6", 90, 6, 1.1, 2, 2);
+    }
     if (S.id === "quake") { this.fx.shake(0.5); this.fx.ring(p.pos.clone().setY(0.06), "#e8f4ff", 5, 0.6); }
     // Conqueror's Haki (owner: the red-black lightning from Shanks' clip, no cutscene, but impossible to miss - like the quake's air
     // crack): black-red bolts crackle out across both courts, a dark shockwave, a red frame flash and a brief slow-motion beat
@@ -2018,7 +2028,8 @@ export class Match {
     const J = p.juke;
     const bungee = !serving && A.bungee;   // Bungee Gum: a forced swerve that snaps back across the court (+ a gum tether, render)
     if (bungee) { delete A.bungee; sk = sk || "bungee"; }
-    const mirage = (!serving && A.mirage) || bungee || hyp || this.ab.gust(p, serving);   // (Spirit Dive: a wind gust every other shot)
+    const bunch = !serving && A.bunch; if (bunch) { delete A.bunch; sk = sk || "bunch"; }   // Banana Lord: Bunch Shot (decoys: banana.js)
+    const mirage = (!serving && A.mirage) || bunch || bungee || hyp || this.ab.gust(p, serving);   // (Spirit Dive: a wind gust every other shot)
     if (A.mirage && !serving) { delete A.mirage; sk = sk || "mirage"; }
     if (!serving && J && sol.err < 50 && sol.time > 0.35 && !(this.mahoN(p) >= 1) && (p.swerveDue || mirage || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;
@@ -2081,6 +2092,7 @@ export class Match {
       this.tidalWell(p, this.landing);
       this.rec?.event("tw", p.id, Math.round(this.landing.x * 100) / 100, Math.round(this.landing.z * 100) / 100, Math.round(this.landing.t * 100) / 100);   // clips draw the well
     }
+    this.banana.onHit(h, p); this.banana.onMonkeyHit(h);
     this.ab.onHit(h, p);   // awakening abilities: helper returns, decoys, zones, teleports (awabil.js)
     // Mass stacks (R4+): every hit by the holder adds one (every client, so the HUD and the next shot agree)
     if (p && (p.rank | 0) >= 3 && RACKET[p.racketId]?.perk?.id === "horizon") {
@@ -2572,7 +2584,7 @@ export class Match {
     if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
     this.bossEl?.remove(); this.game.setWarp?.(0);
     for (const g of this.afterimg.values()) g.dispose();
-    this.vfx.dispose(); this.hollows.dispose(); this.ab.dispose();
+    this.vfx.dispose(); this.hollows.dispose(); this.ab.dispose(); this.banana.dispose();
     for (const p of this.players) p.dispose();
     for (const id of [...this.ghosts.keys()]) this.dropGhost(id);
     this.fx.dispose(); this.env.dispose(); this.rumbling?.dispose();

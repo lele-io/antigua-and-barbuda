@@ -185,6 +185,17 @@ const UPD = [
         "Time Trial has crates and coins now",
         "The chat shows in races too (/ to type, O hides it)",
         "Sandman is now Soundman, and he runs on foot like in the anime"] } } },
+  { d: "Dec 19", t: "Banana Lord", c: "#ffd83a",
+    s: { "New": ["Boss: Banana Lord", "Boss: Kaguya", "Technique: Robin (Honkai: Star Rail)", "Bananarang racket"], "Changed": ["Kaguya replaces DIO in Bosses"] },
+    x: { "Banana Lord": ["A new boss, one of the hardest. His shots drop a banana peel where they will land: step on it and you skid and slow down. Peels rot after a few seconds",
+        "He ripens as the match goes on: green, then yellow (stronger), then brown ROTTEN RAGE (much stronger, and fruit flies buzz round your screen)",
+        "Two monkeys run his side of the court and dive for your shots",
+        "His technique, Bunch Shot, always swerves and sends two decoy bananas beside the real shuttle. His awakening, Banana Split, keeps your team slowed with less reach, and his peels land in pairs",
+        "Beat him once for Bunch Shot and his racket, the Bananarang (Peel Slip: your smashes leave a peel where they land)"],
+      "Kaguya": ["DIO is out of Play → Bosses: his The World was the same power as The World Stand. Kaguya takes his place",
+        "Amenominaka drops you into another dimension for 3 s: crushing gravity, half speed, weak jumps. Her awakening, Expansive Truth-Seeking Ball, rains ash bones on your side (less reach, slower)",
+        "Beat her once for Amenominaka. The World stays yours if you already have it, and DIO is still in the JoJo events"],
+      "Techniques": ["Vox Harmonique, Opus Sacrum (Robin, legendary): her song lifts your WHOLE team for 7 s: 15% faster, 30% faster charge, 10% harder shots. Awakening Sway to the Rhythm keeps the song going"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)

@@ -19,7 +19,7 @@ import { STAND_MODEL_IDS } from "./jojo/data.js";
 // "dio_stand" = The World, DIO's stand (attachStand).
 const models = {};
 const FILES = { hisoka: "boss_hisoka.glb", frieza: "boss_frieza.glb" };
-const LOCAL = ["mahoraga", "kumacy", "ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan"];
+const LOCAL = ["mahoraga", "kumacy", "ironclad", "higuruma", "hisoka", "sukuna", "aizen", "frieza", "madara", "dio", "dio_stand", "akaza", "whitebeard", "shigaraki", "founder", "wall_titan", "banana", "kaguya"];
 // awakening forms tried in dev from local-bosses/aw_<technique id>.glb (filled by setFormIds, main.js passes the AWAKEN keys)
 let AW_LOCAL = [];
 // FORM_VARIANTS: techniques with several transformation looks ("aw_hollow", "aw_hollow_2", ...): the player picks one in Loadout
