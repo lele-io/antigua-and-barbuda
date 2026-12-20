@@ -13,6 +13,7 @@ import { loadPkModels } from "../../pokemon/pkmodels.js";
 import { sfx, meter as meterTone, meterOff, setSound } from "../../pokemon/sfx.js";
 import * as fx from "../../pokemon/fx.js";
 import { connect } from "../../net.js";
+import * as O from "./online.js";
 
 const DEV = import.meta.env.DEV;
 const $ = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const k in attrs) { const v = attrs[k]; if (v == null || v === false) continue; if (k.startsWith("on")) e[k] = v; else if (k === "style") e.style.cssText = v; else if (k === "class") e.className = v; else e.setAttribute(k, v); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c); return e; };
@@ -209,7 +210,8 @@ const btn = (label, icon, fn, cls = "") => { const b = $("button", { class: "ps-
 const bMart = btn("Poké Mart", "🛒", () => openPanel("mart")), bRanch = btn("Ranch", "🏡", () => openPanel("ranch")), bDex = btn("Pokédex", "📕", () => openPanel("dex"));
 const bRes = btn("Research", "📋", () => openPanel("research")), bTrain = btn("Train range", "🎯", () => setMode(mode === "train" ? "aim" : "train")), bChest = btn("Free chest", "🎁", () => claimChest(), "chest");
 const bSet = btn("Settings", "⚙", () => openPanel("settings"));
-side.append(bMart, bRanch, bDex, bRes, bTrain, bChest, bSet);
+const bTrade = btn("Trade", "🔁", () => { openPanel("trade"); syncT = 0; }), bBoard = btn("Leaderboards", "🏆", () => openPanel("board"));
+side.append(bMart, bRanch, bDex, bRes, bTrain, bChest, bTrade, bBoard, bSet);
 const hint = $("div", { class: "ps-hint" }); hud.append(hint);
 const meterEl = $("div", { class: "ps-meter" }), meterFill = $("i"), meterTxt = $("b"), meterZone = $("small"); meterEl.append($("div", { class: "ps-mbar" }, meterFill), meterTxt, meterZone); hud.append(meterEl);
 const rangerCard = $("div", { class: "ps-ranger", onclick: () => openPanel("ranch") }); hud.append(rangerCard);
@@ -243,10 +245,10 @@ function openPanel(kind, tab) {
   closePanel(); if (seq) return; try { document.exitPointerLock?.(); } catch (er) {}
   panel = $("div", { class: "ps-panel ps-" + kind, onclick: (e) => e.stopPropagation(), onpointerdown: (e) => e.stopPropagation() });
   const body = $("div", { class: "ps-body" });
-  const title = { mart: "Poké Mart", ranch: "Ranch", dex: "Pokédex", research: "Research Board", settings: "Settings" }[kind];
+  const title = { mart: "Poké Mart", ranch: "Ranch", dex: "Pokédex", research: "Research Board", settings: "Settings", trade: "Trade", board: "Leaderboards" }[kind];
   panel.append($("div", { class: "ps-ph" }, $("b", {}, title), $("button", { class: "ps-x", onclick: () => { sfx.ui(); closePanel(); } }, "✕")), body);
   document.body.append(panel);
-  ({ mart: drawMart, ranch: drawRanch, dex: drawDex, research: drawResearch, settings: drawSettings })[kind](body, tab);
+  ({ mart: drawMart, ranch: drawRanch, dex: drawDex, research: drawResearch, settings: drawSettings, trade: drawTrade, board: drawBoard })[kind](body, tab);
 }
 const redraw = () => { if (!panel) return; const k = [...panel.classList].find((c) => c.startsWith("ps-") && c !== "ps-panel").slice(3); const tab = panel.dataset.tab; openPanel(k, tab); };
 const price = (n) => $("span", { class: "ps-price" }, "₽ " + N(n));
@@ -627,6 +629,172 @@ function opened(B) {
 // ---- shared hub: big catches announced to everyone on the page
 let hub = null;
 try { hub = connect("pks-hub", "p" + Math.random().toString(36).slice(2, 9)); hub.ready.catch(() => (hub = null)); hub.on((m) => { if (m.k === "brag" && m.who !== myName) { fx.banner(m.mon, `${m.who} caught a ${C.TIERS[m.tier]?.name || ""}!`, C.TIERS[m.tier]?.color || "#ffd23d"); sfx.chime(); } }); } catch (e) { hub = null; }
+
+// ---- online: Leaderboards + live Trades (relay escrow: online.js, relay/pks.js; rules: L.takeMons / L.receiveMons)
+// S.escrow = {id, mons}: Pokémon taken out of the save for a confirm, kept until the relay says how that trade ended.
+// S.tradeDone = ids already collected (so a lost "ack" can never add the same Pokémon twice). Every relay step runs through
+// `tq` one at a time, so a background check never races a confirm.
+S.tradeDone ||= []; S.escrow ||= null; S.dev ||= "s" + Math.random().toString(36).slice(2, 12) + now().toString(36);   // this save's id (relay ties deposits to it)
+const TRADE_TRAINER_ON = 150e3;          // a trainer whose card was posted this recently shows as online
+let trades = [], board = null, boardT = 0, boardTab = "c", cardT = 0, syncT = 0, tradeKey = "", seenInv = new Set(), tq = Promise.resolve(), offerBusy = false;
+const liveT = (t) => t.st === "invite" || t.st === "open";
+const tq1 = (fn, quiet) => (tq = tq.then(fn).catch((e) => { if (!quiet) fx.slam(String(e.message || e), "ps-pop small", 1.6); }));   // quiet: background checks fail silently (relay down)
+const myTrade = () => trades.find((t) => liveT(t) && (t.st === "open" || t.me === "a")) || null;
+const invites = () => trades.filter((t) => t.st === "invite" && t.me === "b");
+const them = (t) => t[t.me === "a" ? "b" : "a"];
+function softRedraw(kind) {   // redraw a panel that is open, keeping its scroll
+  if (!panel || !panel.classList.contains("ps-" + kind)) return;
+  const sc = panel.querySelector(".ps-body")?.scrollTop || 0, lst = panel.querySelector(".ps-tpick")?.scrollTop || 0; redraw();
+  const b = panel?.querySelector(".ps-body"); if (b) b.scrollTop = sc; const l = panel?.querySelector(".ps-tpick"); if (l) l.scrollTop = lst;
+}
+async function postCard() {
+  if (!O.signedIn()) return; cardT = now();
+  try { await O.putBoard(L.boardCard(S)); } catch (e) {}
+}
+async function loadBoard(force) {
+  if (!force && board && now() - boardT < 15e3) return;
+  boardT = now(); try { board = await O.getBoard(); } catch (e) { board ||= []; }
+  softRedraw("board"); softRedraw("trade");
+}
+const monsLine = (list) => list.map((m) => monName(m)).join(", ");
+// one relay check: settle finished trades (collect what is owed, then ack), settle a stuck escrow, notice invites
+function tradeSync() {
+  if (!O.signedIn()) return tq;
+  return tq1(async () => {
+    trades = await O.listTrades();
+    for (const t of trades) {
+      if (liveT(t) || t.owe?.[t.me] == null || (t.dv && t.dv !== S.dev)) continue;   // another browser's deposit: its save settles it
+      if (!S.tradeDone.includes(t.id)) {
+        const r = await O.tradeAct(t.id, "collect", null, S.dev), items = r.items || [];
+        let got = [];
+        if (S.escrow?.id === t.id && !t.dep?.[t.me]) got = L.receiveMons(S, S.escrow.mons, false);   // our confirm never reached the relay
+        got = got.concat(L.receiveMons(S, items, t.st === "done"));
+        if (S.escrow?.id === t.id) S.escrow = null;
+        S.tradeDone = [...S.tradeDone, t.id].slice(-60);
+        if (!S.ranch.length && S.mons.length) L.equipBest(S);
+        syncRanch(); save(); cardT = 0;   // post the board card on the next tick
+        const p = them(t).n;
+        if (t.st === "done") { sfx.fanfare(); fx.confetti(70, ["#ffd23d", "#fff", "#4aa8ff", "#ff6a8a"]); fx.banner("Trade complete!", items.length ? "From " + p + ": " + monsLine(items) : "Your gift went to " + p, "#4ae86a", 5); }
+        else if (t.dep?.[t.me]) fx.banner("Trade ended", (t.why || "cancelled") + " · your Pokémon came back", "#ffb84a", 4);
+        else fx.slam("Trade with " + p + " ended (" + (t.why || "cancelled") + ")", "ps-pop small", 2);
+      }
+      await O.tradeAct(t.id, "ack", null, S.dev);
+    }
+    // an escrow the relay never got (answer lost, trade gone or still open without our deposit): give the Pokémon back
+    if (S.escrow) {
+      const t = trades.find((x) => x.id === S.escrow.id);
+      if (!t || (liveT(t) && !t.dep?.[t.me])) { L.receiveMons(S, S.escrow.mons, false); S.escrow = null; syncRanch(); save(); }
+    }
+    for (const t of invites()) if (!seenInv.has(t.id)) { seenInv.add(t.id); sfx.chime(); fx.banner(t.a.n + " wants to trade!", "Open Trade to answer", "#4aa8ff", 4); }
+    const mt = myTrade(); bTrade.classList.toggle("dot", invites().length > 0 || !!(mt && mt.conf[mt.me === "a" ? "b" : "a"] && !mt.conf[mt.me]));
+    const k = JSON.stringify(trades.map((t) => [t.id, t.rev, t.st]));
+    if (k !== tradeKey) { tradeKey = k; softRedraw("trade"); }
+  }, true);
+}
+// every second: post the board card each minute, check trades every 1.2 s while one is live or the panel is open, else every 6 s
+setInterval(() => {
+  if (document.hidden || !O.signedIn()) return;
+  if (now() - cardT > 60e3) postCard();
+  const fast = !!myTrade() || panel?.classList.contains("ps-trade");
+  if (now() - syncT > (fast ? 1200 : 6000)) { syncT = now(); tradeSync(); }
+}, 1000);
+
+function drawTrade(body) {
+  if (!O.signedIn()) { body.append($("div", { class: "ps-empty" }, "Sign in to your Rally Riot account (open the game once on this browser) to trade.")); return; }
+  for (const t of invites()) body.append($("div", { class: "ps-tinv" }, $("b", {}, t.a.n + " wants to trade with you"),
+    $("button", { class: "ps-go buy", onclick: () => { sfx.ui(); tq1(async () => { await O.tradeAct(t.id, "accept"); }).then(tradeSync); } }, "Accept"),
+    $("button", { class: "ps-go red", onclick: () => { sfx.ui(); tq1(async () => { await O.tradeAct(t.id, "decline"); }).then(tradeSync); } }, "Decline")));
+  const t = myTrade();
+  if (t) return drawTradeWindow(body, t);
+  // trainers: everyone on the board, online first
+  loadBoard();
+  body.append($("div", { class: "ps-note" }, "Pick a trainer. Both of you add Pokémon, then both press Confirm. Nothing moves until both confirm, and closing the page never loses a Pokémon."));
+  const me = O.meKey(), list = $("div", { class: "ps-list" }); body.append(list);
+  const rows = (board || []).filter((e) => String(e.n).toLowerCase() !== me).sort((a, b) => b.t - a.t);
+  if (!board) list.append($("div", { class: "ps-empty" }, "Loading trainers…"));
+  else if (!rows.length) list.append($("div", { class: "ps-empty" }, "No other trainers yet."));
+  for (const e of rows.slice(0, 60)) {
+    const on = now() - e.t < TRADE_TRAINER_ON, sp = e.b && L.SPECIES_BY_ID[e.b.species];
+    list.append($("div", { class: "ps-row" }, $("i", { class: "ps-dot", style: `--c:${on ? "#4ae86a" : "#a8acb8"}` }),
+      $("div", { class: "ps-rn" }, $("b", {}, e.n), $("small", {}, (on ? "Online · " : "Offline · ") + N(e.c) + " caught" + (sp ? " · best: " + monName(e.b) : ""))),
+      $("button", { class: "ps-go buy", onclick: () => { sfx.ui(); tq1(async () => { await O.newTrade(e.n); }).then(tradeSync); } }, "Trade")));
+  }
+}
+function tMon(m, cls, onclick) {
+  const sp = L.SPECIES_BY_ID[m.species], T = sp ? C.TIERS[sp.tier] : C.TIERS.common;
+  return $("div", { class: "ps-tmon " + cls + (onclick ? " click" : ""), style: `--c:${T.color}`, onclick, title: onclick ? "Take back" : null }, $("b", { class: m.variant === "rainbow" ? "rainbow" : "" }, sp ? monName(m) : m.species), $("small", {}, T.name));
+}
+function drawTradeWindow(body, t) {
+  const s = t.me, o = s === "a" ? "b" : "a", p = t[o].n, locked = t.conf.a || t.conf.b, mine = t.offer[s], theirs = t.offer[o];
+  const status = t.st === "invite" ? "Waiting for " + p + " to accept…"
+    : t.conf[s] && t.conf[o] ? "Both confirmed!" : t.conf[s] ? "You confirmed. Waiting for " + p + "…" : t.conf[o] ? p + " confirmed. Offers are locked: confirm or cancel." : "Add Pokémon, then confirm.";
+  body.append($("div", { class: "ps-tstat" + (t.conf[o] && !t.conf[s] ? " hot" : "") }, $("b", {}, "Trading with " + p), $("span", {}, status)));
+  const col = (title, list, me, conf) => $("div", { class: "ps-tcol" + (conf ? " ok" : "") }, $("h4", {}, title, conf ? $("span", {}, "✓ CONFIRMED") : null),
+    $("div", { class: "ps-tslots" }, Array.from({ length: 6 }, (_, i) => list[i] ? tMon(list[i], "", me && !locked ? () => setOffer(t, mine.filter((x) => x.uid !== list[i].uid)) : null) : $("div", { class: "ps-tmon empty" }))));
+  body.append($("div", { class: "ps-tw" }, col("You give", mine, true, t.conf[s]), $("div", { class: "ps-tarrow" }, "⇄"), col(p + " gives", theirs, false, t.conf[o])));
+  const can = t.st === "open" && !t.conf[s] && (mine.length || theirs.length);
+  body.append($("div", { class: "ps-tbtns" },
+    $("button", { class: "ps-go buy big", disabled: !can || offerBusy, onclick: () => confirmTrade(t) }, t.conf[s] ? "Confirmed" : "Confirm trade"),
+    $("button", { class: "ps-go red big", onclick: () => { sfx.ui(); tq1(async () => { await O.tradeAct(t.id, "cancel"); }).then(tradeSync); } }, t.st === "invite" ? "Cancel invite" : "Cancel trade")));
+  if (t.st !== "open" || locked) return;
+  // your Pokémon to add (rarest first)
+  const on = new Set(mine.map((m) => m.uid)), ranch = new Set(S.ranch), pick = $("div", { class: "ps-list ps-tpick" });
+  body.append($("div", { class: "ps-note" }, "Click a Pokémon to add it (up to 6). Click it in your offer to take it back."), pick);
+  for (const m of [...S.mons].sort((a, b) => L.rarityScore(b) - L.rarityScore(a)).slice(0, 150)) {
+    const sp = L.SPECIES_BY_ID[m.species], T = C.TIERS[sp.tier], inOffer = on.has(m.uid);
+    pick.append($("div", { class: "ps-row" + (inOffer ? " on" : "") }, $("i", { class: "ps-dot", style: `--c:${T.color}` }),
+      $("div", { class: "ps-rn" }, $("b", { class: m.variant === "rainbow" ? "rainbow" : "" }, monName(m)), $("small", { style: `color:${T.color}` }, T.name + (ranch.has(m.uid) ? " · on the Ranch" : ""))),
+      $("button", { class: "ps-go" + (inOffer ? "" : " buy"), disabled: offerBusy || (!inOffer && mine.length >= 6), onclick: () => setOffer(t, inOffer ? mine.filter((x) => x.uid !== m.uid) : [...mine, m]) }, inOffer ? "Take back" : "Add")));
+  }
+  if (!S.mons.length) pick.append($("div", { class: "ps-empty" }, "You have no Pokémon to offer. You can still receive a gift."));
+}
+function setOffer(t, list) {
+  sfx.ui(); offerBusy = true; softRedraw("trade");
+  const mons = list.map((m) => ({ uid: m.uid, species: m.species, size: m.size, variant: m.variant || null }));
+  tq1(async () => { await O.tradeAct(t.id, "offer", mons); }).then(() => { offerBusy = false; return tradeSync(); });
+}
+function confirmTrade(t) {
+  const mine = t.offer[t.me];
+  offerBusy = true; softRedraw("trade");
+  tq1(async () => {
+    const mons = L.takeMons(S, mine.map((m) => m.uid));
+    if (!mons) { offerBusy = false; throw new Error("One of your offered Pokémon is gone: take it out of the offer."); }
+    S.escrow = { id: t.id, mons }; syncRanch(); save();   // gone from the save BEFORE the relay hears of it
+    let r;
+    try { r = await O.tradeAct(t.id, "confirm", mons, S.dev); }
+    catch (e) {
+      // the relay answered no: nothing was deposited, give them back now (a lost answer is settled by tradeSync instead)
+      if (!/fetch|network/i.test(String(e.message))) { L.receiveMons(S, mons, false); S.escrow = null; syncRanch(); save(); }
+      throw e;
+    }
+    if (!r.ok) { L.receiveMons(S, mons, false); S.escrow = null; syncRanch(); save(); throw new Error(r.error || "Couldn't confirm."); }
+    sfx.jingle(1);
+  }).then(() => { offerBusy = false; return tradeSync(); });
+}
+
+function drawBoard(body, tab = boardTab) {
+  boardTab = tab; panel.dataset.tab = tab; loadBoard();
+  const tabs = $("div", { class: "ps-tabs" }); for (const B of L.BOARDS) tabs.append($("button", { class: B.id === tab ? "on" : "", onclick: () => { sfx.ui(); openPanel("board", B.id); } }, B.name));
+  body.append(tabs);
+  if (!board) { body.append($("div", { class: "ps-empty" }, "Loading…")); return; }
+  const me = O.meKey(), B = L.BOARDS.find((b) => b.id === tab);
+  const rel = board.find((e) => String(e.n).toLowerCase() === me), loc = L.boardCard(S);   // your card = best of this save and the relay's (other browsers)
+  const mine = { n: O.myAcct() || myName, ...loc, t: now() };
+  if (rel) { mine.c = Math.max(mine.c, rel.c || 0); mine.e = Math.max(mine.e, rel.e || 0); if (rel.b && (rel.br ?? -1) > loc.br) mine.b = rel.b; }
+  const list = L.rankBoard([...board.filter((e) => String(e.n).toLowerCase() !== me), mine], tab);
+  const val = (e) => {
+    if (tab !== "b") return $("span", { class: "ps-ri" }, B.fmt(e));
+    const sp = L.SPECIES_BY_ID[e.b.species], T = C.TIERS[sp.tier];
+    return $("span", { class: "ps-ri", style: `color:${T.color}` }, monName(e.b), $("small", {}, " " + T.name));
+  };
+  const box = $("div", { class: "ps-list ps-board" }); body.append(box);
+  const row = (e, i) => $("div", { class: "ps-row ps-brow" + (e === mine ? " me" : "") + (i < 3 ? " top" + i : "") }, $("b", { class: "ps-rank" }, "#" + (i + 1)),
+    $("div", { class: "ps-rn" }, $("b", {}, e.n + (e === mine ? " (you)" : ""))), val(e));
+  list.slice(0, 50).forEach((e, i) => box.append(row(e, i)));
+  const at = list.indexOf(mine); if (at >= 50) box.append(row(mine, at));
+  if (!list.length) box.append($("div", { class: "ps-empty" }, "Nobody on this board yet."));
+  if (!O.signedIn()) body.append($("div", { class: "ps-note" }, "Sign in to your Rally Riot account (open the game once on this browser) to appear here."));
+}
 
 // ---- dev: force the next catch to a tier (catch sequence tests)
 let devForce = null, devCam = null;

@@ -249,6 +249,38 @@ export function trade(A, B, offerA, offerB, confirmed) {
   return { ok: true, A: a, B: b };
 }
 
+// ---- online trades (relay escrow, page.js tradeSync): Pokémon you confirm leave your save (`takeMons`) and wait on the relay;
+// what you are owed comes back through `receiveMons` (a trade partner's Pokémon or your own after a cancel). Received Pokémon
+// don't count as catches; ones from another trainer fill your Pokédex. A Ranch Pokémon can't be traded away if it is your last one.
+export function takeMons(S, uids) {
+  const ids = new Set(uids), out = S.mons.filter((m) => ids.has(m.uid));
+  if (out.length !== ids.size) return null;
+  S.mons = S.mons.filter((m) => !ids.has(m.uid)); S.ranch = S.ranch.filter((u) => !ids.has(u));
+  return out.map((m) => ({ uid: m.uid, species: m.species, size: m.size, variant: m.variant || null }));
+}
+export function receiveMons(S, list, fromOther = true, now = Date.now()) {
+  const got = [];
+  for (const x of list || []) {
+    if (!SPECIES_BY_ID[x.species] || !SIZE_BY_ID[x.size] || (x.variant && !VARIANT_BY_ID[x.variant])) continue;
+    // your own Pokémon coming back keep their id (an offer still open on the relay names them by id)
+    const keep = !fromOther && Number.isInteger(x.uid) && x.uid < S.nextUid && !S.mons.some((y) => y.uid === x.uid);
+    const m = { uid: keep ? x.uid : S.nextUid++, species: x.species, size: x.size, variant: x.variant || null, at: now, traded: fromOther || undefined };
+    S.mons.push(m); got.push(m);
+    if (fromOther) { const d = (S.dex[m.species] ||= { n: 0, v: [] }); d.n++; if (m.variant && !d.v.includes(m.variant)) d.v.push(m.variant); }
+    if (!S.best || rarityScore(m) > rarityScore(S.best)) S.best = { species: m.species, size: m.size, variant: m.variant };
+    if (S.ranch.length < S.slots) S.ranch.push(m.uid);
+  }
+  return got;
+}
+// leaderboard card (relay /pks/board): total catches, rarest find, Poké Dollars earned this season, Pokédex count
+export const boardCard = (S) => ({ c: S.catches, e: Math.floor(S.earned), d: dexCount(S), b: S.best ? { species: S.best.species, size: S.best.size, variant: S.best.variant || null } : null, br: S.best ? rarityScore(S.best) : -1 });
+export const BOARDS = [
+  { id: "c", name: "Total catches", val: (e) => e.c || 0, fmt: (e) => fmtNum(e.c || 0) },
+  { id: "b", name: "Rarest find", val: (e) => (e.b && SPECIES_BY_ID[e.b.species] && SIZE_BY_ID[e.b.size] ? rarityScore(e.b) : -1), fmt: null },
+  { id: "e", name: "Poké Dollars earned", val: (e) => e.e || 0, fmt: (e) => "₽ " + fmtNum(e.e || 0) },
+];
+export const rankBoard = (list, id) => { const B = BOARDS.find((b) => b.id === id); return list.filter((e) => B.val(e) > 0).sort((x, y) => B.val(y) - B.val(x) || x.t - y.t); };
+
 // ---- save
 export const freshState = (now = Date.now()) => ({
   v: 1, dollars: 0, earned: 0, range: C.RANGE_START, ball: "poke", balls: ["poke"], target: "straw", targets: ["straw"],

@@ -15,12 +15,14 @@
 //   claims need the device id + gate token (?dv=&t=, or {i, t} in the /names body): banned or locked devices are refused.
 //   GET/POST /approved (device allow-list), /acct/* (password accounts), GET /board (leaderboard), GET/POST /bimg (blocked-page image), GET/POST /bmodel (custom Ironclad model): store.js
 //   GET/POST /parties -> public party list (parties.js)
+//   GET/POST /pks/board, /pks/trades[/<id>] -> Pokémon Season leaderboard + live trades with escrow (pks.js)
 //   GET /health -> ok
 import { DurableObject } from "cloudflare:workers";
 import { Chat, chatRoute, devOk } from "./chat.js";
 import { Gate, gateRoute, gateAdmit } from "./gate.js";
 import { Store, storeRoute } from "./store.js";
 import { Parties, partiesRoute } from "./parties.js";
+import { pksRoute } from "./pks.js";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "*", "Access-Control-Expose-Headers": "x-acct-at, x-acct-rk" };
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/, ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -85,6 +87,8 @@ export default {
     if (chat) return chat;
     const st = await storeRoute(req, env, url, parts, json, CORS);   // /approved and /acct (store.js)
     if (st) return st;
+    const pk = await pksRoute(req, env, url, parts, json, CORS);   // /pks/* Pokémon Season trades + board (pks.js)
+    if (pk) return pk;
     return json({ error: "not found" }, 404);
   },
 };
