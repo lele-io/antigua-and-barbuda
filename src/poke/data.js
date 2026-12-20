@@ -2,7 +2,7 @@
 // ~120 Pokémon across rackets, techniques, trails, titles and shuttle skins (no Pokémon helpers, no partner slot: owner). The season
 // stays 2 weeks; pass XP earned while it runs counts POKE_XP_K = 1.5x (pass.js goldXp). Plain data: index.js installs it at POKE_START.
 // Ids are save keys (never rename). Named Pokémon are fine (private game for a few friends, owner).
-export const POKE_START = new Date(2026, 11, 28, 0, 0, 0);   // Monday 2026-12-28 00:00 local = Rally Pass season S1487
+export const POKE_START = new Date(2026, 11, 21, 0, 0, 0);   // Monday 2026-12-21 00:00 local = Rally Pass season S1487 (to Jan 3)
 export const POKE_TIERS = 100, POKE_XP_K = 1.5;
 // dev only: localStorage "rallyriot.poke" = "1" turns it on early (npm run dev)
 export const pokeForced = () => { try { return !!import.meta.env?.DEV && localStorage.getItem("rallyriot.poke") === "1"; } catch (e) { return false; } };
