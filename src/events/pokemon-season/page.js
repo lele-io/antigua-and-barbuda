@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import * as C from "./config.js";
 import * as L from "./logic.js";
-import { World, loadProps, groundY, DROP, RANCH, TRAIN, MART, CHEST, RANGER, DEX, FIELD_END } from "./world.js";
+import { World, loadProps, groundY, DROP, THROW_ZONE, RANCH, TRAIN, MART, CHEST, RANGER, DEX, FIELD_END } from "./world.js";
 import { CatchSeq, monName } from "./catch.js";
 import { dressVariant } from "./variants.js";
 import { makeMon, animateMon, makeBall, nameplate, glowSprite, toonRamp } from "../../pokemon/models.js";
@@ -226,7 +226,7 @@ function drawHud() {
 let panel = null;
 function closePanel() { panel?.remove(); panel = null; }
 function openPanel(kind, tab) {
-  closePanel(); if (seq) return;
+  closePanel(); if (seq) return; try { document.exitPointerLock?.(); } catch (er) {}
   panel = $("div", { class: "ps-panel ps-" + kind, onclick: (e) => e.stopPropagation(), onpointerdown: (e) => e.stopPropagation() });
   const body = $("div", { class: "ps-body" });
   const title = { mart: "Poké Mart", ranch: "Ranch", dex: "Pokédex", research: "Research Board", settings: "Settings" }[kind];
@@ -349,12 +349,16 @@ const scope = $("div", { class: "ps-scope" }), scRail = $("i"), scRead = $("div"
 scope.append($("div", { class: "ps-sc-ring" }), $("div", { class: "ps-sc-cross" }), $("div", { class: "ps-sc-title out" }, "THROW AT A POKÉMON!"),
   $("div", { class: "ps-sc-zoom" }, $("b", {}, "W"), $("small", {}, "zoom in"), $("div", { class: "ps-sc-rail" }, scRail), $("small", {}, "zoom out"), $("b", {}, "S")), scRead, scTags);
 hud.append(scope);
+const dot = $("div", { class: "ps-dot" }); hud.append(dot);
 const tagEls = [];
 let zoom = C.SCOPE_FOV[0], pitch = -0.08, aimMax = false, aimFar = 0, scoping = false;
 const aimPt = new THREE.Vector3(), keys = new Set();
 // walking the plateau (WASD, camera-relative; Space hops; right-drag or Q / E turns the camera); throws measure range from the line in front of you
-const walk = { run: 0, ph: 0, air: false, vy: 0, face: 0 }, SPAWN = new THREE.Vector3(0, 0, 4);
-let camYaw = 0, rDrag = false, near = null;
+const walk = { run: 0, ph: 0, air: false, vy: 0, face: 0 }, SPAWN = new THREE.Vector3(0, 0, 2.4);
+let camYaw = 0, camPitch = -0.12, near = null;
+const locked = () => document.pointerLockElement === canvas;
+const inZone = () => Math.abs(trainer.position.x) <= THROW_ZONE.x && trainer.position.z <= THROW_ZONE.z1 && !walk.air;
+function grabMouse() { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => {}); } catch (er) {} }
 const lineO = () => new THREE.Vector3(trainer.position.x, 0, 0);
 // things you bump into: [x, z, radius]; the Ranch pen is a box you walk around
 const SOLID = [[MART.x, MART.z, 2.8], [CHEST.x, CHEST.z, 1], [DEX.x, DEX.z, 1.8], [RANGER.x, RANGER.z, 0.6], [TRAIN.target.x, TRAIN.target.z, 1.1],
@@ -363,7 +367,6 @@ const NEAR = () => [[MART, 3.8, "Poké Mart", () => openPanel("mart")], [CHEST, 
   [RANGER, 2.2, "Ranger · Ranch", () => openPanel("ranch")], [TRAIN.stand, 2.4, "Train range", () => setMode("train")]];
 function walkTick(dt) {
   const f = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0), r = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
-  camYaw += ((keys.has("e") && !near ? 1 : 0) - (keys.has("q") ? 1 : 0)) * dt * 1.8;
   const p = trainer.position, mv = new THREE.Vector3(Math.sin(camYaw) * f + Math.cos(camYaw) * r, 0, -Math.cos(camYaw) * f + Math.sin(camYaw) * r);
   const on = mv.lengthSq() > 0 && !panel; walk.run += ((on ? 1 : 0) - walk.run) * Math.min(1, dt * 10);
   if (on) {
@@ -518,31 +521,35 @@ let mx = innerWidth / 2, my = innerHeight / 2;
 addEventListener("pointermove", (e) => { mx = e.clientX; my = e.clientY; });
 const ray = new THREE.Raycaster();
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+// mouse look like the main game: click grabs the mouse (Esc / Alt frees it); throwing only from the paved throwing area at the edge
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button === 2) { rDrag = true; return; }
   if (e.button !== 0) return;
   if (seq) { seq.click(); return; }
   if (panel) { closePanel(); return; }
-  // clicked a prop?
-  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
-  for (const [o, fn] of clickables) { if (!o.visible) continue; if (ray.intersectObject(o, true).length) { sfx.ui(); fn(); return; } }
-  if (mode === "aim") { holding = true; holdT = 0; scoping = true; aimYaw = camYaw; walk.run = 0; try { canvas.requestPointerLock?.(); } catch (er) {} }
+  if (!locked()) {   // free cursor: a click on a building still opens it, anything else grabs the mouse
+    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+    for (const [o, fn] of clickables) { if (!o.visible) continue; if (ray.intersectObject(o, true).length) { sfx.ui(); fn(); return; } }
+    if (mode === "aim") grabMouse();
+  }
+  if (mode !== "aim") return;
+  if (!inZone()) { fx.slam("Go to the throwing area to throw!", "ps-pop small", 1.2); return; }
+  holding = true; holdT = 0; scoping = true; aimYaw = Math.max(-1.2, Math.min(1.2, camYaw)); walk.run = 0;
 });
 addEventListener("pointermove", (e) => {
-  if (rDrag && !scoping) { camYaw += e.movementX * 0.006; return; }
-  if (!scoping) return; const k = 0.0021 * (camera.fov / C.SCOPE_FOV[0]);
-  aimYaw += e.movementX * k; pitch = Math.max(-0.6, Math.min(0.12, pitch - e.movementY * k));
+  if (!scoping) { if (locked() && mode === "aim") { camYaw += e.movementX * 0.0026; camPitch = Math.max(-0.55, Math.min(0.4, camPitch - e.movementY * 0.002)); } return; }
+  const k = 0.0021 * (camera.fov / C.SCOPE_FOV[0]);
+  aimYaw = Math.max(-1.2, Math.min(1.2, aimYaw + e.movementX * k)); pitch = Math.max(-0.6, Math.min(0.12, pitch - e.movementY * k));
 });
 addEventListener("wheel", (e) => { if (scoping) zoom = Math.max(C.SCOPE_FOV[1], Math.min(C.SCOPE_FOV[0], zoom * Math.exp(e.deltaY * 0.0015))); }, { passive: true });
 addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 addEventListener("pointerup", (e) => {
-  if (e.button === 2) { rDrag = false; return; }
-  if (!holding) return; holding = false; scoping = false; try { document.exitPointerLock?.(); } catch (er) {}
+  if (!holding) return; holding = false; scoping = false; camYaw = aimYaw;
   if (mode === "aim" && holdT > 0.08) startThrow();
 });
 addEventListener("keydown", (e) => {
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   keys.add(e.key.toLowerCase());
+  if (e.key === "Alt") { e.preventDefault(); try { document.exitPointerLock?.(); } catch (er) {} }
   if (e.key === " " && mode === "aim" && !scoping && !walk.air && !panel) { walk.air = true; walk.vy = 8.5; e.preventDefault(); }
   if ((e.key === "e" || e.key === "E") && near && mode === "aim" && !scoping && !panel && !e.repeat) { sfx.ui(); near[3](); }
   if (e.key === "Escape") closePanel();
@@ -615,7 +622,9 @@ function frame() {
     } else { lock = null; walkTick(dt); }
     if (scoping) { trainer.rotation.y = -aimYaw; walk.face = aimYaw; } trainer.visible = !scoping;
     arm.rotation.x += ((scoping ? -1.2 : 0) - arm.rotation.x) * Math.min(1, dt * 8);
-    hint.textContent = scoping ? (lock ? "Release to throw!" : "Move the mouse to aim · W / S zoom · release to throw") : near ? "E · " + near[2] : "WASD walk · right-drag turns · hold click to aim";
+    hint.textContent = scoping ? (lock ? "Release to throw!" : "Move the mouse to aim · W / S zoom · release to throw") : near ? "E · " + near[2]
+      : !locked() ? "Click to look around · WASD walk" : inZone() ? "Hold click to aim · Esc frees the mouse" : "Walk to the throwing area at the edge to throw";
+    dot.classList.toggle("on", locked() && !scoping);
   } else { trainer.visible = true; landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; maxRing.visible = false; meterEl.classList.remove("on"); }
   scope.classList.toggle("on", scoping && mode === "aim"); leaveBtn.classList.toggle("on", mode === "train");
   if (mode === "train") { arm.rotation.x += (0 - arm.rotation.x) * Math.min(1, dt * 6); trainTick(dt); hint.textContent = "Training… +" + N(L.trainGain(S)) + " Range a hit · LEAVE or T to go back"; }
@@ -642,15 +651,16 @@ function frame() {
   } else if (scoping) {
     const e = eye(); wantPos = e; wantLook = e.clone().add(aimDir()); fov = zoom; camPos.copy(wantPos); camLook.copy(wantLook);
   } else {
-    const p = trainer.position, look = new THREE.Vector3(p.x + Math.sin(camYaw) * 12, 0, p.z - Math.cos(camYaw) * 12);
-    wantPos = new THREE.Vector3(p.x - Math.sin(camYaw) * 6.5, p.y * 0.5 + 4.4, p.z + Math.cos(camYaw) * 6.5); wantLook = look.setY(Math.max(groundY(look.x, look.z) + 1, -1.5));
+    const p = trainer.position, el = 0.42 - camPitch, cd = 6.5, fw = new THREE.Vector3(Math.sin(camYaw), 0, -Math.cos(camYaw));
+    wantPos = new THREE.Vector3(p.x - fw.x * Math.cos(el) * cd, p.y * 0.5 + 1.6 + Math.sin(el) * cd, p.z - fw.z * Math.cos(el) * cd);
+    wantLook = new THREE.Vector3(p.x + fw.x * 6, p.y * 0.5 + 1.6 + Math.tan(camPitch) * 6, p.z + fw.z * 6);
     // keep the camera out of the buildings: pull it in front of whatever is between it and you
     const head = p.clone().setY(p.y + 1.6), to = wantPos.clone().sub(head), dl = to.length(); camRay.set(head, to.normalize()); camRay.far = dl;
     const hit = camRay.intersectObjects(camBlock, true)[0]; if (hit) wantPos = head.addScaledVector(to, Math.max(1.2, hit.distance - 0.4));
     fov = 55;
   }
   if (devCam) { wantPos = devCam[0]; wantLook = devCam[1]; fov = devCam[2] || 55; }
-  const ck = scoping ? 1 : Math.min(1, dt * (mode === "flight" ? 9 : 4));
+  const ck = scoping ? 1 : Math.min(1, dt * (mode === "flight" ? 9 : mode === "aim" ? 14 : 4));
   camPos.lerp(wantPos, ck); camLook.lerp(wantLook, ck);
   camera.position.copy(camPos); camera.lookAt(camLook);
   camera.fov += (fov - camera.fov) * (scoping ? 1 : Math.min(1, dt * 4)); camera.updateProjectionMatrix();
@@ -668,19 +678,20 @@ function frame() {
 // ---- boot
 let stopped = false;
 const loading = $("div", { class: "ps-loading" }, $("b", {}, "Pokémon Season"), $("small", {}, "loading…")); document.body.append(loading);
-await loadPkModels(6000, C.SPECIES);
+await Promise.all([loadPkModels(6000, C.SPECIES), Promise.race([loadAvatar(), new Promise((r) => setTimeout(r, 20000))])]);
 loading.remove();
 world.setTarget(L.targetOf(S).color); syncRanch(); drawHud();
 if (away.pay > 1) { L.earn(S, away.pay); save(); fx.banner("+₽ " + N(away.pay), "While you were away (" + clock(away.secs) + ", " + Math.round(C.OFFLINE_RATE * 100) + "% rate)", "#8aff6a", 5); }
-if (!S.mons.length) setTimeout(() => fx.banner("Pokémon Season", "WASD to walk, hold click to aim, release to throw. Every hit is a catch!", "#ffd23d", 5), 600);
+if (!S.mons.length) setTimeout(() => fx.banner("Pokémon Season", "WASD walks, the mouse looks. Stand on the throwing area at the edge, hold click to aim, release to throw!", "#ffd23d", 5), 600);
 frame();
-loadAvatar();
 addEventListener("pagehide", () => { save(); stopped = true; hub?.close?.(); world.dispose(); parts.dispose(); renderer.dispose(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 
 if (DEV) window.__ps = { S, L, C, world, wild, get seq() { return seq; }, get mode() { return mode; },
   force: (tier, size, variant) => { devForce = { tier, size, variant }; },
   throwAt: (w) => { lock = w; aimMax = false; startThrow(); },
+  cam: (yaw, p) => { camYaw = yaw; if (p != null) camPitch = p; },
+  go: (x, z) => { trainer.position.set(x, 0, z); },
   scope: (on, yaw = 0, p = -0.07, z = 42) => { scoping = holding = on; aimYaw = yaw; pitch = p; zoom = z; },
   setRange: (r) => { S.range = r; },
   money: (n) => { S.dollars += n; },

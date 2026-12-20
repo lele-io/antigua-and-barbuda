@@ -37,7 +37,8 @@ export async function loadProps() {
 
 const L = C.BIOME_LEN, NB = C.BIOMES.length, HW = C.FIELD_HALF_W;
 export const FIELD_END = -NB * L;
-export const DROP = 5;   // the hub is a plateau: the field lies this many metres below the throwing line (like the reference's raised spawn)
+export const DROP = 5;
+export const THROW_ZONE = { x: HW - 2, z0: 0.3, z1: 4.2 };   // the paved strip at the edge: the only place you can throw from   // the hub is a plateau: the field lies this many metres below the throwing line (like the reference's raised spawn)
 export const RANCH = { x0: -26, x1: -6, z0: 7, z1: 30 };   // the pen
 export const TRAIN = { stand: new THREE.Vector3(15, 0, 24), target: new THREE.Vector3(15, 0, 11) };
 export const MART = new THREE.Vector3(11, 0, 9), CHEST = new THREE.Vector3(5, 0, 10), RANGER = new THREE.Vector3(-7.5, 0, 4.5), DEX = new THREE.Vector3(-1, 0, 13);
@@ -62,6 +63,21 @@ export function groundY(x, z) {
   return -DROP + lane + step(sm * (cliff + n2(x * 0.5, z * 0.5) * 2.5), 1);
 }
 
+// ground detail in world space: big soft patches, smaller clumps and short blade streaks (no texture download, works on every biome colour)
+function grassMat(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vGW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vGW;
+float gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }`).replace("#include <color_fragment>", `#include <color_fragment>
+{ vec2 p = vGW.xz; float big = gN(p * 0.06), mid = gN(p * 0.27 + 9.0), fine = gN(p * 1.3 + 3.0);
+  vec2 bc = p * vec2(7.0, 2.2) + vec2(0.0, gN(p * 0.5) * 3.0); float bh = gH(floor(bc)), blade = smoothstep(0.35, 0.0, abs(fract(bc.x) - 0.5) - 0.12) * (step(0.78, bh) * 0.11 - step(bh, 0.12) * 0.08);
+  diffuseColor.rgb *= 0.84 + big * 0.2 + (mid - 0.5) * 0.12 + (fine - 0.5) * 0.05 + blade;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.04, 0.86), smoothstep(0.62, 0.8, big) * 0.6); }`);
+  };
+  return m;
+}
 const toon = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), ...o });
 
 // ---- prop kinds: parts = [geometry, colour slot (0 main / 1 second) or a fixed colour, offset matrix, glow]
@@ -168,7 +184,7 @@ export class World {
       col.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-    this.ground = this.add(new THREE.Mesh(geo, toon("#ffffff", { vertexColors: true })));
+    this.ground = this.add(new THREE.Mesh(geo, grassMat(toon("#ffffff", { vertexColors: true }))));
     this.ground.receiveShadow = true;
     // the line itself: a raised white kerb
     const kerb = this.add(new THREE.Mesh(new THREE.BoxGeometry(2 * HW, 0.12, 0.5), toon("#ffffff"))); kerb.position.set(0, 0.06, 0.25);
@@ -192,8 +208,8 @@ export class World {
     blocks.forEach((b, i) => { m.setMatrixAt(i, b); m.setColorAt(i, cols[i]); }); m.castShadow = !!this.gfx.shadows; m.receiveShadow = true; this.add(m);
     if (this.ink) { const il = new THREE.InstancedMesh(box, this.ink, blocks.length); blocks.forEach((b, i) => il.setMatrixAt(i, b)); this.add(il); }
     // grass lip over the edge + vines hanging down the face
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 0.3, 3.1), toon("#7ccb58")); lip.position.set(0, -0.11, -1.3); this.add(lip);   // grass over the wall top
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 0.45, 0.35), toon("#58a83a")); edge.position.set(0, -0.2, -2.86); this.add(edge);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 0.3, 3.1), grassMat(toon("#7ccb58"))); lip.position.set(0, -0.11, -1.3); this.add(lip);   // grass over the wall top
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 0.45, 0.35), grassMat(toon("#58a83a"))); edge.position.set(0, -0.2, -2.86); this.add(edge);
     const vines = [], vg = new THREE.BoxGeometry(1, 1, 1);
     for (let i = 0; i < 90; i++) { const x = (rng() * 2 - 1) * X; if (Math.abs(x) < 3) continue; const h = 0.8 + rng() * 3; e.set(0, 0, 0); q.setFromEuler(e); vines.push(mx.compose(new THREE.Vector3(x, -h / 2, -2.85 - rng() * 0.08), q, new THREE.Vector3(0.25 + rng() * 0.35, h, 0.2)).clone()); }
     const vm = new THREE.InstancedMesh(vg, toon("#4fa83a"), vines.length); vines.forEach((b, i) => vm.setMatrixAt(i, b)); this.add(vm);
@@ -309,6 +325,21 @@ export class World {
     for (let i = 0; i < 26; i++) tufts.setMatrixAt(i, mx.compose(new THREE.Vector3(R.x0 + 1.5 + rng() * (R.x1 - R.x0 - 3), 0, R.z0 + 1.5 + rng() * (R.z1 - R.z0 - 3)), q.setFromEuler(new THREE.Euler(0, rng() * 6, 0)), new THREE.Vector3(0.6, 0.6, 0.6)));
     for (let i = 0; i < 14; i++) fl.setMatrixAt(i, mx.compose(new THREE.Vector3((rng() - 0.5) * 50, 0, 3 + rng() * 30), q.setFromEuler(new THREE.Euler(0, rng() * 6, 0)), new THREE.Vector3(1, 1, 1)));
     g.add(tufts, fl);
+    const busy = [MART, CHEST, DEX, RANGER, TRAIN.stand, TRAIN.target, new THREE.Vector3((R.x0 + R.x1) / 2 - 3, 0, R.z1 + 4.5)], ht = [];
+    for (let i = 0; i < 900 && ht.length < 520; i++) {
+      const x = (rng() - 0.5) * 110, z = 0.8 + rng() * 46; if (z < THROW_ZONE.z1 + 0.5 && Math.abs(x) < THROW_ZONE.x + 0.5) continue;
+      if (x > R.x0 - 0.5 && x < R.x1 + 0.5 && z > R.z0 - 0.5 && z < R.z1 + 0.5) continue; if (busy.some((b) => Math.hypot(b.x - x, b.z - z) < 3.4)) continue;
+      const s = 0.45 + rng() * 0.45; ht.push(mx.compose(new THREE.Vector3(x, 0, z), q.setFromEuler(new THREE.Euler(0, rng() * 6, 0)), new THREE.Vector3(s, s * (0.8 + rng() * 0.5), s)).clone());
+    }
+    const hm = new THREE.InstancedMesh(P.kTuft, this.vc, ht.length); ht.forEach((m, i) => hm.setMatrixAt(i, m)); g.add(hm);
+    // throwing area: a paved strip of stone slabs with a white border, Poké Ball marks along it
+    const Z = THROW_ZONE, slabs = [], sc = [], SL = ["#e4dccb", "#d8cfbc", "#ece5d6", "#d0c6b2"];
+    for (let x = -Z.x; x < Z.x - 0.01; x += 1.9) for (let z = Z.z0; z < Z.z1 - 0.01; z += 1.3) { slabs.push(mx.compose(new THREE.Vector3(x + 0.95, 0.04, z + 0.65), q.set(0, 0, 0, 1), new THREE.Vector3(1.82, 0.1, 1.22)).clone()); sc.push(new THREE.Color(SL[Math.floor(rng() * SL.length)])); }
+    const sm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshToonMaterial({ gradientMap: toonRamp() }), slabs.length);
+    slabs.forEach((m, i) => { sm.setMatrixAt(i, m); sm.setColorAt(i, sc[i]); }); sm.receiveShadow = true; g.add(sm);
+    const bd = toon("#ffffff"), red = toon("#e8303a");
+    for (const [w, d, x, z] of [[2 * Z.x + 0.4, 0.2, 0, Z.z1 + 0.1], [0.2, Z.z1 - Z.z0 + 0.4, -Z.x - 0.1, (Z.z0 + Z.z1) / 2], [0.2, Z.z1 - Z.z0 + 0.4, Z.x + 0.1, (Z.z0 + Z.z1) / 2]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), bd); b.position.set(x, 0.06, z); g.add(b); }
+    for (let x = -Z.x + 4; x <= Z.x - 4; x += 8) { const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.12, 24), red); disc.position.set(x, 0.07, (Z.z0 + Z.z1) / 2); const half = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.13, 24, 1, false, Math.PI / 2, Math.PI), bd); half.position.copy(disc.position); const band = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.135, 0.14), toon("#1a1a2a")); band.position.copy(disc.position); const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 16), bd); dot.position.copy(disc.position); g.add(disc, half, band, dot); }
     for (const [x, z] of [[-9, 6], [8.5, 4], [10, 18], [-4, 20], [20, 6]]) g.add(this.model("pkLamp", new THREE.Vector3(x, 0, z)));
     for (const [x, z, s] of [[24, 30, 1.2], [-30, 4, 1.4], [30, 14, 1.1], [-2, 34, 1.3], [12, 36, 1], [-36, 24, 1.5]]) { const t = this.model("kTree", new THREE.Vector3(x, 0, z), x); t.scale.setScalar(s); g.add(t); }
     this.mart = this.model("pkMart", MART); g.add(this.mart);
