@@ -197,8 +197,12 @@ const UPD = [
         "Beat her once for Amenominaka. The World stays yours if you already have it, and DIO is still in the JoJo events"],
       "Techniques": ["Vox Harmonique, Opus Sacrum (Robin, legendary): her song lifts your WHOLE team for 7 s: 15% faster, 30% faster charge, 10% harder shots. Awakening Sway to the Rhythm keeps the song going"] } },
   { d: "Dec 20", t: "Wuthering Waves", c: "#9ab8ff",
-    s: { "New": ["16 Wuthering Waves techniques", "8 new awakening domains"] },
-    x: { "Techniques (Technique Scrolls)": [
+    s: { "New": ["16 Wuthering Waves techniques", "8 new awakening domains", "Banana Lord: own arena, temple domain, peel-out entrance"], "Changed": ["Banana Split now moves the net"] },
+    x: { "Banana Lord": ["New home arena: his plantation's cargo docks at sunset (banana palms, crates, a forklift, a freighter offshore)",
+        "He makes his entrance by bursting out of a giant banana peel",
+        "His awakening domain is now Banana Republic: a jungle temple with a golden banana idol, a sky of banana leaves, monkey statues and bananas spinning in the air",
+        "Banana Split really splits the court: his half slides 1.8 m toward you, the net moves with it, you get pushed off the ground he takes, and your shots have to go higher to clear the net. It slides back when his awakening ends"],
+      "Techniques (Technique Scrolls)": [
         "Legendary: Hsin (Nexus Alight: pillars pin the other team), Hiyuki (Foreclaiming: a PERFECT frost cut, 22% faster), Aemeath (Towards the Daybreak: mech form), Chisa (Moment of Nihility: threads of bane), Galbrena (Hellfire Absolution: demon form), Augusta (Sunward Conquest: stops time for 1 s), Phrolova (Waltz of Forsaken Depths), Camellya (Fervor Efflorescent: +30% reach), the Shorekeeper (End Loop: buffs your whole team), Jinhsi (Purge of Light: a smash from any height)",
         "Epic: Lucilla (Clear As Day: the flash slows their charge), Denia (Final Act), Lynae (Prismatic Overblast: buffs your whole team), Qiuyuan (Sundering Strike: a swerving cut), Carlotta (Era of New Wave: 22% faster shot), Changli (Radiance of Fealty: charge twice as fast)",
         "Every one has its own awakening, named after the character's kit (Pillars Across Heaven, Snowforged Blades, Stellarealm, Twilight Tango...)",

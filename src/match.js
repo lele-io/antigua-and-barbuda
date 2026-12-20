@@ -312,7 +312,7 @@ export class Match {
   }
   endBossIntro() {
     if (this.bossSkip) { removeEventListener("mousedown", this.bossSkip); removeEventListener("keydown", this.bossSkip); }
-    this.bossEl?.remove(); this.bossEl = null; this.ui?.root.classList.remove("cinema");
+    this.bossEl?.remove(); this.bossEl = null; this.ui?.root.classList.remove("cinema"); this.banana.introDone();
     this.setState("intro");
   }
 
@@ -1832,8 +1832,9 @@ export class Match {
       aim = [aim[0] * TIDAL_SHORT, aim[1] + (W.z - aim[1]) * TIDAL_PULL];
       if (W.team === this.local?.team) this.ui?.popGlowC?.("TIDAL LOCK!", "#c77dff");
     }
-    const ln = !serving && this.ab.netCut(p), nh = COURT.netH;
+    const ln = !serving && this.ab.netCut(p), nh = COURT.netH, bk = serving ? 1 : this.banana.netK(p);
     if (ln) COURT.netH = nh * LN;
+    if (bk !== 1) COURT.netH *= bk;   // Banana Split: the net moved toward this team (banana.js)
     try { return this.ab.shot(p, this.computeShot0(p, aim, serving, closeness), serving); } finally { COURT.netH = nh; }
   }
   computeShot0(p, aim, serving, closeness) {
@@ -2519,8 +2520,10 @@ export class Match {
       if (this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
       return;
     }
-    const fall = Math.max(0, 1.45 - t), y = fall > 0 ? Math.min(16, fall * fall * 7.5) : 0;
+    const peel = B.boss === "banana" && this.banana.intro(t);   // Banana Lord peels out of a giant banana instead of dropping in
+    const fall = peel ? 0 : Math.max(0, 1.45 - t), y = fall > 0 ? Math.min(16, fall * fall * 7.5) : 0;
     B.root.position.set(base.x, y, base.z);
+    if (peel) this.bossLanded = true;
     if (fall <= 0 && !this.bossLanded) {
       this.bossLanded = true;
       const at = base.clone().setY(0.1);

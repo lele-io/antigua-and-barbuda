@@ -797,6 +797,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   - Horse / rider models (`SBR_MODEL_IDS` in bossmodel.js: sbr_valkyrie, sbr_slowdancer, sbr_gyro, sbr_johnny) are game rips: local-bosses only, the owner
     uploads them on dev.html → Boss models. Until then every client draws the built-in low-poly horse and avatar riders.
   - `grant` (pass.js) pays event tokens itself: never add `r.tok` again next to it (Simulation rewards paid double for a few hours).
+- Banana Lord leftovers (2026-12-20): home arena `plantation` (bossarena.js: cargo docks, palms with `userData.sway` rocked by the arena update),
+  domain set piece `jungle` = `bananaRepublic` (domainprops.js), peel-out entrance (`BananaLord.intro(t)` from Match.renderBoss, `introDone` in
+  endBossIntro), Banana Split = `BananaLord.split`: Net / NetTape / Posts slide `SPLIT_SHIFT` 1.8 m toward the foes (visual), foes pushed off that
+  strip, foes' shots solved over `SPLIT_NET` 1.3x net (`netK`, match.computeShot); the collision net stays at x = 0.
 - Generic technique hooks (2026-12-20, the 16 Wuthering Waves techniques, `wuwa: true`): SKILL `buff` {stat: k} (player.refreshD loop, also DEBUFF `m`), `team: true` (skillGoes gives the buff to teammates, like Robin), `shot` {k, perfect, smash, swerve} for `arm` techniques (computeShot0). New ones need no other code.
 - A new technique needs BOTH icons: `ART` (techart.js, illustrated) and `G` (skills.js, line glyph: Classic setting + liberation emblem); the nine JoJo ones were added 2026-12-15.
 - Steel Ball Run bots: only Gyro throws Steel Balls (owner, like the anime); players keep theirs. A Game view must call `input.endTick()` every update, or one key press repeats forever.

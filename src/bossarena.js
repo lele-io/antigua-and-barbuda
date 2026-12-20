@@ -5,6 +5,7 @@
 //   frieza: a conquered red planet                                              madara: the Valley of the End (two statues, waterfall)
 //   dio: Cairo at night with his mansion                        akaza: dawn beside the wrecked night train
 //   whitebeard: the deck of his whale-headed flagship at sea    shigaraki: a ward's back streets at night
+//   banana: a banana plantation's cargo docks at a tropical sunset (his domain is a jungle temple)
 // buildBossArena(scene, id, k) -> same shape as buildCyberArena: { sun, objs, court, update(dt), dispose() }.
 import * as THREE from "three";
 import { getModel, toonRamp } from "./assets.js";
@@ -201,6 +202,59 @@ const ARENAS = {
       around(6, 80, 120, (x, z, i) => { const s = kit.ship(i % 2 ? "#6a3a1a" : "#f2f0ec", "#f8f8f8"); s.position.set(x, -4, z); s.rotation.y = rr(0, 6); s.scale.setScalar(2); g.add(s); });
     },
   },
+  plantation: {   // Banana Lord: the plantation's cargo docks at sunset: plank pier, crates, a forklift, banana palms, a freighter
+    sky: ["#3a2a6a", "#ffb86a", "#ff8a5a"], sun: { dir: [0.5, 0.18, 0.6], color: "#ffcf7a", size: 46, halo: "#ff9a5a" }, fog: ["#ffb88a", 90, 360],
+    hemi: ["#ffe8c8", "#5a4a6a", 1.7], light: ["#ffd8a0", 2.3], floor: "#8a6a44", water: "#2a7aa0", courtA: "#b8935c", courtB: "#ae8954",
+    build(g) {
+      const planks = canvasTex(256, 256, (x, w) => { x.fillStyle = "#9a7448"; x.fillRect(0, 0, w, w); x.strokeStyle = "#5a3e22"; x.lineWidth = 3; for (let i = 0; i <= w; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, w); x.stroke(); } for (let i = 0; i < 40; i++) { x.fillStyle = "rgba(60,40,20,.25)"; x.fillRect(Math.random() * w, Math.random() * w, 2, 10); } });
+      planks.wrapS = planks.wrapT = THREE.RepeatWrapping; planks.repeat.set(10, 6);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(60, 1, 36), new THREE.MeshToonMaterial({ map: planks, gradientMap: toonRamp() })); pier.position.y = -0.52; pier.receiveShadow = true; g.add(pier);
+      const wood = M("#5a3e22"), dark = M("#2a2a30"), yel = M("#ffd83a"), green = M("#3a8a3a"), leafM = M("#4aa03a"), trunk = M("#8a6a44");
+      for (let x = -29; x <= 29; x += 4) for (const z of [-18, 18]) g.add(at(cyl(0.3, 0.3, 5, wood, 8), x, -2.5, z));   // pilings
+      for (let x = -28; x <= 28; x += 7) for (const z of [-17.6, 17.6]) { g.add(at(cyl(0.25, 0.3, 0.7, dark, 8), x, 0.3, z)); g.add(at(cyl(0.38, 0.38, 0.12, dark, 8), x, 0.68, z)); }   // bollards
+      // crates with the plantation's banana stamp, stacked along both sides
+      const stamp = canvasTex(128, 128, (x) => { x.fillStyle = "#b8864a"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#6a4422"; x.lineWidth = 8; x.strokeRect(4, 4, 120, 120); x.beginPath(); x.moveTo(4, 4); x.lineTo(124, 124); x.stroke();
+        x.fillStyle = "#ffd83a"; x.strokeStyle = "#3a2a10"; x.lineWidth = 4; x.beginPath(); x.arc(64, 30, 46, 0.5, 2.6); x.arc(64, 16, 52, 2.5, 0.6, true); x.closePath(); x.fill(); x.stroke(); });
+      const crateM = new THREE.MeshToonMaterial({ map: stamp, gradientMap: toonRamp() });
+      const stack = (x, z, n) => { for (let i = 0; i < n; i++) { const c = at(box(1.6, 1.6, 1.6, crateM), x + rr(-0.15, 0.15), 0.8 + i * 1.6, z + rr(-0.15, 0.15)); c.rotation.y = rr(-0.2, 0.2); g.add(c); } };
+      for (const [x, z, n] of [[-24, -14, 3], [-22, -14, 2], [-24, -12, 1], [16, -15, 2], [24, 14, 3], [22, 14, 1], [-18, 15, 2], [-14, 15.5, 1], [28, -12, 2]]) stack(x, z, n);
+      // forklift carrying a crate
+      const fork = new THREE.Group(); fork.position.set(-20, 0, 10); fork.rotation.y = 0.6; g.add(fork);
+      fork.add(at(box(2.2, 1.2, 1.4, yel), 0, 1, 0), at(box(1, 0.9, 1.4, yel), -0.6, 1.9, 0), at(box(0.06, 1.4, 1.3, M("#9ad0ff", 0.2)), -0.1, 2.4, 0));
+      fork.add(at(box(1.4, 0.12, 1.5, dark), -0.5, 3.1, 0));
+      for (const z of [-0.5, 0.5]) { fork.add(at(box(0.12, 3.2, 0.12, dark), 1.2, 1.9, z)); fork.add(at(box(1.4, 0.1, 0.18, dark), 1.9, 0.9, z)); }
+      for (const [x, z] of [[-0.7, -0.75], [-0.7, 0.75], [0.7, -0.75], [0.7, 0.75]]) { const w = at(cyl(0.38, 0.38, 0.3, dark, 12), x, 0.38, z); w.rotation.x = Math.PI / 2; fork.add(w); }
+      fork.add(at(box(1.5, 1.5, 1.5, crateM), 1.95, 1.75, 0));
+      // banana palms (they sway: arena update)
+      const palm = (x, z, h) => {
+        const t = new THREE.Group(); t.position.set(x, 0, z); t.userData.sway = rr(0.6, 1.2); t.rotation.y = rr(0, 6); g.add(t);
+        for (let i = 0; i < 5; i++) { const s = at(cyl(0.28 - i * 0.03, 0.34 - i * 0.03, h / 5, trunk, 7), 0, h / 10 + i * h / 5, 0); s.rotation.z = i * 0.03; t.add(s); }
+        for (let i = 0; i < 7; i++) {
+          const piv = new THREE.Group(); piv.position.y = h; piv.rotation.y = i / 7 * Math.PI * 2; t.add(piv);
+          const lf = ball(1, leafM, 10); lf.scale.set(0.55, 0.06, 2.6); lf.position.set(0, -0.3, 2.2); lf.rotation.x = 0.45; piv.add(lf);
+        }
+        const bunch = new THREE.Group(); bunch.position.set(0.35, h - 0.9, 0); t.add(bunch);
+        bunch.add(at(cyl(0.05, 0.05, 1.4, trunk, 5), 0, 0, 0));
+        for (let i = 0; i < 14; i++) { const bn = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 5, 8, 2.2), i % 4 ? green : yel); bn.position.set(Math.cos(i * 1.3) * 0.2, -0.5 + (i % 5) * 0.2, Math.sin(i * 1.3) * 0.2); bn.rotation.set(1.4, i * 1.3, 0.4); bunch.add(bn); }
+      };
+      around(18, 24, 40, (x, z) => { if (Math.abs(z) < 19 && Math.abs(x) < 30) return; palm(x, z, rr(6, 9)); });
+      for (const [x, z] of [[-27, -16.5], [27, 16.5], [27, -16.5], [-27, 16.5]]) palm(x, z, rr(6.5, 8));
+      // warehouse sheds with corrugated roofs behind both ends
+      for (const sx of [-1, 1]) {
+        const shed = new THREE.Group(); shed.position.set(sx * 38, 0, 0); g.add(shed);
+        shed.add(at(box(10, 7, 26, M("#d8c8a8")), 0, 3.5, 0), at(box(11, 0.4, 27, M("#a84a2a")), 0, 7.4, 0), at(box(0.2, 4.5, 8, dark), -sx * 5.05, 2.3, 0));
+        const sign = canvasTex(256, 64, (x) => { x.fillStyle = "#ffd83a"; x.fillRect(0, 0, 256, 64); x.fillStyle = "#3a2a10"; x.font = "bold 40px sans-serif"; x.textAlign = "center"; x.fillText("BANANA CO.", 128, 46); });
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: sign })); sg.position.set(-sx * 5.12, 5.6, 0); sg.rotation.y = -sx * Math.PI / 2; shed.add(sg);
+      }
+      // a banana freighter moored offshore + a container crane
+      const ship = new THREE.Group(); ship.position.set(0, -2, -46); g.add(ship);
+      ship.add(at(box(60, 6, 12, M("#2a4a7a")), 0, 0, 0), at(box(60, 0.6, 12.2, M("#b02a2a")), 0, -2.6, 0), at(box(10, 8, 9, M("#f2f0ec")), -22, 7, 0));
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) ship.add(at(box(5.5, 2.4, 2.6, M(["#ffd83a", "#3a8a3a", "#c84a2a", "#3a6ac8"][(i + j) % 4])), -12 + i * 4.4 * 1.2, 4.2 + j * 2.4, 0));
+      const crane = new THREE.Group(); crane.position.set(16, 0, -30); g.add(crane);
+      for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) crane.add(at(box(0.6, 20, 0.6, yel), x, 10, z));
+      crane.add(at(box(7, 1.4, 34, yel), 0, 20.5, -8), at(box(4, 3, 4, dark), 0, 18, -2));
+    },
+  },
   rumble: {   // Founding Titan: the Rumbling: a flattened countryside under a smoky orange sky, the broken Wall behind him, steam
     sky: ["#3a2a2a", "#e88a4a", "#4a3028"], sun: { dir: [0.2, 0.18, -0.9], color: "#ffd09a", size: 50, halo: "#ff8a4a" }, fog: ["#a8705a", 50, 260],
     hemi: ["#ffe0c8", "#5a3a2a", 1.7], light: ["#ffd8b0", 2.0], floor: "#6a5a44", courtA: "#8a7a62", courtB: "#82725a",
@@ -270,13 +324,14 @@ export function buildBossArena(scene, id, k = 1) {
   A.build(g, 1);
   g.traverse((o) => { if (o.isMesh && !(o.material?.blending === THREE.AdditiveBlending)) o.castShadow = false; });
   let t = 0;
+  const sway = []; g.traverse((o) => { if (o.userData.sway) sway.push(o); });   // palms etc. rock in the wind
   const water = objs.find((o) => o.userData.water);
   if (water) water.userData.y0 = water.position.y;
   return {
     sun, objs, court,
     // bob around its own height (it used to add sin(t)·0.002 every frame: while the game was paused t stood still and the sea
     // kept rising until it covered Whitebeard's deck and the net)
-    update(dt) { t += dt; if (water) water.position.y = water.userData.y0 + Math.sin(t * 0.8) * 0.12; },
+    update(dt) { t += dt; if (water) water.position.y = water.userData.y0 + Math.sin(t * 0.8) * 0.12; for (const o of sway) o.rotation.z = Math.sin(t * o.userData.sway + o.position.x) * 0.04; },
     dispose() { for (const o of objs) scene.remove(o); },
   };
 }

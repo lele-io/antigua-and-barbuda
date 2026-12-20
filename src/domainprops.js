@@ -316,6 +316,7 @@ const sets = {
   ruins: (g) => ruins(g),
   netspace: (g, sx) => netspace(g, sx),
   rage: (g, sx) => berserkBlock(g, sx),
+  jungle: (g, sx) => bananaRepublic(g, sx),
   thriller: (g, sx) => thrillerBark(g, sx),
   purgatory: (g, sx) => purgatory(g, sx),
   mahoraga: (g, sx) => dharmaWheel(g, sx),
@@ -470,6 +471,40 @@ function thrillerBark(g, sx) {
   around(10, 14, 22, (x, z) => { const pk = at(ball(0.7, M("#ff8a2a", 0.3), 10), x, 0.55, z); pk.scale.y = 0.8; g.add(pk); });
   around(14, 12, 26, (x, z) => { const gh = at(ball(rr(0.8, 1.6), pink, 12), x, rr(5, 12), z); gh.scale.y = 1.25; gh.userData.bob = 1; g.add(gh); });
   around(20, 16, 34, (x, z) => { const bat = at(box(1.4, 0.08, 0.5, M("#0a0610")), x, rr(9, 20), z, rr(0, 6)); bat.userData.bob = 1; g.add(bat); });
+}
+
+// Banana Lord's domain "Banana Republic": a stepped jungle temple behind him with a glowing golden banana idol on top, banana
+// leaves arching overhead (the leaf sky), hanging vines, torches, monkey statues and bananas spinning in the air
+function bananaRepublic(g, sx) {
+  const stone = M("#6a7a5a"), moss = M("#4a7a3a"), gold = M("#ffd23d", 0.9), leaf = M("#3a8a2a"), vine = M("#2a5a22"), dark = M("#2a3a22"), fire = GLOW("#ffb03a", 0.8);
+  const banana = (r, tube, mat) => { const b = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 16, 2.4), mat); b.rotation.z = 0.35; return b; };
+  const t = new THREE.Group(); t.position.set(sx * 30, 0, 0); g.add(t);
+  for (let i = 0; i < 5; i++) { const w = 20 - i * 3.6; t.add(at(box(w, 3, w, i % 2 ? moss : stone), 0, 1.5 + i * 3, 0)); }
+  for (let i = 0; i < 10; i++) { const h = (i + 1) * 1.5; t.add(at(box(1, h, 5, i % 2 ? stone : moss), -sx * (11.4 - i), h / 2, 0)); }   // the stairs up the front
+  const idol = new THREE.Group(); idol.position.y = 18.5; t.add(idol);
+  idol.add(at(cyl(2, 2.4, 1, stone, 12), 0, -1.6, 0));
+  const big = banana(3, 0.9, gold); big.scale.set(1, 1, 0.8); big.position.y = 1.6; idol.add(big);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(5, 5.6, 40), GLOW("#ffe680", 0.55)); halo.position.y = 2; halo.lookAt(-sx * 60, 2, 0); idol.add(halo);
+  idol.userData.spin = 0;
+  t.userData.centerpiece = true;
+  // torches up the stairs + around the court
+  for (const z of [-4, 4]) for (let i = 0; i < 3; i++) { t.add(at(cyl(0.15, 0.2, 2, dark, 6), -sx * (10 - i * 3), 4.5 + i * 4.5, z)); t.add(at(ball(0.45, fire, 8), -sx * (10 - i * 3), 5.7 + i * 4.5, z)); }
+  around(8, 15, 18, (x, z) => { g.add(at(cyl(0.18, 0.24, 3, dark, 6), x, 1.5, z)); g.add(at(ball(0.55, fire, 8), x, 3.2, z)); });
+  // monkey statues on plinths
+  around(6, 20, 24, (x, z) => {
+    const s = new THREE.Group(); s.position.set(x, 0, z); face(s); g.add(s);
+    s.add(at(box(2, 2, 2, stone), 0, 1, 0), at(ball(0.9, moss, 10), 0, 2.9, 0), at(ball(0.6, moss, 10), 0, 4.1, 0.1), at(ball(0.35, stone, 8), 0, 4, 0.55));
+    for (const e of [-1, 1]) s.add(at(ball(0.25, stone, 8), e * 0.6, 4.2, 0));
+  });
+  // the leaf sky: giant banana leaves arching over the arena
+  around(14, 22, 30, (x, z) => {
+    const p = new THREE.Group(); p.position.set(x, 0, z); face(p); g.add(p);
+    p.add(at(cyl(0.6, 0.9, 14, M("#6a5a3a"), 7), 0, 7, 0));
+    for (const a of [-0.6, 0, 0.6]) { const piv = new THREE.Group(); piv.position.y = 14; piv.rotation.y = a; p.add(piv); const lf = ball(1, leaf, 12); lf.scale.set(2.4, 0.12, 11); lf.position.set(0, 2, 9); lf.rotation.x = -0.25; piv.add(lf); }
+  });
+  // hanging vines + bananas drifting and turning in the air
+  around(24, 10, 26, (x, z) => { const v = at(cyl(0.06, 0.06, rr(5, 10), vine, 5), x, rr(13, 17), z); g.add(v); });
+  around(18, 9, 22, (x, z) => { const b = banana(0.7, 0.22, M("#ffd83a", 0.25)); b.position.set(x, rr(5, 11), z); b.rotation.y = rr(0, 6); b.userData.spin = rr(1, 3) * (Math.random() < 0.5 ? -1 : 1); b.userData.bob = 1; g.add(b); });
 }
 
 export function buildProps(themeId, ownerX = 0) {

@@ -7,6 +7,11 @@
 //     the hit carries `mk`).
 //   Bunch Shot (technique `bunch`, match.computeShot treats it like Drive Shot): the shot always swerves and two decoy bananas fly
 //     beside it. Awakened (Banana Split): every peel comes in pairs.
+//   Banana Split (his awakening, 2026-12-20): the court splits at the middle and his half slides SPLIT_SHIFT m toward you: the net,
+//     tape and posts move with it, a peel-yellow strip marks the ground he took, you get pushed off it (each client its own player /
+//     the host's bots) and your shots are solved over a net SPLIT_NET times as high (netK, match.computeShot), so they clear the moved net.
+//     The real collision net stays at x = 0 (rules / sync unchanged). It slides back when the awakening ends.
+//   Peel-out intro (Match.renderBoss): he stands inside a giant banana that wobbles, then the peel bursts open and he steps out.
 // Peels / decoys are made in applyHit on every client from the deterministic landing (match.landing), so every client agrees.
 import * as THREE from "three";
 import { COURT, simulate } from "./shuttle.js";
@@ -16,6 +21,7 @@ const PEEL_LIFE = 9, PEEL_R = 0.95, SLIDE = 2.2, SLIDE_T = 0.45;
 const RIPE_AT = 5, ROT_AT = 11;
 const MONKEYS = 2, MONKEY_CD = 5, MONKEY_R = 1.7;
 const isBanana = (p) => p && p.boss === "banana";
+const SPLIT_SHIFT = 1.8, SPLIT_NET = 1.3, SPLIT_IN = 0.8;
 
 function toon(c, e = 0) { return new THREE.MeshToonMaterial({ color: c, emissive: e ? new THREE.Color(c) : new THREE.Color(0), emissiveIntensity: e || 1 }); }
 
@@ -113,8 +119,83 @@ export class BananaLord {
       const x = q.side * THREE.MathUtils.clamp((q.pos.x + S.vx * dt) * q.side, 0.4, COURT.arenaX - 1), z = THREE.MathUtils.clamp(q.pos.z + S.vz * dt, -COURT.arenaZ + 1, COURT.arenaZ - 1);
       const y = q.pos.y, sw = q.swing; q.place(x, z); q.pos.y = y; q.swing = sw;
     }
-    if (this.boss) { this.ripen(); this.moveMonkeys(dt); }
+    if (this.boss) { this.ripen(); this.moveMonkeys(dt); this.split(dt); }
   }
+  // ---- Banana Split: his half of the court slides toward the other team while he is awake
+  split(dt) {
+    const m = this.m, b = this.boss, on = b.buffs.awaken > 0 && b.skill === "bunch";
+    const u0 = this.su || 0, u = THREE.MathUtils.clamp(u0 + (on ? dt : -dt) / SPLIT_IN, 0, 1); this.su = u;
+    if (!u && !u0) return;
+    if (!this.netParts) {
+      this.netParts = ["Net", "NetTape", "Post", "Post.001"].map((n) => m.scene.getObjectByName(n)).filter(Boolean).map((o) => ({ o, x: o.position.x }));
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(1, COURT.halfW * 2 + 0.6), new THREE.MeshBasicMaterial({ color: "#fff27a", transparent: true, opacity: 0.6, toneMapped: false, depthWrite: false }));
+      strip.rotation.x = -Math.PI / 2; m.scene.add(strip);
+      const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.12, COURT.halfW * 2 + 1.2), new THREE.MeshBasicMaterial({ color: "#fff4a0", transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false }));
+      seam.rotation.x = -Math.PI / 2; seam.position.y = 0.03; m.scene.add(seam);
+      this.splitFx = { strip, seam };
+      m.fx.emit(new THREE.Vector3(0, 0.5, 0), "#ffd83a", 120, 8, 0.8, 2, 2); m.fx.shake(0.9);
+      if (m.local && m.local.team !== b.team) m.ui?.popGlowC?.("BANANA SPLIT! THE COURT MOVES", "#ffd83a");
+    }
+    const e = u * u * (3 - 2 * u), dx = -b.side * SPLIT_SHIFT * e;   // toward the other team
+    for (const P of this.netParts) P.o.position.x = P.x + dx;   // (the court model sits at the origin unscaled in x for normal courts)
+    const { strip, seam } = this.splitFx;
+    strip.scale.x = Math.max(0.001, Math.abs(dx)); strip.position.set(dx / 2, 0.02, 0); strip.visible = e > 0.01;
+    seam.material.opacity = 0.9 * e; seam.visible = e > 0.01;
+    // the other team can't stand on the ground he took (each client its own player / the host's bots)
+    for (const q of m.players) {
+      if (q.team === b.team || !(q === m.local || q.kind === "bot")) continue;
+      const lim = Math.abs(dx) + 0.4;
+      if (q.pos.x * q.side < lim) { const y = q.pos.y, sw = q.swing; q.place(q.side * lim, q.pos.z); q.pos.y = y; q.swing = sw; }
+    }
+    if (!u) this.splitOff();
+  }
+  splitOff() {
+    for (const P of this.netParts || []) P.o.position.x = P.x;
+    if (this.splitFx) for (const o of Object.values(this.splitFx)) { o.parent?.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    this.netParts = null; this.splitFx = null; this.su = 0;
+  }
+  // computeShot: the other team's shots must clear the moved net (solved over a taller one)
+  netK(p) { return this.boss && this.su > 0.3 && p && p.team !== this.boss.team ? 1 + (SPLIT_NET - 1) * this.su : 1; }
+  // ---- peel-out entrance (Match.renderBoss): a giant banana wobbles, the peel bursts open in four flaps, he steps out
+  intro(t) {
+    const m = this.m, b = this.boss || m.players.find(isBanana); if (!b) return false;
+    this.introB = b;
+    const H = 1.75 * (b.avatar?.scale.y || 1.6), R = H * 0.3;
+    if (!this.peelOut) {
+      const g = new THREE.Group(), yel = toon("#ffd83a"), inner = toon("#fff4c4"), tip = toon("#4a3418"), flaps = [];
+      for (let k = 0; k < 4; k++) {
+        const piv = new THREE.Group(); piv.rotation.y = k * Math.PI / 2; g.add(piv);
+        const hinge = new THREE.Group(); hinge.position.y = 0.15; piv.add(hinge);
+        const outer = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.55, R, H, 14, 4, true, -Math.PI / 4, Math.PI / 2), yel); outer.position.y = H / 2; hinge.add(outer);
+        const inn = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.53, R * 0.97, H, 14, 4, true, -Math.PI / 4, Math.PI / 2), inner); inn.material.side = THREE.BackSide; inn.position.y = H / 2; hinge.add(inn);
+        flaps.push(hinge);
+      }
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(R * 0.56, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), yel); cap.position.y = H + 0.15; g.add(cap);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.12, R * 0.18, H * 0.16, 8), yel); stem.position.y = H * 0.12 + R * 0.5; cap.add(stem);
+      const st2 = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.13, R * 0.12, H * 0.04, 8), tip); st2.position.y = H * 0.2 + R * 0.5; cap.add(st2);
+      g.position.copy(b.pos).setY(0); m.scene.add(g);
+      this.peelOut = { g, flaps, cap, burst: false };
+    }
+    const P = this.peelOut, OPEN = 1.35;
+    b.root.visible = t > OPEN + 0.08;
+    if (t < OPEN) {   // wobble harder and harder
+      const w = Math.sin(t * (10 + t * 14)) * 0.05 * t; P.g.rotation.z = w; P.g.rotation.x = w * 0.6;
+      P.g.scale.set(1 + Math.sin(t * 22) * 0.02 * t, 1, 1 + Math.cos(t * 22) * 0.02 * t);
+    } else {
+      P.g.rotation.set(0, 0, 0); P.g.scale.set(1, 1, 1);
+      const k = Math.min(1, (t - OPEN) / 0.45), a = 1.95 * (1 - Math.pow(1 - k, 3)) + Math.sin(Math.min(1, (t - OPEN) / 0.9) * Math.PI * 3) * 0.08 * (1 - k);
+      for (const f of P.flaps) f.rotation.x = a;
+      const ct = t - OPEN; P.cap.position.set(ct * 5, H + 0.15 + ct * 9 - ct * ct * 9, ct * 2.5); P.cap.rotation.z = -ct * 7;   // pops off to one side
+      if (P.cap.position.y < 0.2) P.cap.visible = false;
+      if (!P.burst) {
+        P.burst = true; const at = b.pos.clone().setY(1.4);
+        m.fx.emit(at, "#ffd83a", 180, 10, 1, 2, 4); m.fx.emit(at, "#fff4c4", 80, 7, 0.6); m.fx.ring(b.pos.clone().setY(0.1), "#ffd83a", 7, 0.8); m.fx.shake(1.1);
+        b.kick?.(0.35); m.ui?.flash?.();
+      }
+    }
+    return true;
+  }
+  introDone() { if (this.peelOut) { this.peelOut.g.parent?.remove(this.peelOut.g); this.peelOut = null; } const b = this.introB || this.boss; if (b) b.root.visible = true; }
   dropPeel(i) { const P = this.peels[i]; P.o.parent?.remove(P.o); this.peels.splice(i, 1); }
   // ---- ripening: by points played
   ripen(first) {
@@ -188,5 +269,5 @@ export class BananaLord {
   }
   clearPoint() { this.slides.clear(); }   // (peels stay on the floor across points until they rot)
   clearAll() { for (let i = this.peels.length - 1; i >= 0; i--) this.dropPeel(i); this.pending.length = 0; this.slides.clear(); }
-  dispose() { this.clearAll(); for (const k of this.monkeys) k.o.parent?.remove(k.o); this.monkeys = []; this.flies(false); }
+  dispose() { this.splitOff(); this.introDone(); this.clearAll(); for (const k of this.monkeys) k.o.parent?.remove(k.o); this.monkeys = []; this.flies(false); }
 }

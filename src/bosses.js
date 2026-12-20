@@ -73,7 +73,7 @@ Object.assign(BOSSES, {
   },
   // Banana Lord (owner 2026-12-19: "add all the ideas, make him op"): peels, ripening rage, monkey minions, Bunch Shot (banana.js)
   banana: {
-    name: "BANANA LORD", title: "Final Form", color: "#ffd83a", arena: "mobydick", scale: 1.6, level: 1, mult: 5, racket: "bananarang", racketReward: "bananarang", skill: "bunch",
+    name: "BANANA LORD", title: "Final Form", color: "#ffd83a", arena: "plantation", scale: 1.6, level: 1, mult: 5, racket: "bananarang", racketReward: "bananarang", skill: "bunch",
     tag: "THE FRUIT THAT ROSE", sub: "You thought this was a joke? Peel before me.", tapes: ["🍌 BANANA LORD · FINAL FORM · ", "PEEL SLIP · ROTTEN RAGE · MONKEY BUSINESS · "],
     blurb: "His shots leave peels where they land, his monkeys dive for your shots, and he gets stronger as he ripens. Win before he rots.",
     look: { skin: "#ffd83a", hair: "crew", hairColor: "#6a4a20", outfit: "tank", c1: "#ffd83a", c2: "#6a4a20", eyes: "#2a9a3a", eyeStyle: "fierce", brows: "angry",
