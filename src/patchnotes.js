@@ -196,6 +196,13 @@ const UPD = [
         "Amenominaka drops you into another dimension for 3 s: crushing gravity, half speed, weak jumps. Her awakening, Expansive Truth-Seeking Ball, rains ash bones on your side (less reach, slower)",
         "Beat her once for Amenominaka. The World stays yours if you already have it, and DIO is still in the JoJo events"],
       "Techniques": ["Vox Harmonique, Opus Sacrum (Robin, legendary): her song lifts your WHOLE team for 7 s: 15% faster, 30% faster charge, 10% harder shots. Awakening Sway to the Rhythm keeps the song going"] } },
+  { d: "Dec 20", t: "Wuthering Waves", c: "#9ab8ff",
+    s: { "New": ["16 Wuthering Waves techniques", "8 new awakening domains"] },
+    x: { "Techniques (Technique Scrolls)": [
+        "Legendary: Hsin (Nexus Alight: pillars pin the other team), Hiyuki (Foreclaiming: a PERFECT frost cut, 22% faster), Aemeath (Towards the Daybreak: mech form), Chisa (Moment of Nihility: threads of bane), Galbrena (Hellfire Absolution: demon form), Augusta (Sunward Conquest: stops time for 1 s), Phrolova (Waltz of Forsaken Depths), Camellya (Fervor Efflorescent: +30% reach), the Shorekeeper (End Loop: buffs your whole team), Jinhsi (Purge of Light: a smash from any height)",
+        "Epic: Lucilla (Clear As Day: the flash slows their charge), Denia (Final Act), Lynae (Prismatic Overblast: buffs your whole team), Qiuyuan (Sundering Strike: a swerving cut), Carlotta (Era of New Wave: 22% faster shot), Changli (Radiance of Fealty: charge twice as fast)",
+        "Every one has its own awakening, named after the character's kit (Pillars Across Heaven, Snowforged Blades, Stellarealm, Twilight Tango...)",
+        "New domains: Manifold Sanctum, the stage, daybreak, prism city, bamboo grove, forsaken waltz, crimson bloom and the Loong's light"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)

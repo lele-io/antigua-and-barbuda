@@ -1373,10 +1373,10 @@ export class Match {
     if (S.id === "rumbling") { this.fx.shake(1.2); sfx.boom(); this.ui?.popGlowC?.("THE RUMBLING", S.color); }
     if (S.id === "hollow") { this.hollows.launch(p); if (this.local && this.local.team !== p.team) setTimeout(() => this.ui?.popGlowC?.("I'm so sorry I was even born…", "#ff9ad5"), 420); }
     // Robin: the song lifts every teammate too (each client buffs its own player / the host's bots)
-    if (S.id === "robin") {
+    if (S.id === "robin" || S.team) {   // (also Lynae / the Shorekeeper: `team` techniques)
       for (const q of this.players) if (q.team === p.team && q !== p) {
         this.vfx.hitOn(q, S.color);
-        if (q === this.local || q.kind === "bot") { q.buffs.robin = Math.max(q.buffs.robin || 0, (p.buffs.awaken > 0 ? AWAKEN.robin.dur : S.dur) * techK(p, S.boss)); q.refreshD(); }
+        if (q === this.local || q.kind === "bot") { q.buffs[S.id] = Math.max(q.buffs[S.id] || 0, (p.buffs.awaken > 0 ? AWAKEN[S.id].dur : S.dur) * techK(p, S.boss)); q.refreshD(); }
       }
       this.fx.ring(p.pos.clone().setY(0.06), S.color, 7, 0.8); this.fx.emit(p.pos.clone().setY(2.2), "#fff4d6", 90, 6, 1.1, 2, 2);
     }
@@ -1840,8 +1840,11 @@ export class Match {
     const sh = this.shuttle, from = [...sh.p];
     const boss = !!p.boss && !!bossDef(p.boss).smashOnly && !serving, A = p.arm, flow = !!p.buffs.flow || !!p.buffs.infinity || !!p.buffs.asura;
     const c = serving ? 0 : boss ? 1 : p.swing.power;
+    // generic next-shot techniques (Wuthering Waves: SKILL[id].shot = { k, perfect, smash, swerve })
+    const wk = serving ? null : Object.keys(A).find((k) => A[k] && SKILL[k]?.shot), W = wk ? SKILL[wk].shot : null;
+    if (wk) delete A[wk];
     // Ironclad smashes everything; Meteor Drive lets a smash start a bit lower
-    let smash = !serving && (boss || A.splitter || A.verdict || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
+    let smash = !serving && (boss || A.splitter || A.verdict || !!W?.smash || (c >= 0.5 && from[1] >= (A.meteor || A.splitter ? 1.9 : 2.15)));
     // touching the net: smashes almost never come off (a jammed swing becomes a normal shot)
     // near the net (owner: "hits near the net never smash and always go up slower and farther back"): inside CAMP_DIST a hit
     // is never a smash and becomes a slow, high lob to the back of the court (`netLob` below). Bosses keep their own rules.
@@ -1852,7 +1855,8 @@ export class Match {
     if (flow) closeness = 0;   // Flow State: every contact is a sweet-spot hit
     const spark = !serving && A.spark;   // Black Spark: a perfect hit, 30% faster
     if (spark) { closeness = 0; delete A.spark; }
-    let sk = null;             // which skill shaped this shot (for the effects)
+    if (W?.perfect) closeness = 0;
+    let sk = wk || null;             // which skill shaped this shot (for the effects)
     const ox = -p.side;
     // tidy the aim: keep it on the far court, then add a little error for edge-of-reach and dash hits
     let tx = THREE.MathUtils.clamp(aim[0] * ox, 0.9, COURT.halfL - 0.25) * ox;
@@ -1889,6 +1893,7 @@ export class Match {
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
     if (spark) { speed *= 1.3; sk = "spark"; }
+    if (W?.k) speed *= W.k;
     if (!serving && A.photon) speed *= A.photon;   // Photon Sphere sling (set and cleared by photonSave)
     const gc = serving || p.wall ? 1 : this.gcOf(p); if (gc > 1) speed *= gc; if (!serving) speed *= this.cupid.shotK(p);   // Galactic Core (R5, every other hit)
     if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }
@@ -2029,7 +2034,7 @@ export class Match {
     const bungee = !serving && A.bungee;   // Bungee Gum: a forced swerve that snaps back across the court (+ a gum tether, render)
     if (bungee) { delete A.bungee; sk = sk || "bungee"; }
     const bunch = !serving && A.bunch; if (bunch) { delete A.bunch; sk = sk || "bunch"; }   // Banana Lord: Bunch Shot (decoys: banana.js)
-    const mirage = (!serving && A.mirage) || bunch || bungee || hyp || this.ab.gust(p, serving);   // (Spirit Dive: a wind gust every other shot)
+    const mirage = (!serving && A.mirage) || !!W?.swerve || bunch || bungee || hyp || this.ab.gust(p, serving);   // (Spirit Dive: a wind gust every other shot)
     if (A.mirage && !serving) { delete A.mirage; sk = sk || "mirage"; }
     if (!serving && J && sol.err < 50 && sol.time > 0.35 && !(this.mahoN(p) >= 1) && (p.swerveDue || mirage || Math.random() < J.chance)) {
       const land = sol.land[1], room = COURT.halfW - 0.45;

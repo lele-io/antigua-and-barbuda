@@ -5,7 +5,7 @@ import { racketStats, derive, jukeFor, RACKET } from "./rackets.js";
 import { Rig, poseAthlete } from "./anim.js";
 import { armorUp } from "./skillfx.js";
 import { attachBossModel, attachStand, attachForm, attachSwords, formId, formFor, hasBossModel } from "./bossmodel.js";
-import { AWAKEN, SKILL } from "./skills.js";
+import { AWAKEN, SKILL, DEBUFF } from "./skills.js";
 import { bossDef } from "./bosses.js";
 import { FLAGS } from "./flags.js";
 import { upd } from "./flags.js";
@@ -215,6 +215,7 @@ export class Player {
     if (b.zcut) { d.shot *= 0.8; d.move *= 0.85; }
     if (b.cracked) d.shot *= 0.9;
     if (b.fainted) { d.move *= 0.05; d.jump = 0; d.reach *= 0.4; d.dashCd *= 20; }
+    for (const k in b) if (b[k] > 0) { const m = SKILL[k]?.buff || DEBUFF[k]?.m; if (m) for (const s in m) d[s] *= m[s]; }   // generic buffs / debuffs (Wuthering Waves techniques)
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
     if (aw) for (const k in aw.m) d[k] *= aw.m[k];
     const xm = b.awaken && upd("dom") && XM[this.skill]; if (xm) for (const k in xm) d[k] *= xm[k];

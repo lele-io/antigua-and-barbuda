@@ -42,6 +42,15 @@ export const THEME = {
   purgatory: { top: "#07020c", bot: "#4a0c3e", floor: "#0e0610", floor2: "#c23aa0", pat: 5, part: "slashes", pc: "#e07bff", n: 300, fog: "#1c0620", moon: "#ff2a3a" },   // Zoro: Asura's purgatory (owner, 2026-12-11: was the yellow storm world)
   jungle:   { top: "#06200c", bot: "#5a7a1c", floor: "#1a3a14", floor2: "#ffd83a", pat: 3, part: "ash", pc: "#ffe680", n: 460, fog: "#2a4a14", moon: "#fff0a0" },   // Banana Lord: Banana Republic
   aria:     { top: "#1c1030", bot: "#f2b8d0", floor: "#2a1a3a", floor2: "#ffd98a", pat: 3, part: "ash", pc: "#fff0c0", n: 420, fog: "#4a2a5a", moon: "#fff4d6" },   // Robin: Penacony concert hall
+  // Wuthering Waves (owner 2026-12-20)
+  sanctum:  { top: "#140a2a", bot: "#6a4ab0", floor: "#1e1438", floor2: "#c9a8ff", pat: 5, part: "sparks", pc: "#e0ccff", n: 420, fog: "#2a1a4a", moon: "#fff2d0" },   // Hsin: Manifold Sanctum
+  stage:    { top: "#1a0608", bot: "#8a1a22", floor: "#2a0a0e", floor2: "#ffcf3d", pat: 3, part: "bubbles", pc: "#ffb08a", n: 380, fog: "#3a0a12" },                      // Denia: the stage
+  daybreak: { top: "#1a2a5a", bot: "#ffb86b", floor: "#2a2a4a", floor2: "#ffd98a", pat: 1, part: "motes", pc: "#fff2c0", n: 420, fog: "#5a4a6a", moon: "#fff6d8" },   // Aemeath
+  prism:    { top: "#20103a", bot: "#ff9ad5", floor: "#2a1a40", floor2: "#7affe8", pat: 4, part: "bubbles", pc: "#ffffff", n: 460, fog: "#4a2a5a" },                      // Lynae: Cyber City colors
+  bamboo:   { top: "#0e1a14", bot: "#9ad0a8", floor: "#1a2a1e", floor2: "#7affc8", pat: 2, part: "leaves", pc: "#bff0c8", n: 420, fog: "#2a4a34" },                       // Qiuyuan: ink-wash grove
+  waltz:    { top: "#0e0408", bot: "#5a0a22", floor: "#1a060c", floor2: "#ff4a6a", pat: 3, part: "ash", pc: "#ff8aa8", n: 420, fog: "#2a0812", moon: "#ffd0d8" },          // Phrolova
+  bloom:    { top: "#12040a", bot: "#7a1028", floor: "#1e0810", floor2: "#ff3a5a", pat: 2, part: "leaves", pc: "#ff6a8a", n: 460, fog: "#3a0a18" },                       // Camellya: crimson blossoms
+  loong:    { top: "#1a1408", bot: "#f2d28a", floor: "#2a2010", floor2: "#ffe7a0", pat: 5, part: "motes", pc: "#fff4c8", n: 460, fog: "#4a3a1a", moon: "#ffffff" },        // Jinhsi: the Loong's light
   ruins:    { top: "#1a1a1e", bot: "#6a6a70", floor: "#222226", floor2: "#9aa3ad", pat: 5, part: "ash", pc: "#c8c8d0", n: 500, fog: "#3a3a40" },
 };
 export const DOMAIN_OF = {
@@ -50,6 +59,7 @@ export const DOMAIN_OF = {
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",
   shrine: "shrine", titan: "steam", colossal: "steam", thorns: "forest", hollow: "thriller", robin: "aria", bunch: "jungle",
+  hsin: "sanctum", lucilla: "ice", denia: "stage", hiyuki: "ice", aemeath: "daybreak", lynae: "prism", chisa: "abyss", galbrena: "fire", qiuyuan: "bamboo", augusta: "storm", phrolova: "waltz", carlotta: "mirror", camellya: "bloom", shorekeeper: "space", changli: "fire", jinhsi: "loong",
   hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", amenominaka: "moon", compass: "compass", decay: "ruins", quake: "quake", rumbling: "paths", quickhack: "netspace", berserk: "rage",
 };
 
