@@ -79,3 +79,113 @@ test("ghost window, dragon awakening gain, bot avoidance", () => {
   const zones = [{ x: 3, z: 0, r: 1.3 }], [x, z] = avoid(3.2, 0.1, zones, 0.5);
   assert.ok(!inZone(x, z, zones, 0.49));
 });
+
+// ================================================================ Elite Four (src/elite)
+import { E4, E4_BY, E4_RULES, E4_DEBUFF, ITEMS, E4_RW, E4_CLEAR, START_LIVES } from "../src/elite/config.js";
+import { freshElite, doorOpen, startRun, drawItems, pickItem, fightMods, recordFight, doneAll as e4Done, mirrorWaves, mirrorPhase, mirrorMove, omniNext } from "../src/elite/logic.js";
+
+const winRun = (E, upTo = E4.length, pick = (o) => o.find((id) => ITEMS[id].next)) => { for (let i = 0; i < upTo; i++) { const r = recordFight(E, i, true); if (r.pick) assert.ok(pickItem(E.run, pick(E.run.offer))); } };
+
+test("elite: the door needs all 8 badges; five fights in order Will → Lance", () => {
+  const G = freshGym("S1"); assert.ok(!doorOpen(G));
+  for (let i = 0; i < 7; i++) recordWin(G, i); assert.ok(!doorOpen(G), "7 badges: still shut");
+  recordWin(G, 7); assert.ok(doorOpen(G), "8 badges open it");
+  assert.deepEqual(E4.map((e) => e.leader), ["Will", "Koga", "Bruno", "Karen", "Lance"]);
+  for (const e of E4) { assert.ok(E4_RULES[e.id]); assert.equal(e.level, 1, "every member is Nightmare"); assert.equal(e.pts, 11); assert.ok(e.arena.startsWith("gym_e4_")); assert.ok(e.model.startsWith("e4_")); assert.equal(E4_BY[e.id].elite, true); }
+  for (let i = 1; i < E4.length; i++) assert.ok(E4[i].k >= E4[i - 1].k, "foeMul climbs");
+  assert.ok(E4[0].k >= 1 && E4[4].k <= 1.1 + 1e-9);
+  const E = freshElite("S1"); startRun(E, 5);
+  assert.ok(recordFight(E, 2, true).stale, "can't record a fight out of order"); assert.equal(E.best, 0);
+  assert.equal(E.run.at, 0); recordFight(E, 0, true); assert.equal(E.run.at, 1); assert.equal(E.run.offer.length, 3);
+});
+
+test("elite: one life; a loss ends the run and the next run restarts at Will, items gone", () => {
+  const E = freshElite("S1"); startRun(E, 9); assert.equal(E.run.lives, START_LIVES);
+  winRun(E, 2); assert.equal(E.run.at, 2);
+  const r = recordFight(E, 2, false); assert.ok(r.over); assert.equal(E.run, null);
+  startRun(E, 10); assert.equal(E.run.at, 0); assert.deepEqual(E.run.items, []); assert.deepEqual(E.run.picks, []); assert.equal(E.run.revive, false);
+  assert.equal(E.best, 2, "season best stays");
+});
+
+test("elite: Revive saves exactly once; Full Restore adds a life", () => {
+  const E = freshElite("S1"); startRun(E, 1); recordFight(E, 0, true);
+  E.run.offer = ["revive", "potion", "xspeed"]; assert.ok(pickItem(E.run, "revive")); assert.ok(E.run.revive);
+  let r = recordFight(E, 1, false); assert.ok(r.revived && r.retry); assert.equal(E.run.at, 1); assert.ok(E.run.revUsed); assert.ok(!E.run.revive);
+  for (let k = 0; k < 40; k++) assert.ok(!drawItems(1, k, E.run).includes("revive"), "no second Revive after using one");
+  r = recordFight(E, 1, false); assert.ok(r.over, "second loss ends it"); assert.equal(E.run, null);
+  const F = freshElite("S1"); startRun(F, 2); recordFight(F, 0, true);
+  F.run.offer = ["fullrestore", "potion", "xattack"]; pickItem(F.run, "fullrestore"); assert.equal(F.run.lives, 2);
+  r = recordFight(F, 1, false); assert.ok(r.retry && !r.revived); assert.equal(F.run.lives, 1); assert.equal(F.run.at, 1);
+  r = recordFight(F, 1, false); assert.ok(r.over);
+  assert.ok(!pickItem({ offer: ["potion"], items: [], picks: [], lives: 1 }, "xattack"), "only an offered card can be taken");
+});
+
+test("elite: item draws are seeded, weighted, 3 distinct cards", () => {
+  assert.deepEqual(drawItems(77, 0), drawItems(77, 0)); assert.deepEqual(drawItems(77, 3), drawItems(77, 3));
+  let diff = 0; for (let s = 0; s < 30; s++) if (drawItems(s, 0).join() !== drawItems(s + 1000, 0).join()) diff++; assert.ok(diff > 15, "seeds differ");
+  const count = {}; for (let s = 0; s < 4000; s++) { const o = drawItems(s, s % 4); assert.equal(o.length, 3); assert.equal(new Set(o).size, 3); for (const id of o) count[id] = (count[id] || 0) + 1; }
+  assert.ok(count.fullrestore < count.revive && count.revive < count.potion, `weights: ${JSON.stringify(count)}`);
+  assert.ok(ITEMS.fullrestore.w < ITEMS.potion.w / 2, "Full Restore is rare");
+  const E = freshElite("S1"); startRun(E, 31); recordFight(E, 0, true); const a = E.run.offer.slice();
+  const E2 = freshElite("S1"); startRun(E2, 31); recordFight(E2, 0, true); assert.deepEqual(E2.run.offer, a, "same run seed, same offer");
+});
+
+test("elite: items apply only to the next fight", () => {
+  const E = freshElite("S1"); startRun(E, 3); recordFight(E, 0, true);
+  E.run.offer = ["potion", "xattack", "xspeed"]; pickItem(E.run, "potion");
+  assert.deepEqual(fightMods(E.run), { start: 1, mul: null });
+  recordFight(E, 1, true); assert.deepEqual(fightMods(E.run), { start: 0, mul: null }, "used up after the fight");
+  E.run.offer = ["potion", "xattack", "xspeed"]; pickItem(E.run, "xattack"); assert.deepEqual(fightMods(E.run).mul, { shot: 1.1 });
+  E.run.lives = 2; recordFight(E, 2, false); assert.deepEqual(fightMods(E.run), { start: 0, mul: null }, "a lost fight uses them up too");
+  assert.equal(E.run.picks.length, 2, "picks history is kept for the Hall of Fame");
+});
+
+test("elite: rewards once per season, champion flag, Hall of Fame, reset on a new weekKey", () => {
+  const E = freshElite("S1"); startRun(E, 4); let paid = 0, clear = null;
+  for (let i = 0; i < E4.length; i++) { const r = recordFight(E, i, true); if (r.rw) { assert.deepEqual(r.rw, E4_RW[i]); paid++; } if (r.pick) pickItem(E.run, E.run.offer[0]); if (r.clear) clear = r.clear; if (i === 4) assert.ok(r.champion); }
+  assert.equal(paid, 5); assert.deepEqual(clear, E4_CLEAR); assert.ok(E.champ); assert.equal(E.clears, 1); assert.equal(E.run, null);
+  assert.equal(E.fame.length, 1); assert.equal(E.fame[0].picks.length, 4); assert.ok(e4Done(E));
+  assert.equal(E4_CLEAR.title, "e4_champion"); assert.equal(E4_CLEAR.trail, "e4_champion");
+  startRun(E, 5); for (let i = 0; i < E4.length; i++) { const r = recordFight(E, i, true); assert.equal(r.rw, null); assert.equal(r.clear, null); if (r.pick) pickItem(E.run, E.run.offer[0]); }
+  assert.equal(E.clears, 2); assert.equal(E.fame.length, 2);
+  const N = freshElite("S2"); assert.equal(N.best, 0); assert.ok(!N.champ); assert.deepEqual(N.got, []); assert.equal(N.run, null);
+  for (const d of Object.values(E4_DEBUFF)) assert.ok(d.name && d.dur > 0 && d.m);
+});
+
+test("elite: new hazard schedules are deterministic per seed; telegraphs 0.8-1.2 s", () => {
+  for (const id of ["e4_will", "e4_koga", "e4_bruno"]) {
+    const R = E4_RULES[id], a = schedule(1234, R), b = schedule(1234, R), c = schedule(99, R);
+    assert.deepEqual(a, b); assert.notDeepEqual(a, c); assert.ok(a.length > 10);
+    for (let i = 1; i < a.length; i++) { const d = a[i] - a[i - 1]; assert.ok(d >= R.every[0] - 1e-6 && d <= R.every[1] + 1e-6); }
+    assert.ok(R.warn >= 0.8 && R.warn <= 1.2, id);
+    if (R.r) for (let n = 0; n < 10; n++) { assert.deepEqual(spotFor(7, n, 1, R, null), spotFor(7, n, 1, R, null)); assert.ok(spotFor(7, n, -1, R, null)[0] < 0); }
+  }
+  assert.ok(E4_RULES.e4_bruno.every[1] < RULES.rock.every[0], "Bruno's boulders come more often than Brock's");
+  const K = E4_RULES.e4_karen.fade, M = RULES.ghost.fade; assert.ok(K[1] - K[0] < M[1] - M[0], "Karen's dark window is shorter than Morty's");
+  assert.ok(ghostHidden(0.5, E4_RULES.e4_karen) && !ghostHidden(0.34, E4_RULES.e4_karen) && !ghostHidden(0.7, E4_RULES.e4_karen));
+  assert.equal(E4_RULES.e4_lance.kind, "awaken"); assert.equal(awkGain(E4_RULES.e4_lance, 2), 0, "Lance awakens twice, then stops");
+});
+
+test("elite: mirrored-controls window timing and the mirror itself", () => {
+  const R = E4_RULES.e4_will, W = mirrorWaves(42, R), w = W[0];
+  assert.deepEqual(W, mirrorWaves(42, R));
+  assert.equal(mirrorPhase(w - 0.01, W, R), 0);
+  assert.equal(mirrorPhase(w + 0.01, W, R), 1, "telegraph first");
+  assert.equal(mirrorPhase(w + R.warn - 0.01, W, R), 1);
+  assert.equal(mirrorPhase(w + R.warn + 0.01, W, R), 2, "then swapped");
+  assert.equal(mirrorPhase(w + R.warn + R.dur - 0.01, W, R), 2);
+  assert.equal(mirrorPhase(w + R.warn + R.dur + 0.01, W, R), 0, "back to normal after dur");
+  assert.ok(R.warn >= 0.9 && R.warn <= 1.1 && R.dur === 1, "~1 s ahead, 1 s swap");
+  assert.ok(W[1] - W[0] > R.warn + R.dur, "windows never overlap");
+  assert.deepEqual(mirrorMove(0.3, 1), [0.3, -1], "bot: left / right across the court's long axis");
+  const [x, z] = mirrorMove(0, 1, 0); assert.ok(Math.abs(x) < 1e-9 && Math.abs(z + 1) < 1e-9, "human: strafe flips");
+  const [x2, z2] = mirrorMove(1, 0, 0); assert.ok(Math.abs(x2 - 1) < 1e-9 && Math.abs(z2) < 1e-9, "forward stays forward");
+});
+
+test("elite: Lance alternates two techniques", () => {
+  const L = E4[4]; assert.equal(L.omni.length, 2); assert.notEqual(L.omni[0], L.omni[1]); assert.equal(L.skill, L.omni[0]);
+  let cur = L.skill; const seen = [];
+  for (let k = 0; k < 8; k++) { cur = omniNext(L.omni, cur, Math.random()); seen.push(cur); }
+  for (let k = 1; k < seen.length; k++) assert.notEqual(seen[k], seen[k - 1]);
+  assert.deepEqual(seen.slice(0, 2), [L.omni[1], L.omni[0]]);
+});
