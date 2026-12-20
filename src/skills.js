@@ -381,6 +381,6 @@ export function skillGlyph(id, size = 24, line = false) {
   // (cut-ins / cutscenes drop the frame in CSS and keep --rr as their color)
   s.style.cssText = `width:${size}px;height:${size}px;color:${SKILL[id]?.color || techRarityColor(id)};--rr:${techRarityColor(id)}`;
   if (art) { s.innerHTML = art; return s; }
-  s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${G[id] || ""}</svg>`;
+  s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${G[id] || G[SKILL[id]?.icon] || ""}</svg>`;
   return s;
 }

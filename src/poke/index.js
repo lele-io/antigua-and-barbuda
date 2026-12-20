@@ -6,6 +6,7 @@ import { RACKETS, RACKET, FAMILY_BY_RARITY } from "../rackets.js";
 import { TRAILS, TITLES, SKINS } from "../cosmetics.js";
 import { DOMAIN_OF } from "../domain.js";
 import { LIB_OF } from "../liberation.js";
+import { installLeaderTechs } from "../gym/techs.js";
 
 let on = false;
 export function pokeOn() {
@@ -23,6 +24,7 @@ export function pokeOn() {
   for (const [id, [name, color]] of Object.entries(POKE_TITLES)) TITLES["pk_" + id] ||= { name, color };
   for (const [id, [name, color, mon]] of Object.entries(POKE_TRAILS)) TRAILS["pk_" + id] ||= { name, color, text: `${mon}'s ${name}: your shots leave its color.` };
   for (const [id, [name, top, bottom, band, feather]] of Object.entries(POKE_SKINS)) SKINS["pk_" + id] ||= { name, top, bottom, band, feather };
+  installLeaderTechs();   // Gym Challenge leaders' own techniques (gym/techs.js), built on the pass techniques above
 }
 export function bootPoke(onStart) {
   if (pokeLive()) { pokeOn(); return; }

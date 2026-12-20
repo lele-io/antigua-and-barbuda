@@ -11,7 +11,8 @@ test("eight gyms in the designed order, each with a rule, a reward and rising di
   for (const g of GYMS) { assert.ok(RULES[g.id], g.id + " rule"); assert.ok(g.arena.startsWith("gym_")); assert.ok(g.rule.length > 20); assert.ok(g.model.startsWith("gym_")); }
   assert.equal(GYM_RW.length, GYMS.length);
   for (let i = 1; i < GYMS.length; i++) assert.ok(GYMS[i].level >= GYMS[i - 1].level, "level never drops");
-  assert.ok(GYMS[0].level >= 0.85, "gym 1 = Expert or harder (owner 2026-12-20: leaders must be hard)");
+  assert.ok(GYMS[0].level >= 0.35 && GYMS[0].level < 0.7, "gym 1 = Hard (owner 2026-12-20: hard, but the first leaders easier than the later ones)");
+  assert.ok(GYMS[4].level === 1, "gyms 5-8 = Nightmare");
   assert.ok(GYMS[5].level === 1 && GYMS[6].level === 1 && GYMS[7].level === 1, "gyms 6-8 = Nightmare");
   assert.ok(GYMS[5].k <= GYMS[6].k && GYMS[6].k <= GYMS[7].k, "Nightmare gyms: stat boost climbs (tuned by win-rate sims, DECISIONS.md)");
   for (const r of GYM_RW) assert.ok(r.tok > 0);

@@ -73,6 +73,8 @@ body:has(.gyintro) .gyrule { opacity: 0; }
 @keyframes gyCur { 50% { transform: scale(1.12); } }
 
 /* ---------------------------------------------------------------- event page: stage (badge case + gym list) */
+/* the eight gyms are taller than the screen: the stage scrolls (owner 2026-12-20: "off screen, can't scroll down") */
+.wu-stage.gym { overflow-y: auto; overscroll-behavior: contain; }
 .gy-stage { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
 .gy-case { padding: 16px; border-radius: 18px; background: linear-gradient(#5a3a2a, #3a2418); border: 4px solid #d9b45a; box-shadow: inset 0 0 0 3px #2a180e, 0 10px 30px rgba(0, 0, 0, 0.45); }
 .gy-case h3 { margin: 0 0 10px; color: #f4e2a1; font: 700 18px 'RR Display', sans-serif; display: flex; justify-content: space-between; align-items: baseline; }

@@ -1,14 +1,15 @@
 // Gym Challenge on the Simulation page (modes.js calls these): the match config, the route map centre piece, the stage screen
 // (Badge Case + the eight gyms, every choice explained in one sentence), the rules list and the result bookkeeping.
 import { h } from "../ui.js";
+import { tierOf } from "../bot.js";
 import { GYMS, RULES, GYM_RW, GYM_ALL, ELITE_NEED } from "./config.js";
 import { gymOpen, badges, eliteOpen, nextGym, recordWin, doneAll } from "./logic.js";
 import { badgeSvg, typeSvg } from "./badges.js";
 import { loadGymProps } from "./props.js";
 import "./gym.css";
 
-const LV = { 0.3: "Normal", 0.4: "Hard", 0.85: "Expert", 1: "Nightmare" };
-export const gymLevelName = (l) => LV[l] || "Bot";
+const LV = { easy: "Easy", normal: "Normal", hard: "Hard", expert: "Expert", nightmare: "Nightmare" };
+export const gymLevelName = (l) => LV[tierOf(l)];   // by bot.js tier, so any level gets its name
 // one match vs gym i (a fresh hazard seed every time; "Again" keeps it)
 export function gymCfg(i) {
   const G = GYMS[i];
