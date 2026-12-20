@@ -67,12 +67,12 @@ const trainer = new THREE.Group(), arm = new THREE.Group();
 scene.add(trainer);
 let held = null;
 // your own Rally Riot avatar replaces the blocky stand-in once the game's models are in (loaded in the background, cached from the main game)
-let av = null, rig = null, hand = null;
+let av = null, rig = null, hand = null, poseRun = null;
 async function loadAvatar() {
   try {
     const [A, M] = await Promise.all([import("../../assets.js"), import("../../anim.js")]); await A.loadAssets();
     let look = null; try { look = JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}").look || null; } catch (e) {}
-    av = A.makeAvatar(look || {}, "#e8303a"); av.rotation.y = Math.PI; rig = new M.Rig(av); if (!rig.ok) { av = rig = null; return; }
+    av = A.makeAvatar(look || {}, "#e8303a"); av.rotation.y = Math.PI; rig = new M.Rig(av); poseRun = M.poseAthlete; if (!rig.ok) { av = rig = null; return; }
     hand = av.getObjectByName("HandR");
     for (const c of [...trainer.children]) if (c !== arm) c.visible = false; arm.children.forEach((c) => (c.visible = c === held));
     trainer.add(av); holdBall();
@@ -90,6 +90,7 @@ function holdBall() {
 function poseTrainer(t) {
   if (!rig) return; const a = arm.rotation.x;
   rig.reset();
+  if (walk.run > 0.02 || walk.air) { poseRun(rig, { run: walk.run, phase: walk.ph, air: walk.air }); rig.set("ArmR", a < 0 ? a * 2.2 : a * 0.9 - Math.sin(walk.ph) * 0.6 * walk.run, 0, a < 0 ? 0.25 : -0.1); return; }
   rig.set("ArmR", a < 0 ? a * 2.2 : a * 0.9, 0, a < 0 ? 0.25 : -0.1); rig.set("ForearmR", a < 0 ? -0.9 * -a : 0.2);
   rig.set("ArmL", 0.1 + Math.sin(t * 1.6) * 0.03 + (a < 0 ? 0.5 * -a : 0), 0, 0.15);
   rig.set("Spine", 0.04 + Math.max(0, a) * 0.25, a < 0 ? 0.2 * a : a * 0.25, 0); rig.set("Chest", Math.sin(t * 1.6) * 0.02);
@@ -351,6 +352,39 @@ hud.append(scope);
 const tagEls = [];
 let zoom = C.SCOPE_FOV[0], pitch = -0.08, aimMax = false, aimFar = 0, scoping = false;
 const aimPt = new THREE.Vector3(), keys = new Set();
+// walking the plateau (WASD, camera-relative; Space hops; right-drag or Q / E turns the camera); throws measure range from the line in front of you
+const walk = { run: 0, ph: 0, air: false, vy: 0, face: 0 }, SPAWN = new THREE.Vector3(0, 0, 4);
+let camYaw = 0, rDrag = false, near = null;
+const lineO = () => new THREE.Vector3(trainer.position.x, 0, 0);
+// things you bump into: [x, z, radius]; the Ranch pen is a box you walk around
+const SOLID = [[MART.x, MART.z, 2.8], [CHEST.x, CHEST.z, 1], [DEX.x, DEX.z, 1.8], [RANGER.x, RANGER.z, 0.6], [TRAIN.target.x, TRAIN.target.z, 1.1],
+  [(RANCH.x0 + RANCH.x1) / 2 - 3, RANCH.z1 + 4.5, 4.5], [-9, 6, 0.3], [8.5, 4, 0.3], [10, 18, 0.3], [-4, 20, 0.3], [20, 6, 0.3]];
+const NEAR = () => [[MART, 3.8, "Poké Mart", () => openPanel("mart")], [CHEST, 2.2, "Free chest", () => claimChest()], [DEX, 3, "Pokédex", () => openPanel("dex")],
+  [RANGER, 2.2, "Ranger · Ranch", () => openPanel("ranch")], [TRAIN.stand, 2.4, "Train range", () => setMode("train")]];
+function walkTick(dt) {
+  const f = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0), r = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+  camYaw += ((keys.has("e") && !near ? 1 : 0) - (keys.has("q") ? 1 : 0)) * dt * 1.8;
+  const p = trainer.position, mv = new THREE.Vector3(Math.sin(camYaw) * f + Math.cos(camYaw) * r, 0, -Math.cos(camYaw) * f + Math.sin(camYaw) * r);
+  const on = mv.lengthSq() > 0 && !panel; walk.run += ((on ? 1 : 0) - walk.run) * Math.min(1, dt * 10);
+  if (on) {
+    mv.normalize().multiplyScalar(7.5 * dt); p.add(mv);
+    const fy = Math.atan2(mv.x, -mv.z); let d = fy - walk.face; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.face += d * Math.min(1, dt * 14);
+    walk.ph += dt * 11;
+  }
+  // stay on the plateau, off the buildings, out of the pen
+  p.x = Math.max(-HUB_W, Math.min(HUB_W, p.x)); p.z = Math.max(0.6, Math.min(44, p.z));
+  for (const [x, z, rr] of SOLID) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = rr + 0.4; if (d < m && d > 1e-4) { p.x = x + (dx / d) * m; p.z = z + (dz / d) * m; } }
+  const R = RANCH, m = 0.5; if (p.x > R.x0 - m && p.x < R.x1 + m && p.z > R.z0 - m && p.z < R.z1 + m) {
+    const o = [[p.x - (R.x0 - m), 0], [(R.x1 + m) - p.x, 1], [p.z - (R.z0 - m), 2], [(R.z1 + m) - p.z, 3]].sort((a, b) => a[0] - b[0])[0][1];
+    if (o === 0) p.x = R.x0 - m; else if (o === 1) p.x = R.x1 + m; else if (o === 2) p.z = R.z0 - m; else p.z = R.z1 + m;
+  }
+  // hop
+  if (walk.air) { walk.vy -= 26 * dt; p.y += walk.vy * dt; if (p.y <= 0) { p.y = 0; walk.air = false; walk.vy = 0; } }
+  trainer.rotation.y = -walk.face; aimYaw = walk.face;
+  // E near something = use it
+  near = null; let nd = 1e9; for (const n of NEAR()) { const d = Math.hypot(p.x - n[0].x, p.z - n[0].z); if (d < n[1] && d < nd) { nd = d; near = n; } }
+}
+const HUB_W = 52;
 const eye = () => new THREE.Vector3(trainer.position.x, 1.75, trainer.position.z - 0.3);
 const aimDir = () => new THREE.Vector3(Math.sin(aimYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(aimYaw) * Math.cos(pitch));
 function scopeAim() {
@@ -361,7 +395,7 @@ function scopeAim() {
     if (!w.g || !w.g.visible || w.busy || w.gone === w.slot) continue;
     v.set(w.x, w.y + w.h * 0.5, w.z).project(camera); if (v.z > 1) continue;
     const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight; if (Math.hypot(px - innerWidth / 2, py - innerHeight / 2) > R) continue;
-    const dist = Math.hypot(w.x - e.x, w.z - e.z), far = Math.hypot(w.x - trainer.position.x, w.z - trainer.position.z);
+    const dist = Math.hypot(w.x - e.x, w.z - e.z), far = Math.hypot(w.x - trainer.position.x, w.z);
     const r = Math.max(C.SCOPE_SNAP, (w.h * 0.6) / (dist * th)), d = Math.hypot(v.x * camera.aspect, v.y) / 2, inR = far <= md + 2;
     if (inR && d < r && d < bd) { bd = d; best = w; }
     const busyTag = tagEls.slice(0, n).some((o) => Math.abs(parseFloat(o.style.left) - px) < 70 && Math.abs(parseFloat(o.style.top) - (py - 18)) < 60);
@@ -373,9 +407,9 @@ function scopeAim() {
   for (const el of tagEls) el.classList.toggle("on", !!best && el.dataset.w === best.b + ":" + best.j);
   const dir = aimDir(); let t = md * 1.6;
   for (let q = 0.5; q < md * 1.6; q += Math.max(0.5, q * 0.02)) { const p = e.clone().addScaledVector(dir, q); if (p.y <= groundY(p.x, p.z)) { t = q; break; } }
-  const p = e.clone().addScaledVector(dir, t), fl = Math.hypot(p.x - trainer.position.x, p.z - trainer.position.z);
-  aimMax = !best && fl > md; if (aimMax) { const k = md / fl; p.set(trainer.position.x + (p.x - trainer.position.x) * k, 0, trainer.position.z + (p.z - trainer.position.z) * k); }
-  p.y = groundY(p.x, p.z); aimPt.copy(p); aimFar = best ? Math.hypot(best.x - trainer.position.x, best.z - trainer.position.z) : Math.min(fl, md);
+  const p = e.clone().addScaledVector(dir, t), O = lineO(), fl = Math.hypot(p.x - O.x, Math.min(0, p.z));
+  aimMax = !best && fl > md; if (aimMax) { const k = md / fl; p.set(O.x + (p.x - O.x) * k, 0, Math.min(0, p.z) * k); }
+  p.y = groundY(p.x, p.z); aimPt.copy(p); aimFar = best ? Math.hypot(best.x - O.x, best.z) : Math.min(fl, md);
   return best;
 }
 // luck roll shown right after a throw: base luck, then each die multiplies, then they merge
@@ -392,16 +426,18 @@ const leaveBtn = $("button", { class: "ps-leave", onclick: (e) => { e.stopPropag
 
 function setMode(m) {
   if (seq || flight) return; mode = m; closePanel();
-  if (m === "train") { trainer.position.copy(TRAIN.stand); trainer.rotation.y = 0; fx.slam("Training! Range goes up by itself", "ps-pop small", 1.6); }
-  else { trainer.position.set(0, 0, 1.5); trainer.rotation.y = 0; }
+  if (m === "train") { backAt.copy(trainer.position); trainer.position.copy(TRAIN.stand); trainer.rotation.y = 0; fx.slam("Training! Range goes up by itself", "ps-pop small", 1.6); }
+  else { trainer.position.copy(backAt); trainer.rotation.y = -walk.face; }
 }
+const backAt = SPAWN.clone();
+const camRay = new THREE.Raycaster(), camBlock = [world.mart, world.dex, world.chest].filter(Boolean);
 setMode("aim");
 const maxDist = () => L.throwDist(L.effRange(S));
 const handPos = () => hand ? hand.getWorldPosition(new THREE.Vector3()) : arm.localToWorld(new THREE.Vector3(0, -0.62, -0.05));
 function landingPoint() { const d = Math.max(3, power * maxDist()); return new THREE.Vector3(trainer.position.x + Math.sin(aimYaw) * d, 0, trainer.position.z - Math.cos(aimYaw) * d); }
 function findLock(p) {
   let best = null, bd = C.LOCK_R + p.length() * 0.05;
-  for (const w of wild) { if (!w.g || !w.g.visible || w.busy || w.gone === w.slot) continue; const d = Math.hypot(w.x - p.x, w.z - p.z), far = Math.hypot(w.x, w.z - 1.5); if (d < bd && far <= maxDist() + 2) { bd = d; best = w; } }
+  for (const w of wild) { if (!w.g || !w.g.visible || w.busy || w.gone === w.slot) continue; const d = Math.hypot(w.x - p.x, w.z - p.z), far = Math.hypot(w.x - trainer.position.x, w.z); if (d < bd && far <= maxDist() + 2) { bd = d; best = w; } }
   return best;
 }
 
@@ -481,27 +517,34 @@ function hatch(res) {
 let mx = innerWidth / 2, my = innerHeight / 2;
 addEventListener("pointermove", (e) => { mx = e.clientX; my = e.clientY; });
 const ray = new THREE.Raycaster();
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
+  if (e.button === 2) { rDrag = true; return; }
   if (e.button !== 0) return;
   if (seq) { seq.click(); return; }
   if (panel) { closePanel(); return; }
   // clicked a prop?
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
   for (const [o, fn] of clickables) { if (!o.visible) continue; if (ray.intersectObject(o, true).length) { sfx.ui(); fn(); return; } }
-  if (mode === "aim") { holding = true; holdT = 0; scoping = true; try { canvas.requestPointerLock?.(); } catch (er) {} }
+  if (mode === "aim") { holding = true; holdT = 0; scoping = true; aimYaw = camYaw; walk.run = 0; try { canvas.requestPointerLock?.(); } catch (er) {} }
 });
 addEventListener("pointermove", (e) => {
+  if (rDrag && !scoping) { camYaw += e.movementX * 0.006; return; }
   if (!scoping) return; const k = 0.0021 * (camera.fov / C.SCOPE_FOV[0]);
-  aimYaw = Math.max(-1, Math.min(1, aimYaw + e.movementX * k)); pitch = Math.max(-0.6, Math.min(0.12, pitch - e.movementY * k));
+  aimYaw += e.movementX * k; pitch = Math.max(-0.6, Math.min(0.12, pitch - e.movementY * k));
 });
 addEventListener("wheel", (e) => { if (scoping) zoom = Math.max(C.SCOPE_FOV[1], Math.min(C.SCOPE_FOV[0], zoom * Math.exp(e.deltaY * 0.0015))); }, { passive: true });
 addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-addEventListener("pointerup", () => {
+addEventListener("pointerup", (e) => {
+  if (e.button === 2) { rDrag = false; return; }
   if (!holding) return; holding = false; scoping = false; try { document.exitPointerLock?.(); } catch (er) {}
   if (mode === "aim" && holdT > 0.08) startThrow();
 });
 addEventListener("keydown", (e) => {
+  if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   keys.add(e.key.toLowerCase());
+  if (e.key === " " && mode === "aim" && !scoping && !walk.air && !panel) { walk.air = true; walk.vy = 8.5; e.preventDefault(); }
+  if ((e.key === "e" || e.key === "E") && near && mode === "aim" && !scoping && !panel && !e.repeat) { sfx.ui(); near[3](); }
   if (e.key === "Escape") closePanel();
   if (e.key === "t" || e.key === "T") setMode(mode === "train" ? "aim" : "train");
 });
@@ -562,17 +605,17 @@ function frame() {
   // aim: free look behind the trainer; holding = the scope
   if (mode === "aim") {
     landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; meterEl.classList.remove("on");
-    const md = maxDist(); maxRing.visible = !scoping; maxRing.scale.setScalar(md); maxRing.position.set(trainer.position.x, mode === "aim" ? -DROP + 0.25 : 0.15, trainer.position.z);
+    const md = maxDist(); maxRing.visible = !scoping; maxRing.scale.setScalar(md); maxRing.position.set(trainer.position.x, -DROP + 0.25, 0);
     if (scoping) {
       holdT += dt; const zin = (keys.has("s") ? 1 : 0) - (keys.has("w") ? 1 : 0); if (zin) zoom = Math.max(C.SCOPE_FOV[1], Math.min(C.SCOPE_FOV[0], zoom * Math.exp(zin * dt * 1.8)));
       lock = scopeAim();
       scRail.style.height = (100 * Math.log(C.SCOPE_FOV[0] / zoom) / Math.log(C.SCOPE_FOV[0] / C.SCOPE_FOV[1])).toFixed(1) + "%";
-      scRead.innerHTML = ""; scRead.append(...[lock ? $("b", {}, lock.path.sp.name) : null, $("span", {}, Math.round(aimFar) + " m · " + L.biomeAtDist(aimFar).name), aimMax ? $("em", {}, "MAX RANGE") : null].filter(Boolean));
+      scRead.innerHTML = ""; scRead.append(...[lock ? $("b", {}, lock.path.sp.name) : null, $("span", {}, Math.round(aimFar) + " m · " + L.biomeAtDist(Math.max(0, -aimPt.z)).name), aimMax ? $("em", {}, "MAX RANGE") : null].filter(Boolean));
       scope.classList.toggle("lock", !!lock);
-    } else { lock = null; aimYaw += (((mx / innerWidth) - 0.5) * 0.6 - aimYaw) * Math.min(1, dt * 3); }
-    trainer.rotation.y = -aimYaw; trainer.visible = !scoping;
+    } else { lock = null; walkTick(dt); }
+    if (scoping) { trainer.rotation.y = -aimYaw; walk.face = aimYaw; } trainer.visible = !scoping;
     arm.rotation.x += ((scoping ? -1.2 : 0) - arm.rotation.x) * Math.min(1, dt * 8);
-    hint.textContent = scoping ? (lock ? "Release to throw!" : "Move the mouse to aim · W / S zoom · release to throw") : "Hold click to aim · T = train Range";
+    hint.textContent = scoping ? (lock ? "Release to throw!" : "Move the mouse to aim · W / S zoom · release to throw") : near ? "E · " + near[2] : "WASD walk · right-drag turns · hold click to aim";
   } else { trainer.visible = true; landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; maxRing.visible = false; meterEl.classList.remove("on"); }
   scope.classList.toggle("on", scoping && mode === "aim"); leaveBtn.classList.toggle("on", mode === "train");
   if (mode === "train") { arm.rotation.x += (0 - arm.rotation.x) * Math.min(1, dt * 6); trainTick(dt); hint.textContent = "Training… +" + N(L.trainGain(S)) + " Range a hit · LEAVE or T to go back"; }
@@ -599,8 +642,11 @@ function frame() {
   } else if (scoping) {
     const e = eye(); wantPos = e; wantLook = e.clone().add(aimDir()); fov = zoom; camPos.copy(wantPos); camLook.copy(wantLook);
   } else {
-    const d = Math.min(maxDist(), 30), look = new THREE.Vector3(Math.sin(aimYaw) * d, 0, 1.5 - Math.cos(aimYaw) * d);
-    wantPos = new THREE.Vector3(trainer.position.x + 1.1 + Math.sin(aimYaw) * -5, 4.3, trainer.position.z + Math.cos(aimYaw) * 5); wantLook = look.setY(groundY(look.x, look.z) + 1);
+    const p = trainer.position, look = new THREE.Vector3(p.x + Math.sin(camYaw) * 12, 0, p.z - Math.cos(camYaw) * 12);
+    wantPos = new THREE.Vector3(p.x - Math.sin(camYaw) * 6.5, p.y * 0.5 + 4.4, p.z + Math.cos(camYaw) * 6.5); wantLook = look.setY(Math.max(groundY(look.x, look.z) + 1, -1.5));
+    // keep the camera out of the buildings: pull it in front of whatever is between it and you
+    const head = p.clone().setY(p.y + 1.6), to = wantPos.clone().sub(head), dl = to.length(); camRay.set(head, to.normalize()); camRay.far = dl;
+    const hit = camRay.intersectObjects(camBlock, true)[0]; if (hit) wantPos = head.addScaledVector(to, Math.max(1.2, hit.distance - 0.4));
     fov = 55;
   }
   if (devCam) { wantPos = devCam[0]; wantLook = devCam[1]; fov = devCam[2] || 55; }
@@ -626,7 +672,7 @@ await loadPkModels(6000, C.SPECIES);
 loading.remove();
 world.setTarget(L.targetOf(S).color); syncRanch(); drawHud();
 if (away.pay > 1) { L.earn(S, away.pay); save(); fx.banner("+₽ " + N(away.pay), "While you were away (" + clock(away.secs) + ", " + Math.round(C.OFFLINE_RATE * 100) + "% rate)", "#8aff6a", 5); }
-if (!S.mons.length) setTimeout(() => fx.banner("Pokémon Season", "Hold click to aim, release to throw. Every hit is a catch!", "#ffd23d", 5), 600);
+if (!S.mons.length) setTimeout(() => fx.banner("Pokémon Season", "WASD to walk, hold click to aim, release to throw. Every hit is a catch!", "#ffd23d", 5), 600);
 frame();
 loadAvatar();
 addEventListener("pagehide", () => { save(); stopped = true; hub?.close?.(); world.dispose(); parts.dispose(); renderer.dispose(); });
