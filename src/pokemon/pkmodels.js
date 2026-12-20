@@ -25,11 +25,11 @@ function toToon(root) {
 }
 async function fetchGlb(url) { const r = await fetch(url, { cache: "force-cache" }); if (!r.ok) return null; const ct = r.headers.get("content-type") || ""; if (ct.includes("html")) return null; return parse(await r.arrayBuffer()); }
 // load every species that has a file (waits at most `ms`)
-export async function loadPkModels(ms = 8000) {
+export async function loadPkModels(ms = 8000, list = SPECIES) {
   const jobs = [];
   let idx = {};
   try { const r = await fetch(RELAY_URL + "/bmodels", { cache: "no-store" }); if (r.ok) idx = await r.json(); } catch (e) {}
-  for (const sp of SPECIES) {
+  for (const sp of list) {
     const id = "pk_" + sp.id, urls = [];
     if (import.meta.env.DEV) urls.push("/local-bosses/" + id + ".glb");
     if (idx[id]) urls.push(RELAY_URL + "/bmodel/" + id + "?v=" + idx[id]);
