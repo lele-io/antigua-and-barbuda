@@ -4,6 +4,7 @@
 // heavy stomp), react (fast scurry), sleep (curled, slow breath), legendary hover (slow turn, ground glow). Small pixel textures
 // (canvas 16×16, NearestFilter) + vertex-colour gradients (darker back, lighter belly) so blocks aren't flat.
 import * as THREE from "three";
+import { pkModel, pkPlay } from "./pkmodels.js";
 
 let ramp = null;
 export const toonRamp = () => { if (!ramp) { ramp = new THREE.DataTexture(new Uint8Array([80, 155, 215, 255]), 4, 1, THREE.RedFormat); ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true; } return ramp; };
@@ -186,6 +187,19 @@ function bug(L, root) {
 }
 const SHAPES = { biped, quad, bird, serpent, blob, bug };
 
+// shiny = hue turned (shader), dark = shadowed + purple, light = bright + glowing (real models only; the blocky ones get it in M())
+function variantMats(root, v) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const one = (m) => { const c = m.clone();
+      if (v === "dark") { c.color.multiplyScalar(0.5).lerp(new THREE.Color("#3a1a5a"), 0.35); }
+      if (v === "light") { c.emissive = new THREE.Color("#fff2c0"); c.emissiveIntensity = 0.35; }
+      if (v === "shiny") c.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", `#include <dithering_fragment>
+        { const vec3 k = vec3(0.57735); float a = 2.4; vec3 col = gl_FragColor.rgb; gl_FragColor.rgb = col * cos(a) + cross(k, col) * sin(a) + k * dot(k, col) * (1.0 - cos(a)); }`); };
+      return c; };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+}
 let glowTex = null;
 export const glowMap = () => { if (!glowTex) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.4, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); } return glowTex; };
 export function glowSprite(color, size, opacity = 0.8) {
@@ -200,17 +214,22 @@ export function groundGlow(color, r, opacity = 0.7) {
 export function makeMon(sp, scale = 1, variant = null) {
   VAR = variant; PATTERN = PAT[sp.look.shape]; R = {};
   const L = variant === "shiny" ? shinyLook(sp.look) : sp.look;
-  const inner = new THREE.Group(); SHAPES[L.shape](L, inner);
-  const rig = R; VAR = null; R = null;
-  const bb = new THREE.Box3().setFromObject(inner), h0 = Math.max(bb.max.y - bb.min.y, (bb.max.z - bb.min.z) * 0.5) || 1, s0 = sp.h / h0;   // long ones (serpents) measured by half their length
-  inner.scale.setScalar(s0);
+  const P = pkModel(sp.id, sp.h);   // the real model, when the owner uploaded one (pkmodels.js)
+  let inner, rig, s0 = 1;
+  if (P) { inner = P.wrap; rig = {}; R = null; VAR = null; if (variant) variantMats(inner, variant); }
+  else {
+    inner = new THREE.Group(); SHAPES[L.shape](L, inner);
+    rig = R; VAR = null; R = null;
+    const bb = new THREE.Box3().setFromObject(inner), h0 = Math.max(bb.max.y - bb.min.y, (bb.max.z - bb.min.z) * 0.5) || 1;   // long ones (serpents) measured by half their length
+    s0 = sp.h / h0; inner.scale.setScalar(s0);
+  }
   const g = new THREE.Group(); g.add(inner);
   const high = sp.tier === "legendary" || sp.tier === "mythical" || sp.tier === "godly";
   if (variant === "light") { const h = glowSprite("#fff2c0", sp.h * 2.2, 0.5); h.position.y = sp.h * 0.55; g.add(h); g.add(groundGlow("#fff6c8", sp.h * 1.1)); }
   let gg = null; if (high) { gg = groundGlow(sp.tier === "godly" ? "#ffd23d" : sp.tier === "mythical" ? "#ff6ad5" : "#ffc83a", Math.max(0.8, sp.h * 0.9)); g.add(gg); }
   g.scale.setScalar(scale);
   Object.assign(g.userData, {
-    inner, rig, sp, variant, h: sp.h * scale, scale, high, s0, gglow: gg,
+    inner, rig, pk: P, sp, variant, h: sp.h * scale, scale, high, s0, gglow: gg,
     heavy: sp.h * scale >= 2.2 || !!sp.look.fat,
     float: !!L.float || (high && (L.shape === "biped" || L.shape === "blob")) || (L.shape === "blob" && !!L.ghost),
     flyer: L.shape === "bird", speedK: 1 / Math.sqrt(Math.max(0.4, scale)) * (sp.h < 0.7 ? 1.2 : 1),
@@ -223,6 +242,12 @@ export function makeMon(sp, scale = 1, variant = null) {
 export function animateMon(g, t, dt, st = "idle", far = false) {
   const U = g.userData, rig = U.rig, I = U.inner; if (!rig) return null;
   if (far) { I.position.y = U.float ? 0.25 : 0; return null; }
+  if (U.pk && U.pk.mixer) {   // a real model with its own clips: they do the work, we only float / turn legendaries
+    pkPlay(U.pk, st); U.pk.mixer.update(dt * (st === "react" ? 1.6 : 1));
+    I.position.y = U.float ? 0.25 + Math.sin(t * 1.6 + U.seed) * 0.08 : 0;
+    if (U.high && U.gglow) U.gglow.material.opacity = 0.45 + Math.sin(t * 2.5) * 0.25;
+    return null;
+  }
   const k = U.speedK, out = {};
   let y = 0, sy = 1, sxz = 1, lean = 0;
   const br = Math.sin(t * 2.2 * k + U.seed) * 0.025;   // breathing

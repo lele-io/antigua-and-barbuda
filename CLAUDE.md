@@ -877,3 +877,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   catch card / break free; sets `world` time scale + camera `focus`/`dist`); fx.js particles / shake / DOM beats; sfx.js synthesized sounds.
   Legendary+ catches broadcast `{k:"brag"}` on relay room `pk-hub`. Dev only (`npm run dev`): `__pk.force(true|false|null)`,
   `__pk.spawnTier(tier, {species,size,variant,x,z})`, `__pk.aim(d)`, `__pk.view([x,y,z],[lx,ly,lz])` (null = normal camera).
+  Owner 2026-12-20 ("too hard, cutscenes too fast"): aim lock-on (`LOCK_R`: nearest Pokémon near the aim point stops walking, the ball
+  homes in), `METER_SPEED` 1.3, `HIT_RADIUS` 2.2, a Pokémon that breaks free stays put; catch beats slowed (FEEL), every catch card
+  says "Click to continue" (Common / Rare also go on after 5 / 6 s). Real Pokémon models: `pkmodels.js` loads `pk_<species id>.glb`
+  (dev.html → Boss models, or local-bosses/ in dev; never in the repo), fitted to the species height, toon-shaded, own clips used
+  (idle / walk / run / sleep by name); species without a file keep the blocky look.

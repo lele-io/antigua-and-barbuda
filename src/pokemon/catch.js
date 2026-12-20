@@ -98,7 +98,7 @@ export class CatchSeq {
       if (F.heart) sfx.heartbeat();
       sfx.click(i); const tilt = FEEL.shakeTilt[Math.min(i, FEEL.shakeTilt.length - 1)];
       if (F.heart) { fx.punch(odds); b.userData.glow(this.col, 2 + i); this.beat = 1; fx.kick(2); }
-      yield* this.tw(0.45, (k) => { b.rotation.z = Math.sin(k * Math.PI * 3) * tilt * (1 - k * 0.4); b.position.x = this.focus.x + Math.sin(k * Math.PI * 3) * tilt * 0.12; });
+      yield* this.tw(FEEL.shakeT, (k) => { b.rotation.z = Math.sin(k * Math.PI * 3) * tilt * (1 - k * 0.4); b.position.x = this.focus.x + Math.sin(k * Math.PI * 3) * tilt * 0.12; });
       b.rotation.z = 0; b.position.x = this.focus.x;
     }
     yield* this.wait(F.gap * 0.7);
@@ -121,7 +121,7 @@ export class CatchSeq {
     g.visible = true; g.position.copy(show); g.rotation.y = 0;
     this.focus.set(show.x, show.y + disp * U.sp.h * 0.5, show.z); this.dist = 2.6 + disp * U.sp.h * 1.4;
     yield* this.tw(0.3, (k) => g.scale.setScalar(disp * back(k) + 0.001));
-    yield* this.wait(0.25);
+    yield* this.wait(FEEL.reveal);
     this.silhouette(false); sfx.pop(); fx.flash("#ffffff", 0.2, 0.4);
     P.emit(show.x, show.y + U.sp.h * disp * 0.5, show.z, 30, { colors: ["#ffffff", this.col], speed: 4, size: 0.35, life: 0.7, gravity: 0.5 });
     this.loop = (dt) => (g.rotation.y += dt * 0.8);
@@ -146,8 +146,8 @@ export class CatchSeq {
     this.onPay && this.onPay(this.res.pay);
     if (FEEL.bannerTiers.includes(this.tier)) { fx.banner(this.name, `${TIERS[this.tier].name.toUpperCase()} CATCH!`, this.col); this.onBanner && this.onBanner(); }
     // continue: commons / rares go on by themselves, Epic+ wait for a click
-    if (F.auto) yield* this.wait(F.auto);
-    else { hint.textContent = "Click to continue"; card.append(hint); this.clicked = false; while (!this.clicked) yield; }
+    hint.textContent = "Click to continue"; card.append(hint); this.clicked = false;
+    { let t = 0; while (!this.clicked && (!F.auto || t < F.auto)) t += yield; }
     card.classList.add("away"); this.loop = null;
     sfx.pop(); P.emit(g.position.x, g.position.y + 0.3, g.position.z, 20, { color: "#ffffff", speed: 3, size: 0.4, life: 0.5, gravity: 0 });
     yield* this.tw(0.2, (k) => { g.scale.setScalar(disp * (1 - k) + 0.001); b.scale.setScalar(1 - k + 0.001); });
@@ -171,7 +171,7 @@ export class CatchSeq {
     yield* this.tw(0.6, (k) => { g.rotation.z = Math.sin(k * Math.PI * 6) * 0.3 * (1 - k); g.scale.set(s0 * (1 + Math.sin(k * 30) * 0.05), s0, s0); });
     P.emit(m.x, gy + U.h * 0.8, m.z, 8, { color: "#8ad8ff", speed: 3, size: 0.25, life: 0.6, gravity: 6, additive: false });
     g.rotation.z = 0; g.scale.setScalar(s0);
-    yield* this.wait(0.9);
+    yield* this.wait(FEEL.freeWait);
     t.classList.add("away");
     yield* this.wait(0.2);
   }

@@ -9,6 +9,7 @@ import { makeMon, animateMon, makeBall, nameplate } from "./models.js";
 import { makeBattle, resolve, botChoice, movesOf, active, statsOf } from "./battle.js";
 import { World, groundY } from "./world.js";
 import { CatchSeq } from "./catch.js";
+import { loadPkModels } from "./pkmodels.js";
 import { sfx, meter as meterTone, meterOff, setSound } from "./sfx.js";
 import * as fx from "./fx.js";
 import { connect } from "../net.js";
@@ -95,6 +96,7 @@ function arceusSpawn(m, quiet) {
   sfx.chime(true); setTimeout(() => sfx.arceus(), 400); fx.flash("#ffe8a0", 1, 0.6); fx.shake(0.4);
   fx.banner("ARCEUS HAS APPEARED", "SKY PILLAR RUINS", "#ffd23d", 6);
 }
+await loadPkModels();
 for (const b of C.BIOMES) for (let i = 0; i < b.count; i++) spawnMon(b, { quiet: true });
 let twinkleT = 0, stompT = 0;
 function moveMons(dt, T) {
@@ -104,10 +106,11 @@ function moveMons(dt, T) {
     if (m.busy) { m.plate.visible = false; continue; }
     // brain: wander / idle / sleep / react
     m.stT -= dt;
+    if (m.hold > 0) { m.hold -= dt; m.tx = m.x; m.tz = m.z; if (m.state !== "sleep") m.state = "idle"; }
     const dx = m.tx - m.x, dz = m.tz - m.z, d = Math.hypot(dx, dz);
     if (m.state === "sleep") { if (m.stT < 0) m.state = "idle"; }
     else if (m.state === "react") { if (m.stT < 0) m.state = "idle"; }
-    else if (d < 0.3) { m.state = "idle"; if (rng() < dt * 0.35) { m.tx = Math.max(-C.FIELD_HALF_W + 6, Math.min(C.FIELD_HALF_W - 6, m.x + (rng() - 0.5) * 16)); m.tz = Math.max(-m.biome.to + 3, Math.min(-m.biome.from - 3, m.z + (rng() - 0.5) * 16)); }
+    else if (d < 0.3) { m.state = "idle"; if (m.hold > 0) {} else if (rng() < dt * 0.35) { m.tx = Math.max(-C.FIELD_HALF_W + 6, Math.min(C.FIELD_HALF_W - 6, m.x + (rng() - 0.5) * 16)); m.tz = Math.max(-m.biome.to + 3, Math.min(-m.biome.from - 3, m.z + (rng() - 0.5) * 16)); }
       else if (!U.high && rng() < dt * 0.025) { m.state = "sleep"; m.stT = 6 + rng() * 9; } }
     else m.state = "walk";
     if (m.state === "walk" || m.state === "react") {
@@ -118,7 +121,7 @@ function moveMons(dt, T) {
     m.g.position.set(m.x, groundY(m.x, m.z), m.z);
     const out = animateMon(m.g, m.t, dt, m.state, far);
     if (out?.step && !far) { smoke.emit(m.x, m.g.position.y + 0.1, m.z, 3, { color: "#c8b08a", speed: 1.2, size: 0.6 * U.scale, life: 0.8, gravity: -0.2, spread: 0.3 });
-      if (d2 < 45) { fx.shake(C.FEEL.shake.stomp * (1 - d2 / 45) * Math.min(2, U.h / 2)); if ((stompT -= 1) < 0) { sfx.stomp(); stompT = 0; } } }
+      if (d2 < 45) { fx.shake(C.FEEL.shake.stomp * (1 - d2 / 45) * Math.min(2, U.h / 2)); if (stompT <= 0) { sfx.stomp(); stompT = 0.35; } } }
     if (d < 0.3 && m.state !== "walk") {}
     if (m.state === "walk" && d2 < 60) movers.push({ x: m.x, z: m.z, r: Math.max(0.8, U.h * 0.6), d: d2 });
     // nameplate: above the head, bobbing; keeps about the same size on screen
@@ -130,13 +133,13 @@ function moveMons(dt, T) {
     const y = m.g.position.y;
     if (m.state === "sleep" && (m.zT -= dt) < 0) { m.zT = 1.1; float("Z", "#cfe6ff", m.x + 0.3, y + U.h * 0.9, m.z, 0.5 + U.h * 0.2, 1.8, 0.5); }
     m.fxT -= dt; if (m.fxT > 0) continue;
-    if (m.variant === "shiny") { m.fxT = 0.9 + rng(); parts.emit(m.x + (rng() - 0.5) * U.h, y + rng() * U.h, m.z + (rng() - 0.5) * U.h, 6, { colors: ["#fff6a0", "#ffffff", "#ffd23d"], speed: 1.5, size: 0.25, life: 0.6, gravity: 0 }); if (d2 < 40 && (twinkleT -= 1) < 0) { sfx.twinkle(); twinkleT = 3; } }
+    if (m.variant === "shiny") { m.fxT = 0.9 + rng(); parts.emit(m.x + (rng() - 0.5) * U.h, y + rng() * U.h, m.z + (rng() - 0.5) * U.h, 6, { colors: ["#fff6a0", "#ffffff", "#ffd23d"], speed: 1.5, size: 0.25, life: 0.6, gravity: 0 }); if (d2 < 25 && twinkleT <= 0) { sfx.twinkle(); twinkleT = C.FEEL.twinkle; } }
     else if (m.variant === "dark") { m.fxT = 0.12; smoke.emit(m.x + (rng() - 0.5) * U.h * 0.6, y + U.h * 0.3, m.z + (rng() - 0.5) * U.h * 0.6, 1, { color: "#2a1840", speed: 0.4, up: 0.9, size: 0.6 + U.h * 0.4, life: 1.3, gravity: -0.3 }); }
     else if (m.variant === "light") { m.fxT = 0.3; parts.emit(m.x, y + U.h * 0.5, m.z, 2, { color: "#fff6c8", speed: 1.2, size: 0.25, life: 0.8, gravity: -0.5, jitter: U.h }); }
     else m.fxT = 0.15;
     if (U.high) parts.emit(m.x, y + 0.2, m.z, 2, { color: C.TIERS[L.SPECIES_BY_ID[m.species].tier].color, speed: 0.5, up: 1.5, size: 0.3, life: 1.2, gravity: -0.2, jitter: U.h * 0.8 });
   }
-  twinkleT -= dt; stompT -= dt * 4;
+  twinkleT -= dt; stompT -= dt;
   movers.sort((a, b) => a.d - b.d); world.setMovers(movers.slice(0, 8));
 }
 // startled: Pokémon near a ball that missed pop a "!" and scurry away
@@ -180,13 +183,21 @@ canvas.addEventListener("pointerdown", (e) => {
 addEventListener("pointerup", () => { if (holding) { holding = false; meterOff(); startThrow(); } });
 function targetOf(a) {   // the wild Pokémon the ring is over (scaled hit radius)
   let best = null, bd = 1e9;
-  for (const m of mons) { if (m.busy) continue; const r = Math.max(1, C.HIT_RADIUS * L.SIZE_BY_ID[m.size].scale * C.MON_VIS), d = Math.hypot(m.x - a.x, m.z - a.z); if (d < r && d < bd) { bd = d; best = m; } }
+  for (const m of mons) { if (m.busy) continue; const r = Math.max(1.8, C.HIT_RADIUS * Math.sqrt(L.SIZE_BY_ID[m.size].scale * C.MON_VIS)), d = Math.hypot(m.x - a.x, m.z - a.z); if (d < r && d < bd) { bd = d; best = m; } }
   return best;
 }
-function startThrow() { windup = C.FEEL.windup; lastAim = aimAt(power); }
+// lock-on (owner: "catching is too hard"): the nearest Pokémon around the aim point is the target, stops walking, and the ball homes in
+let curLock = null, throwLock = null;
+function lockOn(a) {
+  let best = null, bd = C.LOCK_R + a.d * 0.05;
+  for (const m of mons) { if (m.busy) continue; const d = Math.hypot(m.x - a.x, m.z - a.z), far = Math.hypot(m.x, m.z); if (d < bd && far <= ballOf().range + 2) { bd = d; best = m; } }
+  return best;
+}
+const aimOnMon = (m) => ({ x: m.x, z: m.z, d: Math.hypot(m.x, m.z), y: groundY(m.x, m.z) });
+function startThrow() { windup = C.FEEL.windup; throwLock = curLock; lastAim = curLock ? aimOnMon(curLock) : aimAt(power); }
 function throwBall() {
   const a = lastAim, def = ballOf(), mesh = makeBall(def, 0.22); scene.add(mesh); mesh.position.copy(START);
-  flying = { a, mesh, t: 0, dur: 0.5 + a.d / 70, def, lastTen: 0, biome: null };
+  flying = { a, mesh, t: 0, dur: 0.5 + a.d / 70, def, lastTen: 0, biome: null, lock: throwLock }; throwLock = null;
   sfx.whoosh(); follow = 0.3;
   S.throws++; researchEv({ type: "throw" }); save(); hud();
 }
@@ -194,6 +205,7 @@ function biomeOf(d) { return C.BIOMES.find((b) => d >= b.from && d < b.to) || C.
 function tickBall(dt) {
   if (!flying) return;
   const f = flying; f.t += dt;
+  if (f.lock && !f.lock.busy) { f.lock.hold = 0.5; f.a = aimOnMon(f.lock); }
   const u = Math.min(1, f.t / f.dur); arcPos(f.a, u, f.mesh.position); f.mesh.rotation.x -= dt * 18; f.mesh.rotation.z += dt * 5;
   parts.emit(f.mesh.position.x, f.mesh.position.y, f.mesh.position.z, 1, { color: C.FEEL.trail[f.def.id], speed: 0.2, size: 0.35, life: 0.35, gravity: 0 });
   // the distance ticks up while it flies (10 m steps), biome name as it passes
@@ -204,7 +216,7 @@ function tickBall(dt) {
   if (u < 1) return;
   meter.classList.remove("fly"); meter.style.display = "none";
   unlockBiome(biomeOf(f.a.d));
-  const m = targetOf(f.a);
+  const m = f.lock && !f.lock.busy ? f.lock : targetOf(f.a);
   flying = null;
   if (!m) {   // miss: bounce, roll, poof; nearby Pokémon get startled
     toast("Missed!", "#ffffff"); sfx.bounce(0.7); startle(f.a.x, f.a.z);
@@ -240,8 +252,7 @@ function finishCatch(m, res, caught) {
     removeMon(m);
     setTimeout(() => spawnMon(m.biome), C.RESPAWN_S * 1000);
   } else {
-    m.busy = false; m.state = "react"; m.stT = 1.4; startle(m.x, m.z);
-    m.tx = Math.max(-C.FIELD_HALF_W + 6, Math.min(C.FIELD_HALF_W - 6, m.x + (rng() - 0.5) * 20));
+    m.busy = false; m.state = "idle"; m.hold = 1.5; m.tx = m.x; m.tz = m.z;   // stays put: throw again
   }
   hud();
 }
@@ -290,7 +301,7 @@ function tickMoney(dt) {   // the money counts up / down to the real value
 function payChip(pay) { const e = $("div", { class: "pk-paychip" }, `+₽ ${fmt(pay)}`); ui.append(e); setTimeout(() => e.remove(), 1300); }
 function toast(t, c = "#fff") { const e = $("div", { style: `--c:${c}` }, t); toasts.prepend(e); setTimeout(() => e.remove(), 3200); while (toasts.children.length > 5) toasts.lastChild.remove(); }
 function drawCard(a) {
-  const m = !flying && !seq && targetOf(a);
+  const m = !flying && !seq && (curLock || targetOf(a));
   card.style.display = m ? "" : "none"; if (!m) return;
   const sp = L.SPECIES_BY_ID[m.species], tier = C.TIERS[sp.tier], sz = L.SIZE_BY_ID[m.size], v = m.variant && L.VARIANT_BY_ID[m.variant];
   card.style.setProperty("--c", tier.color);
@@ -477,10 +488,12 @@ function frame(t) {
     ring.visible = arc.visible = false; card.style.display = "none"; meter.style.display = "none";
     lookGoal.set(0, 0, -10);
   } else {
-    if (holding) { holdT += dt; power = (1 - Math.cos(holdT * 2.4)) / 2; meterTone(power); }
-    const a = flying ? flying.a : seq ? lastAim : aimAt(holding ? power : devPow ?? 0.5);
+    if (holding) { holdT += dt; power = (1 - Math.cos(holdT * C.METER_SPEED)) / 2; meterTone(power); }
+    let a = flying ? flying.a : seq ? lastAim : aimAt(holding ? power : devPow ?? 0.5);
+    curLock = !flying && !seq && windup <= 0 ? lockOn(a) : null;
+    if (curLock) { a = aimOnMon(curLock); curLock.hold = 0.3; }
     if (!flying && !seq && windup <= 0) lastAim = a;
-    const tg = !flying && !seq && targetOf(a);
+    const tg = curLock || (!flying && !seq && targetOf(a));
     ring.visible = !seq; ring.position.set(a.x, a.y + 0.12, a.z); ring.scale.setScalar(Math.max(1, a.d / 30) * (1 + Math.sin(T * 6) * 0.06));
     ring.material.color.set(tg ? C.TIERS[L.SPECIES_BY_ID[tg.species].tier].color : "#ffffff");
     arc.visible = holding; if (holding) { const p = arcGeo.attributes.position; for (let i = 0; i < ARC_N; i++) { arcPos(a, i / (ARC_N - 1), tmp); p.setXYZ(i, tmp.x, tmp.y, tmp.z); } p.needsUpdate = true; arc.computeLineDistances();
