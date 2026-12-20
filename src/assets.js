@@ -119,6 +119,21 @@ export async function loadAssets(onProgress) {
   for (const n of ["court", "lobby"]) addOutlines(models[n], (o) => flat.test(o.name) || /tile|tuft|Banner/i.test(o.name) || o.material.emissiveIntensity > 1.5);
 }
 
+// Pokémon pass rackets (blender/poke_rackets.py → racket_poke.glb, one root node per racket id): 3.4 MB, so it only loads while the
+// Pokémon pass is live (poke/index.js starts it at install); makeRacket falls back to the rarity family look until it is in and matches
+// wait for it (pokeRacketsPending, main.startMatch / online.js).
+let pokeP = null, pokeDone = false;
+export function loadPokeRackets() {
+  return pokeP ||= (async () => {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const g = await loader.loadAsync(import.meta.env.BASE_URL + "models/racket_poke.glb?v=" + POKE_RK_V);
+    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = toToon(o.material); } });
+    addOutlines(g.scene, (o) => /Strings|Accent|Tape|Gem|Plate|Cheek|Eye/.test(o.name));
+    models.racket_poke = g.scene;
+  })().catch((e) => { console.warn("Pokémon rackets failed to load", e); }).finally(() => { pokeDone = true; });
+}
+const POKE_RK_V = "2026-12-20a";
+export const pokeRacketsPending = () => !!pokeP && !pokeDone;
 // deep clone with private copies of the materials we recolor
 function cloneWith(name, tint = {}) {
   const o = models[name].clone(true);
@@ -606,6 +621,14 @@ export function makeRacket(id, model) {
   if (r.model === "cupidium") {   // Cupidium (blender/racket_cupidium.py): own colors, no paint; userData = the bow anchors (cupidconvene.js)
     const o = cloneWith("racket_cupidium"); o.traverse((x) => { if (x.userData.bowTop) Object.assign(o.userData, x.userData); }); o.userData.gripAt = o.userData.grip; delete o.userData.grip;   // (`grip` = a number for mountRacket: how far up the shaft a weapon is held)
     o.userData.accent = new THREE.Color(r.accent); return o;
+  }
+  if (r.pk && models.racket_poke) {   // Pokémon pass racket: its own model, own colors (no paint); glow = the "<id>.Accent" material
+    const src = models.racket_poke.getObjectByName(r.id);
+    if (src) {
+      const o = src.clone(true); o.position.set(0, 0, 0);
+      o.traverse((m) => { if (m.isMesh && !m.userData.outline && /\.Accent$/.test(m.material.name)) { m.material = m.material.clone(); o.userData.accentMat = m.material; } });
+      o.userData.accent = new THREE.Color(r.accent); return o;
+    }
   }
   if (r.model === "paddle") return makePaddle(r);
   if (r.model === "bisento") return makeBisento(r);

@@ -5,7 +5,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import "./style.css";
-import { loadAssets } from "./assets.js";
+import { loadAssets, loadPokeRackets, pokeRacketsPending } from "./assets.js";
 import { mySkill } from "./jojo/data.js";
 import { showNews } from "./news.js";
 import { openUpdateLog, updVersion, updUnseen } from "./patchnotes.js";
@@ -376,6 +376,7 @@ class Game {
   startMatch(cfg) {
     // physics still loading (it loads after the title shows): start once it is in
     if (!this.RAPIER) { this.toast("Loading…"); this.physics.then(() => this.startMatch(cfg)); return null; }
+    if (pokeRacketsPending()) { this.toast("Loading…"); loadPokeRackets().then(() => this.startMatch(cfg)); return null; }   // Pokémon pass racket models (assets.js)
     const p = profile();
     // a small chance that Ironclad crashes a casual match vs bots (with an entrance cutscene); "Play again" starts from the plain setup
     // (`rolled`: decided once, also when this call comes back after the boss models below have loaded)

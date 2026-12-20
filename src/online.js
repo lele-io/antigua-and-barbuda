@@ -1,6 +1,7 @@
 // Online play with friends: parties (share a 5-letter code; public ones are listed under Active parties, anyone can
 // spectate as a ghost). The room doubles as the game room:
 // the host sends {k:"start", roster} and everyone builds the same Match.
+import { loadPokeRackets, pokeRacketsPending } from "./assets.js";
 import { STANDS, jojoLive, mySkill, standTech, equipSkill } from "./jojo/data.js";
 import { trailColor, skinId } from "./cosmetics.js";
 // the transformation look this player picked for their technique (Loadout → Techniques, profile.formVar)
@@ -235,7 +236,8 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     if (done) return;
     begun = true;
     const watching = spectate || !m.roster.some((q) => q.id === me);
-    if (!game.RAPIER) { game.physics.then(() => begin(m)); return; }   // physics loads after the title (main.js): wait for it
+    if (!game.RAPIER) { game.physics.then(() => begin(m)); return; }
+    if (pokeRacketsPending()) { loadPokeRackets().then(() => begin(m)); return; }   // Pokémon pass racket models (assets.js)   // physics loads after the title (main.js): wait for it
     startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, spectate: watching, party });
   }
   // joined mid-match: build the same match with no player of our own, then jump to the host's snapshot
@@ -243,6 +245,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     if (done) return;
     begun = true;
     if (!game.RAPIER) { game.physics.then(() => watch(start, snap)); return; }
+    if (pokeRacketsPending()) { loadPokeRackets().then(() => watch(start, snap)); return; }
     const mt = startOnline(game, { conn, me, hostId: start.host, size: start.size, roster: start.roster, points: start.points, spectate: true, party });
     if (snap) mt.applySync(snap);
   }

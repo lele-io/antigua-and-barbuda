@@ -1,5 +1,6 @@
 // Turns the Pokémon Rally Pass content on: at boot if POKE_START has passed (or the dev flag), else by itself at that moment in an
 // open tab. Before that none of it exists in the running game (techniques, rackets, titles, trails, shuttle skins).
+import { loadPokeRackets } from "../assets.js";
 import { POKE_START, POKE_SKILLS, POKE_AWAKEN, POKE_DEBUFF, POKE_DOMAIN, POKE_LIB, POKE_RACKETS, POKE_TITLES, POKE_TRAILS, POKE_SKINS, pokeLive } from "./data.js";
 import { SKILLS, SKILL, AWAKEN, DEBUFF, DEBUFF_BY } from "../skills.js";
 import { RACKETS, RACKET, FAMILY_BY_RARITY } from "../rackets.js";
@@ -19,7 +20,7 @@ export function pokeOn() {
   for (const [id, name, rarity, frame, accent, st, blurb] of POKE_RACKETS) if (!RACKET[id]) {
     // paint: starters fade into their second color, legendaries get flames, shinies the prism shimmer, Arceus gold rings
     const pattern = id === "pk_arceus" ? "rings" : id.startsWith("pk_shiny") ? "prism" : rarity === "mythical" ? "flames" : "gradient";
-    const r = { id, name, rarity, model: FAMILY_BY_RARITY[rarity], frame, frame2: accent, pattern, accent, blurb, exclusive: "pass", stats: Object.fromEntries(["movement", "dash", "jump", "power", "speed", "reach", "spin"].map((k, i) => [k, st[i]])) };
+    const r = { id, name, rarity, pk: true, model: FAMILY_BY_RARITY[rarity], frame, frame2: accent, pattern, accent, blurb, exclusive: "pass", stats: Object.fromEntries(["movement", "dash", "jump", "power", "speed", "reach", "spin"].map((k, i) => [k, st[i]])) };
     RACKETS.push(r); RACKET[id] = r;
   }
   for (const [id, [name, color]] of Object.entries(POKE_TITLES)) TITLES["pk_" + id] ||= { name, color };
@@ -27,6 +28,7 @@ export function pokeOn() {
   for (const [id, [name, top, bottom, band, feather]] of Object.entries(POKE_SKINS)) SKINS["pk_" + id] ||= { name, top, bottom, band, feather };
   installLeaderTechs();   // Gym Challenge leaders' own techniques (gym/techs.js), built on the pass techniques above
   installElite();         // Elite Four techniques + the Champion title / trail (elite/techs.js)
+  setTimeout(loadPokeRackets, 3000);   // the racket models (racket_poke.glb), after the title is up
 }
 export function bootPoke(onStart) {
   if (pokeLive()) { pokeOn(); return; }
