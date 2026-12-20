@@ -92,8 +92,8 @@ test("elite: the door needs all 8 badges; five fights in order Will → Lance", 
   recordWin(G, 7); assert.ok(doorOpen(G), "8 badges open it");
   assert.deepEqual(E4.map((e) => e.leader), ["Will", "Koga", "Bruno", "Karen", "Lance"]);
   for (const e of E4) { assert.ok(E4_RULES[e.id]); assert.equal(e.level, 1, "every member is Nightmare"); assert.equal(e.pts, 11); assert.ok(e.arena.startsWith("gym_e4_")); assert.ok(e.model.startsWith("e4_")); assert.equal(E4_BY[e.id].elite, true); }
-  for (let i = 1; i < E4.length; i++) assert.ok(E4[i].k >= E4[i - 1].k, "foeMul climbs");
-  assert.ok(E4[0].k >= 1 && E4[4].k <= 1.1 + 1e-9);
+  // k is tuned per room by sims (the rules weigh very differently: DECISIONS.md), so only a sane band is checked here
+  for (const e of E4) assert.ok(e.k >= 0.75 && e.k <= 1.1 + 1e-9, "foeMul in 0.75..1.1");
   const E = freshElite("S1"); startRun(E, 5);
   assert.ok(recordFight(E, 2, true).stale, "can't record a fight out of order"); assert.equal(E.best, 0);
   assert.equal(E.run.at, 0); recordFight(E, 0, true); assert.equal(E.run.at, 1); assert.equal(E.run.offer.length, 3);

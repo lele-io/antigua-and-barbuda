@@ -10,7 +10,7 @@ import { CHAMP_TITLE, CHAMP_TRAIL, E4_DEBUFF } from "./config.js";
 
 // member debuffs: copies of the base debuff under the move's name
 const DEBUFFS = {
-  e4_toxic: ["shackled", { name: "Badly Poisoned", color: "#9a4ae0", fx: "30% slower, can't dash away" }],
+  e4_toxic: ["shackled", { name: "Badly Poisoned", color: "#9a4ae0", dur: 0.9, fx: "15% slower", m: { move: 0.85 } }],   // (balance: Spirit Shackle's 2.5 s / 30% / dash lock was 0 wins in 12)
 };
 // [id, base technique, name, Pokémon, color, text, awakening name, awakening text, debuff override, base changes, domain]
 const TECHS = [
@@ -18,8 +18,8 @@ const TECHS = [
     "Xatu foresees your return: Will's next shot is 22% faster and swerves.",
     "Xatu's Foresight", "Every shot is a Future Sight; 10% faster, 8% harder shots.", null, null, "court"],
   ["e4_toxic", "pk_shackle", "Toxic", "Crobat", "#9a4ae0",
-    "Crobat's Toxic badly poisons the other team for 2.5 s: 30% slower, dash locked.",
-    "Crobat's Venom Dance", "The other team stays badly poisoned the whole time; 8% harder shots.", "e4_toxic", null, null],
+    "Crobat's Toxic badly poisons the other team for 0.9 s: 15% slower.",
+    "Crobat's Venom Dance", "Toxic recharges in 3 s and Koga hits 8% harder.", "e4_toxic", null, null],
   ["e4_dynamicpunch", "pk_pyroball", "Dynamic Punch", "Machamp", "#e8603a",
     "Machamp's Dynamic Punch: Bruno's next shot is 20% faster.",
     "Machamp No Guard", "Every shot is a Dynamic Punch, and Bruno moves 8% faster.", null, null, "ruins"],
@@ -34,6 +34,9 @@ const TECHS = [
     "Gyarados Rampage", "Dragon Dance the whole time, with 15% more reach.", null, null, null],
 ];
 export const E4_TECH_IDS = TECHS.map((t) => t[0]);
+// awakening changes after the copy (balance, art-src/elite-four/DECISIONS.md): Koga's awakening no longer keeps Toxic on you the whole
+// time (sims: 1/3 of every match badly poisoned, 0 wins in 12); his Toxic still recharges in 3 s while he is awake (AWAKEN_INSTANT_CD)
+const AW_PATCH = { e4_toxic: { debuff: null, dur: 7 } };
 
 // idempotent; needs the Pokémon pass content (poke/index.js pokeOn) for the base techniques
 export function installElite() {
@@ -47,7 +50,8 @@ export function installElite() {
     if (debuff) S.debuff = debuff;
     SKILL[id] = S;
     if (S.debuff) DEBUFF_BY[id] = S.debuff;
-    if (AWAKEN[base]) AWAKEN[id] = { ...AWAKEN[base], name: awName, text: awText, ...(debuff && AWAKEN[base].debuff ? { debuff } : {}) };
+    if (AWAKEN[base]) AWAKEN[id] = { ...AWAKEN[base], name: awName, text: awText, ...(debuff && AWAKEN[base].debuff ? { debuff } : {}), ...(AW_PATCH[id] || {}) };
+    if (AWAKEN[id] && AWAKEN[id].debuff === null) delete AWAKEN[id].debuff;
     if (dom || DOMAIN_OF[base]) DOMAIN_OF[id] = dom || DOMAIN_OF[base];
     if (LIB_OF[base]) LIB_OF[id] = LIB_OF[base];
   }

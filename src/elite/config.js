@@ -10,23 +10,23 @@
 export const E4 = [
   { id: "e4_will", n: 1, type: "Psychic", leader: "Will", title: "The Masked Psychic", color: "#c03a8a", color2: "#ffc8f0", seat: "First seat",
     taunt: "Left is right and right is left. Keep up, if your mind can.", rule: "Every few seconds the room flashes pink and chimes: one second later your left and right swap for a second (for everyone).",
-    arena: "gym_e4_will", level: 1, k: 1, pts: 11, skill: "e4_futuresight", model: "e4_will",
+    arena: "gym_e4_will", level: 1, k: 0.95, pts: 11, skill: "e4_futuresight", model: "e4_will",
     look: { skin: "#ffe6d2", hair: "middle", hairColor: "#8a4ac8", outfit: "jacket", c1: "#a8204a", c2: "#1f1b24", eyes: "#1f1b24", eyeStyle: "narrow", brows: "raised", mouth: "grin", build: "slim", eyewear: "shades", neck: "towel" } },
   { id: "e4_koga", n: 2, type: "Poison", leader: "Koga", title: "The Poisonous Ninja Master", color: "#9a4ae0", color2: "#c8ff7a", seat: "Second seat",
     taunt: "A ninja fights where you cannot see. Mind your step.", rule: "Spots on the floor bubble, then turn into poison pools: standing in one poisons you (slower, weaker shots).",
-    arena: "gym_e4_koga", level: 1, k: 1.025, pts: 11, skill: "e4_toxic", model: "e4_koga",
+    arena: "gym_e4_koga", level: 1, k: 0.8, pts: 11, skill: "e4_toxic", model: "e4_koga",
     look: { skin: "#f5c39d", hair: "spiky", hairColor: "#2a3a5a", outfit: "hoodie", c1: "#2a2a30", c2: "#7a3ac8", eyes: "#1f1b24", eyeStyle: "fierce", brows: "angry", mouth: "neutral", build: "athletic", neck: "scarf", wrist: "bands" } },
   { id: "e4_bruno", n: 3, type: "Fighting", leader: "Bruno", title: "The Fighting Powerhouse", color: "#e8603a", color2: "#ffd8a8", seat: "Third seat",
     taunt: "We will grind you down with our superior power! Hoo hah!", rule: "Boulders crash down on marked shadows more often than in Brock's gym and block the court for a few seconds.",
-    arena: "gym_e4_bruno", level: 1, k: 1.05, pts: 11, skill: "e4_dynamicpunch", model: "e4_bruno",
+    arena: "gym_e4_bruno", level: 1, k: 0.77, pts: 11, skill: "e4_dynamicpunch", model: "e4_bruno",
     look: { skin: "#c27f55", hair: "long", hairColor: "#1f2a44", outfit: "tank", c1: "#f2f0ec", c2: "#2a2a30", eyes: "#1f1b24", eyeStyle: "fierce", brows: "thick", mouth: "grin", build: "strong", wrist: "bands" } },
   { id: "e4_karen", n: 4, type: "Dark", leader: "Karen", title: "The Mistress of Dark", color: "#6a5aa8", color2: "#ffd84a", seat: "Fourth seat",
     taunt: "Strong Pokémon, weak Pokémon... a real trainer wins with her favourites. Can you see in the dark?", rule: "Each shot goes dark for a moment in the middle of its flight, only for the team it flies at (a shorter window than Morty's).",
-    arena: "gym_e4_karen", level: 1, k: 1.075, pts: 11, skill: "e4_faintattack", model: "e4_karen",
+    arena: "gym_e4_karen", level: 1, k: 0.88, pts: 11, skill: "e4_faintattack", model: "e4_karen",
     look: { skin: "#ffe6d2", hair: "long", hairColor: "#8aa0c8", outfit: "tank", c1: "#ffd23d", c2: "#e8e8f0", eyes: "#2d4a9e", eyeStyle: "lashes", brows: "thin", mouth: "smirk", build: "feminine" } },
   { id: "e4_lance", n: 5, type: "Dragon", leader: "Lance", title: "The Dragon Master, Champion", color: "#d83a3f", color2: "#ffcf6a", seat: "Champion",
     taunt: "I've been waiting for you. As the Champion, I won't hold back. Dragonite, Gyarados: let's go!", rule: "Lance awakens twice (his bar starts part full and refills fast after the first) and swaps between two techniques after every use.",
-    arena: "gym_e4_lance", level: 1, k: 1.1, pts: 11, skill: "e4_hyperbeam", omni: ["e4_hyperbeam", "e4_dragondance"], model: "e4_lance",
+    arena: "gym_e4_lance", level: 1, k: 1, pts: 11, skill: "e4_hyperbeam", omni: ["e4_hyperbeam", "e4_dragondance"], model: "e4_lance",
     look: { skin: "#ffd9bd", hair: "spiky", hairColor: "#d8483a", outfit: "cloak", c1: "#2a3260", c2: "#7a1f2a", eyes: "#1f1b24", eyeStyle: "sharp", brows: "angry", mouth: "smirk", build: "athletic" } },
 ];
 export const E4_BY = Object.fromEntries(E4.map((g, i) => [g.id, { ...g, i, elite: true }]));
@@ -41,14 +41,14 @@ export const E4_MODEL_IDS = E4.map((g) => g.model);   // optional uploads (dev.h
 //   awaken  (Lance) = Clair's two awakenings
 export const E4_RULES = {
   e4_will: { kind: "mirror", every: [6.5, 9.5], warn: 1.0, dur: 1.0 },
-  e4_koga: { kind: "burn", look: "poison", every: [3.6, 4.8], warn: 1.2, r: 1.35, lead: 0.5, spread: 1.2, burn: 4.5, debuff: "poisoned", linger: 1.5, maxZones: 4 },
+  e4_koga: { kind: "burn", look: "poison", every: [5, 6.5], warn: 1.2, r: 1.1, lead: 0.5, spread: 1.2, burn: 4.5, debuff: "poisoned", linger: 1.5, maxZones: 3 },
   e4_bruno: { kind: "rock", every: [2.8, 3.9], warn: 1.0, r: 0.95, lead: 0.4, spread: 1.4, stay: 4.5, rockR: 0.75, rockH: 1.5, debuffs: { gstun: 0.5 }, knock: 3.2, maxRocks: 5 },
   e4_karen: { kind: "ghost", fade: [0.38, 0.66], dark: true },
   e4_lance: { kind: "awaken", awk0: 0.25, awkK: 1.6, times: 2 },
 };
 // debuffs of the run (added to skills.js DEBUFF by GymRules; the HUD chip reads name / fx / color / dur)
 export const E4_DEBUFF = {
-  poisoned: { name: "Poisoned", color: "#a65aff", dur: 1.5, fx: "20% slower, 15% weaker shots", m: { move: 0.8, shot: 0.85 } },
+  poisoned: { name: "Poisoned", color: "#a65aff", dur: 1.5, fx: "15% slower, 10% weaker shots", m: { move: 0.85, shot: 0.9 } },   // (balance: was 20% / 15%)
 };
 
 // ---------------------------------------------------------------- items (pick 1 of 3 after every win; weights = draw odds)
