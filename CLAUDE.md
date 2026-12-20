@@ -934,3 +934,11 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   tinted in code: `gymProp(name, outline, tint, glowTint)`, bump `E4_PROPS_V`). UI elite/page.js: run strip, item cards, fight card, locked door, Hall of
   Fame (`showHallOfFame`, player portrait via portrait.js `lookPic`); end screen Next fight / Try again / New run (main.js `e4`). Tests in gym-test.mjs.
   Decisions + sims: art-src/elite-four/DECISIONS.md, REPORT.md.
+- Pokémon pass art (2026-12-20): `blender/poke_rackets.py` (own namespace, `pkr_*`) builds the 28 Pokémon rackets → `public/models/racket_poke.glb`
+  (one root node per racket id, materials `<id>.<role>`, glow = `.Accent`); `blender/poke_domains.py` (`pkd_*`) builds 18 domain centrepieces →
+  `public/models/domain_poke.glb` (nodes `pkd_<name>`). Both load via `assets.loadPokeRackets` (3 s after install, only while the pass is live;
+  matches wait through `pokeRacketsPending`); bump `POKE_RK_V` when either .glb changes. Racket defs get `pk: true` → makeRacket clones the node
+  (falls back to the family look). Domains: `POKE_DOM` (poke/data.js) = [base sky theme, scatter set, overrides] → THEME / kit.sets `pkd_*`
+  (poke/index.js), centrepiece at x = side·44, scale 0.5, behind the owner.
+- Title screen: the pass polls are gone; `docCard` (poll.js) "Pokémon pass ideas? Go to doc" sits in `.polls`; set `DOC_URL` to make it a link.
+- Pokémon pass starts Mon 2026-12-21 (POKE_START); pass seasons shift one week from `SHIFT_WEEK` 2973 (pass.js passNo), the JoJo season S1486 lasted one week.
