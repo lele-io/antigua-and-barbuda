@@ -27,15 +27,22 @@ Branch `gym-challenge` (worktree `C:/games/rally-riot-gym`, based on origin/main
 | Ghost: the shuttle + blob + landing marker hide between 30% and 78% of each flight, ONLY for the team it flies at (and the leader bot can't re-read it then). Replays and spectators see it. | Same idea as Phantom Shot (`ph`) but per flight; hiding it in replays makes them useless. | `fade` in RULES.ghost. |
 | Ice: `hailed` aura (-8% move / jump, HUD chip) all match + hailstones (`frostbit` 1.2 s) + frost patches with low grip (acc 16) | "lighter than Frozen": Frozen is far stronger. | `GYM_DEBUFF.hailed`, `acc`. |
 | Fire: new debuff `burned` (25% slower, 18% weaker shots) while in fire + 1.2 s after | "power drain" from the brief. | `GYM_DEBUFF.burned`. |
-| Dragon: Clair starts 45% awake and, after her first awakening, refills from 45% at ×2.4 speed; after the second her bar fills at the normal boss rate (a third is possible in a long match, rare) | "awakens twice". | `awk0`, `awkK`, `times`. |
+| Dragon: Clair starts 25% awake; after her first awakening her bar refills at ×1.6 (of the leader rate); after the second it stops filling | "awakens twice" (sim: exactly 2 per match). | `awk0`, `awkK`, `times`. |
 | Leader techniques = the Pokémon pass techniques already in the game (water pk_shuriken, electric pk_thunderbolt, psychic pk_psystrike, rock pk_drillrun, ghost pk_shackle, ice pk_roaroftime, fire pk_eruption, dragon pk_dragonascent) | No new techniques → no new icons needed (ART + G stay complete). Ice uses Roar of Time and rock Drill Run because no ice / rock technique exists. | `skill` per gym. |
 | Bots read hazards with a reaction delay (`BOT_SEE` 0.32 s Normal .. 0.22 s Nightmare) and step out with a margin (`BOT_MARGIN`), brake early on wet / frosted floor | "Leader reacts (avoid zones, respect slip)", without being perfect. | config.js. |
 | Online: gym rules are OFF in online / party matches (`!this.net`) | Brief: offline only. | - |
 
 ## Difficulty (config.js `GYMS`)
 
-Levels 0.3 / 0.4 / 0.4 / 0.85 / 0.85 / 1 / 1 / 1 (Normal, Hard, Hard, Expert, Expert, Nightmare ×3), foeMul k 1 / 1 / 1.05 / 1.05 / 1.1 / 1.05 / 1.15 / 1.3,
-points 7 / 7 / 9 / 9 / 9 / 11 / 11 / 11. Bot tiers / solver / MAX_APEX untouched. See the win-rate table in REPORT.md.
+Levels 0.3 / 0.4 / 0.4 / 0.85 / 0.85 / 1 / 1 / 1 (Normal, Hard, Hard, Expert, Expert, Nightmare ×3), points 7 / 7 / 9 / 9 / 9 / 11 / 11 / 11.
+Bot tiers / solver / MAX_APEX untouched.
+
+| Decision | Why | To change |
+|---|---|---|
+| foeMul k ended at 1 / 1 / 1.05 / 0.95 / 0.95 / 0.88 / 0.9 / 0.9 instead of the brief's ~1.15 (Blaine) / ~1.3 (Clair) | Sims: with k 1.3 Clair beat a Nightmare-brain challenger with a legendary racket + epic technique 0-11 every time, even with her rule AND technique switched off. Nightmare bots already carry NIGHTMARE_MUL (×1.12 move, ×1.1 reach), and the leaders' Pokémon techniques (used on ~half the shots) were the biggest swing (Pryce rule-only: challenger 2/4; technique-only: 0/4). So k < 1 on the late gyms makes up for the technique. | `k` per gym in config.js (the test only checks that k climbs over gyms 6-8). |
+| Leaders fill their awakening bar at `LEADER_AWK` 0.65 (same as match.js BOSS_AWK), Clair at 0.65 × awkK between her 1st and 2nd awakening and NOT after the 2nd | A leader is a plain bot with a technique, which filled at the full rate: Clair awakened 8 times in one match. Now exactly 2 (sim: awkN 2). | logic.js `LEADER_AWK`, `awkGain`. |
+| Clair starts 25% awake (was 45%), refill ×1.6 (was 2.4) | Same sims. | RULES.dragon. |
+| Electric paralysis 1.1 s (was 1.6) | Thunderbolt + strikes chained: the challenger, slowed by Thunderbolt, got hit by 4× more strikes than the leader. | RULES.electric.debuffs. |
 
 ## Presentation
 

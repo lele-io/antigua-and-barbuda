@@ -1,36 +1,31 @@
-drive mid        err 0.01 time 0.87 pitch 16 apex 1.9 net 1.90 ms 3.9
-drop             err 0.00 time 1.54 pitch 56 apex 4.6 net 3.00 ms 4.1
-smash            err 0.01 time 0.29 pitch -19 apex 3.1 net 2.09 ms 1.2
-smash far        err 0.07 time 0.52 pitch -7 apex 3.0 net 1.80 ms 4.9
-spin curve       err 0.13 time 0.92 pitch 13 apex 2.0 net 1.99 ms 3.1
-low from front   err 0.00 time 1.39 pitch 54 apex 3.4 net 2.32 ms 3.6
+smash            err 0.01 time 0.29 pitch -19 apex 3.1 net 2.09 ms 0.9
+smash far        err 0.07 time 0.52 pitch -7 apex 3.0 net 1.80 ms 3.6
+spin curve       err 0.13 time 0.92 pitch 13 apex 2.0 net 1.99 ms 2.8
+low from front   err 0.00 time 1.39 pitch 54 apex 3.4 net 2.32 ms 3.4
 ---APEX
-│ 6       │ 4.7  │ false │ '0.45' │ '-8.9,3.3,-2.1' │ '0.9,1.5'  │ 1.35 │ '0.55' │
-│ 7       │ 4.6  │ false │ '0.02' │ '-8.2,2.9,4.4'  │ '5.5,4.3'  │ 1.38 │ '0.02' │
-└─────────┴──────┴───────┴────────┴─────────────────┴────────────┴──────┴────────┘
-smashes: 39 max apex 4 fastest flight 0.22 s
-solve ms avg 2.8 worst 27
+smashes: 34 max apex 3.8 fastest flight 0.14 s
+solve ms avg 2.1 worst 13
 apex over 8 m: 0 / 150
 ---JUKE
-common     built 32/37 shift accuracy 1.000 out 0
-uncommon   built 33/35 shift accuracy 1.000 out 0
-rare       built 35/38 shift accuracy 1.000 out 0
-epic       built 33/36 shift accuracy 1.000 out 0
-legendary  built 36/40 shift accuracy 1.000 out 0
-mythical   built 37/39 shift accuracy 1.000 out 0
-transcendent built 33/37 shift accuracy 1.000 out 0
-singular   built 37/40 shift accuracy 1.000 out 0
-cupidium   built 37/38 shift accuracy 1.000 out 0
-gym psychic built 156/156 out 0
+common     built 35/38 shift accuracy 1.000 out 0
+uncommon   built 37/39 shift accuracy 1.000 out 0
+rare       built 36/38 shift accuracy 1.000 out 0
+epic       built 35/38 shift accuracy 1.000 out 0
+legendary  built 38/40 shift accuracy 1.001 out 0
+mythical   built 35/40 shift accuracy 1.000 out 0
+transcendent built 35/39 shift accuracy 1.000 out 0
+singular   built 32/36 shift accuracy 1.000 out 0
+cupidium   built 37/39 shift accuracy 1.000 out 0
+gym psychic built 155/155 out 0
 ---TEST
-✔ ghost window, dragon awakening gain, bot avoidance (0.5052ms)
-ℹ tests 7
-ℹ suites 0
+✔ eight gyms in the designed order, each with a rule, a reward and rising difficulty (1.6874ms)
+✔ unlock rule: only the next gym opens; a later gym can't be fought out of order (0.2651ms)
+✔ rewards pay once per season; replays of a beaten gym pay nothing; 8 badges open the Elite Four (0.3157ms)
+✔ hazard schedule is deterministic per seed and differs between seeds (3.0448ms)
+✔ every hazard is telegraphed 0.8-1.2 s ahead and hits both halves (0.2155ms)
+✔ Psychic bend keeps every shot inside the court (solver check) (759.2537ms)
+✔ ghost window, dragon awakening gain, bot avoidance (0.4459ms)
 ℹ pass 7
 ℹ fail 0
-ℹ cancelled 0
-ℹ skipped 0
-ℹ todo 0
-ℹ duration_ms 1175.3605
 ---BUILD
-[32m✓ built in 1.38s[39m
+[32m✓ built in 1.03s[39m
