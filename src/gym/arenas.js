@@ -97,8 +97,8 @@ const ARENAS = {
     },
   },
   gym_ghost: {   // inside a haunted tower at night: dark planks, rings of candles, lanterns, a shrine gate, violet fog
-    sky: ["#0a0814", "#2a1a40", "#0a0814"], fog: ["#1a1028", 30, 150], hemi: ["#d8c8ff", "#1a1028", 1.2], light: ["#c8b8ff", 1.3], sun: [-0.3, 0.9, 0.2],
-    courtA: "#4a3a52", courtB: "#40324a", deck: ["#3a2a28", "#33241f"], deckN: 4,
+    sky: ["#0a0814", "#2a1a40", "#0a0814"], fog: ["#1a1028", 30, 150], hemi: ["#d8c8ff", "#2a1c3a", 1.7], light: ["#c8b8ff", 1.6], sun: [-0.3, 0.9, 0.2],
+    courtA: "#5a4866", courtB: "#4f3f5a", deck: ["#3a2a28", "#33241f"], deckN: 4,
     build(g, P) {
       plinth(g, "#2a1c1a", "#8a6aff");
       around(16, 24, 27, (x, z, i) => P("GymCandelabra", x, 0, z, i, 1.1));
