@@ -4,7 +4,7 @@
 // you hit and the result is rolled from that biome's table with your ball's luck; the odds climb on screen while it shakes.
 
 export const POKEMON_SEASON_ENABLED = true;
-export const SEASON = { start: "2026-12-20T00:00:00Z", end: "2027-02-28T00:00:00Z" };
+export const SEASON = { start: "2026-12-19T00:00:00Z", end: "2027-02-28T00:00:00Z" };
 export const SAVE_KEY = "rallyriot.pkseason.v1";
 
 // ---- rarity tiers: base odds ("1 in N" before ball luck) and base income (Poké Dollars per second, × BIOME_INCOME_K ^ biome index)

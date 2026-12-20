@@ -882,7 +882,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   says "Click to continue" (Common / Rare also go on after 5 / 6 s). Real Pokémon models: `pkmodels.js` loads `pk_<species id>.glb`
   (dev.html → Boss models, or local-bosses/ in dev; never in the repo), fitted to the species height, toon-shaded, own clips used
   (idle / walk / run / sleep by name); species without a file keep the blocky look.
-- Rally Riot: Pokémon Season, the real event (owner 2026-12-20, replaces the pokemon.html playtest design): `pokeseason.html` -> `src/events/pokemon-season/`
+- Rally Riot: Pokémon Season, the real event (owner 2026-12-20, replaces the old playtest; plays on BOTH `pokemon.html` and `pokeseason.html`) -> `src/events/pokemon-season/`
   (config.js = EVERY number + flag `POKEMON_SEASON_ENABLED` + dates, logic.js = pure rules, world.js, catch.js, variants.js, page.js, season.css).
   Every hit is a catch (owner): the walker you hit is only a target, the result is rolled on that biome's table with the ball's luck (`rollCatch`),
   the reveal climbs "1 in N" species -> × size -> × variant. Balls are equipment (never used up). 12 biomes, Range gates (effective range = range ×
