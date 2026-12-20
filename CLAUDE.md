@@ -884,7 +884,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   (idle / walk / run / sleep by name); species without a file keep the blocky look.
 - Rally Riot: Pokémon Season, the real event (owner 2026-12-20, replaces the old playtest; plays on BOTH `pokemon.html` and `pokeseason.html`) -> `src/events/pokemon-season/`
   (config.js = EVERY number + flag `POKEMON_SEASON_ENABLED` + dates, logic.js = pure rules, world.js, catch.js, variants.js, page.js, season.css).
-  Every hit is a catch (owner): the walker you hit is only a target, the result is rolled on that biome's table with the ball's luck (`rollCatch`),
+  Hold click = scope (W / S / wheel zoom, crosshair snaps to a Pokémon in range, rarity tags over walkers), release = throw; a luck roll (`rollDice`, 3 dice from `DICE_FACES`) plays before the ball flies and multiplies that throw's luck; chase camera on the ball; training fires by itself (LEAVE button). Every hit is a catch (owner): the walker you hit is only a target, the result is rolled on that biome's table with the ball's luck (`rollCatch`),
   the reveal climbs "1 in N" species -> × size -> × variant. Balls are equipment (never used up). 12 biomes, Range gates (effective range = range ×
   ball rangeK; `throwDist` maps range onto metres between gates, log scale). Walkers come from the shared clock (`plan`: hash(biome, j, slot)) so
   every player sees the same ones. Training hits are SILENT (owner hates repeating sounds). Tests: `node --test tools/pokeseason-test.mjs`;

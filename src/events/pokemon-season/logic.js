@@ -131,8 +131,10 @@ export function addMon(S, r, now = Date.now()) {
   if (S.mons.length > C.STORAGE_MAX) releaseWeakest(S);
   return m;
 }
-export function catchAt(S, biomeId, rng, now = Date.now()) {
-  const r = rollCatch(biomeId, luckOf(S, now), rng), m = addMon(S, r, now);
+// one throw's luck dice: faces + their product
+export function rollDice(rng) { const faces = []; for (let i = 0; i < C.LUCK_DICE; i++) faces.push(C.DICE_FACES[Math.floor(rng() * C.DICE_FACES.length)]); return { faces, k: faces.reduce((a, b) => a * b, 1) }; }
+export function catchAt(S, biomeId, rng, now = Date.now(), luckK = 1) {
+  const r = rollCatch(biomeId, luckOf(S, now) * luckK, rng), m = addMon(S, r, now);
   researchEvent(S, { type: "catch", mon: m }, now);
   return { ...r, uid: m.uid, income: incomeOf(m) };
 }

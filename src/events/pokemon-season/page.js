@@ -315,9 +315,56 @@ const arcLine = new THREE.Line(arcGeo, new THREE.LineDashedMaterial({ color: "#f
 const lockPlate = nameplate("", "", "#ffd23d", false); lockPlate.visible = false; scene.add(lockPlate);
 let lockPlateKey = "";
 
+// ---- scope: hold click = look through it (W / S / wheel zoom), release = throw at the crosshair
+const scope = $("div", { class: "ps-scope" }), scRail = $("i"), scRead = $("div", { class: "ps-sc-read" }), scTags = $("div", { class: "ps-sc-tags" });
+scope.append($("div", { class: "ps-sc-ring" }), $("div", { class: "ps-sc-cross" }), $("div", { class: "ps-sc-title out" }, "THROW AT A POKÉMON!"),
+  $("div", { class: "ps-sc-zoom" }, $("b", {}, "W"), $("small", {}, "zoom in"), $("div", { class: "ps-sc-rail" }, scRail), $("small", {}, "zoom out"), $("b", {}, "S")), scRead, scTags);
+hud.append(scope);
+const tagEls = [];
+let zoom = C.SCOPE_FOV[0], pitch = -0.035, aimMax = false, aimFar = 0, scoping = false;
+const aimPt = new THREE.Vector3(), keys = new Set();
+const eye = () => new THREE.Vector3(trainer.position.x, 1.75, trainer.position.z - 0.3);
+const aimDir = () => new THREE.Vector3(Math.sin(aimYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(aimYaw) * Math.cos(pitch));
+function scopeAim() {
+  // crosshair target: the Pokémon nearest the centre (snap grows with its size on screen) within range, else the ground (capped at max range)
+  const e = eye(), md = maxDist(), th = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), v = new THREE.Vector3(), R = Math.min(innerWidth, innerHeight) * 0.44;
+  let best = null, bd = 1e9, n = 0;
+  for (const w of wild) {
+    if (!w.g || !w.g.visible || w.busy || w.gone === w.slot) continue;
+    v.set(w.x, w.y + w.h * 0.5, w.z).project(camera); if (v.z > 1) continue;
+    const px = (v.x * 0.5 + 0.5) * innerWidth, py = (-v.y * 0.5 + 0.5) * innerHeight; if (Math.hypot(px - innerWidth / 2, py - innerHeight / 2) > R) continue;
+    const dist = Math.hypot(w.x - e.x, w.z - e.z), far = Math.hypot(w.x - trainer.position.x, w.z - trainer.position.z);
+    const r = Math.max(C.SCOPE_SNAP, (w.h * 0.6) / (dist * th)), d = Math.hypot(v.x * camera.aspect, v.y) / 2, inR = far <= md + 2;
+    if (inR && d < r && d < bd) { bd = d; best = w; }
+    const busyTag = tagEls.slice(0, n).some((o) => Math.abs(parseFloat(o.style.left) - px) < 70 && Math.abs(parseFloat(o.style.top) - (py - 18)) < 60);
+    if (n < 10 && !busyTag && py > innerHeight / 2 - R + 30) { const el = tagEls[n] || (tagEls[n] = scTags.appendChild($("div", { class: "ps-sc-tag" }))); const T0 = C.TIERS[w.path.sp.tier];
+      el.style.display = ""; el.style.left = px + "px"; el.style.top = py - Math.min(160, (w.h * innerHeight) / (dist * th * 2)) * 0.6 - 18 + "px";
+      el.style.setProperty("--c", T0.color); el.textContent = inR ? T0.name.toUpperCase() : "OUT OF RANGE"; el.classList.toggle("far", !inR); el.dataset.w = w.b + ":" + w.j; n++; }
+  }
+  for (let i = n; i < tagEls.length; i++) tagEls[i].style.display = "none";
+  for (const el of tagEls) el.classList.toggle("on", !!best && el.dataset.w === best.b + ":" + best.j);
+  const dir = aimDir(); let t = md * 1.6;
+  for (let q = 0.5; q < md * 1.6; q += Math.max(0.5, q * 0.02)) { const p = e.clone().addScaledVector(dir, q); if (p.y <= groundY(p.x, p.z)) { t = q; break; } }
+  const p = e.clone().addScaledVector(dir, t), fl = Math.hypot(p.x - trainer.position.x, p.z - trainer.position.z);
+  aimMax = !best && fl > md; if (aimMax) { const k = md / fl; p.set(trainer.position.x + (p.x - trainer.position.x) * k, 0, trainer.position.z + (p.z - trainer.position.z) * k); }
+  p.y = groundY(p.x, p.z); aimPt.copy(p); aimFar = best ? Math.hypot(best.x - trainer.position.x, best.z - trainer.position.z) : Math.min(fl, md);
+  return best;
+}
+// luck roll shown right after a throw: base luck, then each die multiplies, then they merge
+function luckShow(base, dice) {
+  const box = $("div", { class: "ps-luck" }), num = $("b", { class: "out" }, "Luck ×" + N(base)), row = $("div", { class: "ps-dice" }); box.append(num, row); fx.fxLayer().append(box);
+  sfx.pop();
+  dice.faces.forEach((f, i) => setTimeout(() => { const d = $("div", { class: "ps-die" + (f > 1 ? " good" : "") }, $("i", {}, String(Math.max(1, Math.round(f * 2) - 1))), $("span", {}, "×" + f)); row.append(d); sfx.tick(4 + i * 3); }, 300 + i * 260));
+  const tot = base * dice.k, end = 300 + dice.faces.length * 260;
+  setTimeout(() => { row.classList.add("merge"); fx.rollNumber(num, base * 10, tot * 10, 0.35, (v) => "Luck ×" + N(v / 10)); }, end + 120);
+  setTimeout(() => { fx.punch(num); num.classList.toggle("big", dice.k >= 2); if (dice.k >= 2) { sfx.slam(); fx.kick(3); } }, end + 520);
+  setTimeout(() => box.classList.add("gone"), 1750); setTimeout(() => box.remove(), 2100);
+}
+const leaveBtn = $("button", { class: "ps-leave", onclick: (e) => { e.stopPropagation(); sfx.ui(); setMode("aim"); } }, "LEAVE"); hud.append(leaveBtn);
+
 function setMode(m) {
   if (seq || flight) return; mode = m; closePanel();
-  if (m === "train") { trainer.position.copy(TRAIN.stand); trainer.rotation.y = 0; fx.slam("Hold click to train your Range", "ps-pop small", 1.6); }
+  if (m === "train") { trainer.position.copy(TRAIN.stand); trainer.rotation.y = 0; fx.slam("Training! Range goes up by itself", "ps-pop small", 1.6); }
   else { trainer.position.set(0, 0, 1.5); trainer.rotation.y = 0; }
 }
 setMode("aim");
@@ -331,18 +378,22 @@ function findLock(p) {
 }
 
 function startThrow() {
-  const target = lock ? new THREE.Vector3(lock.x, lock.y + lock.h * 0.5, lock.z) : landingPoint().setY(groundY(landingPoint().x, landingPoint().z));
+  const target = lock ? new THREE.Vector3(lock.x, lock.y + lock.h * 0.5, lock.z) : aimPt.clone();
   const ball = makeBall(L.ballOf(S), 0.16); const from = handPos(); ball.position.copy(from); scene.add(ball); held.visible = false;
   const d = Math.hypot(target.x - from.x, target.z - from.z), T = 0.55 + Math.sqrt(d) * 0.13, apex = Math.min(42, 1.6 + d * 0.2);
   const pages = C.BIOMES.filter((B) => L.pageDone(S, B.id));   // a finished Pokédex page = that area's ball trail (the farthest one wins)
-  flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: power > 0.96, zone: 0, trail: pages.length ? pages.at(-1).sun : L.ballOf(S).trail };
+  const dice = L.rollDice(rng);
+  flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: aimMax, zone: 0, trail: pages.length ? pages.at(-1).sun : L.ballOf(S).trail, dice, wait: 1.9 };
   if (lock) lock.busy = true;
-  S.stats.throws++; sfx.whoosh(); fx.kick(2);
-  if (flight.maxed) { fx.slam("MAX RANGE", "ps-max", 1.1, "#ff4a4a"); sfx.slam(); }
+  S.stats.throws++; sfx.whoosh(); fx.kick(2); fx.flash("#ffffff", 0.18, 0.5);
+  parts.emit(from.x, from.y, from.z, 26, { colors: ["#ffffff", flight.trail], speed: 6, size: 0.4, life: 0.5, gravity: 0, drag: 4 });
+  luckShow(L.luckOf(S), dice);
   mode = "flight"; arm.rotation.x = 0.9;
 }
 function updateFlight(dt) {
-  const f = flight; f.t += dt; const k = Math.min(1, f.t / f.T);
+  const f = flight;
+  if (f.wait > 0) { f.wait -= dt; f.ball.position.copy(f.from); f.ball.rotation.x -= dt * 10; if (f.wait <= 0 && f.maxed) { fx.slam("MAX RANGE", "ps-max", 1.1, "#ff4a4a"); sfx.slam(); } return; }
+  f.t += dt; const k = Math.min(1, f.t / f.T);
   if (f.lock && f.lock.g) f.target.set(f.lock.x, f.lock.y + f.lock.h * 0.45, f.lock.z);
   const p = new THREE.Vector3().lerpVectors(f.from, f.target, k); p.y += 4 * f.apex * k * (1 - k); f.ball.position.copy(p);
   f.ball.rotation.x -= dt * 18; f.ball.rotation.z += dt * 4;
@@ -360,7 +411,7 @@ function updateFlight(dt) {
     setTimeout(() => { if (mode === "flight") { mode = "aim"; held.visible = true; } }, 750); return;
   }
   hit.busy = true;
-  const B = C.BIOMES[hit.b], res = devForce ? forced(B.id) : L.catchAt(S, B.id, rng);
+  const B = C.BIOMES[hit.b], res = devForce ? forced(B.id) : L.catchAt(S, B.id, rng, Date.now(), f.dice.k);
   if (devForce) devForce = null;
   save();
   const ball = f.ball; flight = null; mode = "seq";
@@ -402,13 +453,20 @@ canvas.addEventListener("pointerdown", (e) => {
   // clicked a prop?
   ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
   for (const [o, fn] of clickables) { if (!o.visible) continue; if (ray.intersectObject(o, true).length) { sfx.ui(); fn(); return; } }
-  if (mode === "aim" || mode === "train") { holding = true; holdT = 0; }
+  if (mode === "aim") { holding = true; holdT = 0; scoping = true; try { canvas.requestPointerLock?.(); } catch (er) {} }
 });
+addEventListener("pointermove", (e) => {
+  if (!scoping) return; const k = 0.0021 * (camera.fov / C.SCOPE_FOV[0]);
+  aimYaw = Math.max(-1, Math.min(1, aimYaw + e.movementX * k)); pitch = Math.max(-0.6, Math.min(0.12, pitch - e.movementY * k));
+});
+addEventListener("wheel", (e) => { if (scoping) zoom = Math.max(C.SCOPE_FOV[1], Math.min(C.SCOPE_FOV[0], zoom * Math.exp(e.deltaY * 0.0015))); }, { passive: true });
+addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 addEventListener("pointerup", () => {
-  if (!holding) return; holding = false; meterOff();
+  if (!holding) return; holding = false; scoping = false; try { document.exitPointerLock?.(); } catch (er) {}
   if (mode === "aim" && holdT > 0.08) startThrow();
 });
 addEventListener("keydown", (e) => {
+  keys.add(e.key.toLowerCase());
   if (e.key === "Escape") closePanel();
   if (e.key === "t" || e.key === "T") setMode(mode === "train" ? "aim" : "train");
 });
@@ -416,7 +474,7 @@ addEventListener("keydown", (e) => {
 // ---- training: hold = one throw every TRAIN_GAP at the target (silent hits: the owner hates repeating sounds; a ding only when an area opens)
 const minis = [];
 function trainTick(dt) {
-  trainT -= dt; if (!holding || trainT > 0) return; trainT = C.TRAIN_GAP;
+  trainT -= dt; if (trainT > 0 || panel) return; trainT = C.TRAIN_GAP;
   const b = makeBall(L.ballOf(S), 0.12), from = handPos(); b.position.copy(from); scene.add(b);
   minis.push({ b, from, to: new THREE.Vector3(TRAIN.target.x + (Math.random() - 0.5) * 0.5, 2.2 + (Math.random() - 0.5) * 0.5, TRAIN.target.z + 0.2), t: 0 });
   arm.rotation.x = 1.1;
@@ -466,35 +524,25 @@ function frame() {
   // money
   const inc = L.incomePerSec(S); if (inc) L.earn(S, inc * dt);
   open = L.biomesOpen(L.effRange(S));
-  // aim
+  // aim: free look behind the trainer; holding = the scope
   if (mode === "aim") {
-    aimYaw += ((((mx / innerWidth) - 0.5) * 1.0) - aimYaw) * Math.min(1, dt * 10);
-    trainer.rotation.y = -aimYaw;
-    if (holding) { holdT += dt; power = (1 - Math.cos(holdT * 1.9)) / 2; meterTone(power); arm.rotation.x = -0.6 - power * 0.8; }
-    else arm.rotation.x += (0 - arm.rotation.x) * Math.min(1, dt * 8);
-    const p = landingPoint(); lock = holding ? findLock(p) : null;
-    const show = holding;
-    landRing.visible = show; arcLine.visible = show; maxRing.visible = true; lockRing.visible = !!lock;
-    const md = maxDist(); maxRing.scale.setScalar(md); maxRing.position.set(trainer.position.x, 0.15, trainer.position.z);
-    if (show) {
-      landRing.position.set(p.x, groundY(p.x, p.z) + 0.12, p.z); landRing.scale.setScalar(1 + p.length() * 0.012);
-      const from = handPos(), to = lock ? new THREE.Vector3(lock.x, lock.y + lock.h * 0.45, lock.z) : p.clone().setY(groundY(p.x, p.z)), d = from.distanceTo(to), apex = Math.min(42, 1.6 + d * 0.2), a = arcGeo.attributes.position.array;
-      for (let i = 0; i < arcN; i++) { const k = i / (arcN - 1), q = new THREE.Vector3().lerpVectors(from, to, k); a.set([q.x, q.y + 4 * apex * k * (1 - k), q.z], i * 3); }
-      arcGeo.attributes.position.needsUpdate = true; arcLine.computeLineDistances();
-      meterEl.classList.add("on"); meterFill.style.height = (power * 100).toFixed(1) + "%"; meterEl.classList.toggle("max", power > 0.96);
-      meterTxt.textContent = Math.round(power * md) + " m"; meterZone.textContent = L.biomeAtDist(power * md).name;
-    } else meterEl.classList.remove("on");
-    if (lock) {
-      lockRing.position.set(lock.x, lock.y + 0.1, lock.z); lockRing.scale.setScalar(Math.max(1, lock.h * 0.6) * (1 + Math.sin(T * 8) * 0.06)); lockRing.material.color.set("#ffd23d");
-      lock.hold = true;
-      const key = lock.path.sp.id; if (key !== lockPlateKey) { lockPlateKey = key; const np = nameplate(lock.path.sp.name, C.BIOMES[lock.b].name, "#ffffff", false); lockPlate.material.map?.dispose(); lockPlate.material.map = np.material.map; lockPlate.scale.copy(np.scale).multiplyScalar(1 + lock.z * -0.004); }
-      lockPlate.visible = true; lockPlate.position.set(lock.x, lock.y + lock.h + 0.8 + (-lock.z) * 0.006, lock.z);
-    } else lockPlate.visible = false;
-    hint.textContent = holding ? (lock ? "Locked on! Release to throw" : "Release to throw") : "Hold click to charge · move the mouse to aim · T = train range";
-  } else { landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; maxRing.visible = mode !== "train" && mode !== "seq"; meterEl.classList.remove("on"); }
-  if (mode === "train") { arm.rotation.x += (0 - arm.rotation.x) * Math.min(1, dt * 6); trainTick(dt); hint.textContent = holding ? "Training… +" + N(L.trainGain(S)) + " range a hit" : "Hold click to throw at the target · T = back to the line"; }
-  if (mode === "seq") hint.textContent = "";
-  document.body.classList.toggle("ps-seq", mode === "seq");
+    landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; meterEl.classList.remove("on");
+    const md = maxDist(); maxRing.visible = !scoping; maxRing.scale.setScalar(md); maxRing.position.set(trainer.position.x, 0.15, trainer.position.z);
+    if (scoping) {
+      holdT += dt; const zin = (keys.has("s") ? 1 : 0) - (keys.has("w") ? 1 : 0); if (zin) zoom = Math.max(C.SCOPE_FOV[1], Math.min(C.SCOPE_FOV[0], zoom * Math.exp(zin * dt * 1.8)));
+      lock = scopeAim();
+      scRail.style.height = (100 * Math.log(C.SCOPE_FOV[0] / zoom) / Math.log(C.SCOPE_FOV[0] / C.SCOPE_FOV[1])).toFixed(1) + "%";
+      scRead.innerHTML = ""; scRead.append(...[lock ? $("b", {}, lock.path.sp.name) : null, $("span", {}, Math.round(aimFar) + " m · " + L.biomeAtDist(aimFar).name), aimMax ? $("em", {}, "MAX RANGE") : null].filter(Boolean));
+      scope.classList.toggle("lock", !!lock);
+    } else { lock = null; aimYaw += (((mx / innerWidth) - 0.5) * 0.6 - aimYaw) * Math.min(1, dt * 3); }
+    trainer.rotation.y = -aimYaw; trainer.visible = !scoping;
+    arm.rotation.x += ((scoping ? -1.2 : 0) - arm.rotation.x) * Math.min(1, dt * 8);
+    hint.textContent = scoping ? (lock ? "Release to throw!" : "Move the mouse to aim · W / S zoom · release to throw") : "Hold click to aim · T = train Range";
+  } else { trainer.visible = true; landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; maxRing.visible = false; meterEl.classList.remove("on"); }
+  scope.classList.toggle("on", scoping && mode === "aim"); leaveBtn.classList.toggle("on", mode === "train");
+  if (mode === "train") { arm.rotation.x += (0 - arm.rotation.x) * Math.min(1, dt * 6); trainTick(dt); hint.textContent = "Training… +" + N(L.trainGain(S)) + " Range a hit · LEAVE or T to go back"; }
+  if (mode === "seq" || mode === "flight") hint.textContent = "";
+  document.body.classList.toggle("ps-seq", mode === "seq" || mode === "flight" || (mode === "aim" && scoping));
   updateMinis(dt);
   if (flight) updateFlight(wdt);
   if (seq) seq.update(dt);
@@ -507,27 +555,29 @@ function frame() {
     const f = seq.focus, dir = new THREE.Vector3(seq.camPos ? seq.camPos.x - f.x : 0, 0, seq.camPos ? seq.camPos.z - f.z : 1).normalize();
     wantPos = f.clone().addScaledVector(dir, seq.dist).setY(f.y + seq.height); wantLook = f.clone(); fov = 45;
   } else if (mode === "flight" && flight) {
-    const b = flight.ball.position, dir = new THREE.Vector3(flight.target.x - flight.from.x, 0, flight.target.z - flight.from.z).normalize();
-    if (flight.d < 26) { wantPos = new THREE.Vector3(trainer.position.x, 5.5, trainer.position.z + 8); wantLook = b.clone(); fov = 50; }
-    else { wantPos = b.clone().addScaledVector(dir, -7).setY(b.y + 3); wantLook = b.clone().addScaledVector(dir, 6); fov = 60; }
+    const b = flight.ball.position, dir = new THREE.Vector3(flight.target.x - flight.from.x, 0, flight.target.z - flight.from.z).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
+    if (flight.wait > 0) { wantPos = trainer.position.clone().addScaledVector(side, 4.2).add(new THREE.Vector3(0, 1.5, 0.6)); wantLook = trainer.position.clone().addScaledVector(dir, 2).setY(1.4); fov = 50; camPos.copy(wantPos); camLook.copy(wantLook); }
+    else { wantPos = b.clone().addScaledVector(dir, -4.5).addScaledVector(side, 1.2).setY(b.y + 1.6); wantLook = b.clone().addScaledVector(dir, 8); fov = 64; }
   } else if (mode === "train") {
     wantPos = new THREE.Vector3(TRAIN.stand.x + 2.5, 3.6, TRAIN.stand.z + 6); wantLook = new THREE.Vector3(TRAIN.target.x, 1.8, TRAIN.target.z);
+  } else if (scoping) {
+    const e = eye(); wantPos = e; wantLook = e.clone().add(aimDir()); fov = zoom; camPos.copy(wantPos); camLook.copy(wantLook);
   } else {
-    const p = landingPoint(), d = holding ? power * maxDist() : Math.min(maxDist(), 30), look = new THREE.Vector3(Math.sin(aimYaw) * d, 0, 1.5 - Math.cos(aimYaw) * d);
+    const d = Math.min(maxDist(), 30), look = new THREE.Vector3(Math.sin(aimYaw) * d, 0, 1.5 - Math.cos(aimYaw) * d);
     wantPos = new THREE.Vector3(trainer.position.x + Math.sin(aimYaw) * -7, 5.2, trainer.position.z + Math.cos(aimYaw) * 7); wantLook = look.setY(groundY(look.x, look.z) + 1);
-    fov = Math.max(14, 58 - d * 0.11);   // scope-like zoom on far throws
+    fov = 55;
   }
   if (devCam) { wantPos = devCam[0]; wantLook = devCam[1]; fov = devCam[2] || 55; }
-  const ck = Math.min(1, dt * (mode === "flight" ? 8 : 4));
+  const ck = scoping ? 1 : Math.min(1, dt * (mode === "flight" ? 9 : 4));
   camPos.lerp(wantPos, ck); camLook.lerp(wantLook, ck);
   camera.position.copy(camPos); camera.lookAt(camLook); camera.rotation.z = 0;
-  camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+  camera.fov += (fov - camera.fov) * (scoping ? 1 : Math.min(1, dt * 4)); camera.updateProjectionMatrix();
   fx.applyCam(camera, camera.fov, T, dt);
   world.update(dt, mode === "seq" && seq ? seq.focus.z : camLook.z, camPos);
   world.setGates(L.effRange(S));
   world.chest.rotation.y = Math.sin(T * 2) * 0.05; world.chest.position.y = L.chestReady(S) ? Math.abs(Math.sin(T * 3)) * 0.15 : 0;
   ranger.position.y = Math.abs(Math.sin(T * 2)) * 0.05;
-  playerBub.position.set(trainer.position.x, 2.5 + Math.sin(T * 2) * 0.05, trainer.position.z); playerBub.visible = inc > 0 && mode !== "seq"; playerBub.scale.set(1.2, 0.3, 1);
+  playerBub.position.set(trainer.position.x, 2.5 + Math.sin(T * 2) * 0.05, trainer.position.z); playerBub.visible = inc > 0 && mode === "aim" && !scoping; playerBub.scale.set(1.2, 0.3, 1);
   hudT -= dt; if (hudT < 0) { hudT = 0.25; drawHud(); }
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }
   renderer.render(scene, camera);
@@ -540,14 +590,15 @@ await loadPkModels(6000, C.SPECIES);
 loading.remove();
 world.setTarget(L.targetOf(S).color); syncRanch(); drawHud();
 if (away.pay > 1) { L.earn(S, away.pay); save(); fx.banner("+₽ " + N(away.pay), "While you were away (" + clock(away.secs) + ", " + Math.round(C.OFFLINE_RATE * 100) + "% rate)", "#8aff6a", 5); }
-if (!S.mons.length) setTimeout(() => fx.banner("Pokémon Season", "Hold click, release to throw. Every hit is a catch!", "#ffd23d", 5), 600);
+if (!S.mons.length) setTimeout(() => fx.banner("Pokémon Season", "Hold click to aim, release to throw. Every hit is a catch!", "#ffd23d", 5), 600);
 frame();
 addEventListener("pagehide", () => { save(); stopped = true; hub?.close?.(); world.dispose(); parts.dispose(); renderer.dispose(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 
 if (DEV) window.__ps = { S, L, C, world, wild, get seq() { return seq; }, get mode() { return mode; },
   force: (tier, size, variant) => { devForce = { tier, size, variant }; },
-  throwAt: (w) => { lock = w; power = 0.5; startThrow(); },
+  throwAt: (w) => { lock = w; aimMax = false; startThrow(); },
+  scope: (on, yaw = 0, p = -0.07, z = 42) => { scoping = holding = on; aimYaw = yaw; pitch = p; zoom = z; },
   setRange: (r) => { S.range = r; },
   money: (n) => { S.dollars += n; },
   view: (pos, look, fov) => { devCam = pos ? [new THREE.Vector3(...pos), new THREE.Vector3(...look), fov] : null; if (pos) { camPos.set(...pos); camLook.set(...look); } } };

@@ -140,3 +140,47 @@
 /* during a catch reveal only the reveal shows */
 body.ps-seq .ps-side, body.ps-seq .ps-top, body.ps-seq .ps-ranger, body.ps-seq .ps-ball, body.ps-seq .ps-money { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .ps-side, .ps-top, .ps-ranger, .ps-ball, .ps-money { transition: opacity 0.3s; }
+
+/* scope: hold click */
+.ps-scope { position: fixed; inset: 0; pointer-events: none !important; opacity: 0; transition: opacity 0.1s; z-index: 3; }
+.ps-scope.on { opacity: 1; }
+.ps-scope { --R: min(44vh, 44vw); }
+.ps-sc-ring { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 calc(var(--R) - 8px), #141a2c calc(var(--R) - 8px) calc(var(--R) + 2px), #0c1020f2 calc(var(--R) + 2px)); }
+.ps-sc-cross { position: absolute; left: 50%; top: 50%; width: calc(var(--R) * 2); height: calc(var(--R) * 2); transform: translate(-50%, -50%);
+  background: linear-gradient(#141a2ccc, #141a2ccc) center / 100% 2px no-repeat, linear-gradient(#141a2ccc, #141a2ccc) center / 2px 100% no-repeat; }
+.ps-sc-cross::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); border: 3px solid #ff3a4a; border-radius: 50%; transition: all 0.1s; }
+.ps-scope.lock .ps-sc-cross::after { width: 46px; height: 46px; border-color: #ffd23d; border-width: 4px; box-shadow: 0 0 14px #ffd23d; }
+.ps-sc-title { position: absolute; top: calc(50% - var(--R) - 4px); left: 50%; transform: translate(-50%, -100%); font: 900 34px system-ui; color: #fff; white-space: nowrap; }
+.ps-sc-zoom { position: absolute; left: calc(50% - var(--R) - 120px); top: 50%; transform: translateY(-50%); display: grid; justify-items: center; gap: 6px; color: #fff; }
+.ps-sc-zoom b { width: 34px; height: 34px; display: grid; place-content: center; border: 3px solid #fff; border-radius: 8px; font: 900 18px system-ui; }
+.ps-sc-zoom small { font: 800 12px system-ui; opacity: 0.8; }
+.ps-sc-rail { width: 14px; height: 30vh; border: 3px solid #fff; border-radius: 8px; display: flex; align-items: flex-end; overflow: hidden; }
+.ps-sc-rail i { width: 100%; background: #ff3a4a; }
+.ps-sc-read { position: absolute; top: calc(50% + var(--R) + 10px); left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: baseline; white-space: nowrap; color: #fff; font: 900 18px system-ui; }
+.ps-sc-read b { font-size: 22px; color: #ffd23d; }
+.ps-sc-read em { font-style: italic; color: #ff4a4a; font-size: 22px; }
+.ps-sc-tags { position: absolute; inset: 0; }
+.ps-sc-tag { position: absolute; transform: translate(-50%, -100%); font: 900 14px system-ui; color: var(--c); -webkit-text-stroke: 4px #141a2c; paint-order: stroke; white-space: nowrap; }
+.ps-sc-tag.far { color: #9aa0b0; font-size: 11px; }
+.ps-sc-tag.on { font-size: 20px; animation: ps-punch 0.4s infinite; }
+
+/* luck roll after a throw */
+.ps-luck { position: fixed; top: 20%; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; transition: opacity 0.3s, transform 0.3s; }
+.ps-luck.gone { opacity: 0; transform: translate(-50%, -30px); }
+.ps-luck > b { font: 900 48px system-ui; color: #8aff6a; transition: font-size 0.15s; }
+.ps-luck > b.big { font-size: 66px; color: #ffd23d; }
+.ps-luck > b.punch { animation: ps-punch 0.2s; }
+.ps-dice { display: flex; gap: 12px; transition: transform 0.3s, opacity 0.3s; }
+.ps-dice.merge { transform: translateY(-40px) scale(0.3); opacity: 0; }
+.ps-die { display: grid; justify-items: center; animation: ps-die 0.35s cubic-bezier(.2,1.5,.4,1); }
+.ps-die i { width: 54px; height: 54px; display: grid; place-content: center; border: 4px solid #141a2c; border-radius: 12px; background: #fff; box-shadow: 0 5px 0 #141a2c;
+  font: 900 28px system-ui; font-style: normal; color: #141a2c; }
+.ps-die.good i { background: #ffd23d; color: #141a2c !important; }
+.ps-die span { font: 900 20px system-ui; color: #fff; -webkit-text-stroke: 4px #141a2c; paint-order: stroke; }
+.ps-die.good i, .ps-die.good span { color: #ffd23d; }
+@keyframes ps-die { from { transform: translateY(-60px) rotate(-200deg) scale(0.4); opacity: 0; } }
+
+.ps-leave { position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%) scale(0.8); opacity: 0; pointer-events: none !important; padding: 12px 40px 14px;
+  border: 4px solid #141a2c; border-radius: 16px; background: #ff3a4a; color: #fff; font: 900 24px system-ui; -webkit-text-stroke: 1px #141a2c; box-shadow: 0 6px 0 #141a2c; cursor: pointer; transition: all 0.15s; }
+.ps-leave.on { opacity: 1; transform: translateX(-50%); pointer-events: auto !important; }
+body.ps-seq .ps-hint { opacity: 1; }

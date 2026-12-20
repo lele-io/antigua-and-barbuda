@@ -70,6 +70,12 @@ export const SPAWN_SLOT_S = 25;         // a spawn lives this long, then walks o
 export const WANDER_SPEED = 1.3;        // m/s
 export const FIELD_HALF_W = 26;         // field width either side of the centre line (m)
 export const HIT_RADIUS = 2.4;          // ball landing this close to a Pokémon = a hit (m, × its drawn size, min 1.8)
+// Luck roll after every throw (shown before the ball flies): LUCK_DICE dice, each face multiplies that throw's luck
+export const LUCK_DICE = 3;
+export const DICE_FACES = [1, 1, 1, 1.2, 1.5, 2];   // product: mean ×2.1, best ×8
+// Scope (hold click to aim): field of view range (deg, W / S / wheel), crosshair snap (fraction of the screen, grows with the Pokémon's drawn size)
+export const SCOPE_FOV = [42, 3.5];
+export const SCOPE_SNAP = 0.045;
 export const LOCK_R = 6;                // aim snaps to the nearest Pokémon this close to the aim point
 export const MON_VIS = 1.8;             // wild Pokémon are drawn this much bigger than real height so they read far away
 

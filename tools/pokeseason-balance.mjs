@@ -12,7 +12,7 @@ let t = 0, catchT = 0;
 const fmtT = (s) => (s < 3600 ? (s / 60).toFixed(0) + " min" : (s / 3600).toFixed(1) + " h");
 while (t < hours * 3600 && opened.length < C.BIOMES.length) {
   const catching = (t % 120) < 120 * share;
-  if (catching) { catchT += 1; if (catchT >= CATCH_S) { catchT = 0; const n = L.biomesOpen(L.effRange(S)); L.catchAt(S, C.BIOMES[n - 1].id, rng, t * 1000); L.equipBest(S); } }
+  if (catching) { catchT += 1; if (catchT >= CATCH_S) { catchT = 0; const n = L.biomesOpen(L.effRange(S)); L.catchAt(S, C.BIOMES[n - 1].id, rng, t * 1000, L.rollDice(rng).k); L.equipBest(S); } }
   else L.train(S, hit, t * 1000);
   S.dollars += L.incomePerSec(S); S.earned += L.incomePerSec(S);
   // buy the cheapest upgrade you can afford
