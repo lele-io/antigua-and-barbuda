@@ -7,3 +7,8 @@ relay/node_modules
 
 # ripped boss models: uploaded to the relay on dev.html, never committed
 local-bosses/
+
+# Pokémon Season reference video + frames (big, local only)
+art-src/refs/pokemon-season/video/*.mp4
+art-src/refs/pokemon-season/video/frames/
+art-src/refs/pokemon-season/sheets_tmp/
