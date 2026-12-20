@@ -5,12 +5,41 @@ import * as THREE from "three";
 import * as C from "./config.js";
 import { makeRng, hash, fmtNum } from "./logic.js";
 import { toonRamp } from "../../pokemon/models.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+
+// ink outline (same idea as the Steel Ball Run kit): the mesh drawn again, back faces only, pushed out along smoothed normals `sn`, width grows with distance
+function smoothNormals(g) {
+  const P = g.attributes.position, N = g.attributes.normal, m = new Map(), key = (i) => `${Math.round(P.getX(i) * 200)},${Math.round(P.getY(i) * 200)},${Math.round(P.getZ(i) * 200)}`;
+  for (let i = 0; i < P.count; i++) { const k = key(i), v = m.get(k) || [0, 0, 0]; v[0] += N.getX(i); v[1] += N.getY(i); v[2] += N.getZ(i); m.set(k, v); }
+  const o = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const v = m.get(key(i)), l = Math.hypot(...v) || 1; o.set([v[0] / l, v[1] / l, v[2] / l], i * 3); }
+  g.setAttribute("sn", new THREE.BufferAttribute(o, 3)); return g;
+}
+function inkMat() {
+  const line = new THREE.MeshBasicMaterial({ color: "#1d1a2a", side: THREE.BackSide });
+  line.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 sn;").replace("#include <project_vertex>", `
+    vec4 mvPosition = vec4(transformed, 1.); vec3 on = sn;
+    #ifdef USE_INSTANCING
+    mvPosition = instanceMatrix * mvPosition; on = mat3(instanceMatrix) * on;
+    #endif
+    on = normalize(mat3(modelMatrix) * on); vec4 wq = modelMatrix * mvPosition; mvPosition = viewMatrix * wq; float od = -mvPosition.z; wq.xyz += on * clamp(od * .0022, .02, .16) * step(od, 190.); mvPosition = viewMatrix * wq; gl_Position = projectionMatrix * mvPosition;`); };
+  return line;
+}
+// hero props + biome kit modelled in Blender (blender/pks_props.py -> public/models/pks_props.glb): name -> geometry in world space (metres)
+export async function loadProps() {
+  try {
+    const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(import.meta.env.BASE_URL + "models/pks_props.glb?v=2"), out = {};
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => { if (o.isMesh) out[o.name] = smoothNormals(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
+    return out;
+  } catch (e) { console.warn("pks_props.glb", e); return null; }
+}
 
 const L = C.BIOME_LEN, NB = C.BIOMES.length, HW = C.FIELD_HALF_W;
 export const FIELD_END = -NB * L;
 export const RANCH = { x0: -26, x1: -6, z0: 7, z1: 30 };   // the pen
 export const TRAIN = { stand: new THREE.Vector3(15, 0, 24), target: new THREE.Vector3(15, 0, 11) };
-export const MART = new THREE.Vector3(6.5, 0, 8), CHEST = new THREE.Vector3(2.5, 0, 9), RANGER = new THREE.Vector3(-7.5, 0, 4.5), DEX = new THREE.Vector3(-1, 0, 13);
+export const MART = new THREE.Vector3(11, 0, 9), CHEST = new THREE.Vector3(5, 0, 10), RANGER = new THREE.Vector3(-7.5, 0, 4.5), DEX = new THREE.Vector3(-1, 0, 13);
 
 // biome index (float, blended over ±4 m around each border) at a field depth z (<= 0)
 export const biomeF = (z) => Math.max(0, Math.min(NB - 1, -z / L - 0.5));
@@ -77,6 +106,12 @@ const DRESS = {
   void:    [["shard", 40, ["#5a3a8a", "#ff8a5a"], 0.6, 1.8, "e"], ["cube", 20, ["#3a2a5a", "#fff"], 0.5, 1.2, "s"], ["boulder", 20, ["#2a2a3a", "#3a3a4a"], 1, 2, "e"]],
   ultra:   [["crystal", 40, ["#ff6ad5", "#6ac8ff"], 0.8, 2, "e"], ["cube", 26, ["#ffd83a", "#fff"], 0.4, 1, "s"], ["shard", 24, ["#a86ad8", "#fff"], 0.6, 1.4, "e"]],
 };
+const MODEL_OF = {
+  sunny: ["kTree", "kFlowers", "kFlowers", "kBush", "kRock"], leafy: ["kTreeDark", "kPine", "kBush", "kMush"], cave: ["kCrystal", "kBoulder", "kCrystal", "kMushBlue"],
+  beach: ["kPalm", "kRock", "kBush"], lava: ["kBoulderLava", "kVent", "kBoulderLava"], storm: ["kPylon", "kCoil", "kBoulder"], ghost: ["kGrave", "kGhostLamp", "kPineGhost"],
+  snow: ["kPineSnow", "kIce", "kBoulderSnow"], savanna: ["kAcacia", "kBushDry", "kRock"], sky: ["kPillar", "kRuin", "kBush"], void: ["kShard", "kCube", "kBoulderVoid"], ultra: ["kCrystalPink", "kCube", "kShard"],
+};
+const EXTRA = { sunny: [["kTuft", 30, 0.5, 0.9, "s"]], beach: [["kShell", 26, 0.6, 1.2, "s"]], savanna: [["kTuft", 30, 0.7, 1.2, "s"]], leafy: [["kFlowers", 30, 0.6, 1, "s"]], sky: [["kFlowers", 24, 0.6, 1, "s"]] };
 // ambient particles per mood: colour, size, fall speed (negative = rises), sway
 const AIR = {
   sunny: ["#ffb8d8", 0.22, 0.6, 1], leafy: ["#8ae05a", 0.25, 0.8, 1.2], cave: ["#a88aff", 0.15, -0.2, 0.4], beach: ["#ffffff", 0.12, -0.3, 0.6],
@@ -85,8 +120,9 @@ const AIR = {
 };
 
 export class World {
-  constructor(scene, gfx) {
-    this.scene = scene; this.gfx = gfx; this.objs = []; this.t = 0;
+  constructor(scene, gfx, props = null) {
+    this.scene = scene; this.gfx = gfx; this.objs = []; this.t = 0; this.P = props;
+    const T = toonRamp(); this.vc = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: T }); this.vcGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.ink = gfx.ink ? inkMat() : null;
     this.buildSky(); this.buildGround(); this.buildProps(); this.buildGates(); this.buildRanch(); this.buildAir();
     this.hemi = new THREE.HemisphereLight("#cfe8ff", "#6a5a3a", 1.4); scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight("#fff2d0", 2.2); this.sun.position.set(30, 60, 20);
@@ -137,6 +173,7 @@ export class World {
   }
 
   buildProps() {
+    if (this.P) return this.buildKit();
     const rng = makeRng(hash("props")), K = this.gfx.props, place = {};   // kind -> [{m: matrix, c0, c1}]
     const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     C.BIOMES.forEach((B, bi) => {
@@ -164,6 +201,36 @@ export class World {
     }
   }
 
+  // the Blender kit: one InstancedMesh per model (+ its glow part)
+  buildKit() {
+    const rng = makeRng(hash("props")), K = this.gfx.props, place = {}, mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const put = (name, bi, n, s0, s1, where) => {
+      for (let i = 0; i < n; i++) {
+        const z = -bi * L - rng() * L, side = rng() < 0.5 ? -1 : 1;
+        const x = where === "e" ? side * (HW - 3 + rng() * 26) : (rng() * 2 - 1) * (HW - 5);
+        if (where === "s" && Math.abs(x) < 3 && z > -20) continue;
+        const s = s0 + rng() * (s1 - s0); e.set(0, rng() * 6.28, 0); q.setFromEuler(e);
+        mx.compose(new THREE.Vector3(x, groundY(x, z) - 0.05, z), q, new THREE.Vector3(s, s * (0.9 + rng() * 0.2), s)); (place[name] ||= []).push(mx.clone());
+      }
+    };
+    C.BIOMES.forEach((B, bi) => {
+      DRESS[B.mood].forEach(([, cnt, , s0, s1, where], j) => put(MODEL_OF[B.mood][j], bi, Math.round(cnt * K), s0, s1, where));
+      for (const [name, cnt, s0, s1, where] of EXTRA[B.mood] || []) put(name, bi, Math.round(cnt * K), s0, s1, where);
+    });
+    for (const [name, list] of Object.entries(place)) for (const [geo, mat] of [[this.P[name], this.vc], [this.P[name + "Glow"], this.vcGlow]]) {
+      if (!geo) continue; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m));
+      im.castShadow = !!this.gfx.shadows && mat === this.vc && name !== "kFlowers" && name !== "kTuft"; im.receiveShadow = mat === this.vc; this.add(im);
+      if (this.ink && mat === this.vc && name !== "kFlowers" && name !== "kTuft") { const il = new THREE.InstancedMesh(geo, this.ink, list.length); list.forEach((m, i) => il.setMatrixAt(i, m)); this.add(il); }
+    }
+  }
+  model(name, at, ry = 0, tint = null) {   // one hero prop (+ glow part) as a group
+    const g = new THREE.Group(); if (at) g.position.copy(at); g.rotation.y = ry;
+    const a = this.P[name], b = this.P[name + "Glow"];
+    if (a) { const m = new THREE.Mesh(a, tint ? Object.assign(this.vc.clone(), { color: new THREE.Color(tint) }) : this.vc); m.castShadow = !!this.gfx.shadows; m.receiveShadow = true; g.add(m); if (this.ink) g.add(new THREE.Mesh(a, this.ink)); }
+    if (b) { const m = new THREE.Mesh(b, tint ? Object.assign(this.vcGlow.clone(), { color: new THREE.Color(tint).multiplyScalar(1.3) }) : this.vcGlow); g.add(m); g.userData.glow = m; }
+    return g;
+  }
+
   // a barrier + sign at every biome border; open() hides it
   buildGates() {
     this.gates = [];
@@ -175,7 +242,8 @@ export class World {
         fragmentShader: `uniform float t, a; uniform vec3 col; varying vec2 vU; void main(){ float s = step(0.5, fract((vU.x * 26.0 + vU.y * 4.0) - t * 0.6));
           float e = smoothstep(0.0, 0.25, vU.y) * (1.0 - smoothstep(0.7, 1.0, vU.y)); gl_FragColor = vec4(mix(col, vec3(1.0), s * 0.35), (0.22 + s * 0.12) * a * (0.4 + e)); }` }));
       wall.position.y = 7; g.add(wall);
-      for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(2.4, 16, 2.4), toon("#3a3a48")); p.position.set(s * (HW + 0.5), 8, 0); const cap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.2, 3.2), toon(B.sun, { emissive: new THREE.Color(B.sun), emissiveIntensity: 0.4 })); cap.position.set(s * (HW + 0.5), 16.4, 0); g.add(p, cap); }
+      if (this.P) for (const s of [-1, 1]) g.add(this.model("pkGate", new THREE.Vector3(s * (HW + 0.5), 0, 0), 0, B.sun));
+      else for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(2.4, 16, 2.4), toon("#3a3a48")); p.position.set(s * (HW + 0.5), 8, 0); const cap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.2, 3.2), toon(B.sun, { emissive: new THREE.Color(B.sun), emissiveIntensity: 0.4 })); cap.position.set(s * (HW + 0.5), 16.4, 0); g.add(p, cap); }
       const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 160;
       const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
       const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); sign.scale.set(9, 2.8, 1); sign.position.y = 6; g.add(sign);
@@ -197,7 +265,33 @@ export class World {
     }
   }
 
-  buildRanch() {
+  buildRanch() { if (this.P) return this.buildHub(); return this.buildRanchOld(); }
+  buildHub() {
+    const R = RANCH, g = new THREE.Group(), P = this.P;
+    // fence around the pen (gap on the field side for the gate), bays of 2.5 m
+    const fences = [], mx = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const run = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 2.5)), a = Math.atan2(z1 - z0, x1 - x0);
+      for (let i = 0; i < n; i++) { const k = (i + 0.5) / n; q.setFromEuler(new THREE.Euler(0, -a, 0)); fences.push(mx.compose(new THREE.Vector3(x0 + (x1 - x0) * k, 0, z0 + (z1 - z0) * k), q, new THREE.Vector3(len / n / 2.5, 1, 1)).clone()); } };
+    run(R.x0, R.z0, R.x1, R.z0); run(R.x0, R.z1, R.x1, R.z1); run(R.x0, R.z0, R.x0, R.z1); run(R.x1, R.z0, R.x1, R.z0 + 9); run(R.x1, R.z0 + 14, R.x1, R.z1);
+    const fm = new THREE.InstancedMesh(P.pkFence, this.vc, fences.length); fences.forEach((m, i) => fm.setMatrixAt(i, m));
+    if (this.ink) { const fl2 = new THREE.InstancedMesh(P.pkFence, this.ink, fences.length); fences.forEach((m, i) => fl2.setMatrixAt(i, m)); g.add(fl2); } fm.castShadow = !!this.gfx.shadows; fm.receiveShadow = true; g.add(fm);
+    g.add(this.model("pkSign", new THREE.Vector3((R.x0 + R.x1) / 2, 0, R.z0 - 0.6), Math.PI));
+    g.add(this.model("pkBarn", new THREE.Vector3((R.x0 + R.x1) / 2 - 3, 0, R.z1 + 4.5), Math.PI));
+    g.add(this.model("pkTrough", new THREE.Vector3(R.x0 + 3.5, 0, R.z1 - 2.5)));
+    const rng = makeRng(5), tufts = new THREE.InstancedMesh(P.kTuft, this.vc, 26), fl = new THREE.InstancedMesh(P.kFlowers, this.vc, 14);
+    for (let i = 0; i < 26; i++) tufts.setMatrixAt(i, mx.compose(new THREE.Vector3(R.x0 + 1.5 + rng() * (R.x1 - R.x0 - 3), 0, R.z0 + 1.5 + rng() * (R.z1 - R.z0 - 3)), q.setFromEuler(new THREE.Euler(0, rng() * 6, 0)), new THREE.Vector3(0.6, 0.6, 0.6)));
+    for (let i = 0; i < 14; i++) fl.setMatrixAt(i, mx.compose(new THREE.Vector3((rng() - 0.5) * 50, 0, 3 + rng() * 30), q.setFromEuler(new THREE.Euler(0, rng() * 6, 0)), new THREE.Vector3(1, 1, 1)));
+    g.add(tufts, fl);
+    for (const [x, z] of [[-9, 6], [8.5, 4], [10, 18], [-4, 20], [20, 6]]) g.add(this.model("pkLamp", new THREE.Vector3(x, 0, z)));
+    for (const [x, z, s] of [[24, 30, 1.2], [-30, 4, 1.4], [30, 14, 1.1], [-2, 34, 1.3], [12, 36, 1], [-36, 24, 1.5]]) { const t = this.model("kTree", new THREE.Vector3(x, 0, z), x); t.scale.setScalar(s); g.add(t); }
+    this.mart = this.model("pkMart", MART); g.add(this.mart);
+    const chest = this.model("pkChest", CHEST), lid = this.model("pkChestLid", new THREE.Vector3(0, 0.9, -0.55)); chest.add(lid); g.add(chest); this.chest = chest; this.chestLid = lid;
+    this.dex = this.model("pkDex", DEX); g.add(this.dex);
+    g.add(this.model("pkStand", TRAIN.stand.clone(), Math.PI));
+    const tg = this.model("pkDummy", TRAIN.target); this.tint = this.model("pkDummyTint", null, 0, "#e8303a"); tg.add(this.tint); g.add(tg); this.target = tg;
+    this.add(g); this.ranchG = g;
+  }
+  buildRanchOld() {
     const R = RANCH, fence = toon("#c89a5a"), post = toon("#9a6a3a"), g = new THREE.Group();
     const run = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 2.5), a = Math.atan2(x1 - x0, z1 - z0);
       for (let i = 0; i <= n; i++) { const p = new THREE.Mesh(G.box, post); p.scale.set(0.3, 1.3, 0.3); p.position.set(x0 + (x1 - x0) * i / n, 0.65, z0 + (z1 - z0) * i / n); g.add(p); }
@@ -238,7 +332,7 @@ export class World {
     g.traverse((o) => { if (o.isMesh) { o.castShadow = !!this.gfx.shadows; o.receiveShadow = true; } });
     this.add(g); this.ranchG = g;
   }
-  setTarget(color) { this.targetRings[0].material.color.set(color); this.targetRings[2].material.color.set(color); }
+  setTarget(color) { if (this.tint) { this.tint.children[0].material.color.set(color); return; } this.targetRings[0].material.color.set(color); this.targetRings[2].material.color.set(color); }
 
   buildAir() {
     const n = Math.round(500 * this.gfx.particles), p = new Float32Array(n * 3);
@@ -264,8 +358,8 @@ export class World {
     }
     this.skyU.top.value.lerp(top, Math.min(1, dt * 3)); this.skyU.bot.value.lerp(bot, Math.min(1, dt * 3)); this.skyU.t.value = t; this.skyU.stars.value += (stars - this.skyU.stars.value) * Math.min(1, dt * 3);
     this.scene.fog.color.lerp(fog, Math.min(1, dt * 3));
-    this.sun.color.lerp(sun, Math.min(1, dt * 3)); this.sun.intensity += ((2.3 - dark * 1.1) - this.sun.intensity) * Math.min(1, dt * 3);
-    this.hemi.intensity += ((1.4 - dark * 0.5) - this.hemi.intensity) * Math.min(1, dt * 3);
+    this.sun.color.lerp(sun, Math.min(1, dt * 3)); this.sun.intensity += ((2.3 - dark * 0.55) - this.sun.intensity) * Math.min(1, dt * 3);
+    this.hemi.intensity += ((1.5 - dark * 0.15) - this.hemi.intensity) * Math.min(1, dt * 3);
     this.sky.position.copy(camPos);
     this.sun.position.set(camPos.x + 30, 60, camPos.z + 25); this.sun.target.position.set(camPos.x, 0, camPos.z - 8);
     const nextI = this.gates.find((x) => !x.open)?.i ?? 99;
@@ -282,7 +376,7 @@ export class World {
       }
       this.air.geometry.attributes.position.needsUpdate = true;
     }
-    this.chestLid.rotation.x = 0;
+
   }
   dispose() {
     for (const o of this.objs) { o.removeFromParent(); o.traverse?.((c) => { c.geometry?.dispose?.(); const m = c.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose(); x.dispose(); }); }); }

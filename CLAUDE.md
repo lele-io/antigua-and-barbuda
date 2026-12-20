@@ -889,4 +889,4 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   ball rangeK; `throwDist` maps range onto metres between gates, log scale). Walkers come from the shared clock (`plan`: hash(biome, j, slot)) so
   every player sees the same ones. Training hits are SILENT (owner hates repeating sounds). Tests: `node --test tools/pokeseason-test.mjs`;
   balance curve: `node tools/pokeseason-balance.mjs [catchShare] [hours]` (biome 2 ~8 min, 4 ~46 min, last ~61 h). Browser-side save
-  `rallyriot.pkseason.v1` (owner picked browser over relay). Reuses src/pokemon models / fx / sfx. Dev: `window.__ps` (force tier, view, setRange).
+  `rallyriot.pkseason.v1` (owner picked browser over relay). Reuses src/pokemon models / fx / sfx. World art = `blender/pks_props.py` (headless: `blender -b --factory-startup -P blender/pks_props.py -- public/models/pks_props.glb`; hub pk*, biome kit k*, "<Name>Glow" parts; bump `?v=` in world.js `loadProps`) with ink outlines (gfx medium+). The trainer + Ranger are the game avatar (`loadAssets` in the background, `poseTrainer` drives the throwing arm). Dev: `window.__ps` (force tier, view, setRange).

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import * as C from "./config.js";
 import * as L from "./logic.js";
-import { World, groundY, RANCH, TRAIN, MART, CHEST, RANGER, DEX, FIELD_END } from "./world.js";
+import { World, loadProps, groundY, RANCH, TRAIN, MART, CHEST, RANGER, DEX, FIELD_END } from "./world.js";
 import { CatchSeq, monName } from "./catch.js";
 import { dressVariant } from "./variants.js";
 import { makeMon, animateMon, makeBall, nameplate, glowSprite, toonRamp } from "../../pokemon/models.js";
@@ -47,7 +47,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.1, 2000);
 const resize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener("resize", resize); resize();
-const world = new World(scene, G);
+const world = new World(scene, G, await loadProps());
 const parts = new fx.Particles(scene, true);
 const toon = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), ...o });
 
@@ -66,7 +66,35 @@ const trainer = new THREE.Group(), arm = new THREE.Group();
 }
 scene.add(trainer);
 let held = null;
-function holdBall() { if (held) held.removeFromParent(); held = makeBall(L.ballOf(S), 0.13); held.position.set(0, -0.62, -0.05); arm.add(held); }
+// your own Rally Riot avatar replaces the blocky stand-in once the game's models are in (loaded in the background, cached from the main game)
+let av = null, rig = null, hand = null;
+async function loadAvatar() {
+  try {
+    const [A, M] = await Promise.all([import("../../assets.js"), import("../../anim.js")]); await A.loadAssets();
+    let look = null; try { look = JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}").look || null; } catch (e) {}
+    av = A.makeAvatar(look || {}, "#e8303a"); av.rotation.y = Math.PI; rig = new M.Rig(av); if (!rig.ok) { av = rig = null; return; }
+    hand = av.getObjectByName("HandR");
+    for (const c of [...trainer.children]) if (c !== arm) c.visible = false; arm.children.forEach((c) => (c.visible = c === held));
+    trainer.add(av); holdBall();
+    // the Ranger: a fixed ranger outfit on the same avatar (cap, green / khaki)
+    const rv = A.makeAvatar({ hat: "cap", hatColor: "#8a6a3a", hatBand: "#3a7a4a", c1: "#3a7a4a", c2: "#c8a870", hair: "short", mouth: "smile" }, "#3a7a4a");
+    rv.rotation.y = Math.PI; for (const c of ranger.children) if (c.isMesh) c.visible = false; ranger.add(rv);
+    const rr = new M.Rig(rv); if (rr.ok) { rr.set("ArmL", 0.2, 0, 0.3); rr.set("ArmR", -1.6, 0, -0.6); rr.set("ForearmR", -1.2); }
+  } catch (e) { console.warn("avatar", e); }
+}
+function holdBall() {
+  if (held) held.removeFromParent(); held = makeBall(L.ballOf(S), 0.13);
+  if (hand) { held.position.set(0, 0.1, 0.06); held.scale.setScalar(1 / (hand.getWorldScale(new THREE.Vector3()).x || 1)); hand.add(held); } else { held.position.set(0, -0.62, -0.05); arm.add(held); }
+}
+// arm.rotation.x drives the throwing arm (−1.2 = ball raised to aim, 0 = rest, +1 = follow-through); the rest of the body breathes / leans
+function poseTrainer(t) {
+  if (!rig) return; const a = arm.rotation.x;
+  rig.reset();
+  rig.set("ArmR", a < 0 ? a * 2.2 : a * 0.9, 0, a < 0 ? 0.25 : -0.1); rig.set("ForearmR", a < 0 ? -0.9 * -a : 0.2);
+  rig.set("ArmL", 0.1 + Math.sin(t * 1.6) * 0.03 + (a < 0 ? 0.5 * -a : 0), 0, 0.15);
+  rig.set("Spine", 0.04 + Math.max(0, a) * 0.25, a < 0 ? 0.2 * a : a * 0.25, 0); rig.set("Chest", Math.sin(t * 1.6) * 0.02);
+  rig.bob(Math.sin(t * 1.6) * 0.006);
+}
 holdBall();
 
 // ---- wild Pokémon: per biome, SPAWN_PER_BIOME walkers whose species / path come from the shared clock (same for every player)
@@ -354,7 +382,7 @@ function scopeAim() {
 function luckShow(base, dice) {
   const box = $("div", { class: "ps-luck" }), num = $("b", { class: "out" }, "Luck ×" + N(base)), row = $("div", { class: "ps-dice" }); box.append(num, row); fx.fxLayer().append(box);
   sfx.pop();
-  dice.faces.forEach((f, i) => setTimeout(() => { const d = $("div", { class: "ps-die" + (f > 1 ? " good" : "") }, $("i", {}, String(Math.max(1, Math.round(f * 2) - 1))), $("span", {}, "×" + f)); row.append(d); sfx.tick(4 + i * 3); }, 300 + i * 260));
+  dice.faces.forEach((f, i) => setTimeout(() => { const d = $("div", { class: "ps-die" + (f > 1 ? " good" : "") }, $("i", {}, String(f === 2 ? 6 : f === 1.5 ? 5 : f === 1.2 ? 4 : 1 + Math.floor(Math.random() * 3))), $("span", {}, "×" + f)); row.append(d); sfx.tick(4 + i * 3); }, 300 + i * 260));
   const tot = base * dice.k, end = 300 + dice.faces.length * 260;
   setTimeout(() => { row.classList.add("merge"); fx.rollNumber(num, base * 10, tot * 10, 0.35, (v) => "Luck ×" + N(v / 10)); }, end + 120);
   setTimeout(() => { fx.punch(num); num.classList.toggle("big", dice.k >= 2); if (dice.k >= 2) { sfx.slam(); fx.kick(3); } }, end + 520);
@@ -369,7 +397,7 @@ function setMode(m) {
 }
 setMode("aim");
 const maxDist = () => L.throwDist(L.effRange(S));
-const handPos = () => arm.localToWorld(new THREE.Vector3(0, -0.62, -0.05));
+const handPos = () => hand ? hand.getWorldPosition(new THREE.Vector3()) : arm.localToWorld(new THREE.Vector3(0, -0.62, -0.05));
 function landingPoint() { const d = Math.max(3, power * maxDist()); return new THREE.Vector3(trainer.position.x + Math.sin(aimYaw) * d, 0, trainer.position.z - Math.cos(aimYaw) * d); }
 function findLock(p) {
   let best = null, bd = C.LOCK_R + p.length() * 0.05;
@@ -385,14 +413,21 @@ function startThrow() {
   const dice = L.rollDice(rng);
   flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: aimMax, zone: 0, trail: pages.length ? pages.at(-1).sun : L.ballOf(S).trail, dice, wait: 1.9 };
   if (lock) lock.busy = true;
-  S.stats.throws++; sfx.whoosh(); fx.kick(2); fx.flash("#ffffff", 0.18, 0.5);
+  S.stats.throws++; fx.flash("#ffffff", 0.18, 0.5);
   parts.emit(from.x, from.y, from.z, 26, { colors: ["#ffffff", flight.trail], speed: 6, size: 0.4, life: 0.5, gravity: 0, drag: 4 });
   luckShow(L.luckOf(S), dice);
-  mode = "flight"; arm.rotation.x = 0.9;
+  mode = "flight";
 }
 function updateFlight(dt) {
   const f = flight;
-  if (f.wait > 0) { f.wait -= dt; f.ball.position.copy(f.from); f.ball.rotation.x -= dt * 10; if (f.wait <= 0 && f.maxed) { fx.slam("MAX RANGE", "ps-max", 1.1, "#ff4a4a"); sfx.slam(); } return; }
+  if (f.wait > 0) {   // luck roll: the ball hovers, spinning, just out of the raised hand; then it's thrown
+    f.wait -= dt; arm.rotation.x += (-0.75 - arm.rotation.x) * Math.min(1, dt * 10);
+    const dir = new THREE.Vector3(f.target.x - trainer.position.x, 0, f.target.z - trainer.position.z).normalize();
+    f.ball.position.copy(handPos()).addScaledVector(dir, 0.45).add(new THREE.Vector3(0, 0.25 + Math.sin(f.wait * 9) * 0.05, 0)); f.ball.rotation.y += dt * 14;
+    if (Math.random() < dt * 30) parts.emit(f.ball.position.x, f.ball.position.y, f.ball.position.z, 1, { color: f.trail, speed: 1.2, size: 0.18, life: 0.4, gravity: -1, drag: 2 });
+    if (f.wait <= 0) { f.from = f.ball.position.clone(); arm.rotation.x = 0.9; sfx.whoosh(); fx.kick(2); if (f.maxed) { fx.slam("MAX RANGE", "ps-max", 1.1, "#ff4a4a"); sfx.slam(); } }
+    return;
+  }
   f.t += dt; const k = Math.min(1, f.t / f.T);
   if (f.lock && f.lock.g) f.target.set(f.lock.x, f.lock.y + f.lock.h * 0.45, f.lock.z);
   const p = new THREE.Vector3().lerpVectors(f.from, f.target, k); p.y += 4 * f.apex * k * (1 - k); f.ball.position.copy(p);
@@ -543,6 +578,7 @@ function frame() {
   if (mode === "train") { arm.rotation.x += (0 - arm.rotation.x) * Math.min(1, dt * 6); trainTick(dt); hint.textContent = "Training… +" + N(L.trainGain(S)) + " Range a hit · LEAVE or T to go back"; }
   if (mode === "seq" || mode === "flight") hint.textContent = "";
   document.body.classList.toggle("ps-seq", mode === "seq" || mode === "flight" || (mode === "aim" && scoping));
+  poseTrainer(T);
   updateMinis(dt);
   if (flight) updateFlight(wdt);
   if (seq) seq.update(dt);
@@ -564,13 +600,13 @@ function frame() {
     const e = eye(); wantPos = e; wantLook = e.clone().add(aimDir()); fov = zoom; camPos.copy(wantPos); camLook.copy(wantLook);
   } else {
     const d = Math.min(maxDist(), 30), look = new THREE.Vector3(Math.sin(aimYaw) * d, 0, 1.5 - Math.cos(aimYaw) * d);
-    wantPos = new THREE.Vector3(trainer.position.x + Math.sin(aimYaw) * -7, 5.2, trainer.position.z + Math.cos(aimYaw) * 7); wantLook = look.setY(groundY(look.x, look.z) + 1);
+    wantPos = new THREE.Vector3(trainer.position.x + 1.1 + Math.sin(aimYaw) * -5, 3.4, trainer.position.z + Math.cos(aimYaw) * 5); wantLook = look.setY(groundY(look.x, look.z) + 1);
     fov = 55;
   }
   if (devCam) { wantPos = devCam[0]; wantLook = devCam[1]; fov = devCam[2] || 55; }
   const ck = scoping ? 1 : Math.min(1, dt * (mode === "flight" ? 9 : 4));
   camPos.lerp(wantPos, ck); camLook.lerp(wantLook, ck);
-  camera.position.copy(camPos); camera.lookAt(camLook); camera.rotation.z = 0;
+  camera.position.copy(camPos); camera.lookAt(camLook);
   camera.fov += (fov - camera.fov) * (scoping ? 1 : Math.min(1, dt * 4)); camera.updateProjectionMatrix();
   fx.applyCam(camera, camera.fov, T, dt);
   world.update(dt, mode === "seq" && seq ? seq.focus.z : camLook.z, camPos);
@@ -592,6 +628,7 @@ world.setTarget(L.targetOf(S).color); syncRanch(); drawHud();
 if (away.pay > 1) { L.earn(S, away.pay); save(); fx.banner("+₽ " + N(away.pay), "While you were away (" + clock(away.secs) + ", " + Math.round(C.OFFLINE_RATE * 100) + "% rate)", "#8aff6a", 5); }
 if (!S.mons.length) setTimeout(() => fx.banner("Pokémon Season", "Hold click to aim, release to throw. Every hit is a catch!", "#ffd23d", 5), 600);
 frame();
+loadAvatar();
 addEventListener("pagehide", () => { save(); stopped = true; hub?.close?.(); world.dispose(); parts.dispose(); renderer.dispose(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 

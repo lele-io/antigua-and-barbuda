@@ -325,7 +325,7 @@ export const FEEL = {
   bannerTiers: ["legendary", "mythical", "godly"],   // these catches are announced to everyone on the page
 };
 export const GFX = {
-  low:    { pixelRatio: 0.75, shadows: false, particles: 0.35, props: 0.5, animDist: 70 },
-  medium: { pixelRatio: 1,    shadows: true,  particles: 0.7,  props: 0.8, animDist: 120 },
-  high:   { pixelRatio: 1.5,  shadows: true,  particles: 1,    props: 1,   animDist: 220 },
+  low:    { pixelRatio: 0.75, shadows: false, particles: 0.35, props: 0.5, animDist: 70, ink: false },
+  medium: { pixelRatio: 1,    shadows: true,  particles: 0.7,  props: 0.8, animDist: 120, ink: true },
+  high:   { pixelRatio: 1.5,  shadows: true,  particles: 1,    props: 1,   animDist: 220, ink: true },
 };
