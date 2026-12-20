@@ -182,3 +182,10 @@ export function pollCard(P = POLLS[0]) {
   call(P).then((c) => { counts = c; draw(); }).catch(() => {});
   return el;
 }
+
+// title screen card in the polls' place (owner 2026-12-20): Pokémon pass ideas go on the doc. DOC_URL set = the card is a link.
+export const DOC_URL = "";
+export function docCard() {
+  const body = [h("div", { class: "dc-t" }, "POKÉMON PASS IDEAS?"), h("div", { class: "dc-s" }, "GO TO DOC")];
+  return DOC_URL ? h("a", { class: "poll doccard", href: DOC_URL, target: "_blank", rel: "noopener" }, ...body) : h("div", { class: "poll doccard" }, ...body);
+}
