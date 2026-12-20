@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import * as C from "./config.js";
 import * as L from "./logic.js";
-import { World, loadProps, groundY, RANCH, TRAIN, MART, CHEST, RANGER, DEX, FIELD_END } from "./world.js";
+import { World, loadProps, groundY, DROP, RANCH, TRAIN, MART, CHEST, RANGER, DEX, FIELD_END } from "./world.js";
 import { CatchSeq, monName } from "./catch.js";
 import { dressVariant } from "./variants.js";
 import { makeMon, animateMon, makeBall, nameplate, glowSprite, toonRamp } from "../../pokemon/models.js";
@@ -349,7 +349,7 @@ scope.append($("div", { class: "ps-sc-ring" }), $("div", { class: "ps-sc-cross" 
   $("div", { class: "ps-sc-zoom" }, $("b", {}, "W"), $("small", {}, "zoom in"), $("div", { class: "ps-sc-rail" }, scRail), $("small", {}, "zoom out"), $("b", {}, "S")), scRead, scTags);
 hud.append(scope);
 const tagEls = [];
-let zoom = C.SCOPE_FOV[0], pitch = -0.035, aimMax = false, aimFar = 0, scoping = false;
+let zoom = C.SCOPE_FOV[0], pitch = -0.08, aimMax = false, aimFar = 0, scoping = false;
 const aimPt = new THREE.Vector3(), keys = new Set();
 const eye = () => new THREE.Vector3(trainer.position.x, 1.75, trainer.position.z - 0.3);
 const aimDir = () => new THREE.Vector3(Math.sin(aimYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(aimYaw) * Math.cos(pitch));
@@ -562,7 +562,7 @@ function frame() {
   // aim: free look behind the trainer; holding = the scope
   if (mode === "aim") {
     landRing.visible = arcLine.visible = lockRing.visible = lockPlate.visible = false; meterEl.classList.remove("on");
-    const md = maxDist(); maxRing.visible = !scoping; maxRing.scale.setScalar(md); maxRing.position.set(trainer.position.x, 0.15, trainer.position.z);
+    const md = maxDist(); maxRing.visible = !scoping; maxRing.scale.setScalar(md); maxRing.position.set(trainer.position.x, mode === "aim" ? -DROP + 0.25 : 0.15, trainer.position.z);
     if (scoping) {
       holdT += dt; const zin = (keys.has("s") ? 1 : 0) - (keys.has("w") ? 1 : 0); if (zin) zoom = Math.max(C.SCOPE_FOV[1], Math.min(C.SCOPE_FOV[0], zoom * Math.exp(zin * dt * 1.8)));
       lock = scopeAim();
@@ -600,7 +600,7 @@ function frame() {
     const e = eye(); wantPos = e; wantLook = e.clone().add(aimDir()); fov = zoom; camPos.copy(wantPos); camLook.copy(wantLook);
   } else {
     const d = Math.min(maxDist(), 30), look = new THREE.Vector3(Math.sin(aimYaw) * d, 0, 1.5 - Math.cos(aimYaw) * d);
-    wantPos = new THREE.Vector3(trainer.position.x + 1.1 + Math.sin(aimYaw) * -5, 3.4, trainer.position.z + Math.cos(aimYaw) * 5); wantLook = look.setY(groundY(look.x, look.z) + 1);
+    wantPos = new THREE.Vector3(trainer.position.x + 1.1 + Math.sin(aimYaw) * -5, 4.3, trainer.position.z + Math.cos(aimYaw) * 5); wantLook = look.setY(groundY(look.x, look.z) + 1);
     fov = 55;
   }
   if (devCam) { wantPos = devCam[0]; wantLook = devCam[1]; fov = devCam[2] || 55; }

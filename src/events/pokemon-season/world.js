@@ -37,6 +37,7 @@ export async function loadProps() {
 
 const L = C.BIOME_LEN, NB = C.BIOMES.length, HW = C.FIELD_HALF_W;
 export const FIELD_END = -NB * L;
+export const DROP = 5;   // the hub is a plateau: the field lies this many metres below the throwing line (like the reference's raised spawn)
 export const RANCH = { x0: -26, x1: -6, z0: 7, z1: 30 };   // the pen
 export const TRAIN = { stand: new THREE.Vector3(15, 0, 24), target: new THREE.Vector3(15, 0, 11) };
 export const MART = new THREE.Vector3(11, 0, 9), CHEST = new THREE.Vector3(5, 0, 10), RANGER = new THREE.Vector3(-7.5, 0, 4.5), DEX = new THREE.Vector3(-1, 0, 13);
@@ -54,11 +55,11 @@ const CLIFF = { sunny: 6, leafy: 10, cave: 14, beach: 3, lava: 12, storm: 8, gho
 const step = (h, s) => Math.round(h / s) * s;
 export function groundY(x, z) {
   const ax = Math.abs(x);
-  if (z > 2) return 0;                                              // Ranch + line: flat
+  if (z >= 0) return 0;                                             // Ranch + line: flat plateau
   const ws = biomeWeights(z); let cliff = 0; for (const [i, w] of ws) cliff += CLIFF[C.BIOMES[i].mood] * w;
   const lane = step(Math.max(0, n2(x, z)) * 0.5, 0.25) * Math.min(1, -z / 20);
   const e = Math.min(1, Math.max(0, (ax - HW + 2) / 12)), sm = e * e * (3 - 2 * e);
-  return lane + step(sm * (cliff + n2(x * 0.5, z * 0.5) * 2.5), 1);
+  return -DROP + lane + step(sm * (cliff + n2(x * 0.5, z * 0.5) * 2.5), 1);
 }
 
 const toon = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp(), ...o });
@@ -161,7 +162,8 @@ export class World {
       const chk = (Math.floor(x / 2) + Math.floor(z / 2)) & 1;
       for (const [bi, w] of ws) { const B = C.BIOMES[bi]; a.set(B.ground[chk]); c.r += a.r * w; c.g += a.g * w; c.b += a.b * w; }
       if (z > 2) { a.set(chk ? "#86d462" : "#78c656"); c.copy(a); }
-      if (y > 0.9) c.lerp(b.set("#000000"), Math.min(0.28, y * 0.018)).lerp(b.set("#ffffff"), (y % 2 < 1) ? 0.06 : 0);   // cliff steps read as layers
+      const rel = z >= 0 ? y : y + DROP;
+      if (rel > 0.9) c.lerp(b.set("#000000"), Math.min(0.28, rel * 0.018)).lerp(b.set("#ffffff"), (rel % 2 < 1) ? 0.06 : 0);   // cliff steps read as layers
       if (Math.abs(z) < 0.6) c.set("#f4f4f4");   // throwing line
       col.set([c.r, c.g, c.b], i * 3);
     }
@@ -169,7 +171,32 @@ export class World {
     this.ground = this.add(new THREE.Mesh(geo, toon("#ffffff", { vertexColors: true })));
     this.ground.receiveShadow = true;
     // the line itself: a raised white kerb
-    const kerb = this.add(new THREE.Mesh(new THREE.BoxGeometry(2 * HW, 0.12, 0.5), toon("#ffffff"))); kerb.position.set(0, 0.06, 0);
+    const kerb = this.add(new THREE.Mesh(new THREE.BoxGeometry(2 * HW, 0.12, 0.5), toon("#ffffff"))); kerb.position.set(0, 0.06, 0.25);
+    this.buildCliff();
+  }
+
+  // the plateau's front: a wall of chiselled stone blocks from the line down to the field, a stepped ledge in front, grass lip + hanging vines
+  buildCliff() {
+    const rng = makeRng(hash("cliff")), X = HW + 34, box = smoothNormals(new THREE.BoxGeometry(1, 1, 1)), mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    const STONE = ["#b8ab92", "#a89a80", "#c4b89e", "#9c8e76", "#b0a48c"], blocks = [], cols = [];
+    const add = (x, y, z, w, h, d, c, tilt = 0) => { e.set(tilt * (rng() - 0.5), (rng() - 0.5) * 0.12, tilt * (rng() - 0.5)); q.setFromEuler(e); blocks.push(mx.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(w, h, d)).clone()); cols.push(new THREE.Color(c)); };
+    for (let x = -X; x < X;) {                                   // main wall: top flush with the plateau
+      const w = 1.8 + rng() * 1.4, h = DROP + 0.6 + rng() * 0.8, d = 2.8 + rng() * 0.3;
+      add(x + w / 2, -h / 2 + 0.02 - rng() * 0.12, -d / 2 + 0.3, w + 0.05, h, d, STONE[Math.floor(rng() * STONE.length)], 0.04); x += w;
+    }
+    for (let x = -X; x < X;) {                                   // a lower stepped row in front, gaps between groups
+      const w = 1.4 + rng() * 2.2; if (rng() < 0.75) { const h = 1.2 + rng() * 2.4, d = 1.2 + rng() * 1.2; add(x + w / 2, -DROP + h / 2 - 0.3, -2.6 - d / 2 + 0.4, w, h, d, STONE[Math.floor(rng() * STONE.length)], 0.1); } x += w;
+    }
+    for (let i = 0; i < 70; i++) { const x = (rng() * 2 - 1) * X, s = 0.5 + rng() * 0.9; add(x, -DROP + s * 0.3, -3.4 - rng() * 2.5, s * 1.3, s * 0.8, s, STONE[Math.floor(rng() * STONE.length)], 0.6); }   // rubble at the foot
+    const m = new THREE.InstancedMesh(box, new THREE.MeshToonMaterial({ gradientMap: toonRamp() }), blocks.length);
+    blocks.forEach((b, i) => { m.setMatrixAt(i, b); m.setColorAt(i, cols[i]); }); m.castShadow = !!this.gfx.shadows; m.receiveShadow = true; this.add(m);
+    if (this.ink) { const il = new THREE.InstancedMesh(box, this.ink, blocks.length); blocks.forEach((b, i) => il.setMatrixAt(i, b)); this.add(il); }
+    // grass lip over the edge + vines hanging down the face
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 0.3, 3.1), toon("#7ccb58")); lip.position.set(0, -0.11, -1.3); this.add(lip);   // grass over the wall top
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(2 * X, 0.45, 0.35), toon("#58a83a")); edge.position.set(0, -0.2, -2.86); this.add(edge);
+    const vines = [], vg = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 90; i++) { const x = (rng() * 2 - 1) * X; if (Math.abs(x) < 3) continue; const h = 0.8 + rng() * 3; e.set(0, 0, 0); q.setFromEuler(e); vines.push(mx.compose(new THREE.Vector3(x, -h / 2, -2.85 - rng() * 0.08), q, new THREE.Vector3(0.25 + rng() * 0.35, h, 0.2)).clone()); }
+    const vm = new THREE.InstancedMesh(vg, toon("#4fa83a"), vines.length); vines.forEach((b, i) => vm.setMatrixAt(i, b)); this.add(vm);
   }
 
   buildProps() {
@@ -182,7 +209,7 @@ export class World {
         for (let i = 0; i < n; i++) {
           const z = -bi * L - rng() * L, side = rng() < 0.5 ? -1 : 1;
           const x = where === "e" ? side * (HW - 3 + rng() * 26) : (rng() * 2 - 1) * (HW - 5);
-          if (where === "s" && Math.abs(x) < 3 && z > -20) continue;
+          if ((where === "s" && Math.abs(x) < 3 && z > -20) || z > -4.5) continue;
           const s = s0 + rng() * (s1 - s0), y = groundY(x, z);
           e.set(0, rng() * 6.28, 0); q.setFromEuler(e); mx.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s));
           (place[kind] ||= []).push({ m: mx.clone(), c: cols });
@@ -208,7 +235,7 @@ export class World {
       for (let i = 0; i < n; i++) {
         const z = -bi * L - rng() * L, side = rng() < 0.5 ? -1 : 1;
         const x = where === "e" ? side * (HW - 3 + rng() * 26) : (rng() * 2 - 1) * (HW - 5);
-        if (where === "s" && Math.abs(x) < 3 && z > -20) continue;
+        if ((where === "s" && Math.abs(x) < 3 && z > -20) || z > -4.5) continue;
         const s = s0 + rng() * (s1 - s0); e.set(0, rng() * 6.28, 0); q.setFromEuler(e);
         mx.compose(new THREE.Vector3(x, groundY(x, z) - 0.05, z), q, new THREE.Vector3(s, s * (0.9 + rng() * 0.2), s)); (place[name] ||= []).push(mx.clone());
       }
@@ -235,7 +262,7 @@ export class World {
   buildGates() {
     this.gates = [];
     for (let i = 1; i < NB; i++) {
-      const B = C.BIOMES[i], z = -i * L, g = new THREE.Group(); g.position.z = z;
+      const B = C.BIOMES[i], z = -i * L, g = new THREE.Group(); g.position.set(0, -DROP, z);
       const u = { t: { value: 0 }, col: { value: new THREE.Color(B.sun) }, a: { value: 1 } };
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(2 * HW, 14), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u,
         vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
