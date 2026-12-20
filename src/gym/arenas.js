@@ -7,6 +7,7 @@ import { getModel, toonRamp } from "../assets.js";
 import { COURT } from "../shuttle.js";
 import { kit } from "../domainprops.js";
 import { gymProp } from "./props.js";
+import { eliteArenas } from "../elite/arenas.js";
 
 const { M, GLOW, box, cyl, ball, cone, at, around, rr, canvasTex } = kit;
 
@@ -140,6 +141,8 @@ const ARENAS = {
     },
   },
 };
+// the Elite Four rooms (elite/arenas.js) are built with the same kit
+Object.assign(ARENAS, eliteArenas({ plinth, stands, tiles }));
 export const GYM_ARENAS = Object.keys(ARENAS);
 
 export function buildGymArena(scene, id, k = 1) {
@@ -176,8 +179,8 @@ export function buildGymArena(scene, id, k = 1) {
     add(floorMesh(AX * 2, AZ * 2, tex));
   }
   const g = add(new THREE.Group()); g.userData.decor = true;   // props: hidden in Ultra low (gfx.js)
-  const P = (name, x, y, z, ry = 0, s = 1) => { const o = gymProp(name); if (!o) return null; o.position.set(x * k, y, z * k); o.rotation.y = ry; o.scale.setScalar(s); g.add(o); return o; };
-  A.build(g, P);
+  const P = (name, x, y, z, ry = 0, s = 1, tint = null, glow = null) => { const o = gymProp(name, true, tint, glow); if (!o) return null; o.position.set(x * k, y, z * k); o.rotation.y = ry; o.scale.setScalar(s); g.add(o); return o; };
+  A.build(g, P, k);
   g.traverse((o) => { if (o.isMesh && !(o.material?.blending === THREE.AdditiveBlending) && !o.userData.outline) o.castShadow = false; });
   // aurora ribbons (ice), floating bits, lightning flicker (electric)
   const floaters = []; g.traverse((o) => { if (o.userData.float) { o.userData.y0 = o.position.y; floaters.push(o); } });
