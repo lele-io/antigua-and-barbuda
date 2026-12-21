@@ -945,5 +945,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Gym leaders' smash defense (owner 2026-12-21): `smash` per GYMS entry (`smashD`, `smashMiss`) laid over the bot tier's (main.js `foeSmash` →
   player opt `smashRead` → match brains). Normal bots and the Elite Four are untouched. Never above 90% returned (owner's cap).
 - Slice clash on touch: match.clashSlice reads touchstart / touchmove (one blade per finger, non-passive), the mouse path is unchanged.
+- Own polls (owner 2026-12-21): dev.html → Social → Poll → "Add a poll" (options + "Other", or an idea board). Relay `GET /polls` (on ones) /
+  dev-signed `POST /polls` {t:"polls", act: list | add | set | del}, kept in Store DO "__polls__" (`pollsGet` / `pollsAct`); votes use the normal
+  `/poll/<id>` objects (ids `c-…`). main.goTitle puts them above the doc card (`customPolls`).
 - Title screen: the pass polls are gone; `docCard` (poll.js) "Pokémon pass ideas? Go to doc" sits in `.polls`; set `DOC_URL` to make it a link.
 - Pokémon pass starts Mon 2026-12-21 (POKE_START); pass seasons shift one week from `SHIFT_WEEK` 2973 (pass.js passNo), the JoJo season S1486 lasted one week.

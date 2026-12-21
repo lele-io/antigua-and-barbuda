@@ -40,7 +40,7 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { spotlight } from "./spotlight.js";
-import { docCard } from "./poll.js";
+import { docCard, pollCard, customPolls } from "./poll.js";
 import { saveClip, loadClip, loadClipBody, cutClip, unpack, gunzip, clipAct, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
 import { trimmer } from "./trim.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
@@ -238,6 +238,7 @@ class Game {
     this.lobby = lobby;
     this.setView(lobby);
     this.topbar = h("div", { class: "topbar" });
+    let pollBox;
     // TOY_IC: the toy skin's icon for each button (dev.html → Game switches → UI style; CSS shows one of the two icons)
     const TOY_IC = { play: "t_play", holo: "t_globe", friends: "t_party", pass: "t_ticket", clover: "t_cal", summon: "t_sparkle", w_pass: "t_ticket", w_events: "t_cal", w_summon: "t_sparkle", w_loadout: "t_rackets", loadout: "t_rackets", social: "t_chat" };
     const big = (cls, ic, label, id) => h("button", { class: "tbtn " + cls, onclick: () => { sfx.ui(); this.toggleMenu(id); } }, h("span", { class: "tin" }, ...icon2(ic, TOY_IC[ic] || ic), h("span", { class: "tl" }, label)));
@@ -268,7 +269,8 @@ class Game {
         small("summon", "w_summon", "Summon", "summon"),
         small("loadout", "w_loadout", "Loadout", "loadout"),
         h("div", { class: "popwrap" }, socialBtn, socialMenu)),
-      h("div", { class: "polls" }, docCard()));   // (owner 2026-12-20) the polls are over (answers on dev.html): a pointer to the ideas doc
+      (pollBox = h("div", { class: "polls" }, docCard())));   // (owner 2026-12-20) the polls are over (answers on dev.html): a pointer to the ideas doc
+    customPolls().then((L) => { if (pollBox.isConnected) pollBox.prepend(...L.map((P) => pollCard(P))); });   // the owner's own polls (dev.html → Social → Poll)
     this.drawTopbar();
     // one-time "what's new" pop-up (news.js); "Not now" on Cupidium's leads to the spotlight on the Techniques button (its showcase video)
     const news = () => { if (this.lobby !== lobby || this.menu) return; showNews(() => this.toggleMenu("summon"), () => this.showcaseTip()); };

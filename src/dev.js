@@ -174,6 +174,44 @@ function rankVoteCard() {
       field("Any questions?", sel.q)) : "",
     h("div", { class: "sub" }, st.note || ""));
 }
+// make your own polls (owner 2026-12-21): relay /polls keeps the list; a poll that is on shows on the title screen, answers are below each one
+async function pollsAct(body) {
+  S.cpNote = body.act === "list" ? "Loading…" : "Saving…"; render();
+  try {
+    const m = await devSign({ t: "polls", at: Date.now(), ...body });
+    const r = await fetch(RELAY + "/polls", { method: "POST", body: JSON.stringify(m) }), j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "the relay doesn't have /polls yet, redeploy it" : j.error || "relay said " + r.status);
+    S.cPolls = j.list; S.cpNote = { add: "Added. It's on the title screen now.", set: "Saved.", del: "Deleted." }[body.act] || "";
+    if (body.act === "add") S.np = null;
+  } catch (e) { S.cpNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't do that: " + (e.message || e); }
+  render();
+}
+function addPollCard() {
+  if (!S.cPolls && !S.cpNote) pollsAct({ act: "list" });
+  const N = (S.np ||= { q: "", ideas: false, opts: ["", ""], other: false }), full = "width:100%;box-sizing:border-box";
+  const kind = (v, name) => h("button", { class: N.ideas === v ? "hot" : "", onclick: () => { N.ideas = v; render(); } }, name);
+  return h("div", { class: "card" }, h("h2", {}, "Add a poll"),
+    h("input", { style: full, maxlength: 160, placeholder: "Question", value: N.q, oninput: (e) => { N.q = e.target.value; } }),
+    h("div", { class: "row", style: "margin:8px 0" }, kind(false, "Pick an option"), kind(true, "Players type ideas")),
+    ...(N.ideas ? [h("div", { class: "sub" }, "Players type their own ideas and rate everyone's up or down.")] : [
+      ...N.opts.map((t, i) => h("div", { class: "row", style: "margin-bottom:6px;flex-wrap:nowrap" },
+        h("input", { style: "flex:1;min-width:0", maxlength: 100, placeholder: `Option ${i + 1}`, value: t, oninput: (e) => { N.opts[i] = e.target.value; } }),
+        N.opts.length > 2 ? h("button", { title: "Remove this option", onclick: () => { N.opts.splice(i, 1); render(); } }, "✕") : null)),
+      h("div", { class: "row" }, N.opts.length < 8 ? h("button", { onclick: () => { N.opts.push(""); render(); } }, "+ Option") : null,
+        h("label", { class: "cb" }, h("input", { type: "checkbox", checked: N.other || null, onchange: (e) => { N.other = e.target.checked; } }), "Add \"Other\" (players type an answer)"))]),
+    h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "good", onclick: () => {
+      const opts = N.opts.map((t) => t.trim()).filter(Boolean);
+      if (!N.q.trim()) { S.cpNote = "Type a question first."; return render(); }
+      if (!N.ideas && opts.length < 2) { S.cpNote = "Needs at least 2 options."; return render(); }
+      pollsAct({ act: "add", q: N.q, ideas: N.ideas, opts, other: N.other });
+    } }, "Add poll")),
+    h("div", { class: "sub", style: "margin-top:6px" }, S.cpNote || ""));
+}
+const myPollCards = () => (S.cPolls || []).map((P) => { const c = pollCard(P, P.on);
+  c.append(h("div", { class: "row", style: "margin-top:10px" },
+    h("button", { onclick: () => pollsAct({ act: "set", id: P.id, on: !P.on }) }, P.on ? "Take off the title screen" : "Put on the title screen"),
+    h("button", { class: "bad", onclick: () => { if (confirm(`Delete the poll "${P.q}"?`)) pollsAct({ act: "del", id: P.id }); } }, "Delete poll")));
+  return c; });
 function pollCard(POLL, live) {
   S.polls ||= {}; const st = (S.polls[POLL.id] ||= {});
   const load = async () => {
@@ -677,7 +715,7 @@ const CATS = [
 ];
 // Social (owner): a row of buttons, each opens one page (remembered in rallyriot.devsocial)
 const SOCIAL = [
-  ["poll", "Poll", "The poll on the title screen, then the closed ones", () => [pollCard(TITLE_POLL, true), pollCard(LENGTH_POLL, true), rankVoteCard(), ...pollCards()]],
+  ["poll", "Poll", "Add your own polls; the closed ones are at the bottom", () => [addPollCard(), ...myPollCards(), pollCard(TITLE_POLL, false), pollCard(LENGTH_POLL, false), rankVoteCard(), ...pollCards()]],
   ["clips", "Clips", "Every saved match replay", () => [clipsCard()]],
   ["names", "Usernames", "Who joined, newest first", () => (S.data ? [namesCard()] : [h("div", { class: "card sub" }, "Loading…")])],
 ];

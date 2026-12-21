@@ -202,6 +202,19 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     if (!/^[A-Za-z0-9_-]{4,64}$/.test(id) || !v.length) return json({ error: "bad" }, 400);
     return json(await st.rtAdd(id, v));
   }
+  // community polls made on dev.html → Social → Poll. GET /polls -> {list: the ones on the title screen}; POST dev-signed {t:"polls", at, act}:
+  // "list" (all), "add" {q, ideas, opts: [labels], other}, "set" {id, on}, "del" {id} -> {ok, list}. Votes stay in the Poll object of that id.
+  if (parts[0] === "polls") {
+    const st = env.STORE.get(env.STORE.idFromName("__polls__"));
+    if (req.method === "GET") return new Response(JSON.stringify({ list: (await st.pollsGet()).filter((x) => x.on) }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    const body = await req.text(); if (body.length > 8000) return json({ error: "too large" }, 413);
+    let j; try { j = JSON.parse(body); } catch (e) { return json({ error: "bad json" }, 400); }
+    if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
+    let p; try { p = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
+    if (p.t !== "polls" || typeof p.at !== "number" || Math.abs(Date.now() - p.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
+    const r = await st.pollsAct(p); return json(r, r.error ? 400 : 200);
+  }
   if (parts[0] === "flags") {
     const st = env.STORE.get(env.STORE.idFromName("__flags__"));
     if (req.method === "GET") return new Response(JSON.stringify((await st.flagsGet()) || {}), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
@@ -384,6 +397,24 @@ export class Store extends DurableObject {
   async grantUndo(id, on) {   // marks it undone (on) or puts it back (the save couldn't be changed); null = can't
     const g = await this.ctx.storage.get("g:" + id); if (!g || !g.k || !g.n || g.undoOf || !!g.undone === on) return null;
     await this.ctx.storage.put("g:" + id, { ...g, undone: on }); return g;
+  }
+  async pollsGet() { return (await this.ctx.storage.get("polls")) || []; }
+  async pollsAct(p) {
+    let list = await this.pollsGet();
+    const clean = (t, n) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    if (p.act === "add") {
+      const q = clean(p.q, 160), ideas = !!p.ideas, L = ideas ? [] : (Array.isArray(p.opts) ? p.opts : []).map((t) => clean(t, 100)).filter(Boolean);
+      const opts = L.slice(0, 8).map((t, i) => ["o" + (i + 1), t]); if (!ideas && p.other) opts.push(["other", "Other"]);
+      if (!q) return { error: "type a question" };
+      if (!ideas && L.length < 2) return { error: "needs at least 2 options" };
+      if (L.length > 8) return { error: "max 8 options" };
+      if (list.length >= 40) return { error: "too many polls, delete an old one" };
+      list = [{ id: "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q, ideas, opts, on: true, at: Date.now() }, ...list];
+    } else if (p.act === "set") list = list.map((x) => (x.id === p.id ? { ...x, on: !!p.on } : x));
+    else if (p.act === "del") list = list.filter((x) => x.id !== p.id);
+    else if (p.act !== "list") return { error: "bad action" };
+    if (p.act !== "list") await this.ctx.storage.put("polls", list);
+    return { ok: true, list };
   }
   async flagsGet() { return (await this.ctx.storage.get("flags")) || {}; }
   async flagsSet(f) { const cur = (await this.ctx.storage.get("flags")) || {}; const next = { ...cur, ...f }; await this.ctx.storage.put("flags", next); return { ok: true, flags: next }; }
