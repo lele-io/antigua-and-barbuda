@@ -3,7 +3,7 @@
 import { AWAKEN } from "./skills.js";
 import { h } from "./ui.js";
 import { devJwk, setDevKey, clearDevKey, devSign } from "./devkey.js";
-import { approvedList, deviceId, deviceCode, cleanId } from "./gate.js";
+import { approvedList, deviceId, deviceCode, cleanId, playerTag } from "./gate.js";
 import { BOSS_IDS } from "./bosses.js";
 import { STAND_MODEL_IDS } from "./jojo/data.js";
 import { GYM_MODEL_IDS } from "./gym/config.js";
@@ -64,6 +64,73 @@ function keyCard() {
 
 // approved devices: only these (and devices with the dev key) can open the game. Paste a player's device code (shown on their "This page isn't available" screen).
 async function loadApproved() { S.ap = await approvedList(); render(); }
+async function publishList(ap) {
+  const short = (l, n) => l.slice(0, 300).map(([i, x]) => [String(i).slice(0, n), String(x || "").slice(0, 20)]);
+  const m = await devSign({ t: "gate", at: Date.now(), mode: ap.mode === "all" ? "all" : "list", allow: short(ap.allow, 12), people: short(ap.people, 24) });
+  const r = await fetch(RELAY + "/approved", { method: "POST", body: JSON.stringify(m) });
+  if (!r.ok) throw new Error(r.status === 404 ? "The relay doesn't have /approved yet — redeploy it." : "relay said " + r.status);
+  if ((await r.json().catch(() => ({}))).ok === false) throw new Error("a newer list was saved somewhere else, try again");
+}
+
+// Players (owner, like the Cupidium dev page): every known username with Allow / Remove, plus a drop-down. Applies at once, on top of the
+// saved list (unsaved edits in the Approved devices card stay unsaved). A player counts as allowed by their tag (playerTag of profile.id),
+// or by an approved device code that is theirs (the code they last played with, or one labelled with their name).
+const TAGS = new Map();   // profile.id -> tag
+let tagging = false;
+async function loadTags(list) {
+  const todo = list.filter((x) => !TAGS.has(x.i)); if (!todo.length || tagging) return;
+  tagging = true; try { for (const x of todo) TAGS.set(x.i, await playerTag(x.i)); } finally { tagging = false; } render();
+}
+function knownPlayers() {
+  const m = new Map(), d = S.data;
+  for (const x of d.names || []) if (x.i && x.n) m.set(x.i, { i: x.i, n: x.n, last: x.t || 0 });
+  for (const dv of d.devices) { const p = m.get(dv.id); if (p) Object.assign(p, { last: dv.last || p.last, g: dv.g, ban: dv.ban }); else if (dv.n) m.set(dv.id, { i: dv.id, n: dv.n, last: dv.last, g: dv.g, ban: dv.ban }); }
+  return [...m.values()].sort((a, b) => a.n.localeCompare(b.n, undefined, { sensitivity: "base" }));
+}
+const sameName = (a, b) => !!a && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+const ownCode = (x) => (a) => a[0] === x.g || sameName(a[1], x.n);
+const isAllowed = (ap, x) => ap.people.some((a) => a[0] === TAGS.get(x.i)) || ap.allow.some(ownCode(x));
+async function setAccess(x, on) {
+  if (S.plBusy) return;
+  S.plBusy = true; S.plNote = "Saving…"; render();
+  try {
+    const tag = await playerTag(x.i), cur = await approvedList();
+    if (!cur.fresh) throw new Error("couldn't load the current list");
+    const edit = (ap) => { ap.people = ap.people.filter((a) => a[0] !== tag); if (on) ap.people.push([tag, x.n]); else ap.allow = ap.allow.filter((a) => !ownCode(x)(a)); };
+    edit(cur);
+    if (cur.people.length > 300) throw new Error("the list is full (300 players)");
+    await publishList(cur);
+    if (S.ap) edit(S.ap); else S.ap = cur;
+    S.plNote = on ? `${x.n} can play now.` : `${x.n} was removed.`; S.pick = "";
+  } catch (e) { S.plNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't save: " + (e.message || e); }
+  S.plBusy = false; render();
+}
+function playersCard() {
+  const ap = S.ap;
+  if (!ap || !S.data) return h("div", { class: "card" }, h("h2", {}, "Players"), h("div", { class: "sub" }, "Loading…"));
+  const all = knownPlayers(); loadTags(all);
+  const out = all.filter((x) => !x.ban && !isAllowed(ap, x)), nIn = all.filter((x) => isAllowed(ap, x)).length;
+  const sel = h("select", { "aria-label": "Player", style: "flex:1;min-width:180px", onchange: () => { S.pick = sel.value; go.disabled = S.plBusy || !sel.value; } },
+    h("option", { value: "" }, out.length ? "Pick a player…" : "Everyone is allowed"), ...out.map((x) => h("option", { value: x.i }, `${x.n} · ${ago(x.last)}`)));
+  sel.value = out.some((x) => x.i === S.pick) ? S.pick : "";
+  const go = h("button", { class: "hot", onclick: () => { const x = out.find((p) => p.i === sel.value); if (x) setAccess(x, true); } }, "Allow");
+  go.disabled = S.plBusy || !sel.value;
+  const btn = (cls, text, fn) => { const b = h("button", { class: cls, onclick: fn }, text); b.disabled = !!(S.plBusy || S.busy); return b; };
+  return h("div", { class: "card" }, h("h2", {}, `Players (${nIn} of ${all.length} allowed)`),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, ap.mode === "all"
+      ? "Every device can play right now, so this list only matters once you switch to \"Only allowed devices\" below."
+      : "Allow and Remove apply right away. It works on the browser they last played in; a new one shows up under \"Recently seen, not allowed\"."),
+    h("div", { class: "row", style: "margin-bottom:8px" }, sel, go),
+    h("div", { class: "msg", role: "status" }, S.plNote || ""),
+    all.length ? h("div", { class: "scroll plist" }, h("table", { class: "tbl" }, h("tbody", {}, ...all.map((x) => {
+      const ok = isAllowed(ap, x);
+      return h("tr", { class: x.ban ? "banned" : "" },
+        h("td", {}, h("b", {}, x.n), x.i === myId ? h("span", { class: "me" }, "THIS BROWSER") : null),
+        h("td", { class: "sub hide-sm" }, ago(x.last)),
+        h("td", {}, x.ban ? h("span", { class: "chip ban" }, "Banned") : ok ? h("span", { class: "chip ok" }, "Allowed") : h("span", { class: "chip lock" }, "Not allowed")),
+        h("td", { style: "text-align:right" }, x.ban ? btn("good", "Unban", () => act({ act: "unban", d: x.i })) : ok ? btn("bad", "Remove", () => setAccess(x, false)) : btn("hot", "Allow", () => setAccess(x, true))));
+    })))) : h("div", { class: "sub" }, "No usernames yet."));
+}
 function approvedCard() {
   const ap = S.ap;
   if (!ap) return h("div", { class: "card" }, h("h2", {}, "Approved devices"), h("div", { class: "sub" }, "Loading…"));
@@ -77,22 +144,21 @@ function approvedCard() {
   const save = async () => {
     S.apNote = "Saving…"; render();
     try {
-      if (ap.mode === "list" && !ap.allow.length && !confirm("Only allowed devices, and the list is empty: nobody without the dev key can play. Save anyway?")) { S.apNote = "Not saved."; return render(); }
-      const m = await devSign({ t: "gate", at: Date.now(), mode: ap.mode === "all" ? "all" : "list", allow: ap.allow.slice(0, 300).map(([i, l]) => [String(i).slice(0, 12), String(l || "").slice(0, 20)]) });
-      const r = await fetch(RELAY + "/approved", { method: "POST", body: JSON.stringify(m) });
-      if (!r.ok) throw new Error(r.status === 404 ? "The relay doesn't have /approved yet — redeploy it." : "relay said " + r.status);
+      if (ap.mode === "list" && !ap.allow.length && !ap.people.length && !confirm("Only allowed devices, and the list is empty: nobody without the dev key can play. Save anyway?")) { S.apNote = "Not saved."; return render(); }
+      await publishList(ap);
       S.apNote = "Saved. Devices pick it up within a minute."; S.ap = await approvedList();
     } catch (e) { S.apNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't save: " + (e.message || e); S.err = true; }
     render();
   };
   // (owner: like the Cupidium dev page) who may play: every device, or only the list; blocked devices that tried show below with Allow
   const modeBtn = (m, label) => h("button", { class: ap.mode === m ? "hot" : "", onclick: () => { ap.mode = m; S.apNote = "Not saved yet."; render(); } }, label);
-  const knocks = ((S.data && S.data.knocks) || []).filter((k) => !ap.allow.some((a) => a[0] === k.id)).slice(0, 30);
+  const inBy = new Set(((S.data && S.data.devices) || []).filter((dv) => dv.g && ap.people.some((a) => a[0] === TAGS.get(dv.id))).map((dv) => dv.g));   // let in by username
+  const knocks = ((S.data && S.data.knocks) || []).filter((k) => !inBy.has(k.id) && !ap.allow.some((a) => a[0] === k.id)).slice(0, 30);
   return h("div", { class: "card" }, h("h2", {}, `Approved devices (${ap.allow.length})`),
     h("div", { class: "row", style: "margin-bottom:8px" }, modeBtn("all", "Every device can play"), modeBtn("list", "Only allowed devices")),
     h("div", { class: "sub", style: "margin-bottom:8px" }, ap.mode === "all"
       ? "Anyone with the link can open the game (bans still apply). The list below is kept for when you switch back."
-      : "Only these devices (and any device with the dev key) can open the game. Everyone else sees the not-approved page with their device code."),
+      : "Only these devices, the players allowed above and any device with the dev key can open the game. Everyone else sees the not-approved page with their device code."),
     h("div", { class: "row", style: "margin-bottom:10px" }, id, lbl, h("button", { class: "hot", onclick: () => add(id.value, lbl.value.trim()) }, "Admit"),
       ap.allow.some((a) => a[0] === deviceId()) ? null : h("button", { onclick: () => add(deviceId(), "me (dev)") }, "Admit this device")),
     ap.allow.length ? h("div", { class: "scroll" }, h("table", { class: "tbl" }, h("tbody", {}, ...ap.allow.map(([i, l]) => h("tr", {},
@@ -709,7 +775,7 @@ const CATS = [
   ["players", "Players", "Usernames, devices and bans", () => (S.data ? [namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
   ["spins", "Give", "Give spins and rackets, and everything you gave", () => { const [give, log] = spinsPage(); return [give, giveCard(), log]; }],
   ["passwords", "Passwords", "Set and view account passwords", () => [passwordsCard()]],
-  ["access", "Access", "Which devices and sites may open the game", () => [sitesCard(), approvedCard()]],
+  ["access", "Access", "Which players, devices and sites may open the game", () => [playersCard(), sitesCard(), approvedCard()]],
   ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],
   ["key", "Dev key", "This device's developer key", () => [keyCard()]],
 ];

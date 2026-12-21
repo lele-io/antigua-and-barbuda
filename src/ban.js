@@ -4,7 +4,7 @@
 // The relay returns a token on unlock; game sockets and name claims carry it (gateQuery / gateToken) and are refused
 // without it. If the relay can't be reached at all the game still starts (the online parts just won't connect).
 import { profile } from "./save.js";
-import { blockedImage, codePill } from "./gate.js";
+import { blockedImage, codePill, deviceId } from "./gate.js";
 import "./gate.css";
 
 const RELAY = (import.meta.env.VITE_RELAY_URL || "http://localhost:8787").replace(/\/$/, "");
@@ -25,7 +25,7 @@ async function post(path, body) {
   } catch (e) { return null; } finally { clearTimeout(to); }
 }
 const name = () => (profile().named ? profile().name : "");
-const check = () => post("/gate", { d: profile().id, t: tok, n: name() });
+const check = () => post("/gate", { d: profile().id, t: tok, n: name(), g: deviceId() });
 
 // blocked page, the same one One in a Cupidium shows to devices that aren't allowed (a plain browser-style error page).
 // code: DEVICE_NOT_ALLOWED (banned).

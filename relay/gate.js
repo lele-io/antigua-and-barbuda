@@ -1,10 +1,10 @@
 // Password gate + device bans for Rally Riot. One Durable Object ("__gate__") holds everything:
 //   "cfg"        {h, s, v}  password hash (PBKDF2-SHA256, salt s) and version v (bumped on every change: everyone re-enters it)
-//   "d:<device>" {id, n, ip, first, last, t, v, ban?:{at, why}}  every device that has opened the game (device = profile.id)
+//   "d:<device>" {id, n, ip, first, last, t, v, g?: device code, ban?:{at, why}}  every device that has opened the game (device = profile.id)
 //   "k:<code>"   {id, n, ip, first, last}  devices that hit the "not approved" page (device code = rallyriot.device), max KNOCK_MAX
 //   "ip:<ip>"    {at, why, d}  IP bans (a ban can cover the device's last IP too, so clearing the browser doesn't dodge it)
 // Routes (worker side, gateRoute):
-//   POST /gate        {d, t, n}   -> {ok} | {ok:false, need:true} (password needed) | {ok:false, ban:{why, at}}
+//   POST /gate        {d, t, n, g}   -> {ok} | {ok:false, need:true} (password needed) | {ok:false, ban:{why, at}}
 //   POST /gate/knock  {g, n}      a blocked device reports itself (dev.html → Access → Recently seen, not allowed)
 //   POST /gate/unlock {d, pw, n}  -> {ok, t} | {ok:false, wrong:true} | {ok:false, slow:true} | {ok:false, ban}
 //   POST /gate/dev    {p, sig}    developer actions (every answer also lists the chat usernames: {i, n, t = first claimed}), p signed with the dev key (devOk in chat.js), fresh within 5 min:
@@ -53,7 +53,7 @@ export async function gateRoute(req, env, parts, json) {
   const d = String(j.d || "");
   if (!DEV_RE.test(d)) return json({ error: "bad device" }, 400);
   if (sub === "unlock") return json(await g.unlock(d, String(j.pw || "").slice(0, 200), ip, clean(j.n, 16)));
-  if (sub === "") return json(await g.check(d, String(j.t || ""), ip, clean(j.n, 16)));
+  if (sub === "") return json(await g.check(d, String(j.t || ""), ip, clean(j.n, 16), /^[a-z0-9]{12}$/.test(j.g || "") ? j.g : ""));
   return json({ error: "not found" }, 404);
 }
 
@@ -69,15 +69,15 @@ export class Gate extends DurableObject {
     return null;
   }
   // seen: remember who opened the game (name, IP, last time); written at most once a minute per device
-  async seen(d, ip, n) {
+  async seen(d, ip, n, g) {
     const now = Date.now(), r = (await this.rec(d)) || { id: d, first: now, n: "", ip: "", last: 0 };
-    const changed = (n && n !== r.n) || (ip && ip !== r.ip) || now - r.last > 60e3;
-    if (n) r.n = n; if (ip) r.ip = ip;
+    const changed = (n && n !== r.n) || (ip && ip !== r.ip) || (g && g !== r.g) || now - r.last > 60e3;
+    if (n) r.n = n; if (ip) r.ip = ip; if (g) r.g = g;
     if (changed) { r.last = now; await this.ctx.storage.put("d:" + d, r); }
     return r;
   }
-  async check(d, t, ip, n) {
-    const r = await this.seen(d, ip, n), ban = await this.banFor(r, ip);
+  async check(d, t, ip, n, g) {
+    const r = await this.seen(d, ip, n, g), ban = await this.banFor(r, ip);
     if (ban) return { ok: false, ban };
     return { ok: true, open: true };   // the client has no password screen any more (device approval replaced it): bans only
   }

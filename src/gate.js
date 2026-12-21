@@ -34,23 +34,33 @@ async function verify(p, sig) {
     return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, ub64(sig), te.encode(p)); } catch (e) { return false; }
 }
 // accept a signed list only if the dev key signed it and it is not older than what we have
-let LIST = null;   // {at, mode, allow:[[id,label]]}; mode "all" = every device may play (dev.html → Access), "list" (default) = only `allow`
+let LIST = null;   // {at, mode, allow:[[id,label]], people:[[tag,username]]}; mode "all" = every device may play (dev.html → Access), "list" (default) = only `allow`
 async function take(m) {
   if (!m || typeof m.p !== "string" || typeof m.sig !== "string" || !(await verify(m.p, m.sig))) return false;
   let q; try { q = JSON.parse(m.p); } catch (e) { return false; }
   if (q.t !== "gate" || !Array.isArray(q.allow)) return false;
   if (LIST && LIST.at > q.at) return true;
-  LIST = { at: q.at, mode: q.mode === "all" ? "all" : "list", allow: q.allow }; store.set("rallyriot.gate", { p: m.p, sig: m.sig });
+  LIST = { at: q.at, mode: q.mode === "all" ? "all" : "list", allow: q.allow, people: Array.isArray(q.people) ? q.people : [] }; store.set("rallyriot.gate", { p: m.p, sig: m.sig });
+  if (LIST.people.length && !myTag && !allowed()) { const id = profileId(); if (id) { myTag = await playerTag(id).catch(() => ""); store.set("rallyriot.gatetag", myTag); } }
   return true;
 }
-const allowed = () => isDev() || (!!LIST && (LIST.mode === "all" || LIST.allow.some((a) => a[0] === deviceId())));
+// players allowed by username (dev.html → Access → Players): the list is public, so it holds a slow hash of the player's profile.id, never the id itself
+export async function playerTag(id) {
+  const k = await crypto.subtle.importKey("raw", te.encode(String(id)), "PBKDF2", false, ["deriveBits"]);
+  return Array.from(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", iterations: 100000, salt: te.encode("rallyriot-gate") }, k, 96)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+let myTag = "";
+const profileId = () => String(store.get("rallyriot.profile.v1", null)?.id || "");
+const allowed = () => isDev() || (!!LIST && (LIST.mode === "all" || LIST.allow.some((a) => a[0] === deviceId()) || (!!myTag && LIST.people.some((a) => a[0] === myTag))));
 // a blocked device tells the relay it tried (POST /gate/knock): dev.html → Access lists it under "Recently seen, not allowed"
 function knock() {
   let n = ""; try { const p = JSON.parse(localStorage.getItem("rallyriot.profile.v1") || "{}"); if (p.named) n = String(p.name || "").slice(0, 16); } catch (e) {}
   fetch(RELAY_URL + "/gate/knock", { method: "POST", body: JSON.stringify({ g: deviceId(), n }) }).catch(() => {});
 }
+let NEVER = false;   // the relay answered, but no list was ever saved
 async function fetchList() {
-  try { const r = await fetch(RELAY_URL + "/approved", { cache: "no-store" }); if (!r.ok) return false; const j = await r.json(); return j && j.p ? take(j) : false; } catch (e) { return false; }
+  NEVER = false;
+  try { const r = await fetch(RELAY_URL + "/approved", { cache: "no-store" }); if (!r.ok) return false; const j = await r.json(); NEVER = !!j && !j.p; return j && j.p ? take(j) : false; } catch (e) { return false; }
 }
 
 // The blocked pages (this one and the ban page in ban.js) show a full-screen image instead of the text when there is one:
@@ -144,4 +154,8 @@ export function gateBoot() {
 }
 
 // for dev.js: the current signed list (fetched fresh) and a way to publish a new one
-export async function approvedList() { await fetchList(); return LIST ? { at: LIST.at, mode: LIST.mode, allow: LIST.allow.map((a) => a.slice()) } : { at: 0, mode: "list", allow: [] }; }
+// (fresh = the relay answered with a list: never publish on top of a stale copy)
+export async function approvedList() {
+  const fresh = (await fetchList()) || (NEVER && !LIST);
+  return LIST ? { fresh, at: LIST.at, mode: LIST.mode, allow: LIST.allow.map((a) => a.slice()), people: LIST.people.map((a) => a.slice()) } : { fresh, at: 0, mode: "list", allow: [], people: [] };
+}

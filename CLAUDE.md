@@ -950,3 +950,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `/poll/<id>` objects (ids `c-…`). main.goTitle puts them above the doc card (`customPolls`).
 - Title screen: the pass polls are gone; `docCard` (poll.js) "Pokémon pass ideas? Go to doc" sits in `.polls`; set `DOC_URL` to make it a link.
 - Pokémon pass starts Mon 2026-12-21 (POKE_START); pass seasons shift one week from `SHIFT_WEEK` 2973 (pass.js passNo), the JoJo season S1486 lasted one week.
+- Allow by username (owner 2026-12-21): dev.html → Access → Players (drop-down + Allow / Remove per known username, saved at once). The signed list has
+  `people: [[playerTag(profile.id), username]]` next to `allow`; the tag is PBKDF2 because the list is public. gate.js + the index.html inline gate
+  (cached `rallyriot.gatetag`) honor it. `/gate` also sends the device code `g`, so dev.html knows which approved code is whose.
