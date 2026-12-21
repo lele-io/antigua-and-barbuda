@@ -5,7 +5,7 @@ import { awakenBlock } from "./techguide.js";
 import { h } from "./ui.js";
 import { iconEl } from "./icons.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
-import { profile, update } from "./save.js";
+import { profile, update, acctGet, acctSet } from "./save.js";
 import { buySpins, PRICES } from "./economy.js";
 import { formVariants } from "./bossmodel.js";
 import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph, techRarityColor } from "./skills.js";
@@ -19,7 +19,7 @@ import { sfx } from "./sfx.js";
 import { playHorizon, hzEscape } from "./horizonplay.js";
 import { announcePull, pullsShown } from "./chat.js";
 import { playCupidiumConvene } from "./cupidconvene.js";
-import { playPrankConvene, PRANK_CHANCE } from "./prankconvene.js";
+import { playPrankConvene, PRANK_CHANCE, PRANK_SEEN } from "./prankconvene.js";
 import "./summon.css";
 import { HAIR, OUTFIT, HAT, FACE, EYES, BROWS, MOUTH, BUILD, EYEWEAR, NECK, WRIST, SKIN_TONES, PALETTE, EYE_COLORS, DEFAULT_LOOK, normalizeLook, randomLook } from "./looks.js";
 
@@ -456,7 +456,9 @@ export function openSummon(host, lobby, hud) {
     hud && hud();
     wrap.style.display = "none";
     const go = () => reveal(host, lobby, results, () => { pullsShown(); wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
-    if (Math.random() < 1 - (1 - PRANK_CHANCE) ** results.length) playPrankConvene().then(go); else go();   // fake Cupidium opening, then the real pull: 1 in 10,000 per racket pulled (a 10x or Spin all rolls once for every racket in it)
+    // fake Cupidium opening, then the real pull: 1 in 10,000 per racket pulled (a 10x or Spin all rolls once for every racket in it),
+    // only ever once per player (owner 2026-12-21; remembered on the account the moment it starts)
+    if (!acctGet(PRANK_SEEN, false) && Math.random() < 1 - (1 - PRANK_CHANCE) ** results.length) { acctSet(PRANK_SEEN, true); playPrankConvene().then(go); } else go();
   }
   function goSkill(n) {
     const results = [];

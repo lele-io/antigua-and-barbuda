@@ -4,6 +4,7 @@ import { sfx } from "./sfx.js";
 import { h } from "./ui.js";
 
 export const PRANK_CHANCE = 1 / 10000;   // per racket pulled
+export const PRANK_SEEN = "rallyriot.cv1";   // account kv: this player had it, never again
 const T = { beats: [0.9, 2.3, 3.7], fade: 4.6, text: 5.2, done: 9.2 };
 const COLS = ["#ff4f93", "#ffd23d", "#4ab0ff", "#7dff8a", "#c77dff", "#ff8a3d", "#ffffff"];
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
