@@ -40,7 +40,7 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { spotlight } from "./spotlight.js";
-import { docCard, pollCard, customPolls } from "./poll.js";
+import { pollCard, customPolls } from "./poll.js";
 import { saveClip, loadClip, loadClipBody, cutClip, unpack, gunzip, clipAct, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
 import { trimmer } from "./trim.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
@@ -269,7 +269,7 @@ class Game {
         small("summon", "w_summon", "Summon", "summon"),
         small("loadout", "w_loadout", "Loadout", "loadout"),
         h("div", { class: "popwrap" }, socialBtn, socialMenu)),
-      (pollBox = h("div", { class: "polls" }, docCard())));   // (owner 2026-12-20) the polls are over (answers on dev.html): a pointer to the ideas doc
+      (pollBox = h("div", { class: "polls" })));   // only the owner's own polls (below)
     customPolls().then((L) => { if (pollBox.isConnected) pollBox.prepend(...L.map((P) => pollCard(P))); });   // the owner's own polls (dev.html → Social → Poll)
     this.drawTopbar();
     // one-time "what's new" pop-up (news.js); "Not now" on Cupidium's leads to the spotlight on the Techniques button (its showcase video)
