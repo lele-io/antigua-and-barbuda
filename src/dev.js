@@ -825,7 +825,10 @@ function socialPage() {
     class: id === sub ? "hot" : "", title: why, onclick: () => { S.social = id; localStorage.setItem("rallyriot.devsocial", id); render(); },
   }, name))), h("div", { class: "sub", style: "margin-bottom:8px" }, P[2]), ...P[3]()];
 }
+let shownCat = "";
 function render() {
+  // a redraw of the same page keeps the scroll positions (page + player list)
+  const y = window.scrollY, ly = app.querySelector(".plist")?.scrollTop || 0;
   app.innerHTML = "";
   const head = h("header", {}, h("h1", {}, "RALLY ", h("span", {}, "RIOT"), " · dev"));
   const msg = h("div", { class: "msg" + (S.err ? " err" : "") }, S.msg);
@@ -838,6 +841,8 @@ function render() {
   }, h("b", {}, name), h("span", {}, sub))));
   const main = h("div", { class: "dmain" }, h("div", { class: "dtitle" }, h("h2", {}, C[1]), h("span", { class: "sub" }, C[2])), msg, ...C[3]().filter(Boolean));
   app.append(head, h("div", { class: "dlayout" }, nav, main));
+  if (cat === shownCat) { const l = app.querySelector(".plist"); if (l) l.scrollTop = ly; window.scrollTo(0, y); }
+  shownCat = cat;
 }
 
 render();
