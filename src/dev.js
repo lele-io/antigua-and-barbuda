@@ -74,61 +74,93 @@ async function publishList(ap) {
 
 // Players (owner, like the Cupidium dev page): every known username with Allow / Remove, plus a drop-down. Applies at once, on top of the
 // saved list (unsaved edits in the Approved devices card stay unsaved). A player counts as allowed by their tag (playerTag of profile.id),
-// or by an approved device code that is theirs (the code they last played with, or one labelled with their name).
+// or by an approved device code that is theirs (the code they last played with, or one labelled with their name). One row per username, all its browsers together.
 const TAGS = new Map();   // profile.id -> tag
 let tagging = false;
 async function loadTags(list) {
   const todo = list.filter((x) => !TAGS.has(x.i)); if (!todo.length || tagging) return;
   tagging = true; try { for (const x of todo) TAGS.set(x.i, await playerTag(x.i)); } finally { tagging = false; } render();
 }
+const sameName = (a, b) => nameKey(a) === nameKey(b) && !!nameKey(a);
+const nameKey = (n) => String(n || "").trim().toLowerCase().replace(/\s+/g, " ");
+// one row per username (owner): `b` = every browser that played under it {i: profile.id, g: device code, last, ban}
 function knownPlayers() {
   const m = new Map(), d = S.data;
   for (const x of d.names || []) if (x.i && x.n) m.set(x.i, { i: x.i, n: x.n, last: x.t || 0 });
   for (const dv of d.devices) { const p = m.get(dv.id); if (p) Object.assign(p, { last: dv.last || p.last, g: dv.g, ban: dv.ban }); else if (dv.n) m.set(dv.id, { i: dv.id, n: dv.n, last: dv.last, g: dv.g, ban: dv.ban }); }
-  return [...m.values()].sort((a, b) => a.n.localeCompare(b.n, undefined, { sensitivity: "base" }));
+  const by = new Map();
+  for (const x of m.values()) {
+    const k = nameKey(x.n), p = by.get(k) || { k, n: x.n, last: 0, b: [] };
+    p.b.push(x); p.last = Math.max(p.last, x.last); by.set(k, p);
+  }
+  return [...by.values()].sort((a, b) => a.n.localeCompare(b.n, undefined, { sensitivity: "base" }));
 }
-const sameName = (a, b) => !!a && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
-const ownCode = (x) => (a) => a[0] === x.g || sameName(a[1], x.n);
-const isAllowed = (ap, x) => ap.people.some((a) => a[0] === TAGS.get(x.i)) || ap.allow.some(ownCode(x));
-async function setAccess(x, on) {
+// a player's approved device codes: a code one of their browsers reported, or one labelled with their name
+const ownCode = (p) => (a) => p.b.some((x) => x.g && x.g === a[0]) || sameName(a[1], p.n);
+// device codes known for some browsers under a username: reported when they get into the game, tried from the blocked page, or approved with that name as label
+function codesOf(n, browsers) {
+  const m = new Map(), put = (c, last, why) => { if (c && !m.has(c)) m.set(c, { c, last, why }); };
+  for (const x of browsers) put(x.g, x.last, x.ban ? "banned" : "");
+  if (nameKey(n)) {
+    for (const k of (S.data && S.data.knocks) || []) if (sameName(k.n, n)) put(k.id, k.last, "blocked page");
+    for (const [i, l] of (S.ap && S.ap.allow) || []) if (sameName(l, n)) put(i, 0, "approved device");
+  }
+  return [...m.values()];
+}
+const codeLines = (list) => (list.length ? list.map((x) => h("div", { class: "mono" }, deviceCode(x.c), h("span", { class: "why" }, [x.last ? ago(x.last) : "", x.why].filter(Boolean).map((t) => " · " + t).join(""))))
+  : [h("div", { class: "why" }, "No device code yet: it shows once they open the game")]);
+// "ban" = every browser banned, "all" / "some" / "none" = how many of the others may play
+function accessOf(ap, p) {
+  const live = p.b.filter((x) => !x.ban); if (!live.length) return "ban";
+  const n = live.filter((x) => ap.people.some((a) => a[0] === TAGS.get(x.i)) || (x.g && ap.allow.some((a) => a[0] === x.g))).length;
+  return n === live.length ? "all" : n || ap.allow.some(ownCode(p)) ? "some" : "none";
+}
+async function setAccess(p, on) {
   if (S.plBusy) return;
   S.plBusy = true; S.plNote = "Saving…"; render();
   try {
-    const tag = await playerTag(x.i), cur = await approvedList();
+    const all = new Set(), add = [];
+    for (const x of p.b) { const t = TAGS.get(x.i) || await playerTag(x.i); TAGS.set(x.i, t); all.add(t); if (!x.ban) add.push([t, p.n]); }
+    const cur = await approvedList(), own = ownCode(p);
     if (!cur.fresh) throw new Error("couldn't load the current list");
-    const edit = (ap) => { ap.people = ap.people.filter((a) => a[0] !== tag); if (on) ap.people.push([tag, x.n]); else ap.allow = ap.allow.filter((a) => !ownCode(x)(a)); };
+    const edit = (ap) => { ap.people = ap.people.filter((a) => !all.has(a[0]) && (on || !sameName(a[1], p.n))); if (on) ap.people.push(...add); else ap.allow = ap.allow.filter((a) => !own(a)); };
     edit(cur);
-    if (cur.people.length > 300) throw new Error("the list is full (300 players)");
+    if (cur.people.length > 300) throw new Error("the list is full (300 browsers)");
     await publishList(cur);
     if (S.ap) edit(S.ap); else S.ap = cur;
-    S.plNote = on ? `${x.n} can play now.` : `${x.n} was removed.`; S.pick = "";
+    S.plNote = on ? `${p.n} can play now.` : `${p.n} was removed.`; S.pick = "";
   } catch (e) { S.plNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't save: " + (e.message || e); }
   S.plBusy = false; render();
 }
 function playersCard() {
   const ap = S.ap;
   if (!ap || !S.data) return h("div", { class: "card" }, h("h2", {}, "Players"), h("div", { class: "sub" }, "Loading…"));
-  const all = knownPlayers(); loadTags(all);
-  const out = all.filter((x) => !x.ban && !isAllowed(ap, x)), nIn = all.filter((x) => isAllowed(ap, x)).length;
+  const all = knownPlayers(); loadTags(all.flatMap((p) => p.b));
+  const st = new Map(all.map((p) => [p, accessOf(ap, p)]));
+  const out = all.filter((p) => st.get(p) === "none" || st.get(p) === "some"), nIn = all.filter((p) => st.get(p) === "all" || st.get(p) === "some").length;
   const sel = h("select", { "aria-label": "Player", style: "flex:1;min-width:180px", onchange: () => { S.pick = sel.value; go.disabled = S.plBusy || !sel.value; } },
-    h("option", { value: "" }, out.length ? "Pick a player…" : "Everyone is allowed"), ...out.map((x) => h("option", { value: x.i }, `${x.n} · ${ago(x.last)}`)));
-  sel.value = out.some((x) => x.i === S.pick) ? S.pick : "";
-  const go = h("button", { class: "hot", onclick: () => { const x = out.find((p) => p.i === sel.value); if (x) setAccess(x, true); } }, "Allow");
+    h("option", { value: "" }, out.length ? "Pick a player…" : "Everyone is allowed"), ...out.map((p) => h("option", { value: p.k }, `${p.n} · ${ago(p.last)}`)));
+  sel.value = out.some((p) => p.k === S.pick) ? S.pick : "";
+  const go = h("button", { class: "hot", onclick: () => { const p = out.find((x) => x.k === sel.value); if (p) setAccess(p, true); } }, "Allow");
   go.disabled = S.plBusy || !sel.value;
   const btn = (cls, text, fn) => { const b = h("button", { class: cls, onclick: fn }, text); b.disabled = !!(S.plBusy || S.busy); return b; };
+  const CHIP = { ban: ["ban", "Banned"], all: ["ok", "Allowed"], some: ["lock", "Partly allowed"], none: ["lock", "Not allowed"] };
+  const unban = async (p) => { for (const x of p.b) if (x.ban && !(await act({ act: "unban", d: x.i }))) return; };
   return h("div", { class: "card" }, h("h2", {}, `Players (${nIn} of ${all.length} allowed)`),
     h("div", { class: "sub", style: "margin-bottom:8px" }, ap.mode === "all"
       ? "Every device can play right now, so this list only matters once you switch to \"Only allowed devices\" below."
-      : "Allow and Remove apply right away. It works on the browser they last played in; a new one shows up under \"Recently seen, not allowed\"."),
+      : "Allow and Remove apply right away, to every browser the player has used. A new one shows up under \"Recently seen, not allowed\"."),
     h("div", { class: "row", style: "margin-bottom:8px" }, sel, go),
     h("div", { class: "msg", role: "status" }, S.plNote || ""),
-    all.length ? h("div", { class: "scroll plist" }, h("table", { class: "tbl" }, h("tbody", {}, ...all.map((x) => {
-      const ok = isAllowed(ap, x);
-      return h("tr", { class: x.ban ? "banned" : "" },
-        h("td", {}, h("b", {}, x.n), x.i === myId ? h("span", { class: "me" }, "THIS BROWSER") : null),
-        h("td", { class: "sub hide-sm" }, ago(x.last)),
-        h("td", {}, x.ban ? h("span", { class: "chip ban" }, "Banned") : ok ? h("span", { class: "chip ok" }, "Allowed") : h("span", { class: "chip lock" }, "Not allowed")),
-        h("td", { style: "text-align:right" }, x.ban ? btn("good", "Unban", () => act({ act: "unban", d: x.i })) : ok ? btn("bad", "Remove", () => setAccess(x, false)) : btn("hot", "Allow", () => setAccess(x, true))));
+    all.length ? h("div", { class: "scroll plist" }, h("table", { class: "tbl" }, h("tbody", {}, ...all.map((p) => {
+      const s = st.get(p), nBan = p.b.filter((x) => x.ban).length;
+      const info = [p.b.length > 1 ? p.b.length + " browsers" : "", nBan && s !== "ban" ? nBan + " banned" : ""].filter(Boolean).join(" · ");
+      return h("tr", { class: s === "ban" ? "banned" : "" },
+        h("td", {}, h("b", {}, p.n), p.b.some((x) => x.i === myId) ? h("span", { class: "me" }, "THIS BROWSER") : null, info ? h("div", { class: "why" }, info) : null, ...codeLines(codesOf(p.n, p.b))),
+        h("td", { class: "sub hide-sm" }, ago(p.last)),
+        h("td", {}, h("span", { class: "chip " + CHIP[s][0] }, CHIP[s][1])),
+        h("td", {}, h("div", { class: "row", style: "justify-content:flex-end" }, s === "ban" ? btn("good", "Unban", () => unban(p)) : null,
+          s === "none" || s === "some" ? btn("hot", "Allow", () => setAccess(p, true)) : null, s === "all" || s === "some" ? btn("bad", "Remove", () => setAccess(p, false)) : null)));
     })))) : h("div", { class: "sub" }, "No usernames yet."));
 }
 function approvedCard() {
@@ -553,9 +585,9 @@ function devicesCard() {
     const s = status(dv);
     if (S.filter === "banned" && s !== "ban" && s !== "ipban") return false;
     if (S.filter === "recent" && Date.now() - dv.last > 864e5) return false;
-    return !q || [dv.n, dv.id, dv.ip].some((x) => String(x || "").toLowerCase().includes(q));
+    return !q || [dv.n, dv.id, dv.ip, dv.g && deviceCode(dv.g)].some((x) => String(x || "").toLowerCase().includes(q));
   });
-  const search = h("input", { placeholder: "search name, id or IP", value: S.q, style: "flex:1;min-width:180px" });
+  const search = h("input", { placeholder: "search name, id, code or IP", value: S.q, style: "flex:1;min-width:180px" });
   search.oninput = () => { S.q = search.value; const p = search.selectionStart; render(); const s2 = app.querySelector("input[data-s]"); if (s2) { s2.focus(); s2.setSelectionRange(p, p); } };
   search.dataset.s = "1";
   const tab = (k, label) => h("button", { class: "tab" + (S.filter === k ? " on" : ""), onclick: () => { S.filter = k; render(); } }, label);
@@ -566,7 +598,7 @@ function devicesCard() {
     const s = status(dv);
     return h("tr", { class: s === "ban" || s === "ipban" ? "banned" : "" },
       h("td", {}, h("b", {}, dv.n || "—"), dv.id === myId ? h("span", { class: "me" }, "THIS BROWSER") : null,
-        h("div", { class: "mono" }, dv.id), dv.ban && dv.ban.why ? h("div", { class: "why" }, "Reason: " + dv.ban.why) : null),
+        h("div", { class: "mono" }, dv.id), h("div", { class: "why" }, "Device code: ", h("span", { class: "mono" }, dv.g ? deviceCode(dv.g) : "not known yet")), dv.ban && dv.ban.why ? h("div", { class: "why" }, "Reason: " + dv.ban.why) : null),
       h("td", { class: "mono hide-sm" }, dv.ip || "—"),
       h("td", { title: fmt(dv.last) }, ago(dv.last), h("div", { class: "why hide-sm" }, "first " + fmt(dv.first))),
       h("td", {}, chip(s)),
@@ -603,7 +635,7 @@ function namesCard() {
       h("tbody", {}, ...shown.map((x) => {
         const dv = byId.get(x.i) || { id: x.i, n: x.n, ip: "" }, banned = !!(dv.ban);
         return h("tr", { class: banned ? "banned" : "" },
-          h("td", {}, h("b", {}, x.n), x.i === myId ? h("span", { class: "me" }, "THIS BROWSER") : null, h("div", { class: "mono" }, x.i)),
+          h("td", {}, h("b", {}, x.n), x.i === myId ? h("span", { class: "me" }, "THIS BROWSER") : null, h("div", { class: "mono" }, x.i), ...codeLines(codesOf(x.n, [dv]))),
           h("td", { title: fmt(x.t) }, x.t ? new Date(x.t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unknown"),
           h("td", {}, banned ? h("span", { class: "chip ban" }, "Banned") : byId.has(x.i) ? h("span", { class: "chip ok" }, "Seen") : h("span", { class: "chip lock" }, "Not back yet")),
           h("td", { style: "text-align:right" }, banned
