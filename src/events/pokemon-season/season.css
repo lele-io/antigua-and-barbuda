@@ -213,3 +213,4 @@ body.ps-seq .ps-hint { opacity: 1; }
 .ps-brow .ps-ri { min-width: 120px; } .ps-brow .ps-ri small { font: 800 11px system-ui; }
 @media (max-width: 640px) { .ps-tw { grid-template-columns: 1fr; } .ps-tarrow { justify-self: center; transform: rotate(90deg); } }
 .ps-tmon.click { cursor: pointer; } .ps-tmon.click:hover { transform: translateY(-1px); background: #fff0f0; }
+@media (max-height: 740px) { .ps-side { gap: 5px; } .ps-btn { padding: 4px 12px 6px; } }   /* ten buttons fit a short window */

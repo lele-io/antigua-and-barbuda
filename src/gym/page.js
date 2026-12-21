@@ -14,7 +14,7 @@ export const gymLevelName = (l) => LV[tierOf(l)];   // by bot.js tier, so any le
 export function gymCfg(i) {
   const G = GYMS[i];
   return { type: "casual", size: 1, level: G.level, points: G.pts, arena: G.arena, foeName: G.leader, foeSkill: G.skill, foeLook: G.look, foeModel: G.model,
-    foeAwk: RULES[G.id].kind === "awaken" ? RULES[G.id].awk0 : 0, foeMul: { move: G.k, reach: G.k, shot: G.k },
+    foeAwk: RULES[G.id].kind === "awaken" ? RULES[G.id].awk0 : 0, foeMul: { move: G.k, reach: G.k, shot: G.k }, foeSmash: G.smash,
     gym: G.id, gymSeed: (Math.random() * 2147483647) | 0, sim: { mode: "gym", gym: i }, rewardLabel: `Gym Challenge: ${G.leader}` };
 }
 // start loading the hero props as soon as the event is on screen (the match waits for them: gymGo)

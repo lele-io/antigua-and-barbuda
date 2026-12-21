@@ -6,40 +6,41 @@
 
 // ---------------------------------------------------------------- the eight gyms (order = unlock order)
 // level = bot tier (bot.js TIERS: 0.3 Normal, 0.4 Hard, 0.85 Expert, 1 Nightmare); k = the leader's move / reach / shot multiplier
-// (applyCfgMods foeMul); pts = first to; skill = the leader's own technique (gym/techs.js: a pass technique's mechanics under the leader's Pokémon, used on ~half the incoming shots
+// (applyCfgMods foeMul); smash = the leader's smash defense, over the tier's own (bot.js smashD [reaction factor, share read] /
+// smashMiss = sure misses: never above 90% returned); pts = first to; skill = the leader's own technique (gym/techs.js: a pass technique's mechanics under the leader's Pokémon, used on ~half the incoming shots
 // like bosses: bot.js techRoll); model = optional uploaded leader model (dev.html → Boss models), else `look` on the game avatar.
 export const GYMS = [
   { id: "water", n: 1, type: "Water", leader: "Misty", title: "The Tomboyish Mermaid", color: "#3aa8ff", color2: "#bff0ff", badge: "Cascade Badge",
     taunt: "My pool, my rules. Try not to slip on your way out!", rule: "The floor is wet: you speed up and stop slowly, and dashes start weaker.",
-    arena: "gym_water", level: 0.4, k: 1.05, pts: 7, skill: "gym_hydropump", model: "gym_misty",
+    arena: "gym_water", level: 0.4, k: 1.05, pts: 7, smash: { smashD: [0.25, 0.92], smashMiss: 0.25 }, skill: "gym_hydropump", model: "gym_misty",
     look: { skin: "#ffd9bd", hair: "ponytail", hairColor: "#ff7a3a", outfit: "tank", c1: "#ffd23d", c2: "#3aa8ff", eyes: "#2d4a9e", eyeStyle: "round", brows: "raised", mouth: "grin", build: "feminine", hat: "none", wrist: "band" } },
   { id: "electric", n: 2, type: "Electric", leader: "Lt. Surge", title: "The Lightning American", color: "#ffd23d", color2: "#fff3a8", badge: "Thunder Badge",
     taunt: "Lightning never strikes twice? Ha! Here it strikes all day, kid.", rule: "Lightning hits marked spots on both sides: get out of the yellow circles or you are paralyzed.",
-    arena: "gym_electric", level: 0.55, k: 1.1, pts: 9, skill: "gym_thunder", model: "gym_surge",
+    arena: "gym_electric", level: 0.55, k: 1.1, pts: 9, smash: { smashD: [0.25, 0.94], smashMiss: 0.22 }, skill: "gym_thunder", model: "gym_surge",
     look: { skin: "#f5c39d", hair: "crew", hairColor: "#f4e2a1", outfit: "tank", c1: "#5a6a3a", c2: "#ffd23d", eyes: "#2d4a9e", eyeStyle: "fierce", brows: "angry", mouth: "smirk", build: "strong", eyewear: "shades", neck: "chain" } },
   { id: "psychic", n: 3, type: "Psychic", leader: "Sabrina", title: "The Master of Psychic Power", color: "#d86aff", color2: "#ffd0f8", badge: "Marsh Badge",
     taunt: "I already saw how this ends. You lose.", rule: "Every shot bends sideways in flight (both sides), always landing inside the court.",
-    arena: "gym_psychic", level: 0.85, k: 1, pts: 9, skill: "gym_psychic", model: "gym_sabrina",
+    arena: "gym_psychic", level: 0.85, k: 1, pts: 9, smash: { smashD: [0.2, 0.95], smashMiss: 0.18 }, skill: "gym_psychic", model: "gym_sabrina",
     look: { skin: "#ffe6d2", hair: "long", hairColor: "#1f1b24", outfit: "gown", c1: "#c8325a", c2: "#1f1b24", eyes: "#d83a3f", eyeStyle: "narrow", brows: "thin", mouth: "neutral", build: "slim" } },
   { id: "rock", n: 4, type: "Rock", leader: "Brock", title: "The Rock-Solid Leader", color: "#c89a5a", color2: "#f0d8a8", badge: "Boulder Badge",
     taunt: "Rock-hard defense! Every boulder in here is on my side.", rule: "Boulders fall on marked shadows and block the court for a few seconds: dodge them, then run around them.",
-    arena: "gym_rock", level: 0.85, k: 1.05, pts: 9, skill: "gym_rockslide", model: "gym_brock",
+    arena: "gym_rock", level: 0.85, k: 1.05, pts: 9, smash: { smashD: [0.2, 0.95], smashMiss: 0.16 }, skill: "gym_rockslide", model: "gym_brock",
     look: { skin: "#c27f55", hair: "spiky", hairColor: "#33263d", outfit: "jacket", c1: "#5a7a3a", c2: "#d9a35e", eyes: "#1f1b24", eyeStyle: "narrow", brows: "thick", mouth: "smile", build: "strong" } },
   { id: "ghost", n: 5, type: "Ghost", leader: "Morty", title: "The Mystic Seer of the Future", color: "#8a6aff", color2: "#d8c8ff", badge: "Fog Badge",
     taunt: "The shuttle fades... can you feel where it will come back?", rule: "Each shot vanishes in the middle of its flight for the team it flies at, with no ground marker; it comes back just before it lands.",
-    arena: "gym_ghost", level: 1, k: 0.92, pts: 11, skill: "gym_meanlook", model: "gym_morty",
+    arena: "gym_ghost", level: 1, k: 0.92, pts: 11, smash: { smashD: [0.15, 0.96], smashMiss: 0.14 }, skill: "gym_meanlook", model: "gym_morty",
     look: { skin: "#ffe6d2", hair: "messy", hairColor: "#f4e2a1", outfit: "cloak", c1: "#3a3256", c2: "#8a63e0", eyes: "#8a63e0", eyeStyle: "narrow", brows: "soft", mouth: "neutral", build: "slim", hat: "headband", hatColor: "#3a3256", hatBand: "#8a63e0", neck: "scarf" } },
   { id: "ice", n: 6, type: "Ice", leader: "Pryce", title: "The Teacher of Winter's Harshness", color: "#8ae0ff", color2: "#eafaff", badge: "Glacier Badge",
     taunt: "Winter is patient. You are not.", rule: "Hail slows everyone a little; hailstones crash on marked spots and leave slippery frost behind.",
-    arena: "gym_ice", level: 1, k: 0.95, pts: 11, skill: "gym_icebeam", model: "gym_pryce",
+    arena: "gym_ice", level: 1, k: 0.95, pts: 11, smash: { smashD: [0.15, 0.97], smashMiss: 0.13 }, skill: "gym_icebeam", model: "gym_pryce",
     look: { skin: "#f5c39d", hair: "crew", hairColor: "#f2f0ec", outfit: "jacket", c1: "#5a3a2a", c2: "#9aa3ad", eyes: "#1f1b24", eyeStyle: "narrow", brows: "thick", mouth: "neutral", build: "chubby", neck: "scarf" } },
   { id: "fire", n: 7, type: "Fire", leader: "Blaine", title: "The Hotheaded Quiz Master", color: "#ff6a2a", color2: "#ffd27a", badge: "Volcano Badge",
     taunt: "Hah! Hope you packed Burn Heal!", rule: "Patches of floor smoulder, then burst into flames: standing in fire burns you (slower, weaker shots).",
-    arena: "gym_fire", level: 1, k: 0.97, pts: 11, skill: "gym_fireblast", model: "gym_blaine",
+    arena: "gym_fire", level: 1, k: 0.97, pts: 11, smash: { smashD: [0.15, 0.98], smashMiss: 0.12 }, skill: "gym_fireblast", model: "gym_blaine",
     look: { skin: "#e0a47a", hair: "crew", hairColor: "#f2f0ec", outfit: "polo", c1: "#f2f0ec", c2: "#d83a3f", eyes: "#1f1b24", eyeStyle: "narrow", brows: "raised", mouth: "grin", build: "slim", eyewear: "shades" } },
   { id: "dragon", n: 8, type: "Dragon", leader: "Clair", title: "The Blessed User of Dragon Pokémon", color: "#5a7aff", color2: "#7affd0", badge: "Rising Badge",
     taunt: "I'm the world's best Dragon master. Show me you deserve my badge.", rule: "Clair awakens twice in this match: her awakening bar starts part full and refills much faster after the first.",
-    arena: "gym_dragon", level: 1, k: 1, pts: 11, skill: "gym_dragonpulse", model: "gym_clair",
+    arena: "gym_dragon", level: 1, k: 1, pts: 11, smash: { smashD: [0.15, 0.98], smashMiss: 0.1 }, skill: "gym_dragonpulse", model: "gym_clair",
     look: { skin: "#ffe6d2", hair: "long", hairColor: "#2d4a9e", outfit: "dress", c1: "#1f1b24", c2: "#2d4a9e", eyes: "#2d4a9e", eyeStyle: "sharp", brows: "angry", mouth: "smirk", build: "feminine", wrist: "bands" } },
 ];
 export const GYM = Object.fromEntries(GYMS.map((g, i) => [g.id, { ...g, i }]));

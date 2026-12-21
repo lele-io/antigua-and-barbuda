@@ -94,7 +94,7 @@ const CLASH_AFTER = 2;   // s the game holds still after a clash, with the shutt
 const CL_DUR = { keys: CLASH, mash: 6, slice: 8 };   // react: 3 rounds (clashMode builds c.goAts)
 const CL_REACT_N = 3, CL_REACT_LATE = 1.2, CL_REACT_GAP = 1.3;   // reaction rounds, "too slow" after GO, s from one GO to the next round's start
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
-const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE!" };
+const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE OR FINGER!" };
 const clSeed = (a, b, n) => { let x = 7; for (const ch of `${a.id}|${b.id}|${n}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
 // bot reaction times: the average of every player's reaction presses ± 60 ms (reactavg.js; owner 2026-12-14: bots were too hard)
 const CL_BAR_K = { react: 3 };   // react: the bar moves 3x per round won (1-0 = 60% of the way, 2-0 = all the way)
@@ -245,7 +245,7 @@ export class Match {
     this.local = this.players.find((p) => p.id === this.opts.localId) || null;
     this.brains = new Map();
     // (the skill level lives on the player *description*: Player doesn't keep it, so reading p.level here made every bot Normal)
-    this.players.forEach((p, i) => { if (p.kind === "bot") this.brains.set(p, new BotBrain(this, p, this.opts.players[i].level ?? 0.5)); });
+    this.players.forEach((p, i) => { if (p.kind === "bot") { const o = this.opts.players[i], B = new BotBrain(this, p, o.level ?? 0.5); if (o.smashRead) B.tier = { ...B.tier, ...o.smashRead }; this.brains.set(p, B); } });   // smashRead: gym leaders' own smash defense (gym/config.js)
     this.viewSide = this.local ? this.local.side : -1;
     this.aim = [-this.viewSide * 6, 0];
 
@@ -1134,13 +1134,13 @@ export class Match {
     if (!S.on) {
       S.on = true; this.game.input.setWantLock(false); this.plainView = true;   // no bloom / grade (main.js); CSS blurs the 3D canvas
       S.cv = h("canvas", { class: "cl-trail" }); c.el?.append(S.cv);
-      S.move = (e) => {
-        const cur = [e.clientX, e.clientY], last = S.last; S.last = cur;
-        S.pts.push({ x: cur[0], y: cur[1], t: c.t });
+      // one blade per pointer: id 0 = the mouse, every finger its own (pad = extra cut radius, px)
+      const cut = (id, cur, last, pad) => {
+        S.pts.push({ x: cur[0], y: cur[1], t: c.t, id });
         if (!last || !this.clash) return;
         for (const o of S.orbs) {
           if (o.cut) continue;
-          const r = o.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = r.width / 2 + 6;
+          const r = o.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = r.width / 2 + pad;
           const dx = cur[0] - last[0], dy = cur[1] - last[1], L2 = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((cx - last[0]) * dx + (cy - last[1]) * dy) / L2));
           if (Math.hypot(last[0] + dx * k - cx, last[1] + dy * k - cy) > rad) continue;
           o.cut = true; o.el.classList.add("cut");
@@ -1149,8 +1149,23 @@ export class Match {
           setTimeout(() => o.el.remove(), 300);
         }
       };
-      S.up = () => {};
-      addEventListener("mousemove", S.move); addEventListener("mouseup", S.up);
+      S.move = (e) => { const cur = [e.clientX, e.clientY], last = S.last; S.last = cur; cut(0, cur, last, 6); };
+      // touch screens: a dragging finger sends no mousemove, so fingers are read directly (a tap on a shuttle cuts it too).
+      // preventDefault = no scrolling / pull to refresh and no fake mouse events for the same finger; buttons keep working.
+      S.fing = new Map(); S.stroke = 0;   // touch identifier -> { id (trail stroke), at }
+      S.touch = (e) => {
+        if (e.target.closest?.("button, a, input, textarea, select")) return;
+        if (e.cancelable) e.preventDefault();
+        for (const q of e.changedTouches) {
+          const cur = [q.clientX, q.clientY]; let F = S.fing.get(q.identifier);
+          if (e.type === "touchstart" || !F) S.fing.set(q.identifier, F = { id: ++S.stroke, at: cur });
+          cut(F.id, cur, F.at, 14); F.at = cur;
+        }
+      };
+      S.lift = (e) => { for (const q of e.changedTouches) S.fing.delete(q.identifier); };
+      addEventListener("mousemove", S.move);
+      addEventListener("touchstart", S.touch, { passive: false }); addEventListener("touchmove", S.touch, { passive: false });
+      addEventListener("touchend", S.lift); addEventListener("touchcancel", S.lift);
     }
     const owed = S.bombs < S.bt.filter((t) => t <= c.t).length;   // a guaranteed bomb is due: it doesn't wait for room on screen
     if (!owed && c.t >= S.next && c.t < c.dur - 0.8 && S.orbs.filter((o) => !o.cut).length >= SLICE_MAX) S.next = c.t + 0.15;   // screen full: wait
@@ -1186,16 +1201,19 @@ export class Match {
     S.pts = S.pts.filter((q) => now - q.t < SLICE_TRAIL);
     const P = S.pts; if (P.length < 2) return;
     g.lineCap = "round"; g.lineJoin = "round";
+    const prev = new Map([[P[0].id, P[0]]]);   // the last point of each blade (fingers never join up)
     for (let i = 1; i < P.length; i++) {
-      const a = 1 - (now - P[i].t) / SLICE_TRAIL; if (a <= 0) continue;
-      g.beginPath(); g.moveTo(P[i - 1].x, P[i - 1].y); g.lineTo(P[i].x, P[i].y);
+      const from = prev.get(P[i].id); prev.set(P[i].id, P[i]);
+      const a = 1 - (now - P[i].t) / SLICE_TRAIL; if (a <= 0 || !from) continue;
+      g.beginPath(); g.moveTo(from.x, from.y); g.lineTo(P[i].x, P[i].y);
       g.strokeStyle = `rgba(120,220,255,${0.35 * a})`; g.lineWidth = 2 + 12 * a; g.stroke();   // glow
       g.strokeStyle = `rgba(255,255,255,${0.95 * a})`; g.lineWidth = 1 + 4 * a; g.stroke();    // core
     }
   }
   clashSliceOff(c) {
     const S = c?.sl; if (!S?.on) return;
-    removeEventListener("mousemove", S.move); removeEventListener("mouseup", S.up); this.plainView = false;
+    removeEventListener("mousemove", S.move); removeEventListener("touchstart", S.touch); removeEventListener("touchmove", S.touch);
+    removeEventListener("touchend", S.lift); removeEventListener("touchcancel", S.lift); this.plainView = false;
     if (this.local && !this.spectating) this.game.input.wantLock = true;   // the next click grabs the camera again
   }
   // bots in a mash / reaction / slice round (host / offline). Mahoraga matches the other team's humans ±15% (coin flip per clash).

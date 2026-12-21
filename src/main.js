@@ -408,7 +408,7 @@ class Game {
     if (cfg.endless && !cfg.players) { const k = players.findIndex((q) => q.team === 1); if (k >= 0) players[k] = { ...players[k], name: "Mahoraga", model: "mahoraga", size: 2.2, hands: "sword", skill: "wheel", noAwaken: true }; }   // his own sword (part of the model), no racket
     if (cfg.foeName) { const f = players.find((q) => q.team === 1 && !q.boss); if (f) f.name = cfg.foeName; }   // Stardust Crusade fights (modes.js)
     // Gym Challenge leaders (gym/page.js gymCfg): their type technique, look, optional uploaded model and a head start on the awakening bar
-    if (cfg.gym && !cfg.players) { const f = players.find((q) => q.team === 1 && !q.boss); if (f) { if (cfg.foeSkill != null) f.skill = cfg.foeSkill; if (cfg.foeLook) f.look = normalizeLook(cfg.foeLook); if (cfg.foeModel) f.model = cfg.foeModel; if (cfg.foeAwk) f.awk = cfg.foeAwk; if (cfg.foeOmni) f.omni = cfg.foeOmni.slice(); } }   // (Elite Four: Lance alternates two techniques)
+    if (cfg.gym && !cfg.players) { const f = players.find((q) => q.team === 1 && !q.boss); if (f) { if (cfg.foeSkill != null) f.skill = cfg.foeSkill; if (cfg.foeSmash) f.smashRead = cfg.foeSmash; if (cfg.foeLook) f.look = normalizeLook(cfg.foeLook); if (cfg.foeModel) f.model = cfg.foeModel; if (cfg.foeAwk) f.awk = cfg.foeAwk; if (cfg.foeOmni) f.omni = cfg.foeOmni.slice(); } }   // (Elite Four: Lance alternates two techniques)
     needForMatch(players, cfg);   // uploaded transformation / weapon models this match may need start loading now (bossmodel.js)
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;

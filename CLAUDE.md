@@ -940,5 +940,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   matches wait through `pokeRacketsPending`); bump `POKE_RK_V` when either .glb changes. Racket defs get `pk: true` → makeRacket clones the node
   (falls back to the family look). Domains: `POKE_DOM` (poke/data.js) = [base sky theme, scatter set, overrides] → THEME / kit.sets `pkd_*`
   (poke/index.js), centrepiece at x = side·44, scale 0.5, behind the owner.
+- Pokémon Season is LIVE (owner 2026-12-21): Simulation tab `NAV.wild` (modes.js; `page` = opens pokeseason.html instead of a stage, left out of
+  the rerun list), no dev key any more: entry.js runs `gateBoot` + `banGate` like the game. "Back to Rally Riot" button in its side menu.
+- Gym leaders' smash defense (owner 2026-12-21): `smash` per GYMS entry (`smashD`, `smashMiss`) laid over the bot tier's (main.js `foeSmash` →
+  player opt `smashRead` → match brains). Normal bots and the Elite Four are untouched. Never above 90% returned (owner's cap).
+- Slice clash on touch: match.clashSlice reads touchstart / touchmove (one blade per finger, non-passive), the mouse path is unchanged.
 - Title screen: the pass polls are gone; `docCard` (poll.js) "Pokémon pass ideas? Go to doc" sits in `.polls`; set `DOC_URL` to make it a link.
 - Pokémon pass starts Mon 2026-12-21 (POKE_START); pass seasons shift one week from `SHIFT_WEEK` 2973 (pass.js passNo), the JoJo season S1486 lasted one week.

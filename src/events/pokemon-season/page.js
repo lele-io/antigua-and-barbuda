@@ -211,7 +211,8 @@ const bMart = btn("Poké Mart", "🛒", () => openPanel("mart")), bRanch = btn("
 const bRes = btn("Research", "📋", () => openPanel("research")), bTrain = btn("Train range", "🎯", () => setMode(mode === "train" ? "aim" : "train")), bChest = btn("Free chest", "🎁", () => claimChest(), "chest");
 const bSet = btn("Settings", "⚙", () => openPanel("settings"));
 const bTrade = btn("Trade", "🔁", () => { openPanel("trade"); syncT = 0; }), bBoard = btn("Leaderboards", "🏆", () => openPanel("board"));
-side.append(bMart, bRanch, bDex, bRes, bTrain, bChest, bTrade, bBoard, bSet);
+const bExit = btn("Back to Rally Riot", "🏸", () => { save(); location.href = import.meta.env.BASE_URL; });
+side.append(bMart, bRanch, bDex, bRes, bTrain, bChest, bTrade, bBoard, bSet, bExit);
 const hint = $("div", { class: "ps-hint" }); hud.append(hint);
 const meterEl = $("div", { class: "ps-meter" }), meterFill = $("i"), meterTxt = $("b"), meterZone = $("small"); meterEl.append($("div", { class: "ps-mbar" }, meterFill), meterTxt, meterZone); hud.append(meterEl);
 const rangerCard = $("div", { class: "ps-ranger", onclick: () => openPanel("ranch") }); hud.append(rangerCard);
