@@ -94,4 +94,4 @@ export const JOJO_FREE = { 5: { title: "jj_yare" }, 8: { stand: "sticky" }, 10: 
 export const JOJO_GOLD = { 3: { title: "jj_muda" }, 6: { skill: "hierophant" }, 9: { trail: "jj_emerald" }, 12: { racket: "disc" }, 15: { skill: "crazyd" }, 18: { title: "jj_nextline" },
   21: { skill: "kcrimson" }, 24: { racket: "chariot" }, 26: { stand: "kq" }, 27: { trail: "jj_kq" }, 29: { stand: "whitesnake" }, 30: { skill: "whitesnake" }, 32: { stand: "kcrimson" },
   33: { racket: "bomb" }, 36: { title: "jj_dream" }, 38: { trail: "jj_diamond" }, 40: { skill: "requiem" }, 41: { stand: "ger" }, 42: { racket: "stonemask" }, 44: { title: "jj_gogo" },
-  46: { stand: "world" }, 47: { racket: "roadroller" }, 48: { trail: "jj_gogo" }, 49: { skill: "btd" }, 50: { racket: "arrow", lucky: 3, spins: 5, scrolls: 3 } };
+  46: { stand: "world" }, 47: { racket: "roadroller" }, 48: { trail: "jj_gogo" }, 49: { skill: "btd" }, 50: { racket: "arrow", spins: 20, scrolls: 3 } };

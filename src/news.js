@@ -14,7 +14,7 @@ const NEWS = [{
   tag: "New racket · Cupidium",
   title: "Cupidium",
   lines: [
-    `1 in ${CUPIDIUM_ODDS.toLocaleString("en-US")} on any racket spin. No pity, no Lucky Spin boost.`,
+    `1 in ${CUPIDIUM_ODDS.toLocaleString("en-US")} on any racket spin. No pity.`,
     "17 in every stat, past the old limit of 14.",
     "A new power at every rank, from Rose Garden (R1) to Cupid's Arrow (R5).",
   ],

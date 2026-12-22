@@ -31,7 +31,7 @@ test("rewards pay once per season; replays of a beaten gym pay nothing; 8 badges
   const S = freshGym("S1"); let paid = 0, all = 0;
   for (let i = 0; i < GYMS.length; i++) { const r = recordWin(S, i); assert.ok(r.badge); assert.deepEqual(r.rw, GYM_RW[i]); paid++; if (r.all) all++; }
   for (let i = 0; i < GYMS.length; i++) { const r = recordWin(S, i); assert.equal(r.rw, null); assert.ok(!r.badge); assert.equal(r.all, null); }
-  assert.equal(paid, 8); assert.equal(all, 1); assert.ok(eliteOpen(S)); assert.ok(doneAll(S)); assert.deepEqual(GYM_ALL, { lucky: 3, tok: 150 });
+  assert.equal(paid, 8); assert.equal(all, 1); assert.ok(eliteOpen(S)); assert.ok(doneAll(S)); assert.deepEqual(GYM_ALL, { spins: 15, tok: 150 });
   const T = freshGym("S2"); assert.equal(T.best, 0); assert.ok(!eliteOpen(T), "a new season starts over");
 });
 

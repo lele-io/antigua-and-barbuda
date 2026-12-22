@@ -71,13 +71,13 @@ const BY_ID = Object.fromEntries(POOL.map((q) => [q.id, q]));
 // weekly events (one per week, rotating): every step pays on its own, finishing all of them pays the finale
 export const EVENTS = [
   { id: "iron", name: "Iron Incursion", color: "#ff4d4d", blurb: "A rogue enforcer unit has been sighted near the courts. Sharpen up.",
-    steps: [["play", 5], ["smash", 25], ["hard", 3], ["perfect", 30], ["boss", 1]], fin: { lucky: 2, scrolls: 2 } },
+    steps: [["play", 5], ["smash", 25], ["hard", 3], ["perfect", 30], ["boss", 1]], fin: { spins: 10, scrolls: 2 } },
   { id: "swerve", name: "Swerve Festival", color: "#ffb48f", blurb: "Bendy shots, big prizes. Make the shuttle dance.",
-    steps: [["swerve", 15], ["win", 4], ["rally", 15], ["skill", 15], ["epicwin", 2]], fin: { lucky: 2, dspins: 2 } },
+    steps: [["swerve", 15], ["win", 4], ["rally", 15], ["skill", 15], ["epicwin", 2]], fin: { spins: 10, dspins: 2 } },
   { id: "storm", name: "Storm Cup", color: "#7fd8ff", blurb: "A week-long cup on the floating courts. Every win counts.",
-    steps: [["win", 6], ["crush", 2], ["dash", 80], ["team", 3], ["expert", 2]], fin: { lucky: 2, spins: 5 } },
+    steps: [["win", 6], ["crush", 2], ["dash", 80], ["team", 3], ["expert", 2]], fin: { spins: 15 } },
   { id: "arcana", name: "Arcana Week", color: "#b98cff", blurb: "The altar hums with old techniques. Summon, fuse, master.",
-    steps: [["summon", 20], ["scroll", 3], ["skill", 25], ["fuse", 1], ["win", 5]], fin: { scrolls: 4, lucky: 1 } },
+    steps: [["summon", 20], ["scroll", 3], ["skill", 25], ["fuse", 1], ["win", 5]], fin: { scrolls: 4, spins: 5 } },
 ];
 export const STEP_RW = { xp: 220, yen: 250 }, STEP_TOK = 40, FIN_TOK = 120;   // tokens: the Events page shop (events.js)
 
@@ -118,8 +118,8 @@ const ready = (c) => c.done && !isGot(c);
 // the JoJo season (jojo/data.js JOJO_FREE / JOJO_GOLD: techniques, rackets, titles, trails and Stands). Other tiers: spins / Yen.
 const CYBER_FREE = { [TIERS]: { racket: "monowire" }, 30: { skill: "overclock" }, 25: { racket: "gorilla" }, 15: { skill: "berserk" }, 35: { trail: "trauma" },
   5: { title: "choom" }, 40: { title: "edgerunner" }, 20: { trail: "nightcity" }, 45: { trail: "sandy" } };
-const CYBER_GOLD = { [TIERS]: { title: "legend", lucky: 3, spins: 5, scrolls: 3 }, 45: { racket: "mantis" }, 30: { racket: "guts" }, 49: { trail: "moon" }, 48: { title: "moon" },
-  40: { title: "psycho", lucky: 1 }, 20: { trail: "psycho" }, 12: { title: "gonk" }, 35: { skill: "quickhack" }, 25: { trail: "monowire" }, 15: { title: "netrunner" }, 8: { trail: "braindance" } };
+const CYBER_GOLD = { [TIERS]: { title: "legend", spins: 20, scrolls: 3 }, 45: { racket: "mantis" }, 30: { racket: "guts" }, 49: { trail: "moon" }, 48: { title: "moon" },
+  40: { title: "psycho", spins: 5 }, 20: { trail: "psycho" }, 12: { title: "gonk" }, 35: { skill: "quickhack" }, 25: { trail: "monowire" }, 15: { title: "netrunner" }, 8: { trail: "braindance" } };
 export const PASS_THEMES = {
   cyber: { id: "cyber", name: "Edgerunners", cls: "cyber", free: CYBER_FREE, gold: CYBER_GOLD, blurb: "Night City's season: Sandevistan, Lucy's Monowire, Gorilla Arms, Mantis Blades." },
   jojo: { id: "jojo", name: "Bizarre Adventure", cls: "jojo", free: JOJO_FREE, gold: JOJO_GOLD, blurb: "JoJo's season: Stands, ORA Rush, King Crimson, Made in Heaven, the Stand Arrow." },
@@ -140,8 +140,8 @@ export const tierReward = (t, th = curTheme()) => plus(tierReward0(t, th), ...ex
 export const goldReward = (t, th = curTheme()) => plus(goldReward0(t, th), ...extraGold(t));
 function tierReward0(t, th) {
   const r = PASS_THEMES[th].free[t]; if (r) return r;
-  if (t % 10 === 0) return { lucky: 1, spins: 2 };
-  if (t % 5 === 0) return { lucky: 1 };
+  if (t % 10 === 0) return { spins: 7 };
+  if (t % 5 === 0) return { spins: 5 };
   if (t % 4 === 0) return { scrolls: 1 };
   if (t % 3 === 0) return { spins: 1 };
   return { yen: 150 + t * 10 };
@@ -149,26 +149,26 @@ function tierReward0(t, th) {
 // Gold track (unlocked once per season with Yen, never real money): a bigger reward on every tier
 function goldReward0(t, th) {
   const r = PASS_THEMES[th].gold[t]; if (r) return r;
-  if (t % 10 === 0) return { lucky: 2, scrolls: 1 };
+  if (t % 10 === 0) return { spins: 10, scrolls: 1 };
   if (t % 7 === 0) return { scrolls: 2 };
-  if (t % 5 === 0) return { lucky: 1, spins: 1 };
+  if (t % 5 === 0) return { spins: 6 };
   if (t % 3 === 0) return { dspins: 1, spins: 1 };
   if (t % 2 === 0) return { spins: 2 };
   return { yen: 300 + t * 15 };
 }
 // past the last tier: one of these every BONUS_XP XP, as many times as you like (k = 1, 2, ...)
 export function bonusReward(k) {
-  if (k % 10 === 0) return { lucky: 2, scrolls: 1 };
-  if (k % 5 === 0) return { lucky: 1 };
+  if (k % 10 === 0) return { spins: 10, scrolls: 1 };
+  if (k % 5 === 0) return { spins: 5 };
   if (k % 3 === 0) return { scrolls: 1 };
   if (k % 2 === 0) return { spins: 1 };
   return { yen: 1000, tok: 10 };
 }
 const plural = (n, a) => `${n} ${a}${n > 1 ? "s" : ""}`;
 export const rewardText = (r) => [r.stand && STANDS[r.stand]?.name + " (Stand)", r.racket && RACKET[r.racket]?.name, r.trail && TRAILS[r.trail]?.name + " trail", r.skin && SKINS[r.skin]?.name + " shuttle", r.title && `"${TITLES[r.title]?.name}" title`, r.skill && SKILL[r.skill]?.name, r.yen && `¥${r.yen}`, r.tok && `${r.tok} tokens`, r.spins && plural(r.spins, "spin"), r.dspins && plural(r.dspins, "daily spin"),
-  r.lucky && `${r.lucky} lucky`, r.scrolls && plural(r.scrolls, "scroll")].filter(Boolean).join(" + ");
+  r.scrolls && plural(r.scrolls, "scroll")].filter(Boolean).join(" + ");
 export function grant(p, r) {
-  p.yen += r.yen || 0; p.spins += r.spins || 0; p.lucky += r.lucky || 0;
+  p.yen += r.yen || 0; p.spins += r.spins || 0;
   p.dspins = (p.dspins || 0) + (r.dspins || 0); p.scrolls = (p.scrolls || 0) + (r.scrolls || 0);
   if (r.tok && p.event) p.event.tok = (p.event.tok || 0) + r.tok;   // event tokens (Token Exchange)
   if (r.racket) { p.inv[r.racket] = (p.inv[r.racket] || 0) + 1; }   // a second copy is a fuse duplicate (Loadout → Fuse)
@@ -476,13 +476,12 @@ const DESC = {
   title: (r) => `A name title shown under your name. Pick it in Loadout → Titles.`,
   skill: (r) => SKILL[r.skill]?.text + " Pass exclusive.",
   stand: (r) => { const S = STANDS[r.stand]; return `${S?.user}'s Stand: ${kitText(S)}. ${S?.tech ? "It replaces your technique with its own." : "You keep your technique."} Equip it in Loadout → Stands.`; },
-  lucky: () => "A Lucky Spin summons a racket that is always Rare or better.",
   scrolls: () => "Technique Scrolls summon anime-style skills in the Summon Altar's Techniques section.",
   dspins: () => "A Daily Spin summons a racket that is always Uncommon or better.",
   spins: () => "Summons a racket at the Summon Altar.",
   yen: () => "Yen Crystals buy spins and scrolls at the Summon Altar.",
 };
-const mainKind = (r) => (r.stand ? "stand" : r.racket ? "racket" : r.skill ? "skill" : r.trail ? "trail" : r.skin ? "skin" : r.title ? "title" : r.lucky ? "lucky" : r.scrolls ? "scrolls" : r.dspins ? "dspins" : r.spins ? "spins" : "yen");
+const mainKind = (r) => (r.stand ? "stand" : r.racket ? "racket" : r.skill ? "skill" : r.trail ? "trail" : r.skin ? "skin" : r.title ? "title" : r.scrolls ? "scrolls" : r.dspins ? "dspins" : r.spins ? "spins" : "yen");
 export function rewardName(r) {
   const parts = [];
   if (r.stand) parts.push(STANDS[r.stand]?.name + " (Stand)");
@@ -491,7 +490,6 @@ export function rewardName(r) {
   if (r.skin) parts.push(SKINS[r.skin]?.name + " (shuttle skin)");
   if (r.title) parts.push(`"${TITLES[r.title]?.name}" (title)`);
   if (r.skill) parts.push(SKILL[r.skill]?.name + " (technique)");
-  if (r.lucky) parts.push(`Lucky Spin ×${r.lucky}`);
   if (r.scrolls) parts.push(`Technique Scroll ×${r.scrolls}`);
   if (r.dspins) parts.push(`Daily Spin ×${r.dspins}`);
   if (r.spins) parts.push(`Spin ×${r.spins}`);
@@ -510,7 +508,7 @@ export function skinArt(id, cls = "", size = 44) {
   e.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}"><path d="M6 3l-2 11h16L18 3z" fill="${S.feather}" stroke="#16121c" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 3l-1 11M12 3v11M15 3l1 11" stroke="#16121c" stroke-opacity=".35" stroke-width=".8"/><rect x="4" y="13.4" width="16" height="2.2" rx="1" fill="${S.band}" stroke="#16121c" stroke-width="1"/><path d="M5.5 15.6h13a6.5 6 0 0 1-13 0z" fill="${S.bottom}" stroke="#16121c" stroke-width="1.2"/><path d="M5.5 15.6h13a6.5 3 0 0 1-13 0z" fill="${S.top}"/></svg>`;
   return e;
 }
-const KIND_ITEM = { lucky: "lucky", scrolls: "scroll", dspins: "daily", spins: "spin", yen: "yen" };
+const KIND_ITEM = { scrolls: "scroll", dspins: "daily", spins: "spin", yen: "yen" };
 export function rewardArt(r, cls, size) {
   const k = mainKind(r);
   if (k === "skill") { const e = h("span", { class: cls + " skart" }); e.append(skillGlyph(r.skill, size)); return e; }
@@ -526,7 +524,7 @@ export function rewardArt(r, cls, size) {
 const headName = (r) => (rewardNum(r) ? rewardName(r) : cardName(r));
 const plusText = (r) => (rewardNum(r) ? "" : [r.yen && `¥${r.yen.toLocaleString()}`, r.tok && `${r.tok} event tokens`].filter(Boolean).map((x) => "+ " + x).join("  "));
 const cardName = (r) => (r.stand ? STANDS[r.stand]?.name : r.skill ? SKILL[r.skill]?.name : r.racket ? RACKET[r.racket]?.name : r.trail ? (TRAILS[r.trail]?.name || "") + " trail" : r.skin ? (SKINS[r.skin]?.name || "") + " shuttle" : r.title ? "Title" : "") || "Reward";
-const rewardNum = (r) => (r.stand || r.skill || r.racket || r.trail || r.skin || r.title ? "" : r.yen && !r.spins && !r.lucky && !r.scrolls && !r.dspins ? r.yen.toLocaleString() : "×" + (r.lucky || r.scrolls || r.dspins || r.spins));
+const rewardNum = (r) => (r.stand || r.skill || r.racket || r.trail || r.skin || r.title ? "" : r.yen && !r.spins && !r.scrolls && !r.dspins ? r.yen.toLocaleString() : "×" + (r.scrolls || r.dspins || r.spins));
 
 export function openPass(host, onChange) {
   let tab = 0, sel = null, view = null;   // sel = { t, gold }: the reward shown in the showcase; view = the past pass on screen (null = this season's)

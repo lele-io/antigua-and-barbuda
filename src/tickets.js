@@ -1,17 +1,15 @@
 // Physical looks for the currencies (gacha-style items, like Wuthering Waves' Astrites and Tides):
 //   yen     Yen Crystal: a faceted amber gem with ¥ cut into it
-//   spin    Spin ticket: sky-blue, feather emblem              lucky   Lucky Spin ticket: gold + emerald clover
+//   spin    Spin ticket: sky-blue, feather emblem
 //   daily   Daily Spin ticket: dawn coral, sunrise emblem      scroll  Technique Scroll: violet rolled scroll
 // item(kind, size) returns an inline SVG element; every call gets its own gradient ids.
 let seq = 0;
 const T = {
   spin: { a: "#bfe9ff", b: "#3d8fe0", edge: "#1d4f8f", glow: "#8fd8ff" },
-  lucky: { a: "#fff1a8", b: "#e3a91f", edge: "#7a5208", glow: "#9dffb0" },
   daily: { a: "#ffd7b0", b: "#ff6b5a", edge: "#8f2a2a", glow: "#ffd23d" },
 };
 const EMBLEM = {
   spin: (c) => `<path d="M32 13 C40 19 42 30 32 41 C22 30 24 19 32 13 Z" fill="#fff" opacity=".92"/><path d="M32 16 V44" stroke="${c.b}" stroke-width="1.6"/><path d="M32 22 l-5 -3 M32 27 l-6 -3 M32 32 l-6 -3 M32 22 l5 -3 M32 27 l6 -3 M32 32 l6 -3" stroke="${c.b}" stroke-width="1.1"/><circle cx="32" cy="45" r="3.2" fill="#fff"/>`,
-  lucky: (c) => `<g fill="#3fcf6e" stroke="#1d6b36" stroke-width="1.2"><circle cx="27.5" cy="23" r="6"/><circle cx="36.5" cy="23" r="6"/><circle cx="27.5" cy="32" r="6"/><circle cx="36.5" cy="32" r="6"/></g><path d="M32 33 q3 8 7 12" stroke="#1d6b36" stroke-width="2" fill="none"/><circle cx="32" cy="27.5" r="2.6" fill="#fff6c2"/>`,
   daily: (c) => `<circle cx="32" cy="33" r="9" fill="#fff3c4"/><path d="M18 33 H46" stroke="#fff" stroke-width="2"/><g stroke="#fff3c4" stroke-width="2" stroke-linecap="round"><path d="M32 16 v4M21 20 l3 3M43 20 l-3 3M16 28 h3M48 28 h-3"/></g><rect x="16" y="34" width="32" height="10" fill="${c.b}" opacity=".85"/>`,
 };
 
@@ -48,7 +46,7 @@ function scroll(id) {
       <circle cx="9" cy="53" r="3" fill="#ffd23d" stroke="#2e1660" stroke-width="1.2"/><circle cx="55" cy="53" r="3" fill="#ffd23d" stroke="#2e1660" stroke-width="1.2"/>
     </g>`;
 }
-export const ITEM_NAME = { yen: "Yen Crystal", spin: "Spin", lucky: "Lucky Spin", daily: "Daily Spin", scroll: "Technique Scroll" };
+export const ITEM_NAME = { yen: "Yen Crystal", spin: "Spin", daily: "Daily Spin", scroll: "Technique Scroll" };
 export function item(kind, size = 22, cls = "") {
   const id = "it" + ++seq;
   const body = kind === "yen" ? crystal(id) : kind === "scroll" ? scroll(id) : ticket(T[kind] ? kind : "spin", id);

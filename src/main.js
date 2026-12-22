@@ -341,7 +341,6 @@ class Game {
       h("div", { class: "wallet" },
         h("span", { class: "cur yen", title: "Yen Crystals" }, item("yen", 20), h("b", {}, p.yen.toLocaleString())),
         h("span", { class: "cur spin", title: "Spins" }, item("spin", 20), h("b", {}, p.spins)),
-        h("span", { class: "cur lucky", title: "Lucky Spins" }, item("lucky", 20), h("b", {}, p.lucky)),
         h("span", { class: "cur daily", title: "Daily Spins" }, item("daily", 20), h("b", {}, p.dspins || 0)),
         h("span", { class: "cur scroll", title: "Technique Scrolls" }, item("scroll", 20), h("b", {}, p.scrolls || 0)))));
   }

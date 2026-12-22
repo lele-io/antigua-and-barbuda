@@ -2,7 +2,7 @@
 // The password never leaves the device: it is stretched with PBKDF2 and only that key is sent (the relay stores a salted hash of it).
 // Creating the account uploads the current profile (so earlier progress is kept); after that every change is uploaded.
 import { h } from "./ui.js";
-import { profile, update, onSave, replaceProfile } from "./save.js";
+import { profile, update, onSave, replaceProfile, noLucky } from "./save.js";
 import { RELAY_URL } from "./net.js";
 import { deviceId } from "./gate.js";
 import { sfx } from "./sfx.js";
@@ -71,7 +71,7 @@ export async function pull() {
     if (!r.ok) return false;
     rekey(r);
     const at = +r.headers.get("x-acct-at") || 0;
-    let p = await unpack(r);
+    let p = noLucky(await unpack(r));   // before the merge below, or Lucky Spins would be converted twice
     // first pull since saves were versioned: this device may hold rackets a stale device overwrote on the relay, so merge
     if (!a.sv) p = mergeOld(p, profile());
     replaceProfile({ ...p, name: a.u, named: true });
@@ -85,7 +85,7 @@ function mergeOld(srv, loc) {
   for (const [k, n] of Object.entries(loc.inv || {})) out.inv[k] = Math.max(out.inv[k] || 0, n || 0);
   for (const [k, n] of Object.entries(loc.ranks || {})) out.ranks[k] = Math.max(out.ranks[k] || 0, n || 0);
   for (const [k, n] of Object.entries(loc.skills || {})) out.skills[k] = Math.max(out.skills[k] || 0, n || 0);
-  for (const k of ["yen", "spins", "lucky", "dspins", "scrolls"]) out[k] = Math.max(srv[k] || 0, loc[k] || 0);
+  for (const k of ["yen", "spins", "dspins", "scrolls"]) out[k] = Math.max(srv[k] || 0, loc[k] || 0);
   for (const [k, n] of Object.entries(loc.stats || {})) if (typeof n === "number") out.stats[k] = Math.max(out.stats[k] || 0, n);
   if (loc.pass && srv.pass && loc.pass.season === srv.pass.season && loc.pass.xp > srv.pass.xp) out.pass = loc.pass;
   return out;

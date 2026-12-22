@@ -9,7 +9,7 @@ import { recordMatch, passSummary } from "./pass.js";
 import { RACKET, RARITY, jackpotMult } from "./rackets.js";
 import { bossDef } from "./bosses.js";
 
-export const PRICES = { spin: 250, spin10: 2250, lucky: 1200, scroll: 600, scroll10: 5400 };
+export const PRICES = { spin: 250, spin10: 2250, scroll: 600, scroll10: 5400 };
 
 // Bot difficulty multiplier for Yen (Easy / Normal / Hard / Expert / Nightmare = 0.2 / 0.3 / 0.4 / 0.85 / 1). Online matches pay ×1.5.
 // Bosses pay their own multiplier (bosses.js `mult`).
@@ -55,7 +55,7 @@ function payoutBase(r, cfg) {
   return { yen: Math.round(yen * mult * YEN_K), mult, label };
 }
 
-// the buy row inside the Summon panel. kind "racket": Spin / 10 spins / Lucky spin + the free Daily Spin ticket;
+// the buy row inside the Summon panel. kind "racket": Spin / 10 spins + the free Daily Spin ticket;
 // kind "skill": Technique Scrolls.
 export function buySpins(onBuy, kind = "racket") {
   const box = h("div", { class: "col", style: "gap:10px" });
@@ -81,8 +81,7 @@ export function buySpins(onBuy, kind = "racket") {
     box.append(
       h("div", { class: "shopgrid" },
         buy("Spin", "1 summon", PRICES.spin, (q) => q.spins++, "spin"),
-        withMax(buy("10 spins", "10% off", PRICES.spin10, (q) => (q.spins += 10), "spin"), PRICES.spin10, (q) => (q.spins += 10)),
-        withMax(buy("Lucky spin", "Rare or better", PRICES.lucky, (q) => q.lucky++, "lucky"), PRICES.lucky, (q) => q.lucky++)),
+        withMax(buy("10 spins", "10% off", PRICES.spin10, (q) => (q.spins += 10), "spin"), PRICES.spin10, (q) => (q.spins += 10))),
       p.daily === today
         ? h("div", { class: "muted" }, "Daily Spin claimed · back tomorrow")
         : h("button", { class: "btn hot dailybtn", style: "align-self:flex-start", onclick: () => { update((q) => { q.daily = today; q.dspins = (q.dspins || 0) + 1; }); sfx.summon(1); onBuy(); draw(); } },

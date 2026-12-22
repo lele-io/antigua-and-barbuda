@@ -1,20 +1,19 @@
 // Racket catalog, rarities and how the seven stats turn into gameplay numbers.
 // Stats run 1..12. Rarer rackets get a bigger total budget. All names/art are original to Rally Riot.
-// weight = Spin odds (%), lucky = Lucky Spin odds, daily = Daily Spin odds (Uncommon or better). Transcendent: 0.8% (1.6% on a
-// Lucky Spin), the Wuthering Waves 5-star rate, and never from pity.
+// weight = Spin odds (%), daily = Daily Spin odds (Uncommon or better). Transcendent: 0.8%,
+// the Wuthering Waves 5-star rate, and never from pity.
 export const RARITIES = [
-  { id: "common", name: "Common", color: "#b8c0cc", weight: 50.4, lucky: 0, daily: 0 },
-  { id: "uncommon", name: "Uncommon", color: "#5be37d", weight: 27, lucky: 0, daily: 54 },
-  { id: "rare", name: "Rare", color: "#4aa8ff", weight: 13, lucky: 50.4, daily: 28 },
-  { id: "epic", name: "Epic", color: "#b45cff", weight: 5.5, lucky: 30, daily: 11 },
-  { id: "legendary", name: "Legendary", color: "#ffc23d", weight: 2.1, lucky: 14, daily: 4 },
-  { id: "mythical", name: "Mythical", color: "#ff3d6e", weight: 1.2, lucky: 4, daily: 2.2 },
-  { id: "transcendent", name: "Transcendent", color: "#8ffcff", weight: 0.8, lucky: 1.6, daily: 0.8, prism: true },
-  // (owner, 2026-12-11) one racket, Event Horizon: 1 in SINGULAR_ODDS on ANY racket summon (Spin, Lucky and Daily alike: no lucky
-  // boost), never from pity. Not in the weighted tables (weights 0); summon() rolls it first.
-  { id: "singular", name: "Singular", color: "#c77dff", weight: 0, lucky: 0, daily: 0, singular: true, odds: 137500 },
+  { id: "common", name: "Common", color: "#b8c0cc", weight: 50.4, daily: 0 },
+  { id: "uncommon", name: "Uncommon", color: "#5be37d", weight: 27, daily: 54 },
+  { id: "rare", name: "Rare", color: "#4aa8ff", weight: 13, daily: 28 },
+  { id: "epic", name: "Epic", color: "#b45cff", weight: 5.5, daily: 11 },
+  { id: "legendary", name: "Legendary", color: "#ffc23d", weight: 2.1, daily: 4 },
+  { id: "mythical", name: "Mythical", color: "#ff3d6e", weight: 1.2, daily: 2.2 },
+  { id: "transcendent", name: "Transcendent", color: "#8ffcff", weight: 0.8, daily: 0.8, prism: true },
+  // (owner, 2026-12-11) one racket, Event Horizon: 1 in SINGULAR_ODDS on ANY racket summon (Spin and Daily alike), never from pity. Not in the weighted tables (weights 0); summon() rolls it first.
+  { id: "singular", name: "Singular", color: "#c77dff", weight: 0, daily: 0, singular: true, odds: 137500 },
   // (owner, 2026-12-14) one racket, Cupidium: 1 in 1,562,500, rolled like the Singular one (any racket summon, no boost, no pity)
-  { id: "cupidium", name: "Cupidium", color: "#ff5c9a", weight: 0, lucky: 0, daily: 0, singular: true, odds: 1562500 },
+  { id: "cupidium", name: "Cupidium", color: "#ff5c9a", weight: 0, daily: 0, singular: true, odds: 1562500 },
 ];
 export const SINGULAR_ODDS = 137500, CUPIDIUM_ODDS = 1562500;
 export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, tier: i }]));
@@ -198,22 +197,22 @@ export function racketStats(id, rank = 0) {
   return s;
 }
 
-// ---- summoning. Lucky spins use the `lucky` table (Rare or better only: no Commons or Uncommons). Pity: 40 summons without a
+// ---- summoning. Pity: 40 summons without a
 // Legendary or better guarantees one.
 export const PITY = 40;
-// kind: false/"spin" = Spin, true/"lucky" = Lucky Spin, "daily" = Daily Spin. Pity never gives a Transcendent.
-export function rollRarity(lucky, pity) {
+// kind: "spin" = Spin, "daily" = Daily Spin. Pity never gives a Transcendent.
+export function rollRarity(kind, pity) {
   if (pity >= PITY - 1) return Math.random() < 0.8 ? "legendary" : "mythical";
-  const key = lucky === "daily" ? "daily" : lucky === true || lucky === "lucky" ? "lucky" : "weight";
+  const key = kind === "daily" ? "daily" : "weight";
   const total = RARITIES.reduce((a, r) => a + r[key], 0);
   let x = Math.random() * total;
   for (const r of RARITIES) { if (!r[key]) continue; x -= r[key]; if (x <= 0) return r.id; }
-  return key === "lucky" ? "rare" : key === "daily" ? "uncommon" : "common";
+  return key === "daily" ? "uncommon" : "common";
 }
-export function summon(lucky, pity) {
+export function summon(kind, pity) {
   if (Math.random() < 1 / CUPIDIUM_ODDS) return RACKET.cupidium;
   if (Math.random() < 1 / SINGULAR_ODDS) return RACKET.horizon;   // same odds on every spin kind, pity ignored
-  const rarity = rollRarity(lucky, pity);
+  const rarity = rollRarity(kind, pity);
   const pool = RACKETS.filter((r) => r.rarity === rarity && !r.exclusive);
   return pool[Math.floor(Math.random() * pool.length)];
 }

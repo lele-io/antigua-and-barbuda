@@ -204,5 +204,5 @@ R.forEach((_, i) => {
     [o + 1]: { trail: "pk_" + TR[4 * i + 2] }, [o + 3]: { skill: SK[2 * i + 1] }, [o + 5]: { skin: "pk_" + SN[2 * i + 1] }, [o + 6]: { title: "pk_" + TI[2 * i + 1] },
     [o + 8]: { trail: "pk_" + TR[4 * i + 3] }, [o + 10]: { racket: RK[3 * i + 2] }, [o + 11]: { racket: RK[3 * i + 1] } });
 });
-POKE_FREE[100] = { title: "pk_master", lucky: 3, spins: 5 };
-POKE_GOLD[100] = { racket: "pk_arceus", title: "pk_origin", lucky: 3, spins: 5, scrolls: 3 };
+POKE_FREE[100] = { title: "pk_master", spins: 20 };
+POKE_GOLD[100] = { racket: "pk_arceus", title: "pk_origin", spins: 20, scrolls: 3 };

@@ -762,7 +762,8 @@ function passwordsCard() {
 }
 
 // give / take tickets + the log of everything given (relay /grant, owner 2026-12-15). Undo reverses one entry once.
-const TICKETS = { spins: "Spins", lucky: "Lucky Spins", dspins: "Daily Spins", scrolls: "Technique Scrolls" };
+const TICKETS = { spins: "Spins", dspins: "Daily Spins", scrolls: "Technique Scrolls" };
+const tkName = (k) => TICKETS[k] || (k === "lucky" ? "Lucky Spins (old)" : k);   // the log still holds Lucky Spin entries
 async function grantPost(p) {
   const m = await devSign({ at: Date.now(), ...p });
   const r = await fetch(RELAY + "/grant", { method: "POST", body: JSON.stringify(m) }), j = await r.json().catch(() => ({}));
@@ -778,14 +779,14 @@ function spinsPage() {
     try { G.note = ok(await grantPost(p)); } catch (e) { G.note = e.message === "nokey" ? "No dev key on this device." : "Didn't work: " + (e.message || e); }
     G.busy = false; loadLog();
   };
-  const said = (j) => `${j.n > 0 ? "Gave" : "Took"} ${Math.abs(j.n).toLocaleString("en-US")} ${TICKETS[j.k]} ${j.n > 0 ? "to" : "from"} ${j.name}: ${j.was.toLocaleString("en-US")} before, ${j.now.toLocaleString("en-US")} now.`;
+  const said = (j) => `${j.n > 0 ? "Gave" : "Took"} ${Math.abs(j.n).toLocaleString("en-US")} ${tkName(j.k)} ${j.n > 0 ? "to" : "from"} ${j.name}: ${j.was.toLocaleString("en-US")} before, ${j.now.toLocaleString("en-US")} now.`;
   const go = (sign) => {
     const u = G.u.trim(), n = Math.floor(+G.n);
     if (u.length < 2) { G.note = "Type a username."; return render(); }
     if (!(n >= 1 && n <= 1e9)) { G.note = "Amount: 1 to 1,000,000,000."; return render(); }
     if (confirm(sign > 0 ? `Give ${n.toLocaleString("en-US")} ${TICKETS[G.k]} to ${u}?` : `Take ${n.toLocaleString("en-US")} ${TICKETS[G.k]} from ${u}?`)) run({ t: "spins", u, k: G.k, n: sign * n }, said);
   };
-  const what = (x) => x.rk ? `${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${TICKETS[x.k]}`;
+  const what = (x) => x.rk ? `${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${tkName(x.k)}`;
   const f = (G.q || "").trim().toLowerCase(), list = (G.log || []).filter((x) => !f || String(x.u).toLowerCase().includes(f));
   const find = h("input", { placeholder: "filter by player", value: G.q || "", onchange: (e) => { G.q = e.target.value; render(); } });
   return [h("div", { class: "card" }, h("h2", {}, "Give or remove spins"),

@@ -136,9 +136,9 @@ export const HOLO = [
   { n: "I", level: 0.85, mul: 1, pts: 11, r: { yen: 500 } },
   { n: "II", level: 1, mul: 1.12, pts: 11, r: { yen: 800, spins: 1 } },
   { n: "III", level: 1, mul: 1.25, pts: 11, r: { yen: 1000, scrolls: 1 } },
-  { n: "IV", level: 1, mul: 1.4, pts: 11, r: { yen: 1500, lucky: 1 } },
+  { n: "IV", level: 1, mul: 1.4, pts: 11, r: { yen: 1500, spins: 5 } },
   { n: "V", level: 1, mul: 1.55, pts: 11, r: { yen: 2000, scrolls: 2 } },
-  { n: "VI", level: 1, mul: 1.75, pts: 11, r: { lucky: 2, scrolls: 2, yen: 3000 } },
+  { n: "VI", level: 1, mul: 1.75, pts: 11, r: { spins: 10, scrolls: 2, yen: 3000 } },
 ];
 // level VI also pays a copy of the boss's signature weapon (a Fuse duplicate; refights pay shards, bossrewards.js)
 // Synchronization (like WuWa's Tactical Hologram: Synchronization, owner's ask): clearing a difficulty on ANY boss opens that
@@ -196,7 +196,7 @@ export const BLESS = [
   { id: "phoenix", name: "Phoenix Feather", t: 3, text: "+1 life and +5% running speed", mul: { move: 1.05 } },
 ];
 const BL = Object.fromEntries(BLESS.map((b) => [b.id, b]));
-const GATE_RW = { 5: { scrolls: 1, yen: 800 }, 10: { lucky: 1, scrolls: 1 }, 15: { lucky: 2, scrolls: 2, yen: 2000 } };
+const GATE_RW = { 5: { scrolls: 1, yen: 800 }, 10: { spins: 5, scrolls: 1 }, 15: { spins: 10, scrolls: 2, yen: 2000 } };
 function gateCfg(run) {
   const f = run.floor, foe = gateFoe(f, run), mul = {}, cnt = (id) => run.bless.filter((b) => b === id).length;
   for (const b of run.bless) if (BL[b]?.mul) Object.assign(mul, mergeMul(mul, BL[b].mul));
@@ -234,7 +234,7 @@ export function matrixWeek() {
   return pick.sort((a, b) => BOSS_ORDER.indexOf(a) - BOSS_ORDER.indexOf(b));   // easiest first inside a round
 }
 export const matK = (round) => 1 + (round - 1) * MATRIX_STEP;
-const END_RW = { 5: { scrolls: 1, yen: 800 }, 10: { lucky: 1, yen: 1000 }, 15: { lucky: 1, scrolls: 2 }, 20: { lucky: 2 }, 30: { lucky: 3, scrolls: 3 } };
+const END_RW = { 5: { scrolls: 1, yen: 800 }, 10: { spins: 5, yen: 1000 }, 15: { spins: 5, scrolls: 2 }, 20: { spins: 10 }, 30: { spins: 15, scrolls: 3 } };
 // what the Endstate Matrix accepts (owner): Legendary, Mythical, Transcendent, or a boss item (boss weapons / boss techniques)
 const MATRIX_MIN = 4;   // RARITY tier of Legendary
 export const matrixRacket = (k) => { const r = RACKET[k]; return !!r && (RARITY[r.rarity].tier >= MATRIX_MIN || (r.exclusive && r.exclusive !== "pass")); };
@@ -247,7 +247,7 @@ function endCfg(run, racket, skill) {
 
 // ================================================================ Wasteland Rush: score attack on the clock
 export const RUSH_T = 120;
-const RUSH_RW = [[1500, { yen: 600 }], [3000, { spins: 2 }], [5000, { scrolls: 1, yen: 800 }], [7500, { lucky: 1 }], [10000, { lucky: 1, scrolls: 2 }]];
+const RUSH_RW = [[1500, { yen: 600 }], [3000, { spins: 2 }], [5000, { scrolls: 1, yen: 800 }], [7500, { spins: 5 }], [10000, { spins: 5, scrolls: 2 }]];
 const RUSH_K = { 0.4: 1, 0.85: 1.5, 1: 2 };
 export function rushScore(r, level) {
   const s = r.stats || {}, mine = r.myPoints ?? 0, theirs = (r.score?.[0] ?? 0) + (r.score?.[1] ?? 0) - mine;
@@ -272,7 +272,7 @@ const SIMU_POOL = [
   { id: "blind", text: "Beat an Expert bot with Blind Spot on", cfg: { size: 1, level: 0.85, mods: ["blind"] }, ok: (r) => r.won },
   { id: "shut", text: "Win vs a Hard bot conceding 2 points or fewer", cfg: { size: 1, level: 0.4 }, ok: (r) => r.won && r.score[1] <= 2 },
 ];
-const SIMU_RW = { yen: 400, xp: 90, tok: 15 }, SIMU_ALL = { lucky: 1, scrolls: 1 };
+const SIMU_RW = { yen: 400, xp: 90, tok: 15 }, SIMU_ALL = { spins: 5, scrolls: 1 };
 function seeded(seed) { let s = 2166136261; for (const c of seed) s = Math.imul(s ^ c.charCodeAt(0), 16777619) >>> 0; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x6d2b79f5 >>> 0) / 4294967296); }
 export function simuWeek() { const rnd = seeded("simu" + weekKey()); return SIMU_POOL.map((o) => [rnd(), o]).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, o]) => o).filter((o) => !o.cfg.boss || bossLive(o.cfg.boss)); }
 
@@ -293,16 +293,16 @@ function pickTasks(d) { const rnd = seeded("camp" + d); return TASKS.map((t) => 
 // Slot 0 is the wheel's GRAND prize: landing on it pays it plus every prize still on the wheel and unlocks the next wheel.
 // After the last wheel the Encore wheel (ENCORE, weighted, nothing greys out) takes the leftover chips.
 export const WHEELS = [
-  [{ lucky: 3 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 120 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
-  [{ lucky: 4 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 180 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
-  [{ lucky: 5, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 240 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
-  [{ lucky: 6, scrolls: 1 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 300 }, { tok: 50 }, { lucky: 1 }, { yen: 2000 }],
-  [{ lucky: 8, scrolls: 3 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 360 }, { tok: 60 }, { lucky: 1 }, { yen: 3000 }],
+  [{ spins: 15 }, { yen: 300 }, { yen: 500 }, { spins: 1 }, { xp: 120 }, { tok: 20 }, { dspins: 1 }, { yen: 800 }],
+  [{ spins: 20 }, { yen: 600 }, { spins: 1 }, { spins: 2 }, { xp: 180 }, { tok: 30 }, { scrolls: 1 }, { yen: 1000 }],
+  [{ spins: 25, scrolls: 1 }, { yen: 800 }, { spins: 2 }, { scrolls: 1 }, { xp: 240 }, { tok: 40 }, { dspins: 2 }, { yen: 1500 }],
+  [{ spins: 30, scrolls: 1 }, { yen: 1000 }, { spins: 3 }, { scrolls: 1 }, { xp: 300 }, { tok: 50 }, { spins: 5 }, { yen: 2000 }],
+  [{ spins: 40, scrolls: 3 }, { yen: 1500 }, { spins: 3 }, { scrolls: 2 }, { xp: 360 }, { tok: 60 }, { spins: 5 }, { yen: 3000 }],
 ];
 const GRAND_W = 0.5;   // the grand slot's weight (every other slot = 1): ~7% on a full wheel, certain once it is the last one
 export const ENCORE = [
   [22, { yen: 300 }], [14, { yen: 800 }], [5, { yen: 2000 }], [16, { spins: 1 }], [6, { spins: 3 }], [8, { dspins: 1 }],
-  [10, { xp: 180 }], [8, { tok: 30 }], [6, { scrolls: 1 }], [4, { lucky: 1 }], [1, { lucky: 3 }],
+  [10, { xp: 180 }], [8, { tok: 30 }], [6, { scrolls: 1 }], [4, { spins: 5 }], [1, { spins: 15 }],
 ];
 // the Stamp Campaign is a regular event (owner); the Rally Pass season's own events are PASS_EVENTS (Edgerunners)
 export const CAMP = { name: "Stamp Campaign", color: "#ffb347", cur: "stamps", one: "stamp" };
@@ -362,8 +362,8 @@ const CHROME_ART = {
   trauma: `<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M7 12h10"/>`,
   ripper: `<path d="M4 20L16 8l3 3L7 23M16 8l3-5 2 2-5 3"/>`,
 };
-const TOWER_RW = { 1: { yen: 400, tok: 20 }, 2: { yen: 500, tok: 20 }, 3: { spins: 2, tok: 30 }, 4: { scrolls: 1, tok: 30 }, 5: { lucky: 1, tok: 40 },
-  6: { scrolls: 2, tok: 40 }, 7: { lucky: 2, tok: 50 }, 8: { lucky: 4, scrolls: 2, tok: 120, yen: 3000 } };
+const TOWER_RW = { 1: { yen: 400, tok: 20 }, 2: { yen: 500, tok: 20 }, 3: { spins: 2, tok: 30 }, 4: { scrolls: 1, tok: 30 }, 5: { spins: 5, tok: 40 },
+  6: { scrolls: 2, tok: 40 }, 7: { spins: 10, tok: 50 }, 8: { spins: 20, scrolls: 2, tok: 120, yen: 3000 } };
 const chromeOffer = (run) => { const pool = CHROME.filter((c) => c.id !== "ripper" || run.hum < 100).filter((c) => c.id !== "trauma" || !run.chrome.includes("trauma")); return [...pool].sort(() => Math.random() - 0.5).slice(0, 3).map((c) => c.id); };
 function towerCfg(run) {
   const F = TOWER[run.floor - 1], my = {}, foe = { move: F.k || 1, reach: F.k || 1, shot: F.k || 1 };
@@ -381,7 +381,7 @@ export const MOON = [   // owner: events are supposed to be hard -> every leg is
   { name: "Lunar Surface", text: "One-sixth gravity, nearly", g: 0.55, arena: "moon", level: 1, k: 1.4, pts: 7 },
   { name: "Lucy's Moon", text: "The promise, kept", g: 0.45, arena: "moon", level: 1, k: 1.55, pts: 11 },
 ];
-const MOON_RW = [{ yen: 600, tok: 30 }, { spins: 2, tok: 40 }, { scrolls: 2, tok: 50 }, { lucky: 2, tok: 60 }, { lucky: 4, scrolls: 2, tok: 150 }];
+const MOON_RW = [{ yen: 600, tok: 30 }, { spins: 2, tok: 40 }, { scrolls: 2, tok: 50 }, { spins: 10, tok: 60 }, { spins: 20, scrolls: 2, tok: 150 }];
 const moonCfg = (i) => ({ type: "casual", size: 1, level: MOON[i].level, points: MOON[i].pts, arena: MOON[i].arena, gravK: MOON[i].g,
   foeMul: { move: MOON[i].k, reach: MOON[i].k, shot: MOON[i].k },
   sim: { mode: "moon", leg: i }, rewardLabel: `To the Moon: ${MOON[i].name}` });
@@ -391,7 +391,7 @@ const moonCfg = (i) => ({ type: "casual", size: 1, level: MOON[i].level, points:
 export const SBR = [["San Diego Beach", "Sand, surf and the first 15 km"], ["Arizona Desert", "Mesas, cacti and twisters"], ["Rocky Mountains", "Switchbacks, cliffs and snow"], ["Great Plains", "Wheat, crests and flat-out straights"], ["Illinois Skyline", "Lakefront, farms and cobbled streets"], ["Michigan Lakeline", "Ice that cracks, forest trails"], ["Philadelphia Triangle", "Old town corners and covered bridges"], ["Both Sides Now", "Cliffs and breaking waves"], ["Manhattan Rhapsody", "Over the bridge to the last church"]].map(([name, text]) => ({ name, text }));
 // SBR_RW[i]: what it takes (SBR_GOAL) and what it pays, once a season. Order matters (saved in S.sbr.got): 0-2 stages 1-3, 3 / 4 = the Full Race
 // top 3 / win (they were the old three-stage Grand Prix), 5-10 stages 4-9. sbrIx = reward index of a stage.
-const SBR_RW = [{ yen: 2000, tok: 60 }, { spins: 5, tok: 80 }, { scrolls: 4, tok: 100 }, { lucky: 5, scrolls: 3, tok: 200 }, { lucky: 8, scrolls: 5, tok: 400 }, { yen: 2500, tok: 80 }, { spins: 5, tok: 80 }, { scrolls: 3, tok: 100 }, { yen: 3000, tok: 100 }, { spins: 6, tok: 100 }, { lucky: 3, tok: 150 }];
+const SBR_RW = [{ yen: 2000, tok: 60 }, { spins: 5, tok: 80 }, { scrolls: 4, tok: 100 }, { spins: 25, scrolls: 3, tok: 200 }, { spins: 40, scrolls: 5, tok: 400 }, { yen: 2500, tok: 80 }, { spins: 5, tok: 80 }, { scrolls: 3, tok: 100 }, { yen: 3000, tok: 100 }, { spins: 6, tok: 100 }, { spins: 15, tok: 150 }];
 const sbrIx = (stage) => (stage < 3 ? stage : stage + 2), SBR_STAGE = (i) => (i < 3 ? i : i > 4 ? i - 2 : -1);
 const SBR_GOAL = SBR_RW.map((_, i) => (i === 3 ? "Finish top 3 in the Full Race" : i === 4 ? "Win the Full Race" : `Finish top 3: ${SBR[SBR_STAGE(i)].name}`));
 // a finished offline race (sbr/play.js). Pass XP: place + win + fastest lap + clean race, scaled by length and difficulty. Returns { xp, from, give }
@@ -413,7 +413,7 @@ export const DUST = [
   { name: "Vanilla Ice", text: "The void that erases everything", level: 1, k: 1.3, pts: 9 },
   { name: "DIO", text: "The World, in Cairo at night", boss: "dio", level: 1, k: 1.15, pts: 11 },
 ];
-const DUST_RW = [{ yen: 600, tok: 30 }, { spins: 2, tok: 40 }, { scrolls: 2, tok: 60 }, { lucky: 4, scrolls: 2, tok: 150 }];
+const DUST_RW = [{ yen: 600, tok: 30 }, { spins: 2, tok: 40 }, { scrolls: 2, tok: 60 }, { spins: 20, scrolls: 2, tok: 150 }];
 const dustCfg = (i) => { const D = DUST[i]; return { type: "casual", size: 1, level: D.level, points: D.pts, arena: "cairo", ...(D.boss ? { boss: D.boss, bossLevel: D.level } : { foeName: D.name }),
   foeMul: { move: D.k, reach: D.k, shot: D.k }, sim: { mode: "dust", fight: i }, rewardLabel: `Stardust Crusade: ${D.name}` }; };
 
@@ -703,7 +703,7 @@ function keyArt(id, dim) {
   return el;
 }
 // item tiles (WuWa: square art, count bottom-right, rarity-colored underline; a check over claimed ones)
-const RW_COL = { stand: "#c77dff", racket: "#ffd166", weapon: "#ff6b6b", skill: "#c18bff", trail: "#5ce1ff", title: "#ff8fc7", lucky: "#f5c542", scrolls: "#b27cff", dspins: "#5cc8ff", spins: "#5c9dff", yen: "#e8b35a", xp: "#7dffb0", tok: "#ff9a3d" };
+const RW_COL = { stand: "#c77dff", racket: "#ffd166", weapon: "#ff6b6b", skill: "#c18bff", trail: "#5ce1ff", title: "#ff8fc7", scrolls: "#b27cff", dspins: "#5cc8ff", spins: "#5c9dff", yen: "#e8b35a", xp: "#7dffb0", tok: "#ff9a3d" };
 const splitRw = (r) => Object.keys(RW_COL).filter((k) => r[k]).map((k) => ({ [k]: r[k] }));
 function itemTile(r, got) {
   const k = Object.keys(r)[0], v = r[k];
@@ -715,13 +715,13 @@ function itemTile(r, got) {
 const ord_ = (n) => n + (["th", "st", "nd", "rd"][n % 10 > 3 || Math.floor(n / 10) === 1 ? 0 : n % 10]);
 const tilesOf = (r, got) => h("div", { class: "wu-its" }, ...splitRw(r).map((x) => itemTile(x, got)));
 const PREVIEW = {
-  tower: { lucky: 7, scrolls: 5, tok: 350 }, moon: { lucky: 6, scrolls: 4, tok: 330 },
-  sbr: { lucky: 16, scrolls: 15, spins: 16, yen: 7500, tok: 1450 }, dust: { lucky: 4, scrolls: 4, spins: 2, yen: 600, tok: 280 },
-  gym: { lucky: 10, scrolls: 10, spins: 5, yen: 3300, tok: 715 },
-  elite: { lucky: 20, scrolls: 17, spins: 5, yen: 4000, tok: 1150 },
-  crisis: { yen: 500, xp: 90 }, holo: { lucky: 2, scrolls: 2, yen: 3000, weapon: 1 }, gate: { lucky: 2, scrolls: 2, yen: 2000 },
-  end: { lucky: 3, scrolls: 3, yen: 1000, tok: 10 }, rush: { lucky: 1, scrolls: 2, spins: 2, yen: 800 }, simu: { lucky: 1, scrolls: 1, tok: 15, xp: 90 },
-  camp: { lucky: 3, spins: 3, yen: 2000, scrolls: 1 },
+  tower: { spins: 35, scrolls: 5, tok: 350 }, moon: { spins: 30, scrolls: 4, tok: 330 },
+  sbr: { spins: 96, scrolls: 15, yen: 7500, tok: 1450 }, dust: { spins: 22, scrolls: 4, yen: 600, tok: 280 },
+  gym: { spins: 55, scrolls: 10, yen: 3300, tok: 715 },
+  elite: { spins: 105, scrolls: 17, yen: 4000, tok: 1150 },
+  crisis: { yen: 500, xp: 90 }, holo: { spins: 10, scrolls: 2, yen: 3000, weapon: 1 }, gate: { spins: 10, scrolls: 2, yen: 2000 },
+  end: { spins: 15, scrolls: 3, yen: 1000, tok: 10 }, rush: { spins: 7, scrolls: 2, yen: 800 }, simu: { spins: 5, scrolls: 1, tok: 15, xp: 90 },
+  camp: { spins: 18, yen: 2000, scrolls: 1 },
 };
 let wheelRot = 0;   // the prize wheel's angle (deg) survives redraws
 const pill = (text, onclick, cls = "", dis = false) => h("button", { class: "wu-pill " + cls, disabled: dis, onclick }, text);

@@ -371,9 +371,8 @@ export function openLoadout(host, lobby, onChange) {
 // own. Left: one card per ticket kind (what it is, how many you have, ×1 / ×10 / all). Right: the pity bar, the ticket shop and
 // the drop rates. Rackets play the shrine cutscene (lobby.playSummon), techniques the scroll reveal.
 const KINDS = {
-  spin: { key: "spins", label: "Spin", item: "spin", lucky: false, text: "The standard racket summon. Any rarity." },
-  lucky: { key: "lucky", label: "Lucky Spin", item: "lucky", lucky: true, text: "Always Rare or better." },
-  daily: { key: "dspins", label: "Daily Spin", item: "daily", lucky: "daily", text: "Free from the daily claim. Always Uncommon or better." },
+  spin: { key: "spins", label: "Spin", item: "spin", text: "The standard racket summon. Any rarity." },
+  daily: { key: "dspins", label: "Daily Spin", item: "daily", text: "Free from the daily claim. Always Uncommon or better." },
 };
 const rcol = (rar) => RARITY[rar].color;
 export function openSummon(host, lobby, hud) {
@@ -401,16 +400,15 @@ export function openSummon(host, lobby, hud) {
     const cards = section === "skills"
       ? [ticket("scroll", "Technique Scroll", "Teaches a random technique. Duplicates turn into Yen.", "scroll", [pullBtn("scroll", 1, "×1"), pullBtn("scroll", 10, "×10"), pullBtn("scroll", "all", "All", "all")])]
       : [ticket("spin", "Spin", KINDS.spin.text, "spin", [pullBtn("spin", 1, "×1"), pullBtn("spin", 10, "×10"), pullBtn("spin", "all", "All", "all")]),
-        ticket("lucky", "Lucky Spin", KINDS.lucky.text, "lucky", [pullBtn("lucky", 1, "×1"), pullBtn("lucky", 10, "×10"), pullBtn("lucky", "all", "All", "all")]),
         ticket("daily", "Daily Spin", KINDS.daily.text, "daily", [pullBtn("daily", 1, "×1"), pullBtn("daily", "all", "All", "all")])];
     // odds: the pity bar and the rate table side by side with what you can win
     const rates = section === "skills"
       ? h("table", { class: "sm-rates" }, h("tr", {}, h("th", {}, "Rarity"), h("th", {}, "Scroll")),
         ...Object.entries(SKILL_RATES).map(([r, w]) => h("tr", {}, h("td", {}, h("i", { style: `background:${rcol(r)}` }), RARITY[r].name), h("td", {}, w + "%"))))
-      : h("table", { class: "sm-rates" }, h("tr", {}, h("th", {}, "Rarity"), h("th", {}, "Spin"), h("th", {}, "Lucky"), h("th", {}, "Daily")),
-        ...RARITIES.map((r) => { if (r.singular) return h("tr", {}, h("td", {}, h("i", { style: `background:${r.color}` }), r.name), h("td", { colspan: 3 }, `1 in ${r.odds.toLocaleString("en-US")} (every spin, no pity)`));
+      : h("table", { class: "sm-rates" }, h("tr", {}, h("th", {}, "Rarity"), h("th", {}, "Spin"), h("th", {}, "Daily")),
+        ...RARITIES.map((r) => { if (r.singular) return h("tr", {}, h("td", {}, h("i", { style: `background:${r.color}` }), r.name), h("td", { colspan: 2 }, `1 in ${r.odds.toLocaleString("en-US")} (every spin, no pity)`));
           const t = (k) => RARITIES.reduce((a, x) => a + x[k], 0), pc = (k) => (r[k] ? (r[k] / t(k) * 100).toFixed(1) + "%" : "—");
-          return h("tr", {}, h("td", {}, h("i", { style: `background:${r.color}` }), r.name), h("td", {}, pc("weight")), h("td", {}, pc("lucky")), h("td", {}, pc("daily"))); }));
+          return h("tr", {}, h("td", {}, h("i", { style: `background:${r.color}` }), r.name), h("td", {}, pc("weight")), h("td", {}, pc("daily"))); }));
     const pity = section === "skills" ? null : h("div", { class: "sm-pity" },
       h("div", { class: "sm-ph" }, h("span", {}, "Legendary guarantee"), h("b", {}, `${p.pity} / ${PITY}`)),
       h("div", { class: "sm-bar" }, h("i", { style: `width:${Math.min(100, p.pity / PITY * 100)}%` })),
@@ -423,7 +421,7 @@ export function openSummon(host, lobby, hud) {
       h("div", { class: "sm-head" },
         h("div", { class: "sm-title" }, iconEl("w_summon"), h("span", {}, "Summon")),
         h("div", { class: "sm-tabs" }, tab("rackets", "Rackets"), tab("skills", "Techniques")),
-        h("div", { class: "sm-wallet" }, cnt("yen", p.yen.toLocaleString(), "Yen"), cnt("spin", p.spins || 0, "Spins"), cnt("lucky", p.lucky || 0, "Lucky Spins"),
+        h("div", { class: "sm-wallet" }, cnt("yen", p.yen.toLocaleString(), "Yen"), cnt("spin", p.spins || 0, "Spins"),
           cnt("daily", p.dspins || 0, "Daily Spins"), cnt("scroll", p.scrolls || 0, "Technique Scrolls")),
         h("button", { class: "sm-x", title: "Close (Esc)", onclick: () => { sfx.ui(); api.close(); } }, "✕")),
       h("div", { class: "sm-body" },
@@ -442,7 +440,7 @@ export function openSummon(host, lobby, hud) {
     update((p) => {
       p[K.key] = (p[K.key] || 0) - n;
       for (let i = 0; i < n; i++) {
-        const r = summon(K.lucky, p.pity);
+        const r = summon(kind, p.pity);
         p.spinCount = (p.spinCount || 0) + 1;   // racket spin counter (owner, 2026-12-11: starts at 0 for everyone on that day)
         if (r.id !== "cupidium") p.pity = RARITY[r.rarity].tier >= 4 ? 0 : p.pity + 1;   // Cupidium and pity never touch (owner, 2026-12-15): pity can't give it, pulling it keeps your count
         const isNew = !p.inv[r.id];

@@ -51,9 +51,9 @@ export const ELITE_NEED = GYMS.length;   // badges that open the Elite Four door
 // grant() (pass.js) pays event tokens itself: never pay r.tok again next to it.
 export const GYM_RW = [
   { yen: 400, tok: 25 }, { yen: 600, spins: 1, tok: 30 }, { spins: 2, tok: 40 }, { scrolls: 1, spins: 2, tok: 50 },
-  { scrolls: 2, yen: 800, tok: 60 }, { lucky: 1, scrolls: 2, tok: 80 }, { lucky: 2, scrolls: 2, tok: 100 }, { lucky: 4, scrolls: 3, yen: 1500, tok: 180 },
+  { scrolls: 2, yen: 800, tok: 60 }, { spins: 5, scrolls: 2, tok: 80 }, { spins: 10, scrolls: 2, tok: 100 }, { spins: 20, scrolls: 3, yen: 1500, tok: 180 },
 ];
-export const GYM_ALL = { lucky: 3, tok: 150 };   // all 8 badges in one season
+export const GYM_ALL = { spins: 15, tok: 150 };   // all 8 badges in one season
 
 // ---------------------------------------------------------------- court rules
 // kind:

@@ -58,7 +58,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   (`playSummon`/`endSummon`). `screens.js` DOM panels: loadout, summon (+reveal), play vs bots.
 - `env.js` shared golden-hour world: gradient sky shader, painted cloud sprites (+ sea of clouds below), backdrop.glb
   silhouettes/islets, warm sun + cool fill, motes and petals.
-- `save.js` localStorage profile (`rallyriot.profile.v1`): yen, spins, lucky, inv, equipped, pity, codes, rating, league, stats.
+- `save.js` localStorage profile (`rallyriot.profile.v1`): yen, spins, inv, equipped, pity, codes, rating, league, stats.
 - `main.js` Game: renderer + bloom + grade pass, views (Lobby | Match), title screen (PLAY, PARTY, How to
   play; bottom SHOP / SUMMON / LOADOUT), `startMatch(cfg)`, end screen.
 - `bot.js` predicts flight, picks reachable intercept, jumps/charges for smashes, releases at closest approach, aims away from opponents.
@@ -130,8 +130,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Usernames (Joined today), devices, ban (optionally their IP) / unban. Signed with the dev key (`devkey.js`, shared with chat devdel).
 - `economy.js` Yen payouts (`payout`, every match pays): win 100 + 12/point margin + 60 shutout (loss 30 + 5/point), small
   smash/rally bonus, × difficulty (`difficultyMult`: Easy 0.6 / Normal 1 / Hard 1.6 / Expert 2.5 / online 1.5). No Shop
-  panel any more: `buySpins` (Spin ¥250, ×10 ¥2250, Lucky ¥1200, daily free Spin) sits inside the Summon panel.
-  Lucky spins are Rare or better (common/uncommon `lucky` weight 0).
+  panel any more: `buySpins` (Spin ¥250, ×10 ¥2250, daily free Spin) sits inside the Summon panel.
+  Lucky Spins were removed (owner 2026-12-22): every reward pays 5 Spins per old Lucky Spin, and `noLucky` (save.js) turns the ones in saves into 5 Spins each.
 - `pass.js` daily (3) / weekly (3) challenges from `POOL` (date-seeded picks) + Rally Pass: free monthly battle pass,
   30 tiers × 400 XP, Free `tierReward` + Gold `goldReward` track (Gold unlocked per season for ¥4000 Yen, never real money),
   claimed by hand. UI = full-screen page (`openPass`, styles in `pass.css`, owner asked for a gacha-game season-pass look):
@@ -162,8 +162,8 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   the pause screen's Techniques button. Awakening cutscenes play for everyone in the match, spectators included.
 - Fuse (Loadout → Fuse): 1 duplicate + Yen (`fuseCost`) → rank R1..R5 (`profile.ranks`, `MAX_RANK` 4); +1 to the racket's top-2 stats per rank
   (`racketStats(id, rank)`, cap 14) and +3% swerve (`jukeFor`). Rank is sent online (`rr`).
-- Rarities: 7th tier Transcendent (0.8% spin / 1.6% lucky / 0.8% daily, never from pity, prism look: PAINT pattern "prism" + `.prism` CSS).
-  Ticket kinds: Spin / Lucky (Rare+) / Daily Spin (`dspins`, Uncommon+, from the daily claim) / Technique Scroll (`scrolls`). Physical currency art
+- Rarities: 7th tier Transcendent (0.8% spin / 0.8% daily, never from pity, prism look: PAINT pattern "prism" + `.prism` CSS).
+  Ticket kinds: Spin / Daily Spin (`dspins`, Uncommon+, from the daily claim) / Technique Scroll (`scrolls`). Physical currency art
   = `tickets.js` `item(kind)` (Yen Crystal etc.). Pickleball paddle `pickle` is built in code (`makePaddle` in assets.js, `model: "paddle"`).
 - IRONCLAD (original boss, owner asked for an "only smashes" bot): `cfg.boss`, `bossPlayer` in main.js, 4% surprise in casual matches; armor =
   `armorUp` (skillfx.js), scale 1.7, always smashes; entrance cutscene = `match.startBossIntro`/`renderBoss` (DOM `.bossintro`, unskippable
@@ -328,7 +328,7 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
 - `Player` opts `mul` (stat multipliers applied last in `refreshD`), `omni` (technique list: rotates after each use, cd ×0.65), `awk` (start
   awakening), `noAwaken`. Match opts `timeLimit` (`tickClock`, `.simclock`, leader wins at time), `startScore`, `noMarker`, `hawkEye`, `paceK`.
 - The Ascendant (`BOSSES.omni`, `special`: not in BOSS_IDS, Play → Challenge): every boss technique incl. `rumbling` (no titans), random arena
-  (`ARENA_POOL`), rewards = 3 Lucky + Yen/scrolls (no technique). Boss Brawl (`cfg.bosses`, 2-3 bosses, `solo`: you alone vs all of them, owner's rule).
+  (`ARENA_POOL`), rewards = 15 Spins + Yen/scrolls (no technique). Boss Brawl (`cfg.bosses`, 2-3 bosses, `solo`: you alone vs all of them, owner's rule).
 - Simulation page (`modes.js`, title SIMULATION, `profile.sim`, weekly via `weekStart`): Virtual Crisis (`MODS` AOT:R-style modifiers →
   `applyCfgMods` sets mul / start score / pace / markers + `cfg.rewardK`, which scales Yen and pass XP), Tactical Holograms (`HOLO` six levels
   per boss, first clears pay; VI also gives the boss's weapon via `holoReward`), Thousand Gates (15-floor weekly roguelike, `BLESS` 1-of-3 after each floor, 2 lives),
@@ -704,7 +704,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Mass `MASS_DV` 1.8 -> 1.5. Leaderboard shows the equipped title (`publicCard.ti`, relay BOARD_KEYS `ti`, players.js `plTitle`).
 - 2026-12-12 batch 5: clips record the Founding Titan's wall titans (Recorder adds rumbling clock, active count, each walker's z / dir after the
   shuttle columns; clip `rum` = walker count; `ReplayDriver.rumble()` → `rumbling.update(dt, cb, ext)` places them) so replays match the match
-  (they used to walk on their own clock from the start positions). Summon → Get tickets: "Buy max ×N" under 10 spins and Lucky spin (`withMax`).
+  (they used to walk on their own clock from the start positions). Summon → Get tickets: "Buy max ×N" under 10 spins (`withMax`).
 - 2026-12-12 batch 6: bottom HUD = `.meters` column-reverse: Event Horizon dock on top, `.mrow` (Power / Dash + technique) under it; serve hint
   moves above the dock; meters hidden in clips (`!important`, the replay bar sits there). The Wall never counts toward matches / wins (win rate).
 - 2026-12-12 batch 7: leaderboard own row juts LEFT (margin, not translateX: it cut the right column off); Gravity Blade checks its real
@@ -731,8 +731,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Event Horizon pills `.hzdock`); `hzTile` is now a `.meter.hzt` pill (fill = --f, name + state "READY" / seconds); Mass / Core + Throne /
   Perks off live in `.hzside` bottom right (above the rows under 1360 px wide). Serve hint / debuff chips sit higher when `.mtop` shows.
 - Patch notes (`patchnotes.js` `UPD`, oldest first, "Patch N" = place in the list; per patch `t` title, `c` banner color, `s` SHORT lines
-  ("At a glance" chips), `x` detailed sections; popup = WuWa news layout: list left, picked patch in detail right, owner: one entry per session / day like Cupidium's, not per push): title top bar "Patch notes" (red dot
-  until the newest patch is seen, account kv `rallyriot.seenUpd`). ADD AN ENTRY AT THE TOP each session that ships player-visible changes.
+  ("At a glance" chips), `x` detailed sections; popup = WuWa news layout: list left, picked patch in detail right, owner 2026-12-22: EVERY update is its own separate, tiny tiny entry, one short line in `s`, no `x`): title top bar "Patch notes" (red dot
+  until the newest patch is seen, account kv `rallyriot.seenUpd`). ADD ONE AT THE END of `UPD` for each player-visible update.
   A section `{ when, l }` shows only once `when()` is true (the JoJo lines wait for `jojoLive`). NEVER list dev.html / dev page changes
   in the patch notes (owner, 2026-12-13): player-facing changes only.
 - Slice clash cursor (owner 2026-12-22): `sliceBlade` drawn on the trail canvas (system cursor hidden), one blade for mouse + WASD / arrows (`SLICE_KEYS`);

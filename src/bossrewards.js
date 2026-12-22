@@ -15,7 +15,7 @@ import { sfx } from "./sfx.js";
 
 export function bossRewards(id) {
   const B = BOSSES[id], S = B.special ? null : SKILL[B.skill], R = RACKET[B.racketReward], out = [];
-  if (B.special) out.push({ name: "Lucky Spin", sub: "Summon", count: 3, color: RARITY.mythical.color, icon: () => item("lucky", 54), give: (q) => { q.lucky += 3; } });
+  if (B.special) out.push({ name: "Spin", sub: "Summon", count: 15, color: RARITY.mythical.color, icon: () => item("spin", 54), give: (q) => { q.spins += 15; } });
   if (S) out.push({ name: S.name, sub: "Technique", color: RARITY[S.rarity]?.color || S.color, icon: () => skillGlyph(S.id, 54), give: (q) => { q.skills = q.skills || {}; q.skills[S.id] = 1; } });
   if (R) out.push({ name: R.name, sub: "Signature weapon", color: RARITY[R.rarity]?.color || R.accent, icon: () => racketIcon(R), give: (q) => { q.inv[R.id] = 1; } });
   const yen = Math.round(300 * (B.mult || 3) / 50) * 50, scrolls = B.level >= 0.95 ? 2 : 1;

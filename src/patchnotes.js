@@ -1,6 +1,6 @@
-// Patch notes (owner, 2026-12-13: "patch notes for each session, like One in a Cupidium's update log"): one entry per day of work,
-// not per push. Newest first. Title bar → Patch notes (red dot until you open the newest one; seen version in the account kv).
-// Add today's entry at the top when a session ships something players can see. Sections hidden by `when` show up once it's true.
+// Patch notes. Owner 2026-12-22: every update is its own tiny entry (one short line in `s`, no `x`); before that, one entry per day of work,
+// not per push. Shown newest first. Title bar → Patch notes (red dot until you open the newest one; seen version in the account kv).
+// Add an entry at the END of UPD for each update players can see. Sections hidden by `when` show up once it's true.
 import { h } from "./ui.js";
 import { acctGet, acctSet } from "./save.js";
 import { jojoLive } from "./jojo/data.js";
@@ -240,8 +240,7 @@ const UPD = [
         "6-7 Speed counts normal-sized pumps now (it used to need big, exaggerated moves)",
         "Your mouse is grabbed again after a domain clash (pressing any key also grabs it if it got lost)",
         "The camera is only on during that clash. The party host picks in the party menu: Camera clashes Mixed, Always Mog-off, Always 6-7 or Off"],
-      "Changes": ["Negative Hollow nerfed: lasts 1 s instead of 3, and you can move (40% slower) and dash during it",
-        "Slice domain clash: a big glowing blade cursor with a longer trail and sparks, and you can move it with WASD or the arrow keys too",
+      "Changes": ["Slice domain clash: a big glowing blade cursor with a longer trail and sparks, and you can move it with WASD or the arrow keys too",
         "Domain clashes go through all four kinds before one comes back, never the same one twice in a row",
         "Fixed: a falling boulder could push you onto the other side of the court",
         "Social has a Polls page: add your own poll, pick how long it lasts, and remove it whenever you want. Running polls show on the title screen",
@@ -260,6 +259,8 @@ const UPD = [
         "Mog-off rates 11 face traits now (symmetry, canthal tilt, face width, midface, face thirds, jawline, chin, nose, mouth, lips, eye spacing), skips blinks / open-mouth frames, tells you what to fix, and shows your best and weakest trait",
         "New legendary techniques: Cartethyia (A Knight's Heartfelt Prayers: your shots stack Aero Erosion, the 3rd stack leaves them Eroded; awakened she becomes the giant Fleurdelys) and Phoebe (Dawn of Enlightenment: washes debuffs off your whole team and shows where every enemy shot lands, even swerves and hidden shots)",
         "Phrolova summons Hecate: her veiled conductor stands beside you for 7 s (the whole awakening when awakened) and bats back shots near you, leaving the other team Forsaken"] } },
+  { d: "Dec 22", t: "Negative Hollow nerf", c: "#ff9ad5", s: { "Changed": ["Lasts 1 s, and you can move and dash"] } },
+  { d: "Dec 22", t: "Lucky Spins removed", c: "#8fd8ff", s: { "Changed": ["Each one is now 5 Spins"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
@@ -267,7 +268,7 @@ const lines = (u) => Object.values(u.x).reduce((t, l) => t + (l.l || l).length, 
 const ver = () => { const u = live()[0]; return "p" + u.n + "." + lines(u); };
 const vid = (u) => u.n + "." + lines(u);
 const sect = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, Array.isArray(v) ? v : v.when() ? v.l : null]).filter(([, l]) => l));
-const live = () => UPD.filter((u) => !u.when || u.when()).map((u) => ({ ...u, s: sect(u.s), x: sect(u.x || u.s) }));
+const live = () => UPD.filter((u) => !u.when || u.when()).map((u) => { const s = sect(u.s); return { ...u, s, x: u.x ? sect(u.x) : s }; });
 export const updVersion = () => live()[0].n;
 export const updUnseen = () => acctGet(KEY, "") !== ver();
 // WuWa news page style (owner's ref): list of patches on the left (tag pill, title, date; the picked one has a gold underline),
@@ -294,7 +295,7 @@ export function openUpdateLog(onSeen) {
       h("div", { class: "pn-banner" }, h("small", {}, `Patch ${u.n} · ${u.d}, 2026`), h("b", {}, u.t || "Update")),
       h("div", { class: "pn-glance" }, h("div", { class: "updh" }, "At a glance"),
         h("div", { class: "pn-chips" }, ...Object.values(u.s).flat().map((x) => h("span", {}, x)))),
-      ...Object.entries(u.x).flatMap(([k, l]) => [h("div", { class: "updh" }, k), h("ul", {}, ...l.map((x) => h("li", {}, x)))]));
+      ...(u.x === u.s ? [] : Object.entries(u.x)).flatMap(([k, l]) => [h("div", { class: "updh" }, k), h("ul", {}, ...l.map((x) => h("li", {}, x)))]));
     side.scrollTop = 0;
   };
   const el = h("div", { class: "newspop updpop", onclick: (e) => { if (e.target === el) close(); } },

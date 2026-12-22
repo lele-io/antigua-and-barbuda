@@ -66,11 +66,11 @@ export const START_LIVES = 1;     // a loss with one life left ends the run (unl
 // ---------------------------------------------------------------- rewards (paid once per pass season per member + the clear bonus)
 // grant() (pass.js) pays event tokens itself: never pay r.tok again next to it.
 export const E4_RW = [
-  { lucky: 2, scrolls: 2, tok: 120 }, { lucky: 2, scrolls: 3, tok: 140 }, { lucky: 3, scrolls: 3, tok: 160 }, { lucky: 3, scrolls: 4, yen: 1500, tok: 180 },
-  { lucky: 5, scrolls: 5, yen: 2500, tok: 250 },
+  { spins: 10, scrolls: 2, tok: 120 }, { spins: 10, scrolls: 3, tok: 140 }, { spins: 15, scrolls: 3, tok: 160 }, { spins: 15, scrolls: 4, yen: 1500, tok: 180 },
+  { spins: 25, scrolls: 5, yen: 2500, tok: 250 },
 ];
 // first clear of the season: the Champion title + trail (cosmetics, registered by elite/techs.js installElite)
-export const E4_CLEAR = { lucky: 5, spins: 5, tok: 300, title: "e4_champion", trail: "e4_champion" };
+export const E4_CLEAR = { spins: 30, tok: 300, title: "e4_champion", trail: "e4_champion" };
 export const CHAMP_TITLE = { id: "e4_champion", name: "Champion", color: "#ffcf6a" };
 export const CHAMP_TRAIL = { id: "e4_champion", name: "Champion's Crown", color: "#ffcf6a", text: "Your shots leave the Champion's gold and crimson streak." };
 export const FAME_MAX = 12;       // Hall of Fame entries kept per season

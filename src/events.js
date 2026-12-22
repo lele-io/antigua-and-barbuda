@@ -16,7 +16,7 @@ import { tiersOf } from "./pass.js";
 import { state, eventDef, claimSet, showClaimed, COND, STEP_RW, STEP_TOK, FIN_TOK, untilText, weekStart, dayKey, passKey, passEnd, grant, rewardArt, rewardName, buyTier, redoPass, redoArc, tierPrice, REDO_TOK, TIERS, tierOfXp, bonusOfXp } from "./pass.js";
 
 // ---------------------------------------------------------------- check-in
-export const CHECKIN = [{ yen: 300 }, { spins: 1 }, { yen: 500 }, { scrolls: 1 }, { dspins: 2 }, { yen: 800 }, { lucky: 1 }];
+export const CHECKIN = [{ yen: 300 }, { spins: 1 }, { yen: 500 }, { scrolls: 1 }, { dspins: 2 }, { yen: 800 }, { spins: 5 }];
 function checkin(p) {
   const wk = dayKey(weekStart());
   if (!p.checkin || p.checkin.week !== wk) p.checkin = { week: wk, n: 0, last: "" };
@@ -39,7 +39,7 @@ export const TRIALS = [
   { id: "t8", name: "Know Your Place", text: "Sukuna with a Nightmare brain (+35% stats), first to 11. Good luck.", cfg: { size: 1, boss: "sukuna", level: 1, points: 11, k: 1.35 } },
 ];
 export const TRIAL = Object.fromEntries(TRIALS.map((t) => [t.id, t]));
-const MILESTONES = [[4, { yen: 800 }], [10, { scrolls: 2 }], [16, { lucky: 2 }], [24, { lucky: 3, scrolls: 3 }]];
+const MILESTONES = [[4, { yen: 800 }], [10, { scrolls: 2 }], [16, { spins: 10 }], [24, { spins: 15, scrolls: 3 }]];
 const STAR_TOK = 10;   // every new star also pays event tokens
 function trials(p) {
   const season = passKey();   // (owner 2026-12-14) resets with each Rally Pass season, not each month
@@ -72,7 +72,6 @@ const SHOP = [
   { id: "spin", r: { spins: 1 }, cost: 30, stock: 5 },
   { id: "dspin", r: { dspins: 1 }, cost: 25, stock: 3 },
   { id: "scroll", r: { scrolls: 1 }, cost: 60, stock: 2 },
-  { id: "lucky", r: { lucky: 1 }, cost: 100, stock: 1 },
 ];
 
 // everything claimable on the Events page (title-screen badge)
@@ -134,7 +133,7 @@ export function openEvents(host, play, onChange, start) {
       const c = p.checkin, can = canCheckin(p);
       main = h("div", { class: "ev-body", style: "--ec:#7fd8ff" },
         h("div", { class: "ev-hero" }, h("div", { class: "ev-tag" }, "Daily sign-in"), h("div", { class: "ev-name" }, "Rally Check-in"),
-          h("div", { class: "muted" }, "Sign in once a day for seven days. The seventh day pays a Lucky Spin. The calendar restarts every Monday.")),
+          h("div", { class: "muted" }, "Sign in once a day for seven days. The seventh day pays 5 Spins. The calendar restarts every Monday.")),
         h("div", { class: "ci-row" }, ...CHECKIN.map((r, i) => {
           const got = i < c.n, today = i === c.n && can;
           return h("button", { class: "ci-day" + (got ? " got" : "") + (today ? " today" : "") + (i === 6 ? " big" : ""), disabled: !today,
