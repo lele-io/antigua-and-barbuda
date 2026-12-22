@@ -17,7 +17,7 @@ import { FLAGS } from "./flags.js";
 import { h } from "./ui.js";
 import { profile, update } from "./save.js";
 import { sfx } from "./sfx.js";
-import { PASS_THEMES, curTheme, state, grant, weekStart, dayKey, untilText, passKey, passEnd, rewardArt, rewardName, XP_PER_TIER, goldXp, PASS_XP_K } from "./pass.js";
+import { PASS_THEMES, curTheme, state, grant, weekStart, dayKey, untilText, passKey, passEnd, rewardArt, rewardName, XP_PER_TIER, goldXp, arcXp, PASS_XP_K } from "./pass.js";
 import { BOSSES, BOSS_ORDER, bossDef, bossLive } from "./bosses.js";
 import { RACKET, RARITY } from "./rackets.js";
 import { SKILL, skillGlyph } from "./skills.js";
@@ -42,7 +42,7 @@ const nextLevel = (l) => (l < 0.3 ? 0.3 : l < 0.4 ? 0.4 : l < 0.85 ? 0.85 : 1);
 const liveBosses = () => BOSS_ORDER.filter((id) => BOSSES[id] && bossLive(id) && !BOSSES[id].titans);
 const mergeMul = (a, b) => { const o = { ...(a || {}) }; for (const k in b) o[k] = (o[k] || 1) * b[k]; return o; };
 // pass XP outside matches (Simulation rewards)
-function addXp(p, xp) { if (p.pass) p.pass.xp += goldXp(p, xp); }   // Gold track: +25% XP
+function addXp(p, xp) { if (p.pass) { const x = goldXp(p, xp); p.pass.xp += x; arcXp(p, x); } }   // Gold track: +25% XP; a reactivated old pass gets it too
 function giveAll(p, r) { if (r.tok) state(); grant(p, r); if (r.xp) addXp(p, r.xp); }   // (grant pays tokens too)
 const rwText = (r) => [rewardName(r), r.xp && `${r.xp} pass XP`, r.tok && `${r.tok} tokens`].filter(Boolean).join(" + ");
 
@@ -834,7 +834,7 @@ export function openSim(host, play, onChange, start) {
       rows: [["Legs cleared", `${S.moon.best}/${MOON.length}`], ["Gravity on the next leg", `${Math.round(MOON[Math.min(S.moon.best, MOON.length - 1)].g * 100)}%`]], btn: proceed() };
     if (id === "sbr") return { desc: "The race across America. Nine stages from San Diego to New York against eleven riders: drift for boosts, ride in their slipstream, take the shortcuts and open supply crates. The Full Race is all nine in a row, and the most points wins.",
       rows: [["Best Full Race place", S.sbr.gp ? ord_(S.sbr.gp) : "Not raced"], ["Rewards claimed", `${S.sbr.got.length}/${SBR_RW.length}`]], btn: proceed() };
-    if (id === "gym") return { ...gymInfo(S.gym), btn: proceed() };
+    if (id === "gym") return { ...gymInfo(S.gym, S.elite), btn: proceed() };
     if (id === "elite") return { ...eliteInfo(S.elite, S.gym), btn: proceed(S.elite.run ? "Continue the run" : "Proceed") };
     if (id === "dust") return { desc: "The road from Japan to Egypt. Three of DIO's assassins stand in the way, then DIO himself waits in Cairo. Win a fight to unlock the next.",
       rows: [["Fights won", `${S.dust.best}/${DUST.length}`], ["Next opponent", DUST[Math.min(S.dust.best, DUST.length - 1)].name]], btn: proceed() };
@@ -1064,7 +1064,7 @@ export function openSim(host, play, onChange, start) {
     if (id === "moon") return moonStage(S);
     if (id === "sbr") return sbrStage(S);
     if (id === "dust") return dustStage(S);
-    if (id === "gym") return gymStage(S.gym, { go, tilesOf, darkPill, rwBtn: rwBtn(rewardGroups(S).gym), openElite: () => { sfx.ui(); sel = "elite"; stage = true; draw(); } });
+    if (id === "gym") return gymStage(S.gym, { go, tilesOf, darkPill, E: S.elite, redraw: draw, rwBtn: rwBtn(rewardGroups(S).gym), openElite: () => { sfx.ui(); sel = "elite"; stage = true; draw(); } });
     if (id === "elite") return eliteStage(S.elite, S.gym, { go, tilesOf, darkPill, rwBtn: rwBtn(rewardGroups(S).elite), redraw: draw });
     if (id === "end") return endStage(S, p);
     if (id === "rush") return rushStage(S);

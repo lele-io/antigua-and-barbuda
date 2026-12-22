@@ -4,30 +4,32 @@ import { h } from "../ui.js";
 import { tierOf } from "../bot.js";
 import { GYMS, RULES, GYM_RW, GYM_ALL, ELITE_NEED } from "./config.js";
 import { gymOpen, badges, eliteOpen, nextGym, recordWin, doneAll } from "./logic.js";
+import { replayBoost, replayOpen, gymRound, gymReplayOpen, recordGymReplay } from "./replay.js";
 import { badgeSvg, typeSvg } from "./badges.js";
 import { loadGymProps } from "./props.js";
 import "./gym.css";
 
 const LV = { easy: "Easy", normal: "Normal", hard: "Hard", expert: "Expert", nightmare: "Nightmare" };
 export const gymLevelName = (l) => LV[tierOf(l)];   // by bot.js tier, so any level gets its name
-// one match vs gym i (a fresh hazard seed every time; "Again" keeps it)
-export function gymCfg(i) {
-  const G = GYMS[i];
-  return { type: "casual", size: 1, level: G.level, points: G.pts, arena: G.arena, foeName: G.leader, foeSkill: G.skill, foeLook: G.look, foeModel: G.model,
-    foeAwk: RULES[G.id].kind === "awaken" ? RULES[G.id].awk0 : 0, foeMul: { move: G.k, reach: G.k, shot: G.k }, foeSmash: G.smash,
-    gym: G.id, gymSeed: (Math.random() * 2147483647) | 0, sim: { mode: "gym", gym: i }, rewardLabel: `Gym Challenge: ${G.leader}` };
+// one match vs gym i (a fresh hazard seed every time; "Again" keeps it); round = replay round (0 = the normal gym)
+export function gymCfg(i, round = 0) {
+  const G = GYMS[i], B = replayBoost(round, G);
+  return { type: "casual", size: 1, level: B.level, points: G.pts, arena: G.arena, foeName: G.leader, foeSkill: G.skill, foeLook: G.look, foeModel: G.model,
+    foeAwk: RULES[G.id].kind === "awaken" ? RULES[G.id].awk0 : 0, foeMul: B.foeMul, foeSmash: B.foeSmash,
+    gym: G.id, gymSeed: (Math.random() * 2147483647) | 0, sim: { mode: "gym", gym: i, ...(round ? { round } : {}) }, round, rewardLabel: `Gym Challenge: ${G.leader}${round ? ` (round ${round})` : ""}` };
 }
 // start loading the hero props as soon as the event is on screen (the match waits for them: gymGo)
 export const warmGym = () => loadGymProps();
-export const gymGo = (go, i) => loadGymProps().then(() => go(gymCfg(i)));
+export const gymGo = (go, i, round = 0) => loadGymProps().then(() => go(gymCfg(i, round)));
 
 const el = (html, cls = "", tag = "span") => { const e = h(tag, { class: cls }); e.innerHTML = html; return e; };
 
 // ---------------------------------------------------------------- the info column (modes.infoOf)
-export function gymInfo(S) {
-  const n = badges(S), nx = GYMS[nextGym(S)];
+export function gymInfo(S, E) {
+  const n = badges(S), nx = GYMS[nextGym(S)], R = gymRound(S);
   return { desc: `Eight gym leaders, one after another. Every gym has its own arena and one court rule that changes how you play: a wet floor, lightning, bending shots, falling boulders, a vanishing shuttle, hail, fire and a leader who awakens twice. Beat a leader to earn the badge and open the next gym. Eight badges open the Elite Four's door.`,
-    rows: [["Badges", `${n}/${GYMS.length}`], ["Next leader", n >= GYMS.length ? "Elite Four: the door is open" : `${nx.leader} · ${nx.type}`]] };
+    rows: [["Badges", `${n}/${GYMS.length}`], ["Next leader", n >= GYMS.length ? "Elite Four: the door is open" : `${nx.leader} · ${nx.type}`],
+      ...(replayOpen(E) ? [["Replay", `Round ${R.n} · ${R.at}/${GYMS.length} beaten`]] : [])] };
 }
 export const gymProgress = (S) => `Badges ${badges(S)}/${GYMS.length}`;
 export const gymDesc = "Eight gym leaders in order, each with a court rule and a badge. Eight badges open the Elite Four's door.";
@@ -37,6 +39,7 @@ export const gymRulesText = () => [
   "Hazards always warn you first: a ring fills up on the floor (with a sound) about a second before it hits.",
   "Gym 1 is a Normal bot; the last three are Nightmare with boosted speed, reach and shot power (the × on their row).",
   "Each leader uses a technique of their type on about half the shots coming at them.",
+  "Beat all eight gyms and the Elite Four to unlock replays: eight leaders in a row again, stronger every round. Replays pay no season rewards.",
   `Rewards pay once per pass season; all eight badges pay a bonus. ${ELITE_NEED} badges open the Elite Four's door (its own event: Elite Four).`,
 ];
 
@@ -69,23 +72,28 @@ export function badgeCase(S, openElite) {
     h("div", { class: "gy-door" + (eo ? " open" : ""), onclick: eo && openElite ? openElite : null, style: eo && openElite ? "cursor:pointer" : "" }, h("div", { class: "gy-dicon" }, eo ? "★" : "🔒"),
       h("div", {}, h("b", {}, "Elite Four"), h("span", {}, eo ? "The door is open: four elite trainers and the Champion, one life. Click to enter." : `Locked: earn all ${ELITE_NEED} badges to open the door.`))));
 }
+// Normal / Replay switch (both events), only once replays are open
+export const replaySeg = (on, n, pick) => h("div", { class: "seg gy-seg" }, h("button", { class: on ? "" : "on", onclick: () => pick(false) }, "Normal"), h("button", { class: on ? "on" : "", onclick: () => pick(true) }, `Replay · Round ${n}`));
+let replayTab = true;   // which of the two lists is up
 // one row per gym: leader + type, the rule in one sentence, opponent level, rewards, Fight / Rematch / Locked
-export function gymStage(S, { go, tilesOf, darkPill, rwBtn, openElite }) {
+export function gymStage(S, { go, tilesOf, darkPill, rwBtn, openElite, E, redraw }) {
   warmGym();
-  const b = badges(S);
+  const b = badges(S), canRe = replayOpen(E), re = canRe && replayTab, R = gymRound(S);
   const rows = GYMS.map((G, i) => {
-    const done = i < b, can = gymOpen(S, i), next = i === b;
-    const fight = () => gymGo(go, i);
+    const done = re ? i < R.at : i < b, can = re ? gymReplayOpen(S, i) : gymOpen(S, i), next = i === (re ? R.at : b);
+    const fight = () => gymGo(go, i, re ? R.n : 0), B = replayBoost(re ? R.n : 0, G), k = Math.round(B.foeMul.move * 100) / 100;
     return h("div", { class: "gy-row" + (can ? "" : " locked") + (next ? " next" : ""), style: `--gc:${G.color};--gc2:${G.color2}` },
       el(badgeSvg(i, 50, done), "gy-rb", "div"),
       h("div", { class: "gy-tt" }, h("b", {}, h("i", {}, `${G.n}.`), `${G.leader}`, el(typeSvg(G.id, 16) + " " + G.type, "gy-chip", "span")),
-        h("span", {}, G.rule), h("small", {}, `${gymLevelName(G.level)} bot${G.k > 1 ? ` ×${G.k}` : ""} · first to ${G.pts}`)),
-      tilesOf(GYM_RW[i], S.got.includes(i)),
-      h("div", { class: "wu-tact" }, can ? (done ? darkPill("Rematch", fight) : h("button", { class: "wu-ypill", onclick: fight }, next ? "Challenge" : "Fight")) : h("span", { class: "wu-on" }, "Locked")));
+        h("span", {}, G.rule), h("small", {}, `${gymLevelName(B.level)} bot${k > 1 ? ` ×${k}` : ""} · first to ${G.pts}`)),
+      re ? h("span") : tilesOf(GYM_RW[i], S.got.includes(i)),
+      h("div", { class: "wu-tact" }, can ? (done ? (re ? h("span", { class: "wu-on" }, "Beaten") : darkPill("Rematch", fight)) : h("button", { class: "wu-ypill", onclick: fight }, next ? "Challenge" : "Fight")) : h("span", { class: "wu-on" }, "Locked")));
   });
+  const roundRow = () => h("div", { class: "gy-row", style: "--gc:#d9b45a;--gc2:#f4e2a1" }, h("div", { class: "gy-rb" }, "★"),
+    h("div", { class: "gy-tt" }, h("b", {}, `Round ${R.n}`), h("span", {}, `Beat all eight again to open round ${R.n + 1}. Every leader gets stronger each round.${R.n > 1 ? ` Rounds cleared: ${R.n - 1}.` : ""}`)), h("span"), h("div", { class: "wu-tact" }));
   const allRow = h("div", { class: "gy-row" + (S.all ? "" : " locked"), style: "--gc:#d9b45a;--gc2:#f4e2a1" }, h("div", { class: "gy-rb" }, "★"),
     h("div", { class: "gy-tt" }, h("b", {}, "All eight badges"), h("span", {}, "Beat every leader this pass season for a bonus.")), tilesOf(GYM_ALL, !!S.all), h("div", { class: "wu-tact" }));
-  return { icon: "Combat", title: "Gym Challenge", sub: `${b}/${GYMS.length} badges`, right: rwBtn ? [rwBtn] : [], body: h("div", { class: "gy-stage" }, badgeCase(S, openElite), h("div", { class: "gy-list" }, ...rows, allRow)) };
+  return { icon: "Combat", title: "Gym Challenge", sub: re ? `Round ${R.n} · ${R.at}/${GYMS.length} beaten` : `${b}/${GYMS.length} badges`, right: rwBtn ? [rwBtn] : [], body: h("div", { class: "gy-stage" }, badgeCase(S, openElite), h("div", { class: "gy-list" }, canRe ? replaySeg(re, R.n, (v) => { replayTab = v; redraw(); }) : null, re ? roundRow() : null, ...rows, re ? null : allRow)) };
 }
 // reward list rows (modes rewardGroups)
 export const gymRewardRows = (S, row) => [{ name: "Gym Challenge", rows: [...GYMS.map((G, i) => row(`Beat ${G.leader} (${G.badge})`, badges(S), i + 1, GYM_RW[i], S.got.includes(i))), row("Earn all eight badges", badges(S), GYMS.length, GYM_ALL, !!S.all)] }];
@@ -95,6 +103,15 @@ export const gymDone = (S) => doneAll(S);
 export function gymResult(S, M, won) {
   const G = GYMS[M.gym], out = { lines: [], pay: [], next: null, badge: null };
   if (!G || !won) return out;
+  if (M.round) {   // a replay round: only the round's progress moves, nothing is paid
+    const q = recordGymReplay(S, M.round, M.gym);
+    out.lines.push(`${G.leader} defeated!`);
+    if (q.stale) { out.lines.push("Already beaten this round."); return out; }
+    if (q.cleared) out.lines.push(`Round ${M.round} cleared! Round ${M.round + 1} is open, and every leader is stronger.`);
+    else out.lines.push(`Round ${M.round}: ${M.gym + 1}/${GYMS.length} beaten`);
+    out.next = q.cleared ? gymCfg(0, M.round + 1) : gymCfg(M.gym + 1, M.round);
+    return out;
+  }
   const r = recordWin(S, M.gym);
   if (r.locked) return out;
   out.lines.push(`${G.leader} defeated!`);

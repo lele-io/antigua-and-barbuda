@@ -8,6 +8,8 @@ import { lookPic } from "../portrait.js";
 import { normalizeLook } from "../looks.js";
 import { E4, E4_RULES, ITEMS, E4_RW, E4_CLEAR, CHAMP_TITLE, CHAMP_TRAIL } from "./config.js";
 import { doorOpen, startRun, pickItem, fightMods, recordFight, abandonRun, doneAll } from "./logic.js";
+import { replayBoost, replayOpen, eliteRound } from "../gym/replay.js";
+import { replaySeg } from "../gym/page.js";
 import { eliteCrest, itemSvg, leagueSvg } from "./art.js";
 import { loadGymProps } from "../gym/props.js";
 import { badges } from "../gym/logic.js";
@@ -21,9 +23,9 @@ const dateText = (t) => new Date(t).toLocaleDateString(undefined, { month: "shor
 
 // ---------------------------------------------------------------- one fight of the run (fresh hazard seed each time)
 export function eliteCfg(i, run) {
-  const M = E4[i], R = E4_RULES[M.id], fm = fightMods(run);
-  return { type: "casual", size: 1, level: M.level, points: M.pts, arena: M.arena, foeName: M.leader, foeSkill: M.skill, foeOmni: M.omni, foeLook: M.look, foeModel: M.model,
-    foeAwk: R.kind === "awaken" ? R.awk0 : 0, foeMul: { move: M.k, reach: M.k, shot: M.k }, ...(fm.mul ? { myMul: fm.mul } : {}), ...(fm.start ? { startScore: [fm.start, 0] } : {}),
+  const M = E4[i], R = E4_RULES[M.id], fm = fightMods(run), round = run?.round || 0, B = replayBoost(round, M);
+  return { type: "casual", size: 1, level: B.level, points: M.pts, arena: M.arena, foeName: M.leader, foeSkill: M.skill, foeOmni: M.omni, foeLook: M.look, foeModel: M.model,
+    foeAwk: R.kind === "awaken" ? R.awk0 : 0, foeMul: B.foeMul, foeSmash: B.foeSmash, round, ...(fm.mul ? { myMul: fm.mul } : {}), ...(fm.start ? { startScore: [fm.start, 0] } : {}),
     gym: M.id, gymSeed: (Math.random() * 2147483647) | 0, e4: { items: (run?.items || []).slice(), lives: run?.lives ?? 1 },
     sim: { mode: "elite", at: i }, rewardLabel: `Elite Four: ${M.leader}` };
 }
@@ -33,8 +35,9 @@ export const eliteGo = (go, i, run) => loadGymProps().then(() => go(eliteCfg(i, 
 export function eliteInfo(E, G) {
   const open = doorOpen(G), run = E.run;
   return { desc: `The Pokémon League. Four Elite trainers and the Champion, one after another, with ONE life: lose once and the run starts over at Will. After every win, pick 1 of 3 items for the next fight. Every room has its own court rule. ${open ? "The door is open." : `Earn all ${ELITE_NEED} gym badges to open the door.`}`,
-    rows: [["Door", open ? "Open" : `Locked (${badges(G)}/${ELITE_NEED} badges)`], ["Current run", run ? `${E4[run.at].leader} · ${plural(run.lives, "life", "lives")}${run.revive ? " + Revive" : ""}` : "Not started"],
-      ["Season best", E.champ ? `Champion ×${E.clears}` : `${E.best}/${E4.length} beaten`]] };
+    rows: [["Door", open ? "Open" : `Locked (${badges(G)}/${ELITE_NEED} badges)`], ["Current run", run ? `${E4[run.at].leader} · ${plural(run.lives, "life", "lives")}${run.revive ? " + Revive" : ""}${run.round ? ` · Round ${run.round}` : ""}` : "Not started"],
+      ["Season best", E.champ ? `Champion ×${E.clears}` : `${E.best}/${E4.length} beaten`],
+      ...(replayOpen(E) ? [["Replay", `Round ${eliteRound(E)} is open`]] : [])] };
 }
 export const eliteProgress = (E) => (E.champ ? `Champion this season (${E.clears}×)` : `Best run ${E.best}/${E4.length}`);
 export const eliteDesc = "Four Elite trainers and the Champion in one run with one life. Pick an item after every win. Needs all eight gym badges.";
@@ -73,7 +76,7 @@ export function eliteStage(E, G, api) {
   const body = h("div", { class: "e4-stage" });
   const side = h("div", { class: "e4-side" },
     h("div", { class: "e4-sidehead" }, el(leagueSvg(54), "", "div"), h("div", {}, h("b", {}, "Pokémon League"), h("small", {}, door ? "Door open" : `Locked · ${badges(G)}/${ELITE_NEED} badges`))),
-    h("div", { class: "e4-sec" }, "This run"), runBits(run),
+    h("div", { class: "e4-sec" }, run?.round ? `This run · Round ${run.round}` : "This run"), runBits(run),
     run?.picks.length ? h("div", { class: "e4-picks" }, h("small", {}, "Items picked"), h("div", {}, ...run.picks.map((id) => el(itemSvg(id, 30), "e4-pk", "span")))) : null,
     run ? (() => { let armed = false; const b = api.darkPill("Abandon run", () => {   // two clicks: the first one asks
       if (!armed) { armed = true; b.textContent = "Click again: end this run"; setTimeout(() => { armed = false; b.textContent = "Abandon run"; }, 2500); return; }
@@ -92,12 +95,14 @@ function lockedDoor(G) {
     h("b", {}, "The League's door is shut"), h("span", {}, `Earn all ${ELITE_NEED} gym badges this pass season to open it. You have ${b}.`),
     h("div", { class: "e4-badgebar" }, h("i", { style: `width:${(b / ELITE_NEED) * 100}%` })));
 }
+let replayTab = true;   // Champion, no run going: start a replay round or a normal run
 function fightView(E, run, api) {
   const i = run ? run.at : 0, M = E4[i], R = E4_RULES[M.id];
+  const canRe = replayOpen(E), round = run ? run.round || 0 : canRe && replayTab ? eliteRound(E) : 0, k = Math.round(replayBoost(round, M).foeMul.move * 100) / 100;
   const techs = (M.omni || [M.skill]).map((id) => SKILL[id]).filter(Boolean);
   const portrait = lookPic(M.id, normalizeLook(M.look), M.color, 120, "e4-por", el(eliteCrest(i + 1, 96)));
   const start = () => {
-    if (!run) update((p) => startRun(p.sim.elite, (Math.random() * 2147483647) | 0));
+    if (!run) update((p) => startRun(p.sim.elite, (Math.random() * 2147483647) | 0, round));
     eliteGo(api.go, i, profile().sim.elite.run);
   };
   const got = E.got.includes(i);
@@ -108,10 +113,11 @@ function fightView(E, run, api) {
       h("div", { class: "e4-rule" }, h("em", {}, "COURT RULE"), h("span", {}, M.rule)),
       h("div", { class: "e4-techs" }, ...techs.map((S) => h("div", { class: "e4-tech" }, skillGlyph(S.id, 30), h("div", {}, h("b", {}, `${S.mon}: ${S.name}`), h("span", {}, S.text))))),
       M.omni ? h("div", { class: "e4-note" }, "Two techniques: after each use he switches to the other one.") : null,
-      h("div", { class: "e4-stat" }, `Nightmare bot ×${M.k} speed / reach / power · first to ${M.pts}${R.kind === "awaken" ? " · awakens twice" : ""}`),
-      h("div", { class: "e4-rw" }, h("small", {}, got ? "Reward (claimed this season)" : "First win this season pays"), api.tilesOf(E4_RW[i], got)),
+      h("div", { class: "e4-stat" }, `${round ? `Round ${round} · ` : ""}Nightmare bot ×${k} speed / reach / power · first to ${M.pts}${R.kind === "awaken" ? " · awakens twice" : ""}`),
+      canRe && !run ? replaySeg(replayTab, eliteRound(E), (v) => { replayTab = v; api.redraw(); }) : null,
+      round ? h("div", { class: "e4-note" }, `Clear this run to open round ${round + 1}. Every member gets stronger each round; replays pay no season rewards.`) : h("div", { class: "e4-rw" }, h("small", {}, got ? "Reward (claimed this season)" : "First win this season pays"), api.tilesOf(E4_RW[i], got)),
       h("div", { class: "e4-go" },
-        h("button", { class: "btn start big", onclick: start }, run ? (i === 4 ? "Challenge the Champion" : `Fight ${M.leader}`) : "Start the run"),
+        h("button", { class: "btn start big", onclick: start }, run ? (i === 4 ? "Challenge the Champion" : `Fight ${M.leader}`) : round ? `Start round ${round}` : "Start the run"),
         h("span", {}, run ? (run.items.length ? `Your items: ${run.items.map((id) => ITEMS[id].name).join(" + ")}` : "No item for this fight") : "One life. Lose once and you start again at Will."))));
 }
 // pick 1 of 3: cards deal in, the chosen one flips up and glows, the rest fall away; then the save is updated
@@ -149,6 +155,7 @@ export const eliteRulesText = () => [
   "One run = Will, Koga, Bruno, Karen, then the Champion Lance, in that order. Every one is a Nightmare bot, first to 11.",
   "One life: a loss ends the run and the next one starts again at Will (items don't carry over).",
   "After every win, pick 1 of 3 items: Potion (start 1 point up), X Attack (+10% shot power), X Speed (+10% speed) work for the next fight only; Full Restore (rare) adds a life; Revive replays a lost fight once per run.",
+  "Once you are Champion you can replay the run in rounds. Every cleared round makes all five stronger for the next one. Replays pay no season rewards.",
   "Every room has a court rule that hits both sides; the member plays around it too.",
   "Each member pays once per pass season; your first clear also gives the Champion title and trail.",
 ];
@@ -159,7 +166,7 @@ export function eliteResult(E, M, won) {
   if (won) {
     out.lines.push(M.at === 4 ? `Champion ${m.leader} defeated!` : `${m.leader} defeated (${M.at + 1}/${E4.length})`);
     if (r.rw) out.pay.push(r.rw);
-    if (r.champion) { out.lines.push(r.clear ? `You are the Champion! "${CHAMP_TITLE.name}" title and ${CHAMP_TRAIL.name} trail unlocked.` : "Champion again! Your run is in the Hall of Fame."); if (r.clear) out.pay.push(r.clear); out.e4.fame = E.fame[0]; }
+    if (r.champion) { if (r.round) out.lines.push(`Round ${r.round} cleared! Round ${r.round + 1} is open, and everyone is stronger.`); out.lines.push(r.clear ? `You are the Champion! "${CHAMP_TITLE.name}" title and ${CHAMP_TRAIL.name} trail unlocked.` : "Champion again! Your run is in the Hall of Fame."); if (r.clear) out.pay.push(r.clear); out.e4.fame = E.fame[0]; }
     else out.lines.push(`Pick an item, then face ${E4[M.at + 1].leader}.`);
   } else if (r.revived) out.lines.push(`Revive! The run goes on: face ${m.leader} again.`);
   else if (r.retry) out.lines.push(`You lost a life (${plural(E.run.lives, "life", "lives")} left): face ${m.leader} again.`);
@@ -174,7 +181,7 @@ export function showHallOfFame(F, { n = 1, then } = {}) {
   const root = h("div", { class: "e4hof" }, h("div", { class: "e4h-rays" }), h("div", { class: "e4h-floor" }),
     h("div", { class: "e4h-box" },
       el(`<svg viewBox="0 0 420 70" width="420" height="70"><text x="210" y="52" text-anchor="middle" font-family="'RR Display', sans-serif" font-size="52" font-weight="700" fill="#ffcf6a" stroke="#3a1a0a" stroke-width="6" paint-order="stroke" letter-spacing="4">HALL OF FAME</text></svg>`, "e4h-title", "div"),
-      h("small", { class: "e4h-sub" }, `Pokémon League · clear #${n} this season`),
+      h("small", { class: "e4h-sub" }, `Pokémon League · clear #${n} this season${F.round ? ` · Round ${F.round}` : ""}`),
       h("div", { class: "e4h-stage" }, h("div", { class: "e4h-ring" }), pic),
       h("h2", {}, p.name || "Champion"), h("div", { class: "e4h-champ" }, CHAMP_TITLE.name),
       h("div", { class: "e4h-rows" },

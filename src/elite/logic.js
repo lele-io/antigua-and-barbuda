@@ -11,9 +11,9 @@ export const member = (i) => E4[i] || null;
 
 // ---------------------------------------------------------------- the run
 // run = { at: fight index 0..4, lives, revive: holding a Revive, revUsed, items: next-fight item ids, picks: every pick of the run,
-//         seed: item draws, offer: [3 ids] while a pick is waiting (null = none), losses }
-export function startRun(E, seed) {
-  E.run = { at: 0, lives: START_LIVES, revive: false, revUsed: false, items: [], picks: [], seed: seed >>> 0, offer: null, losses: 0 };
+//         round: replay round (0 = the normal run, gym/replay.js), seed: item draws, offer: [3 ids] while a pick is waiting (null = none), losses }
+export function startRun(E, seed, round = 0) {
+  E.run = { at: 0, round, lives: START_LIVES, revive: false, revUsed: false, items: [], picks: [], seed: seed >>> 0, offer: null, losses: 0 };
   return E.run;
 }
 // the k-th pick's 3 cards: weighted, no repeats, seeded by (run seed, k). Revive is left out while you hold one or used it.
@@ -61,7 +61,8 @@ export function recordFight(E, i, won, date = Date.now()) {
     if (run.at >= E4.length) {
       out.champion = true; E.clears++;
       if (!E.champ) { E.champ = true; out.clear = E4_CLEAR; }
-      E.fame.unshift({ at: date, picks: run.picks.slice(), lives: run.lives, losses: run.losses, revUsed: run.revUsed });
+      E.fame.unshift({ at: date, picks: run.picks.slice(), lives: run.lives, losses: run.losses, revUsed: run.revUsed, ...(run.round ? { round: run.round } : {}) });
+      if (run.round) { E.re = Math.max(E.re || 0, run.round); out.round = run.round; }
       E.fame.length = Math.min(E.fame.length, FAME_MAX);
       E.run = null;
     } else { run.offer = drawItems(run.seed, run.picks.length, run); out.pick = true; }

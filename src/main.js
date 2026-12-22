@@ -421,7 +421,7 @@ class Game {
       bossIntro: !!cfg.boss || !!cfg.bosses, courtK: cfg.courtK || 1, oneRally: !!cfg.wall, endless: !!cfg.endless,
       timeLimit: cfg.timeLimit || 0, startScore: cfg.startScore, noMarker: !!cfg.noMarker, hawkEye: !!cfg.hawkEye, paceK: cfg.paceK,
       arena: cfg.arena, gravK: cfg.gravK, camClash: cfg.camClash ?? true,   // (party host's Camera clashes switch, online.js)   // pass events (modes.js): force an arena ("cyber" / "moon"), scale the shuttle's gravity
-      gym: cfg.net ? undefined : cfg.gym, gymSeed: cfg.gymSeed, e4: cfg.e4,   // Gym Challenge / Elite Four court rule (offline only, gym/rules.js); e4 = the run's items + lives for the intro card
+      gym: cfg.net ? undefined : cfg.gym, gymSeed: cfg.gymSeed, e4: cfg.e4, round: cfg.round || 0,   // Gym Challenge / Elite Four court rule (offline only, gym/rules.js); e4 = the run's items + lives for the intro card
       // the recording waits in memory for the end screen's "Save replay?" (No = dropped)
       onEnd: (r) => { this.pendingClip = !r.aborted && m.rec?.frames.length ? m.rec.pack(cfg, names).catch(() => null) : null; setTimeout(() => this.endScreen(r, cfg), cfg.endless ? 0 : 450); },   // owner: the result comes up quicker (was 1.2 s)
     });

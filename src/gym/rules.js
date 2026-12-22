@@ -90,7 +90,7 @@ export class GymRules {
     if (this.elite) {   // Elite Four card: the seat instead of the gym number, the run's items for this fight instead of the badge
       const items = (this.m.opts.e4?.items || []).map((id) => ITEMS[id]).filter(Boolean), lives = this.m.opts.e4?.lives;
       el.innerHTML = `<div class="gyi-slab"><span class="gyi-type">${eliteCrest(G.n, 64)}</span><b>${G.type.toUpperCase()}</b><small>${G.n === 5 ? "CHAMPION" : `ELITE FOUR · ${G.n} OF 4`}</small></div>
-      <div class="gyi-main"><small>${G.seat} · ${G.title}</small><h1>${G.leader}</h1><q>${G.taunt}</q>
+      <div class="gyi-main"><small>${G.seat} · ${G.title}${this.m.opts.round ? ` · ROUND ${this.m.opts.round}` : ""}</small><h1>${G.leader}</h1><q>${G.taunt}</q>
         <div class="gyi-rule"><em>COURT RULE</em><span>${G.rule}</span></div></div>
       <div class="gyi-badge e4"><div class="gyi-bspin">${eliteCrest(G.n, 110, true)}</div><span>${items.length ? "This fight: " + items.map((I) => I.name).join(" + ") : "No item this fight"}${lives != null ? ` · ${lives} ${lives === 1 ? "life" : "lives"}` : ""}</span></div>`;
       ui.root.append(el);
@@ -100,7 +100,7 @@ export class GymRules {
       return;
     }
     el.innerHTML = `<div class="gyi-slab"><span class="gyi-type">${typeSvg(G.id, 64)}</span><b>${G.type.toUpperCase()}</b><small>GYM ${G.n} OF 8</small></div>
-      <div class="gyi-main"><small>${G.title}</small><h1>${G.leader}</h1><q>${G.taunt}</q>
+      <div class="gyi-main"><small>${G.title}${this.m.opts.round ? ` · ROUND ${this.m.opts.round}` : ""}</small><h1>${G.leader}</h1><q>${G.taunt}</q>
         <div class="gyi-rule"><em>COURT RULE</em><span>${G.rule}</span></div></div>
       <div class="gyi-badge"><div class="gyi-bspin">${badgeSvg(G.n - 1, 120, true)}</div><span>Win the ${G.badge}</span></div>`;
     ui.root.append(el);

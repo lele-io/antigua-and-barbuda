@@ -309,6 +309,10 @@ export function questEvent(type, n = 1) {
   return done;
 }
 
+// pass XP (already through goldXp) that also counts for the old pass you reactivated (Battle passes): matches, Simulation rewards
+// and event steps (owner 2026-12-21); missions stay with this season's pass
+export function arcXp(p, xp) { const A = arcPlaying(p); if (A) A.xp = Math.max(A.xp, Math.min(tiersOf(p.arcOn) * XP_PER_TIER, A.xp + xp)); }
+
 // a finished match: XP for the pass + mission progress. Returns what happened, for the end screen.
 export function recordMatch(m) {
   const out = { xp: 0, done: [], tierFrom: 0, tierTo: 0 };
@@ -323,7 +327,7 @@ export function recordMatch(m) {
     out.xp = goldXp(p, out.xp);   // Gold track: +25% XP
     out.done = bump(p, (id, C) => (C.ev ? 0 : C.inc(m)));
     p.pass.xp += out.xp;   // no cap: XP past the last tier earns bonus rewards
-    const A = arcPlaying(p); if (A) A.xp = Math.min(tiersOf(p.arcOn) * XP_PER_TIER, A.xp + out.xp);   // and the old pass you unlocked (Battle passes)
+    arcXp(p, out.xp);   // and the old pass you unlocked (Battle passes)
     out.tierTo = tierOfXp(p.pass.xp);
   });
   return out;
@@ -338,13 +342,13 @@ export function claimSet(o) {
     refresh(q);
     for (const t of o.free || []) if (!q.pass.claimed.includes(t)) { q.pass.claimed.push(t); give(q, tierReward(t)); }
     for (const t of o.gold || []) if (q.pass.gold && !q.pass.claimedGold.includes(t)) { q.pass.claimedGold.push(t); give(q, goldReward(t)); }
-    let xp = 0;
+    let xp = 0, evXp = 0;
     for (const [list, idx, rw] of [[q.quests.daily, o.daily, DAILY], [q.quests.weekly, o.weekly, WEEKLY]])
       for (const i of idx || []) { const c = list[i]; if (c && ready(c)) { c.got = true; xp += rw.xp; q.yen += rw.yen; got.push({ yen: rw.yen }); } }
     const E = eventDef(q);
-    for (const i of o.ev || []) if (q.event.n[i] >= E.steps[i][1] && !q.event.got[i]) { q.event.got[i] = true; xp += STEP_RW.xp; q.yen += STEP_RW.yen; q.event.tok = (q.event.tok || 0) + STEP_TOK; got.push({ yen: STEP_RW.yen, tok: STEP_TOK }); }
+    for (const i of o.ev || []) if (q.event.n[i] >= E.steps[i][1] && !q.event.got[i]) { q.event.got[i] = true; xp += STEP_RW.xp; evXp += STEP_RW.xp; q.yen += STEP_RW.yen; q.event.tok = (q.event.tok || 0) + STEP_TOK; got.push({ yen: STEP_RW.yen, tok: STEP_TOK }); }
     if (o.fin && !q.event.fin && E.steps.every(([, n], i) => q.event.n[i] >= n)) { q.event.fin = true; give(q, E.fin); q.event.tok = (q.event.tok || 0) + FIN_TOK; got.push({ tok: FIN_TOK }); }
-    xp = goldXp(q, xp); q.pass.xp += xp; if (xp) got.push({ xp });   // Gold track: +25% XP
+    xp = goldXp(q, xp); q.pass.xp += xp; if (evXp) arcXp(q, goldXp(q, evXp)); if (xp) got.push({ xp });   // Gold track: +25% XP
     if (o.bonus) { const top = bonusOfXp(q.pass.xp); for (let k = q.pass.bonus + 1; k <= top; k++) give(q, bonusReward(k)); q.pass.bonus = top; }
   });
   return got;
@@ -391,7 +395,7 @@ export function redoPass() {
   return ok;
 }
 // ---------------------------------------------------------------- past passes (owner, after Tower Defense X's battle pass archive)
-// The switcher on the Pass page lists every season's pass. An ended one can be unlocked for ARC_PRICE event tokens and played again: match XP
+// The switcher on the Pass page lists every season's pass. An ended one can be unlocked for ARC_PRICE event tokens and played again: match, Simulation and event XP
 // goes to the current pass AND the unlocked old pass you picked (p.arcOn), up to its tier 50 (no bonus rewards). If you played that
 // season, you carry on from where you were (p.arcSave, written at the rollover). p.arc[theme] = { xp, claimed, claimedGold, gold }.
 export const ARC_PRICE = 1200;
@@ -626,7 +630,7 @@ export function openPass(host, onChange) {
             track, pin),
           h("div", { class: "pp-foot" },
             view ? h("span", { class: "muted" }, locked ? "A past pass you haven't unlocked. Unlock it to earn its rewards; you carry on from the tier you reached that season."
-              : arcPlaying(p) === P ? `A past pass: every match's XP also goes here, up to tier ${NT}. Missions and bought tiers only count for this season's pass.` : "A past pass. Press Earn XP here to send your match XP to it too.") : h("span", { class: "muted" }, `Play matches, finish missions and the weekly event (Events page) for XP, or buy tiers with event tokens. A new pass starts every ${SEASON_WEEKS} weeks; unclaimed rewards are paid out then. Past tier ${NT}, every ${XP_PER_TIER} XP pays a bonus reward.`))));
+              : arcPlaying(p) === P ? `A past pass: XP from matches, Simulation and events also goes here, up to tier ${NT}. Missions and bought tiers only count for this season's pass.` : "A past pass. Press Earn XP here to send your match, Simulation and event XP to it too.") : h("span", { class: "muted" }, `Play matches, finish missions and the weekly event (Events page) for XP, or buy tiers with event tokens. A new pass starts every ${SEASON_WEEKS} weeks; unclaimed rewards are paid out then. Past tier ${NT}, every ${XP_PER_TIER} XP pays a bonus reward.`))));
     } else if (tab === 1) {
       // ---- missions
       const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -666,7 +670,7 @@ export function openPass(host, onChange) {
     const act = !view ? null : !own
       ? h("button", { class: "btn gold pp-buytier", disabled: tok < ARC_PRICE, onclick: () => { if (confirm(`Unlock the ${x.name} pass for ${ARC_PRICE} event tokens?`) && unlockArc(view)) { sfx.summon(3); redrawAll(); } } },
           h("div", {}, "Unlock · ", h("span", { class: "tok sm" }), ` ${ARC_PRICE}`), h("small", {}, `${tok} tokens`))
-      : p.arcOn === view ? h("span", { class: "pp-swon" }, "✓ Match XP goes here too")
+      : p.arcOn === view ? h("span", { class: "pp-swon" }, "✓ Match, Simulation and event XP goes here too")
       : h("button", { class: "btn hot", onclick: () => { playArc(view); sfx.ui(); redrawAll(); } }, "Earn XP here");
     return h("div", { class: "pp-switch" }, ...passList().map(chip), act);
   };

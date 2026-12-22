@@ -90,6 +90,7 @@ body:has(.gyintro) .gyrule { opacity: 0; }
 .gy-door b { display: block; font: 700 15px 'RR Display', sans-serif; }
 .gy-door span { font: 600 12px 'RR Body', sans-serif; }
 .gy-list { display: flex; flex-direction: column; gap: 8px; }
+.gy-seg { align-self: flex-start; }
 .gy-row { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(20, 16, 26, 0.82);
   border-left: 5px solid var(--gc); }
 .gy-row.locked { opacity: 0.55; border-left-color: #4a4256; }

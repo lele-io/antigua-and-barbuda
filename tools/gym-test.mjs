@@ -189,3 +189,28 @@ test("elite: Lance alternates two techniques", () => {
   for (let k = 1; k < seen.length; k++) assert.notEqual(seen[k], seen[k - 1]);
   assert.deepEqual(seen.slice(0, 2), [L.omni[1], L.omni[0]]);
 });
+
+import { replayBoost, replayOpen, gymRound, gymReplayOpen, recordGymReplay, eliteRound } from "../src/gym/replay.js";
+import { E4 as RE4 } from "../src/elite/config.js";
+import { freshElite as rFresh, startRun as rStart, recordFight as rFight, pickItem as rPick } from "../src/elite/logic.js";
+test("replay rounds: round 0 is the normal fight, every later round is stronger in every stat", () => {
+  for (const G of [...GYMS, ...RE4]) {
+    const z = replayBoost(0, G); assert.equal(z.level, G.level); assert.deepEqual(z.foeMul, { move: G.k, reach: G.k, shot: G.k }); assert.equal(z.foeSmash, G.smash);
+    let p = { level: G.level, foeMul: { move: G.k, reach: G.k, shot: G.k, cd: 1 }, foeSmash: { smashMiss: G.smash?.smashMiss ?? 0.2 } };
+    for (let n = 1; n <= 60; n++) { const b = replayBoost(n, G);
+      for (const s of ["move", "reach", "shot"]) assert.ok(b.foeMul[s] > p.foeMul[s], `${G.leader} ${s} round ${n}`);
+      assert.ok(b.foeMul.cd < p.foeMul.cd && b.level >= p.level && b.level <= 1 && b.foeSmash.smashMiss < p.foeSmash.smashMiss); p = b; }
+  }
+});
+test("replay rounds: open after the Champion win, in order, pay nothing, each clear opens the next", () => {
+  const E = rFresh("S1"), S = freshGym("S1"); assert.ok(!replayOpen(E)); E.champ = true; assert.ok(replayOpen(E));
+  for (let n = 1; n <= 3; n++) { assert.equal(gymRound(S).n, n); assert.ok(!gymReplayOpen(S, 1)); assert.ok(recordGymReplay(S, n, 3).stale);
+    for (let i = 0; i < 8; i++) { const r = recordGymReplay(S, n, i); assert.ok(!r.stale); assert.equal(r.cleared, i === 7); }
+    assert.ok(recordGymReplay(S, n, 7).stale, "a finished round can't count twice"); }
+  E.got = [0, 1, 2, 3, 4];
+  for (let n = 1; n <= 2; n++) { assert.equal(eliteRound(E), n); rStart(E, 5, n);
+    for (let i = 0; i < 5; i++) { const r = rFight(E, i, true); assert.equal(r.rw, null); assert.equal(r.clear, null); if (r.pick) rPick(E.run, E.run.offer[0]); }
+    assert.equal(E.fame[0].round, n); }
+  rStart(E, 5, 3); rFight(E, 0, false); assert.equal(E.run, null); assert.equal(eliteRound(E), 3, "a lost run keeps the round");
+  rStart(E, 5); for (let i = 0; i < 5; i++) { rFight(E, i, true); if (E.run) E.run.offer = null; } assert.equal(eliteRound(E), 3, "a normal run doesn't move the rounds");
+});
