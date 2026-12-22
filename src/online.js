@@ -181,8 +181,10 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     draw(); if (connected) hi();
   }
   const leave = h("button", { class: "btn", onclick: () => { done = true; conn.close(); party.bump(); box.replaceWith(privateTab(game)); } }, "Leave");
-  box.append(h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), list, specLine, loadout, info,
-    isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, modeSeg, bossSeg, sizeSeg, visSeg, camSeg, leave) : h("div", { class: "row" }, leave));
+  // full-screen lobby (owner 2026-12-21): players + match settings on the left, your loadout picker filling the right
+  box.classList.add("plroom");
+  box.append(h("div", { class: "plleft" }, h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), h("div", { class: "lbl" }, "Players"), list, specLine,
+    isHost ? h("div", { class: "plset" }, h("div", { class: "lbl" }, "Match settings"), modeSeg, bossSeg, sizeSeg, visSeg, camSeg) : null, info, h("div", { class: "row", style: "justify-content:flex-start" }, leave)), loadout || "");
   const draw = () => {
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null,

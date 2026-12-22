@@ -239,7 +239,8 @@ const UPD = [
       "Pokémon Season": ["The Pokémon you hit is the one you catch: species and size no longer change in the ball",
         "Your ball's luck now decides which Pokémon show up in the field; the luck dice after a throw boost the Shiny / Golden / Rainbow... chance"],
       "Changes": ["Gym leaders read smashes better, and each leader is better at it than the last",
-        "Slice domain clash works on touch screens: swipe with your finger (or several)"] } },
+        "Slice domain clash works on touch screens: swipe with your finger (or several)",
+        "The party menu fills the whole screen: players and match settings on the left, your racket / technique picker on the right"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)

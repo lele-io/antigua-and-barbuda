@@ -107,7 +107,7 @@ html.bar-labels:not(.skin-toy) .bottombar > .sbtn .ico, html.bar-labels:not(.ski
 .card::before { content: ""; position: absolute; inset: 6px; border: 1px solid var(--hair); border-radius: 14px; pointer-events: none; }   /* chalk line */
 .fitpage { zoom: var(--fit, 1); }   /* main.js sets --fit from the window size */
 .drawer { position: absolute; top: 16px; left: 16px; bottom: 16px; width: min(560px, calc(100vw - 32px)); display: flex; }
-.drawer.panel-howto, .drawer.panel-pass, .drawer.panel-friends, .drawer.panel-play, .drawer.panel-controls { bottom: auto; max-height: calc(100vh - 32px); max-height: calc(100svh - 32px); }   /* design tip 15: svh = height with the address bar showing */
+.drawer.panel-howto, .drawer.panel-pass, .drawer.panel-play, .drawer.panel-controls { bottom: auto; max-height: calc(100vh - 32px); max-height: calc(100svh - 32px); }   /* design tip 15: svh = height with the address bar showing */
 .panel { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 20px 24px; animation: rise .3s var(--ease); }
 @keyframes rise { from { transform: translateY(8px); opacity: 0 } }
 .phead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -617,8 +617,23 @@ details summary { cursor: pointer; margin-top: 12px; font-weight: 700; color: va
 
 /* ---------- Play → Bosses ---------- */
 .drawer.panel-play { width: min(940px, calc(100vw - 32px)); }
-.drawer.panel-friends { width: min(900px, calc(100vw - 32px)); }   /* owner: party menu a bit bigger (loadout cards + ready) */
-.drawer.panel-friends .plgrid { max-height: min(340px, 38vh); }
+/* party menu = full screen like the Loadout (owner 2026-12-21): lobby list / room fills it; in a room players + settings left, loadout right */
+.drawer.panel-friends { inset: 0; width: auto; top: 0; left: 0; right: 0; bottom: 0; }
+.drawer.panel-friends .panel { border-radius: 0; padding: 22px clamp(20px, 4vw, 56px); background: linear-gradient(160deg, #1d1a17, #12100e); border: 0; }
+.drawer.panel-friends .phead h2 { font-size: 30px; }
+.drawer.panel-friends .panel { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.drawer.panel-friends .pbody { display: flex; flex-direction: column; min-height: 0; overflow: auto; flex: 1; }
+.drawer.panel-friends .pbody > .plroom { flex: 1; }
+.drawer.panel-friends .pbody > .col:not(.plroom) { max-width: 1100px; width: 100%; margin: 0 auto; }
+.plroom { flex: 1; min-height: 0; display: grid !important; grid-template-columns: minmax(340px, 38%) minmax(0, 1fr); gap: 28px; align-items: stretch; margin-top: 10px; }
+.plroom .plleft { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 22px; border-radius: 18px; background: var(--panel); min-height: 0; }
+.plroom .plleft .member { padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .22); font-size: 17px; }
+.plroom .plset { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.plroom .plset .seg { flex-wrap: wrap; }
+.plroom .plload { margin: 0; min-height: 0; padding: 18px; border-radius: 18px; }
+.plroom .plgrid { flex: 1; max-height: none; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; align-content: start; }
+.plroom .plgrid .rcard { padding: 16px 6px 12px; }
+@media (max-width: 900px) { .plroom { grid-template-columns: 1fr; } .plroom .plgrid { max-height: 50vh; } }
 .bossgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
 .bosscard { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; overflow: hidden;
   background: linear-gradient(110deg, color-mix(in srgb, var(--bc) 24%, #15131b), #121017 75%); border: 1px solid color-mix(in srgb, var(--bc) 50%, transparent); }
