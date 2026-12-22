@@ -250,6 +250,7 @@ const UPD = [
         "Wuthering Waves reworks: Camellya's vines return up to 2 shots, the Shorekeeper's stars return one shot per teammate, Denia's shots vanish for the other team, Galbrena brands whoever has to return her shots, Aemeath's dashes rocket her to the landing spot",
         "Mog-off and 6-7 domain clashes always have a winner (no more both domains shattering)",
         "Mog-off rates 11 face traits now (symmetry, canthal tilt, face width, midface, face thirds, jawline, chin, nose, mouth, lips, eye spacing), skips blinks / open-mouth frames, tells you what to fix, and shows your best and weakest trait",
+        "New legendary techniques: Cartethyia (A Knight's Heartfelt Prayers: your shots stack Aero Erosion, the 3rd stack leaves them Eroded; awakened she becomes the giant Fleurdelys) and Phoebe (Dawn of Enlightenment: washes debuffs off your whole team and shows where every enemy shot lands, even swerves and hidden shots)",
         "Phrolova summons Hecate: her veiled conductor stands beside you for 7 s (the whole awakening when awakened) and bats back shots near you, leaving the other team Forsaken"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";

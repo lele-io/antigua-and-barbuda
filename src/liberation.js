@@ -22,7 +22,7 @@ export const LIB_OF = {
   haki: "roar", berserk: "roar", armored: "roar", compass: "roar", wall: "roar",
   overclock: "dash", bolt: "dash", odm: "dash",
   rubber: "joy", bungee: "joy", bunch: "roar", robin: "joy",
-  hsin: "slam", lucilla: "gaze", denia: "joy", hiyuki: "iaido", aemeath: "ascend", lynae: "joy", chisa: "slam", galbrena: "roar", qiuyuan: "iaido", augusta: "gaze", phrolova: "gaze", carlotta: "beam", camellya: "ascend", shorekeeper: "ascend", changli: "beam", jinhsi: "giant", rover: "gaze",
+  hsin: "slam", lucilla: "gaze", denia: "joy", hiyuki: "iaido", aemeath: "ascend", lynae: "joy", chisa: "slam", galbrena: "roar", qiuyuan: "iaido", augusta: "gaze", phrolova: "gaze", carlotta: "beam", camellya: "ascend", shorekeeper: "ascend", changli: "beam", jinhsi: "giant", rover: "gaze", cartethyia: "giant", phoebe: "ascend",
   frost: "frost",
 };
 

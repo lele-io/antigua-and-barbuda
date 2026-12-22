@@ -975,6 +975,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   too noisy), frames rejected with `why` (yaw, pitch via nose position, jawOpen, blinks; face task has outputFaceBlendshapes), `mogTraits`
   = best / weak trait text on both panels (cmf `tr`). Phrolova = Hecate (awabil.js `makeHecate`, SAVE.phrolova): `live(p)` = awakened OR
   the technique's 7 s buff, so savers / lifecycle run for both; save = Forsaken 1.6 s on foes.
+- Cartethyia (`ero` stacks counted in applyHit on every client, 3 = DEBUFF `eroded`; awakened = 2 stacks per hit + titanK 1.6 in player.js)
+  and Phoebe (team buff `phoebe`: skillGoes cleanses debuffs; `buffs.phoebe` shows the landing marker for all enemy shots, sees swerves (seeAll)
+  and Phantom / Final Act shots).
 - Robin (HSR, MMD .pmx from MMDHoyoDownloads, no redistribution: local-bosses only) = aw_robin.glb: imported headless with the mmd_tools
   extension (installed from extensions.blender.org zip; online sync fails on an expired cert), MMD bones mapped by Japanese name
   (下半身 上半身 上半身2 首 頭 腕 ひじ 手首 足 ひざ 足首, D / EX bones re-parented under the real ones), MMD node groups replaced by

@@ -33,7 +33,7 @@ import { BananaLord } from "./banana.js";
 import { GymRules } from "./gym/rules.js";
 import { buildGymArena } from "./gym/arenas.js";
 import { omniNext } from "./elite/logic.js";
-import { AwAbil, LN } from "./awabil.js";
+import { AwAbil, LN, awake } from "./awabil.js";
 import { upd } from "./flags.js";
 import { rtBot, rtRefresh, rtRecord } from "./reactavg.js";
 import { MassFX } from "./massfx.js";
@@ -1491,6 +1491,9 @@ export class Match {
   // what everyone sees / feels when a technique goes off (also run for other clients' players on the "sk" message)
   skillGoes(p, S) {
     if (!S.echo) (this.lastSk ||= {})[p.team] = S.id;   // Rover copies the latest one (every client sees every technique)
+    if (S.id === "phoebe") for (const q of this.players) if (q.team === p.team && (q === this.local || q.kind === "bot")) {   // Phoebe: wash off debuffs
+      let n = 0; for (const k in q.buffs) if (DEBUFF[k]) { delete q.buffs[k]; n++; } if (n) { q.refreshD(); this.vfx.hitOn(q, S.color); }
+    }
     if (S.saves) for (const q of this.players) if (q.team === p.team && q.wuN) delete q.wuN[S.id];   // Camellya / Shorekeeper: fresh returns on every use
     const mine = p === this.local;
     const redHaki = S.id === "haki" && upd("oth");   // (its burst is red-black instead of the gold pillar: see hakiStorm)
@@ -2254,7 +2257,7 @@ export class Match {
     this.flightT = 0;
     // predict the landing spot (the flight model is deterministic) for the landing marker
     // without the juke: the marker is fooled too (Hawk Vision sees through it)
-    const seeAll = !!this.local?.buffs.vision;
+    const seeAll = !!(this.local?.buffs.vision || this.local?.buffs.phoebe > 0);   // (Phoebe's light too)
     const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0, j: seeAll ? h.j || null : null, jt: 0 }, 6);
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
     this.endless?.onHit(h, this.landing);
@@ -2263,6 +2266,20 @@ export class Match {
       let q = null, best = 1e9;
       for (const o of this.players) if (o.team !== p.team) { const d = Math.hypot(o.pos.x - this.landing.x, o.pos.z - this.landing.z); if (d < best) { best = d; q = o; } }
       if (q && !q.buffs.armored && !q.buffs.berserk) { this.vfx.hitOn(q, SKILL.galbrena.color); if (q === this.local || q.kind === "bot") { q.buffs.scorched = Math.max(q.buffs.scorched || 0, 1.2); q.refreshD(); } }
+    }
+    // Cartethyia: Aero Erosion stacks on the foe nearest the landing (every client counts the same hits); the 3rd bursts into Eroded
+    const cartOn = p && (p.kind === "remote" ? (p.remoteBuffs || []) : Object.keys(p.buffs).filter((k) => p.buffs[k] > 0));
+    if (p && h.kind !== "serve" && (cartOn.includes("cartethyia") || p.skill === "cartethyia" && awake(p))) {
+      let q = null, best = 1e9;
+      for (const o of this.players) if (o.team !== p.team) { const d = Math.hypot(o.pos.x - this.landing.x, o.pos.z - this.landing.z); if (d < best) { best = d; q = o; } }
+      if (q && !q.buffs.armored && !q.buffs.berserk) {
+        q.ero = (q.ero || 0) + (awake(p) ? 2 : 1); this.vfx.hitOn(q, SKILL.cartethyia.color);
+        if (q.ero >= 3) {
+          q.ero = 0; this.fx.emit(q.pos.clone().setY(1), SKILL.cartethyia.color, 50, 5, 0.6); this.fx.ring(q.pos.clone().setY(0.06), SKILL.cartethyia.color, 3, 0.6);
+          if (q === this.local || q.kind === "bot") { q.buffs.eroded = Math.max(q.buffs.eroded || 0, DEBUFF.eroded.dur); q.refreshD(); if (q === this.local) this.ui?.debuffHit?.("eroded"); }
+          if (p.team === this.local?.team) this.ui?.popGlowC?.("AERO EROSION!", SKILL.cartethyia.color);
+        }
+      }
     }
     if (h.wu && p && SKILL[h.wu]) {   // Camellya's vines / the Shorekeeper's stars returned it (wuSave)
       const at = new THREE.Vector3(...h.p), c = SKILL[h.wu].color;
@@ -2577,7 +2594,7 @@ export class Match {
     const lh = this.lastHit, ld0 = this.landing;
     const fr = lh?.ph && sh.flying && ld0 ? this.flightT / Math.max(0.2, ld0.t) : 0;
     const gymHid = !!this.gym?.hides();   // Ghost gym: gone for the receiving team, ground marker too (gym/rules.js)
-    const hidden = gymHid || fr > 0.18 && fr < 0.8 && !!this.local && this.local.team !== lh.team;
+    const hidden = gymHid || fr > 0.18 && fr < 0.8 && !!this.local && this.local.team !== lh.team && !(this.local.buffs.phoebe > 0);   // Phoebe's light sees it
     if (hidden !== this.shHidden) { this.shHidden = hidden; this.fx.emit(sp, SKILL.phantom.color, 30, 3, 0.4); }
     this.shuttleObj.visible = !hidden;
     // Quickhack (Rally Pass technique): your view glitches while you're short-circuited
@@ -2607,7 +2624,7 @@ export class Match {
 
     // landing marker for shots coming at the local player's side
     {
-      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision || RACKET[Lp.racketId]?.perk?.id === "kiroshi" || this.opts.hawkEye && !this.opts.noMarker) && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
+      const Lp = this.local, ld = this.landing, show = !!(Lp && ld && (ld.smash || Lp.buffs.vision || Lp.buffs.phoebe > 0 || RACKET[Lp.racketId]?.perk?.id === "kiroshi" || this.opts.hawkEye && !this.opts.noMarker) && sh.flying && this.state === "rally" && ld.team !== Lp.team && ld.id === sh.hitId);   // smashes only (all shots with Hawk Vision)
       this.landMark.visible = show && !this.opts.noMarker && !this.gym?.hides();
       if (show) {
         const left = Math.max(0, ld.t - this.flightT), k = 1 - left / Math.max(0.05, ld.t);

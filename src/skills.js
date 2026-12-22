@@ -97,6 +97,11 @@ export const SKILLS = [
   // Rover (owner 2026-12-21): resonates with the other team's last technique and casts it as their own (match.useSkill, `echo`)
   { id: "rover", name: "Echoing Overture", rarity: "legendary", cd: 22, dur: 0, color: "#f3e6a8", wuwa: true, echo: true, arm: true, shot: { k: 1.18, perfect: true },
     text: "Rover resonates with the last technique the other team used and casts it as your own. Nothing to copy yet? Spectro Frazzle: your next shot is PERFECT and 18% faster." },
+  // Cartethyia / Phoebe (owner 2026-12-21)
+  { id: "cartethyia", name: "A Knight's Heartfelt Prayers", rarity: "legendary", cd: 24, dur: 8, color: "#5fe0c8", wuwa: true, buff: { shot: 1.05 },
+    text: "Cartethyia's wind blades for 8 s: every shot you hit leaves Aero Erosion on the player who has to return it. The 3rd stack bursts: Eroded for 3 s (25% slower, 15% less reach)." },
+  { id: "phoebe", name: "Dawn of Enlightenment", rarity: "legendary", cd: 26, dur: 7, color: "#ffe9a8", wuwa: true, team: true, buff: { reach: 1.08 },
+    text: "Phoebe's prayer lights up your WHOLE team for 7 s: every debuff on you is washed away, you see where every enemy shot will land (swerves and hidden shots too), and 8% more reach." },
   { id: "robin", name: "Vox Harmonique, Opus Sacrum", rarity: "legendary", cd: 26, dur: 7, color: "#ffd98a",
     text: "Robin's song lifts your whole team for 7 s: everyone moves 15% faster, charges 30% faster and hits 10% harder." },
   { id: "thorns", name: "Plant Magic: Thorny Bind", rarity: "legendary", cd: 26, dur: 0, color: "#4fd06a", text: "Thorny vines bind the other team's feet for 3 s: 25% slower and they can barely dash." },
@@ -172,6 +177,7 @@ export const DEBUFF = {
   exposed: { name: "Overexposed", color: "#a8e6ff", dur: 2.5, fx: "20% less reach, 40% slower charge", m: { reach: 0.8, chargeTime: 1.4 } },
   bane: { name: "Thread of Bane", color: "#8b3dff", dur: 3.5, fx: "25% slower, 15% weaker shots", m: { move: 0.75, shot: 0.85 } },
   sunstop: { name: "Sun Stopped", color: "#ffd23d", dur: 1, fx: "70% slower, weak jump, slow dash", m: { move: 0.3, jump: 0.5, dashCd: 2.5 } },
+  eroded: { name: "Eroded", color: "#5fe0c8", dur: 3, fx: "25% slower, 15% less reach", m: { move: 0.75, reach: 0.85 } },
   forsaken: { name: "Forsaken", color: "#b0204a", dur: 3, fx: "25% less reach, 20% slower", m: { reach: 0.75, move: 0.8 } },
   rubbered: { name: "Rubber Court", color: "#ffffff", dur: 10, fx: "you bounce when you land" },
 };
@@ -217,6 +223,8 @@ export const AWAKEN = {
   shorekeeper: { name: "Stellarealm", dur: 12, m: { reach: 1.05, shot: 1.06 }, text: "The stars stay: your team keeps End Loop (one star return each) the whole time; you get 5% reach and 6% harder shots on top." },
   changli: { name: "Fiery Feather", dur: 10, m: { move: 1.1 }, text: "Radiance of Fealty the whole time, and you move 10% faster." },
   jinhsi: { name: "Incarnation", dur: 12, m: { reach: 1.15, shot: 1.08 }, text: "Every hit is a Purge of Light; +15% reach, 8% harder shots." },
+  cartethyia: { name: "Fleurdelys", dur: 12, m: { reach: 1.15, shot: 1.06 }, text: "She becomes Fleurdelys: grows huge, and every shot adds TWO Aero Erosion stacks; +15% reach, 6% harder shots." },
+  phoebe: { name: "Absolution", dur: 12, m: { reach: 1.05, move: 1.06 }, text: "The light stays: your team keeps Dawn of Enlightenment (every landing spot shown, debuffs washed off) the whole time; +5% reach, 6% faster." },
   rover: { name: "Deadening Abyss", dur: 12, m: { reach: 1.1, shot: 1.06 }, text: "Rover turns Havoc: every shot is Spectro Frazzle (PERFECT, 18% faster), and an Echo copy costs only half the cooldown; +10% reach, 6% harder shots." },
   robin: { name: "Sway to the Rhythm", dur: 12, m: { shot: 1.06, move: 1.06 }, text: "The song never stops: your team keeps the Robin buff the whole time, and you hit and move 6% more on top." },
   flow: { name: "Chemical Reaction", dur: 12, m: { move: 1.2, dashCd: 0.5 }, text: "Flow the whole time, 20% faster, dash twice as often." },
@@ -332,6 +340,8 @@ const G = {
   camellya: `<circle cx="12" cy="10" r="2.2"/><path d="M12 8c-1-3 1-5 0-6M14 9c3-1 5 1 4 3M14 11c3 2 1 5-1 4M10 11c-3 2-1 5 1 4M10 9c-3-1-5 1-4 3M12 12v9M12 17l-4-2"/>`,
   shorekeeper: `<path d="M12 6v14"/><path d="M12 9C8 3 3 5 4 10s6 3 8 1M12 9c4-6 9-4 8 1s-6 3-8 1M12 13c-3 1-6 4-4 6s4-1 4-4M12 13c3 1 6 4 4 6s-4-1-4-4"/>`,
   changli: `<path d="M5 20C8 12 13 6 20 4c-1 7-6 12-14 15z"/><path d="M8 17l6-8" opacity=".6"/>`,
+  cartethyia: `<path d="M12 2v14"/><path d="M8 16h8M12 16v5"/><path d="M5 8c3-2 4-5 3-7M19 8c-3-2-4-5-3-7" opacity=".7"/>`,
+  phoebe: `<circle cx="12" cy="9" r="4"/><path d="M12 13v8M8 17h8"/><path d="M4 5l2 2M20 5l-2 2M12 1v2" opacity=".7"/>`,
   rover: `<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M6 6c3 2 3 10 0 12M18 6c-3 2-3 10 0 12" opacity=".7"/>`,
   jinhsi: `<path d="M4 18c3-6 6-2 9-6s2-8 7-8"/><path d="M17 4h3v3M4 18l-1 3 3-1"/><circle cx="12" cy="12" r="1"/>`,
   robin: `<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.4"/><circle cx="17" cy="16" r="2.4"/><path d="M3 9c1-2 3-3 5-3M21 7c-1-2-3-3-5-3" opacity=".6"/>`,
