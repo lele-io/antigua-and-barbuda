@@ -507,7 +507,7 @@ function imageCard() {
 // files were refused). Extra looks aw_<id>_2.._5 (keep in step with FORM_VARIANTS in bossmodel.js), plus every other id the game asks for.
 const BOSS_MODEL_IDS = [...BOSS_IDS, "dio_stand", "wall_titan", "founder", ...Object.keys(AWAKEN).map((k) => "aw_" + k), ...Object.keys(AWAKEN).map((k) => "aww_" + k),
   ...[].flatMap((k) => [2, 3, 4, 5].map((n) => "aw_" + k + "_" + n)), "awt_quickhack", "perona_ghost", "kumacy", "mahoraga", "aww_asura_l", "aww_asura_m",
-  "ab_lion", "ab_mikasa", "ab_susanoo", "ab_yoyo",   // awakening ability helpers (keep in step with AB_MODELS in bossmodel.js)
+  "ab_lion", "ab_mikasa", "ab_susanoo", "ab_yoyo", "ab_hecate",   // awakening ability helpers (keep in step with AB_MODELS in bossmodel.js)
   "sbr_valkyrie", "sbr_slowdancer", "sbr_gyro", "sbr_johnny",   // Steel Ball Run horses + riders (SBR_MODEL_IDS in bossmodel.js)
   ...E4_MODEL_IDS,   // Elite Four members (elite/config.js): optional, like the gym leaders
   ...GYM_MODEL_IDS,   // Gym Challenge leaders (gym/config.js): optional, the avatar look stays until one is uploaded

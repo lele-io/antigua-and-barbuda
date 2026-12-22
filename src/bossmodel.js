@@ -52,9 +52,9 @@ export function needModel(id) {
 // every model a match with these players may need: their techniques' transformations (+ looks 2..5), weapons, a boss
 // technique's boss model, extras (Lucy's tablet, Perona's ghosts, DIO's stand, the Founder's wall titans)
 // ab_*: awakening ability helpers (abmodels.js): Salamander's lion, Mikasa (both looks: the owner picks one), Susanoo, Killua's yo-yo
-export const AB_MODELS = ["ab_lion", "ab_mikasa", "ab_susanoo", "ab_yoyo"];
+export const AB_MODELS = ["ab_lion", "ab_mikasa", "ab_susanoo", "ab_yoyo", "ab_hecate"];
 const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost", "kumacy"], asura: ["aww_asura_l", "aww_asura_m"],
-  flame: ["ab_lion"], titan: ["ab_mikasa"], susanoo: ["ab_susanoo"], bolt: ["ab_yoyo"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
+  flame: ["ab_lion"], titan: ["ab_mikasa"], susanoo: ["ab_susanoo"], bolt: ["ab_yoyo"], phrolova: ["ab_hecate"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
 export function needForMatch(players, cfg = {}) {
   const ids = new Set();
   const tech = (k) => { if (!k) return; for (const id of formIdsOf(k)) ids.add(id); ids.add("aww_" + k); for (const e of EXTRA[k] || []) ids.add(e); if (SKILL[k]?.boss) ids.add(SKILL[k].boss); };

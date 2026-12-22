@@ -978,6 +978,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Cartethyia (`ero` stacks counted in applyHit on every client, 3 = DEBUFF `eroded`; awakened = 2 stacks per hit + titanK 1.6 in player.js)
   and Phoebe (team buff `phoebe`: skillGoes cleanses debuffs; `buffs.phoebe` shows the landing marker for all enemy shots, sees swerves (seeAll)
   and Phantom / Final Act shots).
+- WuWa models (2026-12-21, owner's MMD downloads, local-bosses only): aw_<technique> for all 19 WuWa techniques (scratchpad batch script:
+  mmd_tools import scale 0.08, JP bone map, D-bones re-parented, base texture -> bm_rig / bm_finish). Lucilla came as a UE FBX (Bip001 bones).
+  Hecate = `ab_hecate` (UEFormat .uemodel via h4lfheart/UEFormat importer: operator takes directory + files, not filepath; legs end at
+  Bip001*Calf_Bone = feet; spear / eye props cut; 3.4 m), used by awabil phrolova when loaded (posed with Rig), else `makeHecate`.
 - Robin (HSR, MMD .pmx from MMDHoyoDownloads, no redistribution: local-bosses only) = aw_robin.glb: imported headless with the mmd_tools
   extension (installed from extensions.blender.org zip; online sync fails on an expired cert), MMD bones mapped by Japanese name
   (下半身 上半身 上半身2 首 頭 腕 ひじ 手首 足 ひざ 足首, D / EX bones re-parented under the real ones), MMD node groups replaced by

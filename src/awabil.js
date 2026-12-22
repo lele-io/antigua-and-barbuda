@@ -18,6 +18,7 @@ import { COURT, step, simulate, solveShot } from "./shuttle.js";
 import { upd } from "./flags.js";
 import { SKILL, AWAKEN } from "./skills.js";
 import { sfx } from "./sfx.js";
+import { Rig } from "./anim.js";
 import { prop, fade, dropProp, mikasaId, makeLiebe, dropLiebe, fadeLiebe, preloadLiebe } from "./abmodels.js";
 
 export const LN = 0.62;          // Mugetsu: the net is cut to this fraction of its height for the owner's shots
@@ -156,7 +157,11 @@ export class AwAbil {
         break;
       }
       case "susanoo": { s.big = null; break; }
-      case "phrolova": { s.hec = this.add(p, this.makeHecate()); s.swat = 0; break; }
+      case "phrolova": {   // the owner's Hecate model (ab_hecate, WuWa rip, 3.4 m, game bone names) when loaded, else the built one
+        const M = prop("ab_hecate"); s.swat = 0;
+        if (M) { M.userData.rig = new Rig(M); M.userData.real = true; s.hec = this.add(p, M); } else s.hec = this.add(p, this.makeHecate());
+        break;
+      }
       case "bolt": {    // Killua's yo-yo dangles from his free hand on its string
         const y = prop("ab_yoyo", { scale: 1.6 });
         if (y) { s.yoyo = this.add(p, y); s.yoStr = this.add(p, new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: "#e8eef5", transparent: true, opacity: 0.8 }))); s.yoStr.frustumCulled = false; }
@@ -631,8 +636,13 @@ export class AwAbil {
         U.zs = (U.zs ?? 1) + ((p.pos.z > 0.3 ? 1 : p.pos.z < -0.3 ? -1 : U.zs ?? 1) - (U.zs ?? 1)) * Math.min(1, dt * 3);
         H.position.copy(p.root.position).add(new THREE.Vector3(p.side * 0.7, 0.35 + 0.12 * Math.sin(now * 1.7), U.zs * 1.9));
         H.rotation.y = p.side > 0 ? -Math.PI / 2 : Math.PI / 2;   // faces the net
-        U.armR.rotation.z = -0.6 - 0.5 * Math.sin(now * 2.4) - k * 1.6; U.armL.rotation.z = 0.5 + 0.3 * Math.sin(now * 2.4 + 1);
-        U.gown.material.opacity = 0.38 + 0.06 * Math.sin(now * 3); U.halo.rotation.z += dt * 0.8;
+        if (U.real) {   // conducting: right arm sweeps (big swing on a save), left arm sways
+          const R = U.rig; R.set("ArmR", -0.5 - 0.35 * Math.sin(now * 2.4) - k * 1.3, 0, -0.5); R.set("ForearmR", -0.4 - k * 0.4);
+          R.set("ArmL", -0.3 - 0.2 * Math.sin(now * 2.4 + 1), 0, 0.5); R.set("ForearmL", -0.3);
+        } else {
+          U.armR.rotation.z = -0.6 - 0.5 * Math.sin(now * 2.4) - k * 1.6; U.armL.rotation.z = 0.5 + 0.3 * Math.sin(now * 2.4 + 1);
+          U.gown.material.opacity = 0.38 + 0.06 * Math.sin(now * 3); U.halo.rotation.z += dt * 0.8;
+        }
         if (Math.random() < dt * 10) m.fx.emit(H.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 2.6, (Math.random() - 0.5) * 1.6)), Math.random() < 0.5 ? "#ff3d6e" : "#3a0a1a", 1, 0.5, 0.9, 0.6, 0);
       }
       if (id === "susanoo") {   // a giant translucent warrior looming behind Madara
