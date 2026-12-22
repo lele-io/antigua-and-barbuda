@@ -940,8 +940,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   matches wait through `pokeRacketsPending`); bump `POKE_RK_V` when either .glb changes. Racket defs get `pk: true` → makeRacket clones the node
   (falls back to the family look). Domains: `POKE_DOM` (poke/data.js) = [base sky theme, scatter set, overrides] → THEME / kit.sets `pkd_*`
   (poke/index.js), centrepiece at x = side·44, scale 0.5, behind the owner.
-- Pokémon Season is LIVE (owner 2026-12-21): Simulation tab `NAV.wild` (modes.js; `page` = opens pokeseason.html instead of a stage, left out of
-  the rerun list), no dev key any more: entry.js runs `gateBoot` + `banGate` like the game. "Back to Rally Riot" button in its side menu.
+- Pokémon Season was REMOVED from the game (owner 2026-12-21): no Simulation tab, no pokemon.html / pokeseason.html page. The code in
+  `src/events/pokemon-season/` + `relay/pks.js` is unused; don't put it back unless the owner asks.
 - Gym leaders' smash defense (owner 2026-12-21): `smash` per GYMS entry (`smashD`, `smashMiss`) laid over the bot tier's (main.js `foeSmash` →
   player opt `smashRead` → match brains). Normal bots and the Elite Four are untouched. Never above 90% returned (owner's cap).
 - Slice clash on touch: match.clashSlice reads touchstart / touchmove (one blade per finger, non-passive), the mouse path is unchanged.

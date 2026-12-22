@@ -3,7 +3,7 @@
 // Feel / pacing notes: art-src/refs/pokemon-season/video/feel-notes.md. Every hit is a catch (owner): the ball closes on the Pokémon
 // you hit and the result is rolled from that biome's table with your ball's luck; the odds climb on screen while it shakes.
 
-export const POKEMON_SEASON_ENABLED = true;
+export const POKEMON_SEASON_ENABLED = false;
 export const SEASON = { start: "2026-12-19T00:00:00Z", end: "2027-02-28T00:00:00Z" };
 export const SAVE_KEY = "rallyriot.pkseason.v1";
 

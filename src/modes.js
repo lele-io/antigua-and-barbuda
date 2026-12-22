@@ -30,7 +30,6 @@ import { freshGym } from "./gym/logic.js";
 import { GYMS } from "./gym/config.js";
 import { gymInfo, gymCenter, gymStage, gymRewardRows, gymResult, gymProgress, gymDesc, gymRulesText } from "./gym/page.js";
 import { showBadgeAward } from "./gym/award.js";
-import { POKEMON_SEASON_ENABLED, SEASON as WILD_SEASON, SAVE_KEY as WILD_KEY } from "./events/pokemon-season/config.js";
 import { freshElite } from "./elite/logic.js";
 import { eliteInfo, eliteCenter, eliteStage, eliteRewardRows, eliteResult, eliteProgress, eliteDesc, eliteRulesText, showHallOfFame } from "./elite/page.js";
 import "./modes.css";
@@ -567,7 +566,6 @@ const NAV = {   // one list, no Featured / Recurring / Permanent split (owner); 
   sbr: { name: "Steel Ball Run", color: "#ffc24a", tags: ["Leisure"], pass: true, theme: "jojo" },
   gym: { name: "Gym Challenge", color: "#ff5a4a", tags: ["Combat"], pass: true, theme: "poke" },   // Pokémon Rally Pass main event (src/gym/)
   elite: { name: "Elite Four", color: "#ffcf6a", tags: ["Combat"], pass: true, theme: "poke" },   // after the gyms: 8 badges open it (src/elite/)
-  wild: { name: "Pokémon Season", color: "#ffd23d", tags: ["Leisure"], pass: true, theme: "poke", keep: true, page: "pokeseason.html" },   // the catching event (src/events/pokemon-season/): its own page
   dust: { name: "Stardust Crusade", color: "#c58bff", tags: ["Combat"], pass: true, theme: "jojo" },
   camp: { name: CAMP.name, color: CAMP.color, tags: ["Leisure"] },
   rush: { name: "Wasteland Rush", color: "#ff7a45", tags: ["Combat"] },
@@ -577,20 +575,16 @@ const NAV = {   // one list, no Featured / Recurring / Permanent split (owner); 
   holo: { name: "Tactical Holograms", color: "#5ce1ff", tags: ["Combat"], keep: true },
   crisis: { name: "Virtual Crisis", color: "#ff4d6d", tags: ["Modifiers"] },
 };
-const ALL_ORDER = ["gym", "elite", "wild", "sbr", "dust", "tower", "moon", "camp", "rush", "simu", "end", "gate", "holo", "crisis"];
+const ALL_ORDER = ["gym", "elite", "sbr", "dust", "tower", "moon", "camp", "rush", "simu", "end", "gate", "holo", "crisis"];
 // pass events (NAV `pass` + `theme`): THIS season's are in the Simulation list (owner 2026-12-14: JoJo pass events go in Simulation,
 // not Events); past passes' events are reruns in Events → Pass events (opening one goes straight to its stage, Back returns to Events)
-const navOn = (m) => (!NAV[m].pass || NAV[m].theme === curTheme()) && (m !== "wild" || wildOn());
-// Pokémon Season: open while its own flag + dates say so; progress is that page's save in this browser (not the game profile)
-const wildOn = (t = Date.now()) => POKEMON_SEASON_ENABLED && t >= Date.parse(WILD_SEASON.start) && t < Date.parse(WILD_SEASON.end);
-const wildSave = () => { try { return JSON.parse(localStorage.getItem(WILD_KEY) || "null") || {}; } catch (e) { return {}; } };
-const openWild = () => { location.href = import.meta.env.BASE_URL + NAV.wild.page; };
+const navOn = (m) => !NAV[m].pass || NAV[m].theme === curTheme();
 // Events → Pass events: past passes' events only (reruns); the current season's are on the Simulation page
 export function passEvents() {
   const S = simState(), cur = curTheme();
   const prog = { tower: `Highest floor ${S.tower.best}/${TOWER.length}`, moon: `Legs cleared ${S.moon.best}/${MOON.length}`,
     sbr: `Stages with a top 3: ${S.sbr.best.filter((b) => b && b <= 3).length}/9`, dust: `Fights won ${S.dust.best}/${DUST.length}`, gym: gymProgress(S.gym), elite: eliteProgress(S.elite) };
-  return ALL_ORDER.filter((m) => NAV[m].pass && !NAV[m].page).map((id) => ({ id, theme: NAV[id].theme, name: NAV[id].name, color: NAV[id].color, now: NAV[id].theme === cur,
+  return ALL_ORDER.filter((m) => NAV[m].pass).map((id) => ({ id, theme: NAV[id].theme, name: NAV[id].name, color: NAV[id].color, now: NAV[id].theme === cur,
     art: ART[id], desc: PASS_DESC[id], prog: prog[id] || "" })).filter((e) => !e.now);
 }
 const PASS_DESC = { tower: "Climb 8 floors of Arasaka Tower to Adam Smasher. Pick chrome before every floor; it costs Humanity. One life.",
@@ -649,7 +643,6 @@ const ART = {
   sbr: `<path d="M7 3c-3 4-4 9-2.5 13.5L7 21M17 3c3 4 4 9 2.5 13.5L17 21"/><path d="M7 3h2.5c-2 4-2.5 8-1.5 12l1.5 4.5L7 21M17 3h-2.5c2 4 2.5 8 1.5 12l-1.5 4.5L17 21"/><path d="M6 8h.8M5.800 12h.8M6.600 16h.8M17.200 8h.8M17.400 12h.8M16.600 16h.8"/>`,
   elite: `<path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z"/><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1.6"/>`,
   gym: `<circle cx="12" cy="12" r="9"/><path d="M3 12h6M15 12h6"/><circle cx="12" cy="12" r="3"/><path d="M7 5.5l1.5 2M17 5.5l-1.5 2" opacity=".5"/>`,
-  wild: `<path d="M3 20c3-5 6-5 9-2s6 2 9-2"/><circle cx="14.5" cy="8" r="4.500"/><path d="M10 8h3M16 8h3"/><circle cx="14.500" cy="8" r="1.500"/><path d="M4 13c1.500-3 3-4.500 4.500-5" stroke-dasharray="1.500 1.500"/>`,
   dust: `<path d="M12 2l2.200 6.800H21l-5.600 4.200 2.100 7L12 15.900 6.500 20l2.100-7L3 8.800h6.800z"/><path d="M12 6.500v6M9.500 11l2.5 1.5 2.5-1.5" opacity=".5"/>`,
   crisis: `<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 7v6M12 16v.5"/><path d="M3 7l9 5 9-5" opacity=".4"/>`,
   holo: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/><circle cx="12" cy="12" r="2"/>`,
@@ -751,7 +744,7 @@ export function openSim(host, play, onChange, start) {
   // "holo:<boss>" opens Tactical Holograms on that boss (owner: Back on a hologram result returns to the boss you were doing)
   let startBoss = null; if (typeof start === "string" && start.startsWith("holo:")) { startBoss = start.slice(5); start = "holo"; }
   const passEv = !!(start && NAV[start]?.pass && !navOn(start));   // a past pass's rerun, opened from Events → Pass events
-  let sel = start && NAV[start] && (navOn(start) || passEv) ? start : order()[0], stage = !!start && start === sel && start !== "camp" && !NAV[start].page, holoBoss = startBoss && BOSSES[startBoss] ? startBoss : null, holoLv = holoBoss ? holoOpen(sim(profile()), holoBoss) : null, rwGroup = null;
+  let sel = start && NAV[start] && (navOn(start) || passEv) ? start : order()[0], stage = !!start && start === sel && start !== "camp", holoBoss = startBoss && BOSSES[startBoss] ? startBoss : null, holoLv = holoBoss ? holoOpen(sim(profile()), holoBoss) : null, rwGroup = null;
   let endPick = { rk: null, sk: "" }, sigil = null, modal = null;
   let crisis = { foe: "bot", level: 0.85, boss: liveBosses()[0], mods: [] }, rushLv = 0.4, spinMsg = "", spinning = false;
   const page = h("div", { class: "wu" });
@@ -843,9 +836,6 @@ export function openSim(host, play, onChange, start) {
       rows: [["Best Full Race place", S.sbr.gp ? ord_(S.sbr.gp) : "Not raced"], ["Rewards claimed", `${S.sbr.got.length}/${SBR_RW.length}`]], btn: proceed() };
     if (id === "gym") return { ...gymInfo(S.gym), btn: proceed() };
     if (id === "elite") return { ...eliteInfo(S.elite, S.gym), btn: proceed(S.elite.run ? "Continue the run" : "Proceed") };
-    if (id === "wild") { const W = wildSave(), n = (W.catches || 0); return { desc: "Throw Poké Balls at wild Pokémon across 12 biomes. Every hit is a catch, and your ball's luck decides how rare it is. Put your catches on the Ranch to earn Poké Dollars, train your Range to reach farther biomes, and trade with friends.",
-      rows: [["Pokémon caught", n.toLocaleString()], ["Pokédex", `${Object.keys(W.dex || {}).length} species`]], rpTitle: "Your progress", rp: h("div", { class: "wu-desc" }, "Saved in this browser, separate from your Rally Riot profile."),
-      btn: pill(n ? "Continue" : "Play", () => { sfx.ui(); openWild(); }) }; }
     if (id === "dust") return { desc: "The road from Japan to Egypt. Three of DIO's assassins stand in the way, then DIO himself waits in Cairo. Win a fight to unlock the next.",
       rows: [["Fights won", `${S.dust.best}/${DUST.length}`], ["Next opponent", DUST[Math.min(S.dust.best, DUST.length - 1)].name]], btn: proceed() };
     if (id === "rush") return { desc: `A ${RUSH_T / 60}-minute match against a bot. Every point, hit, smash, PERFECT and swerve scores; points you lose cost score. Reach score goals for rewards (once per pass season).`,
@@ -966,9 +956,6 @@ export function openSim(host, play, onChange, start) {
         h("div", { class: "wl-msg" }, S.moon.best >= MOON.length ? "You made it to the moon" : `Next stop: ${MOON[S.moon.best].name}`));
     }
     if (id === "elite") return box("elite", ...eliteCenter(S.elite, S.gym, open()));   // the run strip (elite/page.js)
-    if (id === "wild") { const e = h("div", { style: "display:grid;place-items:center;height:100%;color:#ffd23d;cursor:pointer", onclick: () => { sfx.ui(); openWild(); } });   // a big Poké Ball: click = play
-      e.innerHTML = `<svg viewBox="0 0 100 100" width="260" height="260" stroke="#141a2c" stroke-width="4"><circle cx="50" cy="50" r="44" fill="#f7f7f7"/><path d="M6 50a44 44 0 0 1 88 0z" fill="#e8303a"/><path d="M6 50h88" stroke-width="7"/><circle cx="50" cy="50" r="13" fill="#f7f7f7" stroke-width="6"/></svg>`;
-      return box("wild", e, h("div", { class: "wl-msg" }, "Throw a ball to start catching")); }
     if (id === "gym") return box("gym", ...gymCenter(S.gym, open()));   // the road through the eight gyms (gym/page.js)
     if (id === "sbr" || id === "dust") {   // the route: stops along the trail (races: your best place; crusade: the fights won)
       const race = id === "sbr", pts = [[14, 24], [38, 44], [62, 52], [84, 74]];
@@ -1282,7 +1269,6 @@ export function openSim(host, play, onChange, start) {
       moon: ["Five legs, in order. Win a leg to unlock the next; replay any time.", "Each leg lowers the shuttle's gravity (100% down to 45%): high shots hang in the air much longer.", "Every leg is a Nightmare bot with boosted speed, reach and shot power (×1.1 up to ×1.55).", "The last three legs are played on the moon. Every first clear pays once per pass season."],
       sbr: ["Hold Space and steer to drift (Space first, then left / right, works too). The sparks go blue, orange, then pink: let go for a bigger boost each time. Steering into the turn charges it faster.", "Press gas right as GO appears for a rocket start. Press Space in the air for a trick and a boost when you land.", "Ride behind somebody to charge a slingshot. Coins raise your top speed (up to 10); a hit drops some. Crates hold items: Shift or E uses yours.", "Cutting corners adds a time penalty; the marked shortcuts are fair.", "Pass XP goes by place, with extra for the fastest lap, a clean race and a new record. The listed rewards pay once per pass season, in any race but Time Trials."],
       gym: gymRulesText(),
-      wild: ["Walk to the throwing line, click to aim, click again to throw. Every hit is a catch.", "Better balls have more luck and more range. Train at the targets to reach the next biome.", "Pokémon on your Ranch earn Poké Dollars, even while you are away.", "Trade and Leaderboards need a Rally Riot account.", "Progress is saved in this browser."],
       elite: eliteRulesText(),
       dust: ["Four fights, in order. Win one to unlock the next; replay any time.", "Every opponent has boosted speed, reach and shot power (the × on their row).", "First wins pay once per pass season."],
       camp: [`Log in and finish the daily tasks to earn ${CAMP.cur}.`, `Each ${CAMP.one} spins the wheel once. A prize you win is greyed out and can't come up again.`, `Every wheel has one GRAND prize: land on it to win it plus everything left on that wheel, then the next wheel unlocks (${WHEELS.length} wheels). After the last one, an Encore wheel takes leftover ${CAMP.cur}.`, `Everything resets with the next Rally Pass season.`],
