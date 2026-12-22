@@ -433,7 +433,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   look while transformed (`attachForm(player, id, weaponId)`; racket hidden, kept for hit maths). Flag `awforms` (dev.html → Game
   switches → Awakening transformations, `FLAGS.awforms` in flags.js, on unless set false) turns transformations off.
   Files in local-bosses/: aw_{rubber,thunder,domain,spark,odm,titan,colossal,haki,frost,blink,splitter,demon,anti,overclock,quickhack,berserk,zephyr,flow,phantom,
-  armored,flame,portal,valkyrie,hollow,hollow_2,hollow_3}.glb + aww_{blink,splitter,demon,anti,thunder,odm,haki,frost,quickhack,hollow}.glb + awt_quickhack.glb (owner uploads them on dev.html → Boss models; never commit).
+  armored,flame,portal,valkyrie,hollow,hollow_2,hollow_3,robin}.glb + aww_{blink,splitter,demon,anti,thunder,odm,haki,frost,quickhack,hollow}.glb + awt_quickhack.glb (owner uploads them on dev.html → Boss models; never commit).
   boss_prep: `bm_prenorm` / `bm_est_joints` (unrigged models), `bm_fill_unweighted`, `ref=` meshes for height, a missing arm mirrors.
   The MCP add-on's Sketchfab switch is per scene: `bm_scene` copies it to the scratch scenes.
   odm got an awakening (Humanity's Strongest) so Levi can appear; the other uncommon techniques still have none.
@@ -967,4 +967,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   shown score + `j` = 192x144 JPEG data URL ~8/s (`CamRound.snap`; opponent panels `.cl-cam` draw it + the wireframe; owner: wireframe-only
   looked black). 6-7 counts wrist swaps around a slow average (`PUMP_H` 0.07 shoulder widths). endClash re-grabs the mouse (`Input.relock`,
   also on any game key press). Test with a stubbed getUserMedia (canvas.captureStream of a photo).
-
+- Robin (HSR, MMD .pmx from MMDHoyoDownloads, no redistribution: local-bosses only) = aw_robin.glb: imported headless with the mmd_tools
+  extension (installed from extensions.blender.org zip; online sync fails on an expired cert), MMD bones mapped by Japanese name
+  (下半身 上半身 上半身2 首 頭 腕 ひじ 手首 足 ひざ 足首, D / EX bones re-parented under the real ones), MMD node groups replaced by
+  Principled + base texture, then bm_rig + bm_finish.
