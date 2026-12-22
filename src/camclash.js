@@ -7,7 +7,6 @@
 // MediaPipe Tasks Vision (Apache-2.0) loads from jsDelivr, the models from Google's model storage, only when a camera round
 // starts. The video never leaves this device: only the score and a few landmark points (the opponent's wireframe) are sent.
 // The camera is on only during the round (stopCamera in Match.endClash / dispose).
-import { profile } from "./save.js";
 
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
 const MODEL = {
@@ -15,11 +14,9 @@ const MODEL = {
   pose: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
 };
 export const CAM_KIND = { mog: "face", sixseven: "pose" };
-// Settings → Interface → Camera domain clashes (on unless turned off)
-export const camSetting = () => profile().settings?.camClash !== false;
 // can this device play a camera round at all? (no permission needed: enumerateDevices lists cameras without labels)
 export async function hasCamera() {
-  if (!camSetting() || !navigator.mediaDevices?.enumerateDevices || !navigator.mediaDevices.getUserMedia) return false;
+  if (!navigator.mediaDevices?.enumerateDevices || !navigator.mediaDevices.getUserMedia) return false;
   try { return (await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === "videoinput"); } catch (e) { return false; }
 }
 

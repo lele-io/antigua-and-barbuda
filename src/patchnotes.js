@@ -235,7 +235,7 @@ const UPD = [
         "Mog-off: look into your camera, an AI reads your face (symmetry, eye tilt, face shape, jaw, eye spacing) and scores it out of 10. Higher score mogs and wins the clash",
         "6-7 Speed: pump your arms up and down as fast as you can (the 67 challenge). Most pumps wins",
         "Your video never leaves your computer: only your score and a face / arm outline are sent, so the other player sees a glowing wireframe of you",
-        "The camera is only on during that clash. Don't want it? Settings → Interface → Camera domain clashes → Off"],
+        "The camera is only on during that clash. The party host can turn camera clashes off in the party menu (Camera clashes: Off)"],
       "Pokémon Season": ["The Pokémon you hit is the one you catch: species and size no longer change in the ball",
         "Your ball's luck now decides which Pokémon show up in the field; the luck dice after a throw boost the Shiny / Golden / Rainbow... chance"],
       "Changes": ["Gym leaders read smashes better, and each leader is better at it than the last",

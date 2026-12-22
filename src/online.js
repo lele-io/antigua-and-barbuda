@@ -139,6 +139,10 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const drawBoss = () => { bossSeg.innerHTML = ""; for (const id of BOSS_IDS.filter(bossLive)) bossSeg.append(h("button", { class: bossId === id ? "on bossseg" : "", onclick: () => { bossId = id; drawBoss(); draw(); } }, bossDef(id).name)); bossSeg.style.display = mode === "boss" ? "" : "none"; };
   const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
   const visSeg = h("div", { class: "seg" });
+  // Camera domain clashes (camclash.js: Mog-off / 6-7 Speed): the host's switch, sent in "start" (owner 2026-12-21: party setting, host only)
+  let cam = true;
+  const camSeg = h("div", { class: "seg", title: "Mog-off / 6-7 Speed domain clashes with the webcam (only when every player is a person)" });
+  const drawCam = () => { camSeg.innerHTML = ""; for (const [n, v] of [["Camera clashes on", true], ["Off", false]]) camSeg.append(h("button", { class: cam === v ? "on" : "", onclick: () => { cam = v; sfx.ui(); drawCam(); } }, n)); };
   const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };
   const start = h("button", { class: "btn start", disabled: true, onclick: () => go() }, "Start");   // enabled once connected + everyone is Ready
   // your racket / technique / Stand pickers: the Loadout's icon cards (owned only, rarest first); picking one equips it and un-readies you
@@ -178,7 +182,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   }
   const leave = h("button", { class: "btn", onclick: () => { done = true; conn.close(); party.bump(); box.replaceWith(privateTab(game)); } }, "Leave");
   box.append(h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), list, specLine, loadout, info,
-    isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, modeSeg, bossSeg, sizeSeg, visSeg, leave) : h("div", { class: "row" }, leave));
+    isHost ? h("div", { class: "row", style: "justify-content:flex-start;flex-wrap:wrap" }, modeSeg, bossSeg, sizeSeg, visSeg, camSeg, leave) : h("div", { class: "row" }, leave));
   const draw = () => {
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null,
@@ -195,7 +199,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     if (isHost && size * 2 < members.size) { size = Math.min(3, Math.ceil(members.size / 2)); party.size = size; drawSize(); }
     party.players = members.size;
   };
-  drawSize(); drawVis(); drawMode(); drawBoss(); fillSel();
+  drawSize(); drawVis(); drawCam(); drawMode(); drawBoss(); fillSel();
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
   if (isHost) party.bump();
   start.dataset.conn = 1; connected = true;
@@ -229,7 +233,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     const humans = [...members].slice(0, boss ? 4 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, trail: m.trail || "", skin: m.skin || "", fv: m.fv | 0, stand: m.stand || "", team: boss ? 0 : i % 2 }));
     const n = boss ? humans.length : size;
     const ros = boss ? [...humans, { ...game.bossPlayer("boss", bossId), team: 1, bot: true }] : roster(humans, size);
-    const msg = { k: "start", size: n, roster: ros, host: me, points: n === 1 ? 11 : 15 };
+    const msg = { k: "start", size: n, roster: ros, host: me, points: n === 1 ? 11 : 15, cam };
     conn.send(msg); off(); begin(msg);
   }
   function begin(m) {
@@ -238,7 +242,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     const watching = spectate || !m.roster.some((q) => q.id === me);
     if (!game.RAPIER) { game.physics.then(() => begin(m)); return; }
     if (pokeRacketsPending()) { loadPokeRackets().then(() => begin(m)); return; }   // Pokémon pass racket models (assets.js)   // physics loads after the title (main.js): wait for it
-    startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, spectate: watching, party });
+    startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, cam: m.cam, spectate: watching, party });
   }
   // joined mid-match: build the same match with no player of our own, then jump to the host's snapshot
   function watch(start, snap) {
@@ -246,7 +250,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     begun = true;
     if (!game.RAPIER) { game.physics.then(() => watch(start, snap)); return; }
     if (pokeRacketsPending()) { loadPokeRackets().then(() => watch(start, snap)); return; }
-    const mt = startOnline(game, { conn, me, hostId: start.host, size: start.size, roster: start.roster, points: start.points, spectate: true, party });
+    const mt = startOnline(game, { conn, me, hostId: start.host, size: start.size, roster: start.roster, points: start.points, cam: start.cam, spectate: true, party });
     if (snap) mt.applySync(snap);
   }
 }
@@ -264,10 +268,10 @@ function roster(humans, size) {
 // vs Ironclad: 3 players get a 20% bigger court, 4 players 35% (same for every client: it comes from the roster)
 const courtFor = (n) => (n >= 4 ? 1.35 : n === 3 ? 1.2 : 1);
 
-export function startOnline(game, { conn, me, hostId, size, roster, points, spectate = false, party = null }) {
+export function startOnline(game, { conn, me, hostId, size, roster, points, cam = true, spectate = false, party = null }) {
   const net = new Session(conn, { me, hostId, spectator: spectate });
   const isHost = me === hostId;
-  if (party) { party.cfg = { k: "start", host: hostId, size, roster, points }; setTimeout(() => party.bump(), 0); }
+  if (party) { party.cfg = { k: "start", host: hostId, size, roster, points, cam }; setTimeout(() => party.bump(), 0); }
   const players = roster.map((p) => ({
     id: p.id, name: p.name, team: p.team, racket: p.racket, rank: Math.max(0, Math.min(4, p.rank | 0)), skill: p.id === me ? mySkill(profile()) : p.boss ? bossDef(p.boss).skill || "" : "", look: normalizeLook(p.look),
     kind: p.id === me ? "local" : p.bot && isHost ? "bot" : "remote", level: p.level ?? 0.45, boss: p.boss || undefined, trail: /^#[0-9a-f]{6}$/i.test(p.trail || "") ? p.trail : "", skin: /^pk_[a-z]{2,20}$/.test(p.skin || "") ? p.skin : "", fv: Math.max(0, Math.min(4, p.fv | 0)),
@@ -277,7 +281,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, spec
   const meP = roster.find((p) => p.id === me);
   const first = (t) => roster.find((p) => p.team === t && !p.bot) || roster.find((p) => p.team === t);
   const tn = (t) => (boss && t === boss.team ? boss.name : size === 1 ? roster.find((p) => p.team === t)?.name : spectate ? `${first(t)?.name || "Team " + (t + 1)}'s team` : t === meP.team ? "Your team" : "Rivals");
-  return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, boss: boss ? boss.boss : undefined, courtK: boss ? courtFor(roster.filter((p) => !p.boss).length) : 1, online: { conn, me, hostId, size, roster, points, spectate, party } });
+  return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, camClash: cam !== false, boss: boss ? boss.boss : undefined, courtK: boss ? courtFor(roster.filter((p) => !p.boss).length) : 1, online: { conn, me, hostId, size, roster, points, cam, spectate, party } });
 }
 
 // end-screen rematch: the host restarts the same room with the same teams (anyone who left is a bot now);
@@ -286,12 +290,12 @@ export function rematchBox(game, cfg) {
   const o = cfg.online, net = cfg.net, conn = o.conn, isHost = o.me === o.hostId;
   if (!conn?.open) return null;
   const wants = h("div", { class: "wants" }), voters = new Set();
-  const begin = (m) => { off(); net.off(); startOnline(game, { conn, me: o.me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, spectate: o.spectate || !m.roster.some((q) => q.id === o.me), party: o.party }); };
+  const begin = (m) => { off(); net.off(); startOnline(game, { conn, me: o.me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, cam: m.cam, spectate: o.spectate || !m.roster.some((q) => q.id === o.me), party: o.party }); };
   const btn = h("button", { class: "btn hot", onclick: () => {
     sfx.ui();
     if (isHost) {
       const roster = o.roster.map((p) => (net.left.has(p.id) && !p.bot ? { ...p, bot: true, name: p.name + " (bot)" } : p));
-      const msg = { k: "start", size: o.size, roster, host: o.me, points: o.points };
+      const msg = { k: "start", size: o.size, roster, host: o.me, points: o.points, cam: o.cam };
       conn.send(msg); begin(msg);
     } else { conn.send({ k: "again", name: profile().name }, o.hostId); btn.disabled = true; btn.textContent = "Waiting for the host"; }
   } }, isHost ? "Rematch" : "Ask for a rematch");

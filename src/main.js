@@ -420,7 +420,7 @@ class Game {
       net: cfg.net, isHost: cfg.isHost, spectate: !!cfg.spectate, names, myName: p.name, pace: (cfg.net || cfg.level == null ? 1 : tierFor(cfg.level).pace) * (cfg.paceK || 1),   // Easy / Normal: the whole game is a bit slower
       bossIntro: !!cfg.boss || !!cfg.bosses, courtK: cfg.courtK || 1, oneRally: !!cfg.wall, endless: !!cfg.endless,
       timeLimit: cfg.timeLimit || 0, startScore: cfg.startScore, noMarker: !!cfg.noMarker, hawkEye: !!cfg.hawkEye, paceK: cfg.paceK,
-      arena: cfg.arena, gravK: cfg.gravK,   // pass events (modes.js): force an arena ("cyber" / "moon"), scale the shuttle's gravity
+      arena: cfg.arena, gravK: cfg.gravK, camClash: cfg.camClash !== false,   // (party host's Camera clashes switch, online.js)   // pass events (modes.js): force an arena ("cyber" / "moon"), scale the shuttle's gravity
       gym: cfg.net ? undefined : cfg.gym, gymSeed: cfg.gymSeed, e4: cfg.e4,   // Gym Challenge / Elite Four court rule (offline only, gym/rules.js); e4 = the run's items + lives for the intro card
       // the recording waits in memory for the end screen's "Save replay?" (No = dropped)
       onEnd: (r) => { this.pendingClip = !r.aborted && m.rec?.frames.length ? m.rec.pack(cfg, names).catch(() => null) : null; setTimeout(() => this.endScreen(r, cfg), cfg.endless ? 0 : 450); },   // owner: the result comes up quicker (was 1.2 s)
@@ -690,11 +690,7 @@ function settings(input) {
       h("div", { class: "lbl", style: "margin-top:10px" }, "Technique icons"),
       h("div", { class: "seg" }, ...[["Illustrated", "art"], ["Classic", "line"]].map(([n, v]) => h("button", {
         class: (profile().settings.techIcons === "line" ? "line" : "art") === v ? "on" : "", onclick: () => { update((q) => (q.settings.techIcons = v)); sfx.ui(); draw(); } }, n))),
-      h("div", { class: "muted", style: "font-size:13px" }, "Illustrated shows what each technique is (the fruit, the implant, the blade); Classic uses the simple line symbols."),
-      h("div", { class: "lbl", style: "margin-top:10px" }, "Camera domain clashes"),
-      h("div", { class: "seg" }, ...[["Off", false], ["On", true]].map(([n, v]) => h("button", {
-        class: (profile().settings.camClash !== false) === v ? "on" : "", onclick: () => { update((q) => (q.settings.camClash = v)); sfx.ui(); draw(); } }, n))),
-      h("div", { class: "muted", style: "font-size:13px" }, "Online vs players only (no bots): some domain clashes become a Mog-off (an AI rates both faces from your webcam, higher score wins) or 6-7 Speed (pump your arms up and down, most pumps wins). The video stays on your device; only the score and a face / arm outline are sent. The camera is only on during that clash.")],
+      h("div", { class: "muted", style: "font-size:13px" }, "Illustrated shows what each technique is (the fruit, the implant, the blade); Classic uses the simple line symbols.")],
       racing: () => {
         const R = raceSet(), set = (o) => { setRaceSet(o); sfx.ui(); draw(); };
         const pick = (k, list) => h("div", { class: "seg" }, ...list.map(([n, v]) => h("button", { class: R[k] === v ? "on" : "", onclick: () => set({ [k]: v }) }, n)));

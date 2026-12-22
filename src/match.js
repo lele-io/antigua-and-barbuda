@@ -95,7 +95,7 @@ const CL_MODES = ["keys", "mash", "react", "slice"];
 const CLASH_AFTER = 2;   // s the game holds still after a clash, with the shuttle highlighted (renderPostClash)
 const CL_DUR = { keys: CLASH, mash: 6, slice: 8, mog: 8, sixseven: 10 };
 // camera rounds (camclash.js, owner 2026-12-21): online clashes where every player on both teams is a human with a camera
-// (Settings → Interface → Camera domain clashes). When they can happen, CAM_CHANCE of clashes use one; CAM_EXTRA s more get-ready
+// (the party host's "Camera clashes" switch, online.js: only the host can change it). When they can happen, CAM_CHANCE of clashes use one; CAM_EXTRA s more get-ready
 // time (the camera + the AI model start up).
 const CAM_MODES = ["mog", "sixseven"], CAM_CHANCE = 0.5, CAM_EXTRA = 2.2;   // react: 3 rounds (clashMode builds c.goAts)
 const CL_REACT_N = 3, CL_REACT_LATE = 1.2, CL_REACT_GAP = 1.3;   // reaction rounds, "too slow" after GO, s from one GO to the next round's start
@@ -1263,7 +1263,7 @@ export class Match {
   // ---- camera clash rounds (camclash.js)
   // every player on both domain owners' teams is a human (online, no bots / bosses) who said they can play camera rounds
   camEligible(a, b) {
-    if (!this.net || this.replay || !this.authority) return false;
+    if (!this.net || this.replay || !this.authority || this.opts.camClash === false) return false;   // (party host's switch, online.js)
     const ok = this.camOk || {}, qs = this.players.filter((q) => q.team === a.team || q.team === b.team);
     return qs.length >= 2 && qs.every((q) => q.kind !== "bot" && !q.boss && ok[q.id]);
   }
@@ -1273,7 +1273,7 @@ export class Match {
     hasCamera().then((ok) => {
       this.camMine = ok; (this.camOk ||= {})[this.local.id] = ok; this.net?.send({ k: "cam", id: this.local.id, ok });
       // models load in the background only if a camera round can happen here: every player human, nobody a bot / boss
-      if (ok && this.players.every((q) => q.kind !== "bot" && !q.boss)) preloadCam();
+      if (ok && this.opts.camClash !== false && this.players.every((q) => q.kind !== "bot" && !q.boss)) preloadCam();
     });
   }
   camStart(c) {
