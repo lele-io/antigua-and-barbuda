@@ -40,7 +40,7 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { spotlight } from "./spotlight.js";
-import { pollCard, customPolls, pollsBody, newPolls } from "./poll.js";
+import { pollCard, customPolls, playerPolls, pollsBody, newPolls } from "./poll.js";
 import { saveClip, loadClip, loadClipBody, cutClip, unpack, gunzip, clipAct, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
 import { trimmer } from "./trim.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
@@ -271,8 +271,10 @@ class Game {
         small("summon", "w_summon", "Summon", "summon"),
         small("loadout", "w_loadout", "Loadout", "loadout"),
         h("div", { class: "popwrap" }, socialBtn, socialMenu)),
-      (pollBox = h("div", { class: "polls" })));   // only the owner's own polls (below)
-    customPolls().then((L) => { if (pollBox.isConnected) pollBox.prepend(...L.map((P) => pollCard(P))); });   // the owner's own polls (dev.html → Social → Poll)
+      (pollBox = h("div", { class: "polls" })));   // the developer's polls + the ones players made (below)
+    // the developer's (dev.html → Social → Poll) first, then the running player polls (Social → Polls), newest first; the stack scrolls
+    this.drawPolls = () => Promise.all([customPolls(), playerPolls()]).then(([D, L]) => { if (pollBox.isConnected) pollBox.replaceChildren(...[...D, ...L].map((P) => pollCard(P))); });
+    this.drawPolls();
     this.drawTopbar();
     // one-time "what's new" pop-up (news.js); "Not now" on Cupidium's leads to the spotlight on the Techniques button (its showcase video)
     const news = () => { if (this.lobby !== lobby || this.menu) return; showNews(() => this.toggleMenu("summon"), () => this.showcaseTip()); };
@@ -362,7 +364,7 @@ class Game {
     else if (id === "controls") pn = panel(this.ui, "Settings", () => { this.input.capture = null; }, settings(this.input));
     pn.wrap.classList.add("panel-" + id, "fitpage");
     const c = pn.close;
-    pn.close = () => { c(); L.menuOpen = false; this.ui.classList.remove("panel-open"); if (this.menu === pn) this.menu = null; };
+    pn.close = () => { c(); L.menuOpen = false; this.ui.classList.remove("panel-open"); if (this.menu === pn) this.menu = null; if (id === "polls") this.drawPolls?.(); };   // (a poll added / removed / voted on there shows on the title at once)
     const xb = pn.wrap.querySelector(".x"); if (xb) xb.onclick = () => { sfx.ui(); pn.close(); };   // (Simulation has its own Back / Close)
     this.menu = pn; this.menuId = id;
   }

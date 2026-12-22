@@ -94,7 +94,7 @@ function ideasBlock(P, placeholder, tag) {
   return el;
 }
 // who made it (owner 2026-12-22): a player's name, or the developer for the ones from dev.html
-const tagOf = (P) => (P.by ? `Poll by ${P.by}` : String(P.id).startsWith("c-") ? "Poll by the developer" : "Community poll");
+const tagOf = (P) => (P.by ? `Poll by ${P.by}${P.showEnd ? " · " + leftText(P) : ""}` : String(P.id).startsWith("c-") ? "Poll by the developer" : "Community poll");
 const isOver = (P) => !!P.until && Date.now() >= P.until;
 function leftText(P) {
   const ms = P.until - Date.now(); if (ms <= 0) return "Ended";
@@ -211,6 +211,9 @@ async function playerApi(body) {
 const SEEN = "rallyriot.pollsSeen";
 // is there a player poll you haven't seen yet? (red dot on Social)
 export async function newPolls() { try { const s = +acctGet(SEEN, 0) || 0; return (await playerApi()).some((P) => !P.mine && P.at > s && !isOver(P)); } catch (e) { return false; } }
+
+// the running player polls for the title screen, next to the developer's (owner 2026-12-22); the end time sits in the tag there
+export async function playerPolls() { try { return (await playerApi()).filter((P) => !isOver(P)).map((P) => ({ ...P, showEnd: true })); } catch (e) { return []; } }
 
 const LASTS = [["1 hour", 1], ["6 hours", 6], ["1 day", 24], ["3 days", 72], ["1 week", 168], ["2 weeks", 336]];
 const local = (t) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 60e3); return d.toISOString().slice(0, 16); };   // datetime-local value

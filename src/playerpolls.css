@@ -15,3 +15,8 @@
 .pp-item > .poll .popt { text-align: left; } .pp-item > .poll .pq, .pp-item > .poll .popt span { overflow-wrap: anywhere; }
 .pp-item.over > .poll { filter: brightness(.75); } .poll.over .pother { display: none; } .poll.over .pv { pointer-events: none; }
 .pp-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 30px; padding: 0 4px; font: 700 13px 'RR Body'; color: var(--text2); }
+/* title screen: any number of polls (the developer's + players'), full-size cards in a stack that scrolls */
+.polls { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 215, 106, .6) transparent; }
+.polls::-webkit-scrollbar { display: block; width: 6px; } .polls::-webkit-scrollbar-thumb { background: rgba(255, 215, 106, .6); border-radius: 3px; }
+.polls > .poll { flex: none; } .polls > .poll .plist { max-height: 180px; }
+.polls:empty { display: none; } .polls .pq, .polls .popt span { overflow-wrap: anywhere; } .polls .popt { text-align: left; }

@@ -958,8 +958,9 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `/poll/<id>` objects (ids `c-…`). main.goTitle puts them in `.polls` (`customPolls`).
 - Player polls (owner 2026-12-22): Social → Polls (`pollsBody` in poll.js, playerpolls.css). Relay `/polls/player` (account headers; add / del own, 2 running
   each, `until` 10 min to 30 days, word mask), DO "__polls__" key `pp`, ids `p-…`; index.js refuses votes once over; kept 3 days after the end.
-  dev.html → Social → Poll lists them with Delete (`pdel`). Cards say "Poll by <name>".
-- Title screen: the pass polls and the "Pokémon pass ideas? Go to doc" card are gone (owner 2026-12-21); `.polls` only holds `customPolls`.
+  dev.html → Social → Poll lists them with Delete (`pdel`). Cards say "Poll by <name>". Running ones
+  also sit in the title screen's `.polls` after the developer's (main `drawPolls`; the stack scrolls).
+- Title screen: the pass polls and the "Pokémon pass ideas? Go to doc" card are gone (owner 2026-12-21); `.polls` holds `customPolls` + `playerPolls`.
 - Pokémon pass starts Mon 2026-12-21 (POKE_START); pass seasons shift one week from `SHIFT_WEEK` 2973 (pass.js passNo), the JoJo season S1486 lasted one week.
 - Allow by username (owner 2026-12-21): dev.html → Access → Players (drop-down + Allow / Remove per known username, saved at once). The signed list has
   `people: [[playerTag(profile.id), username]]` next to `allow`; the tag is PBKDF2 because the list is public. gate.js + the index.html inline gate

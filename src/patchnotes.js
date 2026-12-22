@@ -240,7 +240,7 @@ const UPD = [
         "6-7 Speed counts normal-sized pumps now (it used to need big, exaggerated moves)",
         "Your mouse is grabbed again after a domain clash (pressing any key also grabs it if it got lost)",
         "The camera is only on during that clash. The party host picks in the party menu: Camera clashes Mixed, Always Mog-off, Always 6-7 or Off"],
-      "Changes": ["Social has a Polls page: add your own poll, pick how long it lasts, and remove it whenever you want",
+      "Changes": ["Social has a Polls page: add your own poll, pick how long it lasts, and remove it whenever you want. Running polls show on the title screen",
         "Pass tiers cost more XP the higher you go (about 155 for tier 1, up to 650 for the last one). The whole pass costs the same as before, and everyone keeps their tier",
         "A past pass you reactivated now also gets the pass XP from Simulation and events, not just matches",
         "Gym leaders read smashes better, and each leader is better at it than the last",
