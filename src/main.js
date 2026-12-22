@@ -690,7 +690,11 @@ function settings(input) {
       h("div", { class: "lbl", style: "margin-top:10px" }, "Technique icons"),
       h("div", { class: "seg" }, ...[["Illustrated", "art"], ["Classic", "line"]].map(([n, v]) => h("button", {
         class: (profile().settings.techIcons === "line" ? "line" : "art") === v ? "on" : "", onclick: () => { update((q) => (q.settings.techIcons = v)); sfx.ui(); draw(); } }, n))),
-      h("div", { class: "muted", style: "font-size:13px" }, "Illustrated shows what each technique is (the fruit, the implant, the blade); Classic uses the simple line symbols.")],
+      h("div", { class: "muted", style: "font-size:13px" }, "Illustrated shows what each technique is (the fruit, the implant, the blade); Classic uses the simple line symbols."),
+      h("div", { class: "lbl", style: "margin-top:10px" }, "Camera domain clashes"),
+      h("div", { class: "seg" }, ...[["Off", false], ["On", true]].map(([n, v]) => h("button", {
+        class: (profile().settings.camClash !== false) === v ? "on" : "", onclick: () => { update((q) => (q.settings.camClash = v)); sfx.ui(); draw(); } }, n))),
+      h("div", { class: "muted", style: "font-size:13px" }, "Online vs players only (no bots): some domain clashes become a Mog-off (an AI rates both faces from your webcam, higher score wins) or 6-7 Speed (pump your arms up and down, most pumps wins). The video stays on your device; only the score and a face / arm outline are sent. The camera is only on during that clash.")],
       racing: () => {
         const R = raceSet(), set = (o) => { setRaceSet(o); sfx.ui(); draw(); };
         const pick = (k, list) => h("div", { class: "seg" }, ...list.map(([n, v]) => h("button", { class: R[k] === v ? "on" : "", onclick: () => set({ [k]: v }) }, n)));

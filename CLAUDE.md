@@ -959,3 +959,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Hooks in match.useSkill / skillGoes (cut-in tag BOND) / computeShot; Loadout `bondLine` (screens.js).
 - Pokémon Season: a hit catches THE walker you hit (`catchWild`: its species + size); spawns roll with `spawnLuck` (ball luck x dice mean^3),
   the throw's dice only multiply variant chances (`rollVariant(rng, luck)`).
+- Camera domain clashes (owner 2026-12-21, after Omoggle + the "67 speed" challenge): `camclash.js` (MediaPipe Tasks Vision 1.5.0 from jsDelivr,
+  Face Landmarker / Pose Landmarker lite from Google storage, loaded on demand; `preloadCam` at online match start). Clash modes `mog` (face
+  geometry score `mogScore`, weights `MOG_W`, best smoothed score x10 = points) and `sixseven` (wrist swaps = pumps). Rolled by the host only
+  when `camEligible`: online, every player on both teams human + `camOk` (clients send `{k:"cam", ok}` = camera present + setting
+  `settings.camClash`, re-sent every 15 s); `CAM_CHANCE` 0.5. `camStart` adds `CAM_EXTRA` ready time; `{k:"cmf"}` = packed landmark points +
+  shown score (opponent wireframe panels `.cl-cam`). Video never sent. Test with a stubbed getUserMedia (canvas.captureStream of a photo).
+

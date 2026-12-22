@@ -22,6 +22,7 @@ import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skil
 import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { bondOf } from "./poke/data.js";
+import { CamRound, CAM_KIND, hasCamera, stopCamera, drawPoints, preloadCam } from "./camclash.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
 import { buildMoonArena } from "./moonarena.js";
@@ -92,13 +93,18 @@ const SHUTTLE_SVG = `<svg viewBox="0 0 100 100"><path class="sk" d="M16 6 L84 6 
 <rect class="band" x="34" y="58" width="32" height="7" rx="2"/><path class="cork" d="M35 64 L65 64 L65 72 A15 15 0 0 1 35 72 Z"/></svg>`;
 const CL_MODES = ["keys", "mash", "react", "slice"];
 const CLASH_AFTER = 2;   // s the game holds still after a clash, with the shuttle highlighted (renderPostClash)
-const CL_DUR = { keys: CLASH, mash: 6, slice: 8 };   // react: 3 rounds (clashMode builds c.goAts)
+const CL_DUR = { keys: CLASH, mash: 6, slice: 8, mog: 8, sixseven: 10 };
+// camera rounds (camclash.js, owner 2026-12-21): online clashes where every player on both teams is a human with a camera
+// (Settings → Interface → Camera domain clashes). When they can happen, CAM_CHANCE of clashes use one; CAM_EXTRA s more get-ready
+// time (the camera + the AI model start up).
+const CAM_MODES = ["mog", "sixseven"], CAM_CHANCE = 0.5, CAM_EXTRA = 2.2;   // react: 3 rounds (clashMode builds c.goAts)
 const CL_REACT_N = 3, CL_REACT_LATE = 1.2, CL_REACT_GAP = 1.3;   // reaction rounds, "too slow" after GO, s from one GO to the next round's start
-const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice" };
-const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE OR FINGER!" };
+const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice", mog: "Mog-off · AI face rating", sixseven: "6-7 Speed" };
+const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE OR FINGER!",
+  mog: "LOOK STRAIGHT INTO YOUR CAMERA: THE AI RATES WHO MOGS", sixseven: "PUMP YOUR ARMS UP AND DOWN, 6-7! (STEP BACK SO BOTH HANDS SHOW)" };
 const clSeed = (a, b, n) => { let x = 7; for (const ch of `${a.id}|${b.id}|${n}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
 // bot reaction times: the average of every player's reaction presses ± 60 ms (reactavg.js; owner 2026-12-14: bots were too hard)
-const CL_BAR_K = { react: 3 };   // react: the bar moves 3x per round won (1-0 = 60% of the way, 2-0 = all the way)
+const CL_BAR_K = { react: 3, mog: 8, sixseven: 2 };   // react: the bar moves 3x per round won (1-0 = 60% of the way, 2-0 = all the way)
 const clHit = (inp) => inp.pressed("Space") || inp.pressed("Mouse0");
 const CLASH_HELP = 0.5;  // team clash: each teammate's points are worth half of the domain owner's
 const BURNOUT = 6;       // s: losing a clash burns your technique out (sealed), like a JJK domain user after their domain
@@ -378,6 +384,9 @@ export class Match {
 
   // ---------------------------------------------------------------- per-tick
   update(dt) {
+    if (this.net && !this.camSent) this.camAnnounce();
+    // (re-sent every 15 s: a "cam" sent before the host's match was up would be lost)
+    if (this.net && this.camMine != null && (this.camT = (this.camT ?? 15) - dt) <= 0) { this.camT = 15; this.net.send({ k: "cam", id: this.local.id, ok: this.camMine }); }
     if (this.replay) return this.updateReplay(dt);
     this.endless?.init();   // Endless: start the bot where your last Endless game left it (endless.js)
     if (this.paused) { this.render(0, this.acc / TICK); return; }
@@ -957,7 +966,8 @@ export class Match {
     }
     this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, d: {}, r: {}, st: {}, send: 0, el, end: false, tl: [], tlT: 0, mash: mine || helper, helper: helper ? (me.team === a.team ? a : b) : null, rx: {} };
     const seed = clSeed(L.p, R.p, this.clashN = (this.clashN || 0) + 1);
-    this.clashMode(this.clash, this.authority && !this.replay ? CL_MODES[Math.floor(Math.random() * CL_MODES.length)] : CL_MODES[seed % CL_MODES.length], 1.3 + ((seed >>> 8) % 1000) / 1000 * 2.2);
+    const pick = this.camEligible(L.p, R.p) && Math.random() < CAM_CHANCE ? CAM_MODES[Math.floor(Math.random() * CAM_MODES.length)] : CL_MODES[Math.floor(Math.random() * CL_MODES.length)];
+    this.clashMode(this.clash, this.authority && !this.replay ? pick : CL_MODES[seed % CL_MODES.length], 1.3 + ((seed >>> 8) % 1000) / 1000 * 2.2);
     // replay: the recorded tug-of-war (push timeline + result) comes from the next "ce" event
     if (this.replay) { const ce = this.replay.clashAfter(); if (ce) { this.clash.tl = ce[3] || []; this.clash.w = ce[2]; } }
     sfx.boom(); this.fx.shake(1.2); this.ui?.flash();
@@ -966,6 +976,7 @@ export class Match {
   clashMode(c, mode, goAt = c.goAt) {
     c.mode = mode; c.goAt = goAt; c.decay = mode === "keys" ? CL_DECAY : 1;
     c.dur = CL_DUR[mode];
+    if (CAM_KIND[mode] && !this.replay) this.camStart(c);
     // reaction time = best of 3 rounds (owner 2026-12-13): each round goes to whoever reacts fastest (fewest ms; per team the fastest
     // member counts); pressing before GO or not at all in 1.2 s = no time = that round is lost (both = nobody's). More rounds wins; a tie
     // in rounds goes to the lower average time. 2 rounds up ends it early. Host / offline judges (clashJudge). The GO times all come
@@ -1007,9 +1018,10 @@ export class Match {
     const c = this.clash; c.t += dt;
     const inp = this.game.input, me = this.local;
     if (c.t < 0) {   // the announcement: presses don't count yet
-      const cd = c.el?.querySelector(".cl-count"), n = Math.ceil(-c.t * 3 / CLASH_READY);
+      const cd = c.el?.querySelector(".cl-count"), n = Math.ceil(-c.t * 3 / (c.camEl ? CLASH_READY + CAM_EXTRA : CLASH_READY));
       if (cd && c.cd !== n) { c.cd = n; cd.textContent = "GET READY · " + n; }
       if (this.authority && this.net && !c.sentM) { c.sentM = true; this.net.send({ k: "clp", P: 0, M: c.mode, G: c.goAt }); }
+      if (c.camEl) this.clashCam(c, dt);   // camera rounds: the preview is up during the countdown (face / arms in frame)
       if (!this.replay) inp.endTick();
       return;
     }
@@ -1022,7 +1034,8 @@ export class Match {
     } else {
       // key prompts: everyone on either team (the domain owners count fully, teammates HELP each), bots on the host / offline
       const team = (q) => (q.team === c.L.p.team ? c.L : q.team === c.R.p.team ? c.R : null);
-      if (me && team(me) && c.mash) { if (c.mode === "keys") this.clashKeys(c, inp); else this.clashPlay(c, inp, dt); }
+      if (me && team(me) && c.mash) { if (c.mode === "keys") this.clashKeys(c, inp); else if (c.cam) this.clashCam(c, dt); else this.clashPlay(c, inp, dt); }
+      else if (c.camEl) this.clashCam(c, dt);   // (watching: the opponents' wireframes)
       if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind && c.mode !== "keys") this.clashBot(c, q, dt);
       if (this.authority) for (const q of this.players) if (q.kind === "bot" && team(q) && !q.behind && c.mode === "keys") {
         // same pace as a human's prompts: spawn, the box closes (clShrink), answer, gap; no prompt that can't finish in time
@@ -1247,9 +1260,64 @@ export class Match {
       if (c.t >= c.goAts[i] + r.rt) { r.done = true; ((c.rts ||= {})[q.id] ||= [])[i] = r.rt < 0 ? "x" : +r.rt.toFixed(3); }
     }
   }
+  // ---- camera clash rounds (camclash.js)
+  // every player on both domain owners' teams is a human (online, no bots / bosses) who said they can play camera rounds
+  camEligible(a, b) {
+    if (!this.net || this.replay || !this.authority) return false;
+    const ok = this.camOk || {}, qs = this.players.filter((q) => q.team === a.team || q.team === b.team);
+    return qs.length >= 2 && qs.every((q) => q.kind !== "bot" && !q.boss && ok[q.id]);
+  }
+  // match start (online): tell the host whether this device can play camera rounds
+  camAnnounce() {
+    if (this.camSent || !this.net || !this.local || this.replay) return; this.camSent = true;
+    hasCamera().then((ok) => {
+      this.camMine = ok; (this.camOk ||= {})[this.local.id] = ok; this.net?.send({ k: "cam", id: this.local.id, ok });
+      // models load in the background only if a camera round can happen here: every player human, nobody a bot / boss
+      if (ok && this.players.every((q) => q.kind !== "bot" && !q.boss)) preloadCam();
+    });
+  }
+  camStart(c) {
+    if (c.camEl) return;
+    c.t = Math.min(c.t, -CLASH_READY - CAM_EXTRA);   // more get-ready time (every client adds it when it learns the mode)
+    if (c.mash && this.local) c.cam = new CamRound(c.mode);
+    if (!c.el) return;
+    const col = (q) => SKILL[q.skill]?.color || AWAKEN_COLOR;
+    const panel = (s) => { const cv = h("canvas", { width: 240, height: 180 }); return h("div", { class: "cc-side", style: `--cc:${col(s.p)}` }, cv, h("small", { class: "cc-name" }, s.p.name), h("b", { class: "cc-num" }, "—"), h("span", { class: "cc-note" })); };
+    c.camEl = h("div", { class: "cl-cam" }, panel(c.L), panel(c.R));
+    c.el.append(c.camEl);
+  }
+  // the local player's camera round + both panels (mine = camera + wireframe, the other side = their wireframe from cmf)
+  clashCam(c, dt) {
+    const me = this.local, R = c.cam, counting = c.t >= 0 && c.t < c.dur, kind = CAM_KIND[c.mode];
+    if (R) {
+      R.step(counting);
+      if (counting) { c.n[me.id] = c.r[me.id] = R.points; c.d[me.id] = (c.d[me.id] || 0) + 1; }
+      c.camSend = (c.camSend || 0) - dt;
+      if (this.net && c.camSend <= 0) { c.camSend = 0.1; this.net.send({ k: "cmf", id: me.id, f: R.f, s: R.shown, e: R.state === "err" ? R.err : "" }); }
+      if (this.authority) (c.camF ||= {})[me.id] = { f: R.f, s: R.shown, e: R.state === "err" ? R.err : "" };
+    }
+    if (!c.camEl) return;
+    const myTeam = me ? (me.team === c.L.p.team ? c.L : me.team === c.R.p.team ? c.R : null) : null;
+    [c.L, c.R].forEach((s, i) => {
+      const box = c.camEl.children[i], cv = box.firstChild, g = cv.getContext("2d"), num = box.querySelector(".cc-num"), note = box.querySelector(".cc-note");
+      const col = getComputedStyle(box).getPropertyValue("--cc") || "#fff";
+      if (R && s === myTeam) {
+        R.drawSelf(g, cv.width, cv.height, col.trim());
+        box.querySelector(".cc-name").textContent = me.name;
+        num.textContent = R.shown;
+        note.textContent = R.state === "loading" ? "Starting camera + AI…" : R.state === "err" ? R.err + ": you score 0" : R.miss > 15 ? (kind === "face" ? "Look straight at the camera" : "Step back: show both hands") : counting ? "" : "Get in frame!";
+      } else {
+        const F = c.camF?.[s.p.id];
+        g.fillStyle = "rgba(6,8,16,0.85)"; g.fillRect(0, 0, cv.width, cv.height);
+        drawPoints(g, F?.f, kind, cv.width, cv.height, col.trim());
+        num.textContent = F?.s ?? "—"; note.textContent = F?.e || (F?.f ? "" : "waiting for their camera…");
+      }
+    });
+  }
   endClash(w) {
     const c = this.clash; if (!c) return;
     this.clash = null; c.el?.remove(); this.clashSliceOff(c);
+    if (c.cam) { c.cam = null; stopCamera(); }
     if (c.mode === "react" && !this.replay && this.local && this.local.kind !== "bot") rtRecord((c.rts?.[this.local.id] || []).filter((x) => typeof x === "number"));   // players' reaction pool (reactavg.js)
     if (c.mahoAcc && this.endless) this.endless.learnAcc(c.mahoAcc);   // Mahoraga remembers your timing
     this.rec?.event("ce", w, c.tl);
@@ -2248,6 +2316,10 @@ export class Match {
       else if (c && this.authority && (m.d || 0) >= (c.d[m.id] || 0)) { c.n[m.id] = m.n || 0; c.r[m.id] = m.r ?? m.n ?? 0; c.d[m.id] = m.d || 0; }   // n is recent-weighted (can go down): take the newest
     } else if (m.k === "clp") {
       if (this.clash && !this.authority) { this.clash.P = m.P; if (m.W) this.clash.rw = m.W.map((r) => [r[0] ?? Infinity, r[1] ?? Infinity, r[2]]); if (m.M && (m.M !== this.clash.mode || m.G !== this.clash.goAt) && this.clash.t < 0.3 && !this.clash.sl) this.clashMode(this.clash, m.M, m.G ?? this.clash.goAt); }
+    } else if (m.k === "cam") {
+      (this.camOk ||= {})[m.id] = !!m.ok;   // can that player play camera clash rounds (host reads it when it rolls a mode)
+    } else if (m.k === "cmf") {
+      if (this.clash) (this.clash.camF ||= {})[m.id] = { f: m.f, s: m.s, e: m.e };   // a camera player's wireframe + score
     } else if (m.k === "clr") {
       if (this.clash) this.endClash(m.w);
     } else if (m.k === "gh") {
@@ -2629,6 +2701,7 @@ export class Match {
     this.panels?.dispose(); this.panels = null;
     this.endCine(); this.endThroneCine(); this.domain?.close();
     if (this.clash) { this.clash.el?.remove(); this.clash.L.D.close(); this.clash.R.D.close(); this.clash = null; }
+    stopCamera();
     for (const d of this.fading || []) d.close();
     // R-R restart (Game.restartMatch): keep the mouse locked into the new match. Unlocking here made Chrome refuse the new
     // match's lock request (it blocks re-locking for ~1 s after an exit) and the cursor stayed free for good (owner, 2026-12-12)

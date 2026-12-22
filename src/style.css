@@ -1495,3 +1495,12 @@ body:has(.trim) .rpwrap { display: none; }
 .skncard .skinart { margin: 4px 0 2px; }
 .snprev { display: flex; justify-content: center; padding: 10px 0; margin: 10px 0 4px; border-radius: 12px; background: radial-gradient(circle, rgba(255, 255, 255, .08), rgba(0, 0, 0, .35) 70%); }
 
+
+/* camera domain clash rounds (camclash.js: Mog-off / 6-7 Speed): both players' panels under the bar */
+.clash .cl-cam { position: absolute; left: 50%; top: 30vh; transform: translateX(-50%); display: flex; gap: 28px; z-index: 3; }
+.clash .cc-side { position: relative; width: 240px; display: grid; justify-items: center; gap: 2px; }
+.clash .cc-side canvas { width: 240px; height: 180px; border-radius: 14px; border: 3px solid var(--cc); box-shadow: 0 0 22px color-mix(in srgb, var(--cc) 55%, transparent); background: #06080f; }
+.clash .cc-name { font: 700 13px 'RR Display', sans-serif; color: #fff; text-shadow: 0 2px 4px #000; }
+.clash .cc-num { font: 700 44px/1 'RR Display', sans-serif; color: var(--cc); text-shadow: 0 3px 0 #000, 0 0 18px var(--cc); font-variant-numeric: tabular-nums; }
+.clash .cc-note { min-height: 16px; font: 600 12px 'RR Body', sans-serif; color: #ffe9a8; text-shadow: 0 1px 3px #000; }
+.clash.ready .cl-cam { top: auto; bottom: 6vh; }
