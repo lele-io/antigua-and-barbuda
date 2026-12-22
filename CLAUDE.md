@@ -954,3 +954,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `people: [[playerTag(profile.id), username]]` next to `allow`; the tag is PBKDF2 because the list is public. gate.js + the index.html inline gate
   (cached `rallyriot.gatetag`) honor it. One row per username: Allow / Remove covers every browser (profile.id) seen under that name, one `people` entry each. `/gate` also sends the device code `g`, so dev.html knows which approved code is whose.
   Device codes show under each username (`codesOf`: reported `g`, blocked-page knocks and approved labels with that name).
+- Pokémon bonds (owner 2026-12-21): `POKE_BONDS` / `bondOf(racketId, skillId)` (poke/data.js): a pass technique with its own Pokémon's racket
+  (13 pairs) = cd x0.8, buff / debuff x1.3, technique shots x1.06; Pikachu + Thunderbolt = "Thunder" (cd x0.75, x1.5, arms `pk_volt` x1.15 shot).
+  Hooks in match.useSkill / skillGoes (cut-in tag BOND) / computeShot; Loadout `bondLine` (screens.js).
+- Pokémon Season: a hit catches THE walker you hit (`catchWild`: its species + size); spawns roll with `spawnLuck` (ball luck x dice mean^3),
+  the throw's dice only multiply variant chances (`rollVariant(rng, luck)`).

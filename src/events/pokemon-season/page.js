@@ -1,5 +1,5 @@
 // Rally Riot: Pokémon Season (pokeseason.html). Throw Poké Balls at wild Pokémon down a long field; every hit is a catch
-// (rolled from that biome's table with your ball's luck); caught Pokémon earn Poké Dollars on your Ranch; train Range at the
+// (the one you hit: wild spawns are rolled with your ball's luck); caught Pokémon earn Poké Dollars on your Ranch; train Range at the
 // targets to open farther biomes; buy balls / targets / Ranch slots / Eggs in the Poké Mart.
 // Rules: logic.js (pure). Numbers: config.js. Scene: world.js. Catch reveal: catch.js. Save: localStorage SAVE_KEY.
 import * as THREE from "three";
@@ -118,11 +118,11 @@ const SEG = 6, WALK = 4;   // a walker walks WALK s then stands, per SEG s segme
 const wild = [];
 for (let b = 0; b < C.BIOMES.length; b++) for (let j = 0; j < C.SPAWN_PER_BIOME; j++) wild.push({ b, j, slot: -1, g: null, x: 0, z: 0, y: 0, h: 1, gone: -2, busy: false, path: null, st: "idle" });
 function plan(w, slot) {
-  const B = C.BIOMES[w.b], r = L.makeRng(L.hash("wild", w.b, w.j, slot)), sp = L.rollSpecies(B.id, 1, r).sp, size = L.rollSize(r);
+  const B = C.BIOMES[w.b], r = L.makeRng(L.hash("wild", w.b, w.j, slot)), luck = L.spawnLuck(S), sp = L.rollSpecies(B.id, luck, r).sp, size = L.rollSize(r);
   const near = w.b === 0 && w.j < C.NEAR_SPAWNS, z0 = -w.b * C.BIOME_LEN - 4, z1 = near ? -C.MIN_THROW + 3 : -(w.b + 1) * C.BIOME_LEN + 4, hw = near ? 12 : C.FIELD_HALF_W - 3;
   let x = (r() * 2 - 1) * hw, z = z0 + (z1 - z0) * r(); const segs = [];
   for (let k = 0; k < C.SPAWN_SLOT_S / SEG + 1; k++) { const a = r() * Math.PI * 2, v = C.WANDER_SPEED * (0.6 + r() * 0.8); segs.push({ x, z, a, v }); x = Math.max(-hw, Math.min(hw, x + Math.sin(a) * v * WALK)); z = Math.max(z1, Math.min(z0, z + Math.cos(a) * v * WALK)); }
-  return { sp, size, segs, z0, z1, hw };
+  return { sp, size, luck, segs, z0, z1, hw };
 }
 function wildPos(w, tau) {
   const k = Math.min(w.path.segs.length - 1, Math.floor(tau / SEG)), s = w.path.segs[k], into = tau - k * SEG, wk = Math.min(WALK, into);
@@ -453,11 +453,11 @@ function scopeAim() {
 }
 // luck roll shown right after a throw: base luck, then each die multiplies, then they merge
 function luckShow(base, dice) {
-  const box = $("div", { class: "ps-luck" }), num = $("b", { class: "out" }, "Luck ×" + N(base)), row = $("div", { class: "ps-dice" }); box.append(num, row); fx.fxLayer().append(box);
+  const box = $("div", { class: "ps-luck" }), num = $("b", { class: "out" }, "Shiny luck ×" + N(base)), row = $("div", { class: "ps-dice" }); box.append(num, row); fx.fxLayer().append(box);
   sfx.pop();
   dice.faces.forEach((f, i) => setTimeout(() => { const d = $("div", { class: "ps-die" + (f > 1 ? " good" : "") }, $("i", {}, String(f === 2 ? 6 : f === 1.5 ? 5 : f === 1.2 ? 4 : 1 + Math.floor(Math.random() * 3))), $("span", {}, "×" + f)); row.append(d); sfx.tick(4 + i * 3); }, 300 + i * 260));
   const tot = base * dice.k, end = 300 + dice.faces.length * 260;
-  setTimeout(() => { row.classList.add("merge"); fx.rollNumber(num, base * 10, tot * 10, 0.35, (v) => "Luck ×" + N(v / 10)); }, end + 120);
+  setTimeout(() => { row.classList.add("merge"); fx.rollNumber(num, base * 10, tot * 10, 0.35, (v) => "Shiny luck ×" + N(v / 10)); }, end + 120);
   setTimeout(() => { fx.punch(num); num.classList.toggle("big", dice.k >= 2); if (dice.k >= 2) { sfx.slam(); fx.kick(3); } }, end + 520);
   setTimeout(() => box.classList.add("gone"), 1750); setTimeout(() => box.remove(), 2100);
 }
@@ -489,7 +489,7 @@ function startThrow() {
   flight = { ball, from, target, lock, d, T, t: 0, apex, maxed: aimMax, zone: 0, trail: pages.length ? pages.at(-1).sun : L.ballOf(S).trail, dice, wait: THROW_T, age: 0 };
   if (lock) lock.busy = true;
   S.stats.throws++; thrU = 0; walk.run = 0; trainer.rotation.y = -Math.atan2(target.x - trainer.position.x, -(target.z - trainer.position.z)); walk.face = -trainer.rotation.y;
-  luckShow(L.luckOf(S), dice);
+  luckShow(1, dice);   // (the dice only boost the variant now: the species is the one you aim at)
   mode = "flight";
 }
 function updateFlight(dt) {
@@ -524,7 +524,7 @@ function updateFlight(dt) {
     setTimeout(() => { if (mode === "flight") { mode = "aim"; held.visible = true; } }, 750); return;
   }
   hit.busy = true;
-  const B = C.BIOMES[hit.b], res = devForce ? forced(B.id) : L.catchAt(S, B.id, rng, Date.now(), f.dice.k);
+  const B = C.BIOMES[hit.b], res = devForce ? forced(B.id) : L.catchWild(S, { species: hit.path.sp.id, size: hit.path.size, luck: hit.path.luck }, rng, Date.now(), f.dice.k);   // the one you hit
   if (devForce) devForce = null;
   save();
   const ball = f.ball; flight = null; mode = "seq";

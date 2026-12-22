@@ -21,6 +21,7 @@ import { profile, update as saveUpdate } from "./save.js";
 import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skillGlyph } from "./skills.js";
 import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
+import { bondOf } from "./poke/data.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
 import { buildMoonArena } from "./moonarena.js";
@@ -713,7 +714,8 @@ export class Match {
     if (p.buffs.burnout) { if (p === this.local) this.ui?.pop("Burnt out!", DEBUFF.burnout.color, true); return; }             // lost a domain clash
     if (this.mahoN(p) >= 3) { if (p === this.local) this.ui?.pop("Mahoraga adapted to it!", "#f2d27a", true); return; }        // Mahoraga's domain
     const tk = techK(p, S.boss);   // boss techniques used by players: easier boss = slightly weaker
-    p.skillCd = S.cd / tk * (p.mul?.cd ?? 1) * (p.omni ? 0.65 : 1);
+    const bd = bondOf(p.racketId, S.id);   // Pokémon bond (poke/data.js): the same Pokémon's racket upgrades its technique
+    p.skillCd = S.cd / tk * (bd?.cd ?? 1) * (p.mul?.cd ?? 1) * (p.omni ? 0.65 : 1);
     if (p === this.local) this.stats.skills++;
     this.gainAwk(p, 0.05);
     // gameplay on the player who used it (each client runs its own player; the host runs the bots)
@@ -731,8 +733,9 @@ export class Match {
       const y = p.pos.y, sw = p.swing; p.place(x, z); p.pos.y = y; p.swing = sw;
       this.vfx.bolt(from.setY(1), p.pos.clone().setY(1), S.color, 0.25);
       this.fx.emit(p.pos.clone().setY(1), "#ffffff", 40, 5, 0.4);
-    } else if (S.dur) p.buffs[S.id] = S.dur * tk;
+    } else if (S.dur) p.buffs[S.id] = S.dur * tk * (bd?.dur ?? 1);
     if (S.arm) p.arm[S.id] = true;
+    if (bd?.volt) p.arm.pk_volt = bd.volt;   // Thunder (Pikachu racket): the next shot is charged too
     p.refreshD();
     this.skillGoes(p, S);
     if (this.net && (p === this.local || p.kind === "bot")) this.net.send({ k: "sk", id: p.id, s: S.id });
@@ -1404,7 +1407,9 @@ export class Match {
     const mine = p === this.local;
     const redHaki = S.id === "haki" && upd("oth");   // (its burst is red-black instead of the gold pillar: see hakiStorm)
     if (!this.quietVfx) this.vfx.activate(p, redHaki ? { ...S, color: "#e0102e" } : S, mine);
-    sfx.skill(S.id); this.cutIn(p, S);
+    const bd = bondOf(p.racketId, S.id), bk = bd?.dur ?? 1;   // Pokémon bond: upgraded name, longer buff / debuff
+    sfx.skill(S.id); this.cutIn(p, bd ? { ...S, name: bd.name } : S, bd ? "BOND" : undefined);
+    if (bd && mine) this.ui?.popGlowC?.("BOND!", S.color);
     if (mine) this.fovKick = Math.max(this.fovKick, S.id === "overclock" ? 14 : 7);
     // Overclock slows everyone but its user, online too (every client runs the same warp; the user keeps real-time motion)
     if (S.id === "overclock") this.warp = { p, t: S.dur };
@@ -1415,7 +1420,7 @@ export class Match {
     if (S.id === "robin" || S.team) {   // (also Lynae / the Shorekeeper: `team` techniques)
       for (const q of this.players) if (q.team === p.team && q !== p) {
         this.vfx.hitOn(q, S.color);
-        if (q === this.local || q.kind === "bot") { q.buffs[S.id] = Math.max(q.buffs[S.id] || 0, (p.buffs.awaken > 0 ? AWAKEN[S.id].dur : S.dur) * techK(p, S.boss)); q.refreshD(); }
+        if (q === this.local || q.kind === "bot") { q.buffs[S.id] = Math.max(q.buffs[S.id] || 0, (p.buffs.awaken > 0 ? AWAKEN[S.id].dur : S.dur * bk) * techK(p, S.boss)); q.refreshD(); }
       }
       this.fx.ring(p.pos.clone().setY(0.06), S.color, 7, 0.8); this.fx.emit(p.pos.clone().setY(2.2), "#fff4d6", 90, 6, 1.1, 2, 2);
     }
@@ -1425,7 +1430,7 @@ export class Match {
     if (S.id === "haki" && upd("oth") && !this.quietVfx) this.hakiStorm(p);
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
-    if (db && !p.behind) this.debuffFoes(p, db, DEBUFF[db].dur * techK(p, S.boss));
+    if (db && !p.behind) this.debuffFoes(p, db, DEBUFF[db].dur * techK(p, S.boss) * bk);
     if (S.id === "odm" && p !== this.local && p.kind !== "bot") this.odmLines(p, p.pos.clone());   // (the owner already drew them)
     if (S.id === "titan") { const at = p.pos.clone().setY(0.1); this.fx.ring(at, S.color, 6, 0.6); this.fx.emit(at.setY(1.5), "#fff2c0", 120, 9, 0.8, 2, 4); this.fx.shake(mine ? 0.9 : 0.5); sfx.boom?.(); }
     // Colossal Titan: a steam blast shoves the other team back from the net (each client moves its own player / the host's bots)
@@ -1933,7 +1938,8 @@ export class Match {
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
     if (spark) { speed *= 1.3; sk = "spark"; }
-    if (W?.k) speed *= W.k;
+    if (W?.k) speed *= W.k * (bondOf(p.racketId, wk)?.shot ?? 1);   // (Pokémon bond: a bit faster still)
+    if (!serving && A.pk_volt) { speed *= A.pk_volt; sk ||= "pk_thunderbolt"; delete A.pk_volt; }   // Thunder's charged shot
     if (!serving && A.photon) speed *= A.photon;   // Photon Sphere sling (set and cleared by photonSave)
     const gc = serving || p.wall ? 1 : this.gcOf(p); if (gc > 1) speed *= gc; if (!serving) speed *= this.cupid.shotK(p);   // Galactic Core (R5, every other hit)
     if (smash && A.meteor) { speed *= 1.25; sk = "meteor"; delete A.meteor; delete p.buffs.meteor; p.refreshD(); }

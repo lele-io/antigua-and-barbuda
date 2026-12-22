@@ -210,7 +210,7 @@ const UPD = [
         "New domains: Manifold Sanctum, the stage, daybreak, prism city, bamboo grove, forsaken waltz, crimson bloom and the Loong's light"] } },
   // shows up when the Pokémon season starts (pokeLive)
   { d: "Dec 21", t: "Pokémon Rally Pass", c: "#ff5a4a", when: pokeLive,
-    s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.5 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)", "Gym Challenge: 8 gym leaders", "Elite Four + Champion", "Pokémon Season: catch wild Pokémon", "All 28 Pokémon rackets have their own models", "18 new awakening domains"] },
+    s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.5 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)", "Gym Challenge: 8 gym leaders", "Elite Four + Champion", "Pokémon Season: catch wild Pokémon", "All 28 Pokémon rackets have their own models", "18 new awakening domains", "Bonds: Pokémon racket + its technique", "Pokémon Season: you catch the one you hit"] },
     x: { "Pokémon Rally Pass": ["The season after JoJo is all Pokémon: 9 regions (Kanto to Paldea), 11 tiers each, and Arceus at tier 100",
         "100 tiers instead of 50, still 2 weeks long, so every bit of pass XP counts 1.5 times (on top of Gold's +25%)",
         "Free track per region: the starter's racket, a technique, two trails, a title and a shuttle skin",
@@ -227,6 +227,12 @@ const UPD = [
         "Elite Four + Champion: 5 fights in a row with one life, pick 1 of 3 items between fights, and the Champion swaps between two techniques",
         "Win it all to get into the Hall of Fame, plus a Champion title and trail",
         "Pokémon Season is open: throw Poké Balls at wild Pokémon in 12 biomes, fill your Ranch and Pokédex, trade and climb the leaderboards"],
+      "Bonds": ["Use a Pokémon's technique with the same Pokémon's racket and it gets upgraded: shorter cooldown, longer buff or debuff, faster technique shots",
+        "Pikachu Racket + Thunderbolt = Thunder: 25% shorter cooldown, paralysis lasts 50% longer, and your next shot is charged (15% faster)",
+        "13 pairs: Pikachu, Mewtwo, Lugia, Rayquaza, Dialga, Zekrom, Froakie (Water Shuriken), Xerneas, Rowlet (Spirit Shackle), Necrozma, Scorbunny (Pyro Ball), Zacian, Koraidon",
+        "Loadout shows the bond on the racket and the technique, with \"Active\" when both are equipped"],
+      "Pokémon Season": ["The Pokémon you hit is the one you catch: species and size no longer change in the ball",
+        "Your ball's luck now decides which Pokémon show up in the field; the luck dice after a throw boost the Shiny / Golden / Rainbow... chance"],
       "Changes": ["Gym leaders read smashes better, and each leader is better at it than the last",
         "Slice domain clash works on touch screens: swipe with your finger (or several)"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first

@@ -51,9 +51,9 @@ export function rollSize(rng) {
   for (const s of C.SIZES) { if ((r -= s.w) < 0) return s.id; }
   return "normal";
 }
-export function rollVariant(rng) {
+export function rollVariant(rng, luck = 1) {
   let r = rng();
-  for (const v of C.VARIANTS) { if ((r -= v.p) < 0) return v.id; }
+  for (const v of C.VARIANTS) { if ((r -= v.p * luck) < 0) return v.id; }
   return null;
 }
 // a whole catch: species (with luck), size, variant. odds = the three "1 in N" parts, total = their product (what the reveal climbs to)
@@ -135,6 +135,17 @@ export function addMon(S, r, now = Date.now()) {
 export function rollDice(rng) { const faces = []; for (let i = 0; i < C.LUCK_DICE; i++) faces.push(C.DICE_FACES[Math.floor(rng() * C.DICE_FACES.length)]); return { faces, k: faces.reduce((a, b) => a * b, 1) }; }
 export function catchAt(S, biomeId, rng, now = Date.now(), luckK = 1) {
   const r = rollCatch(biomeId, luckOf(S, now) * luckK, rng), m = addMon(S, r, now);
+  researchEvent(S, { type: "catch", mon: m }, now);
+  return { ...r, uid: m.uid, income: incomeOf(m) };
+}
+// a hit on a wild Pokémon catches THAT one (owner 2026-12-21: "threw at an epic, got an uncommon"): species + size come from the
+// walker (rolled with your luck when it spawned, `spawnLuck`), the throw's dice only multiply the variant chance (shiny, golden ...)
+export const DICE_MEAN = C.DICE_FACES.reduce((a, b) => a + b, 0) / C.DICE_FACES.length;
+export const spawnLuck = (S, now = Date.now()) => luckOf(S, now) * Math.pow(DICE_MEAN, C.LUCK_DICE);   // (the dice used to roll the species: same average rarity)
+export function catchWild(S, w, rng, now = Date.now(), diceK = 1) {
+  const sp = SPECIES_BY_ID[w.species], variant = rollVariant(rng, Math.min(diceK, 8)), size = w.size;
+  const parts = [effectiveOdds(baseOdds(sp), w.luck || 1), sizeOdds(size), variantOdds(variant)];
+  const r = { species: sp.id, size, variant, biome: sp.biome, odds: parts, total: parts[0] * parts[1] * parts[2] }, m = addMon(S, r, now);
   researchEvent(S, { type: "catch", mon: m }, now);
   return { ...r, uid: m.uid, income: incomeOf(m) };
 }

@@ -1,4 +1,5 @@
 // Lobby menus (DOM). Each `open*` builds a panel into `host` and returns nothing; `close()` removes it.
+import { POKE_BONDS, bondText } from "./poke/data.js";
 import { BOSSES, BOSS_IDS, BOSS_ORDER, bossLive } from "./bosses.js";
 import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR, shardIcon } from "./bossrewards.js";
 import { awakenBlock } from "./techguide.js";
@@ -263,6 +264,7 @@ export function openLoadout(host, lobby, onChange) {
           : h("button", { class: "btn hot", onclick: () => { update((q) => equipSkill(q, sk.id)); sfx.ui(); onChange && onChange(); draw(); } }, "Equip")),
       tst ? h("div", { class: "stnote" }, `${STANDS[tst].name} is using your technique slot. Equipping a technique puts it away.`) : "",   // ("" not null: append(null) prints "null")
       h("div", { class: "muted", style: "margin:8px 0" }, sk.text),
+      bondLine(POKE_BONDS[sk.id], sk.id),
       h("div", { class: "row", style: "justify-content:flex-start;gap:8px" }, h("span", { class: "chip" }, `Cooldown ${sk.cd} s`), sk.dur ? h("span", { class: "chip" }, `Lasts ${sk.dur} s`) : null,
         h("span", { class: "chip" }, `Key: ${keyName(binds().skill)}`)),
       ...[awakenBlock(sk.id), formPicker(sk.id)].filter(Boolean));   // owner: awakening shown where you pick the technique (append(null) printed "null")
@@ -354,6 +356,7 @@ export function openLoadout(host, lobby, onChange) {
       h("div", { class: "muted", style: "margin:4px 0 10px;" }, r.blurb),
       r.perk ? h("div", { class: "perk" }, h("b", {}, r.perk.name), " · ", r.perk.text) : "",   // ("" not null: append(null) prints "null")
       r.powers ? powerList(r, rk) : "",
+      bondLine(Object.values(POKE_BONDS).find((b) => b.racket === sel), Object.keys(POKE_BONDS).find((k) => POKE_BONDS[k].racket === sel)),
       statBars(sel, sel === p.equipped ? null : p.equipped, rk, rank(p.equipped)));
     if (sel !== p.equipped) detail.append(h("div", { class: "muted", style: "font-size:12px;margin-top:6px" }, "Green/red numbers compare with your equipped racket."));
   };
@@ -670,4 +673,11 @@ export function openCustomize(host, lobby, onChange) {
   const pn = panel(host, "Customize", () => { lobby.closeup = false; }, bar, body, tools,
     h("div", { class: "muted", style: "font-size:12px;margin-top:10px" }, "Your look is saved automatically and shows up in online matches too. The Team Scarf and the ring under your feet show your team color."));
   return pn;
+}
+
+// Pokémon bond (poke/data.js): this technique + that racket upgrade each other. "" when there is none (append(null) prints "null")
+function bondLine(b, skillId) {
+  if (!b || !SKILL[skillId] || !RACKET[b.racket]) return "";
+  const p = profile(), on = p.equipped === b.racket && p.skill === skillId;
+  return h("div", { class: "perk" }, h("b", {}, "Bond: " + b.name), ` · ${SKILL[skillId].name} + ${RACKET[b.racket].name}: ${bondText(skillId, SKILL[skillId])}.`, on ? h("b", { style: "color:#7dff9a" }, " Active") : "");
 }

@@ -63,6 +63,28 @@ export const POKE_DEBUFF = {
   shackled: { name: "Spirit Shackle", color: "#7ad06a", dur: 2.5, fx: "30% slower, dash locked", m: { move: 0.7, dashCd: 6 } },
   coinrain: { name: "Make It Rain", color: "#ffd23d", dur: 3, fx: "15% slower, 15% less reach", m: { move: 0.85, reach: 0.85 } },
 };
+// Bonds (owner 2026-12-21: "Pikachu racket and Thunderbolt should have some synergy"): a pass technique used with the racket of the
+// same Pokémon (or its evolution line) is upgraded. dur = its buff / debuff lasts ×dur, cd = cooldown ×cd, shot = next-shot techniques
+// fly ×shot faster on top, volt = Pikachu's own extra: Thunder also charges your next shot (×volt). Every client reads the user's racketId.
+const BOND_PAIRS = { pk_thunderbolt: ["pk_pikachu", "Thunder"], pk_psystrike: ["pk_mewtwo", "Psystrike"], pk_aeroblast: ["pk_lugia", "Aeroblast"],
+  pk_dragonascent: ["pk_rayquaza", "Dragon Ascent"], pk_roaroftime: ["pk_dialga", "Roar of Time"], pk_boltstrike: ["pk_zekrom", "Fusion Bolt"],
+  pk_shuriken: ["pk_froakie", "Water Shuriken"], pk_geomancy: ["pk_xerneas", "Geomancy"], pk_shackle: ["pk_rowlet", "Spirit Shackle"],
+  pk_prismlaser: ["pk_necrozma", "Prismatic Laser"], pk_pyroball: ["pk_scorbunny", "Pyro Ball"], pk_behemoth: ["pk_zacian", "Behemoth Blade"],
+  pk_collision: ["pk_koraidon", "Collision Course"] };
+export const POKE_BONDS = Object.fromEntries(Object.entries(BOND_PAIRS).map(([sk, [racket, nm]]) => {
+  const pika = sk === "pk_thunderbolt";
+  return [sk, { racket, name: pika ? "Thunder" : "Bonded " + nm, dur: pika ? 1.5 : 1.3, cd: pika ? 0.75 : 0.8, shot: pika ? 1 : 1.06, volt: pika ? 1.15 : 0 }];
+}));
+export const bondOf = (racketId, skillId) => { const b = POKE_BONDS[skillId]; return b && b.racket === racketId ? b : null; };
+// one line for the Loadout: what the bond adds
+export function bondText(skillId, skill) {
+  const b = POKE_BONDS[skillId]; if (!b) return "";
+  const pc = (k) => Math.round((k - 1) * 100) + "%", parts = [`cooldown ${Math.round((1 - b.cd) * 100)}% shorter`];
+  if (skill?.dur || skill?.debuff) parts.push(`${skill.debuff ? "the debuff" : "it"} lasts ${pc(b.dur)} longer`);
+  if (skill?.shot && b.shot > 1) parts.push(`the shot flies ${pc(b.shot)} faster`);
+  if (b.volt) parts.push(`it also charges your next shot (${pc(b.volt)} faster)`);
+  return parts.join(", ");
+}
 // awakenings (named after the Pokémon's strongest form / signature)
 export const POKE_AWAKEN = {
   pk_thunderbolt: { name: "Gigantamax Pikachu", dur: 10, m: { move: 1.1 }, debuff: "paralyzed", text: "G-Max Volt Crash: the other team stays paralyzed the whole time; you move 10% faster." },
