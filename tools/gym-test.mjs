@@ -253,3 +253,10 @@ test("a falling boulder never shoves a player over the net, out of the arena or 
   }
   assert.ok(old > 100, "the old straight shove did cross the net (" + old + ")");
 });
+
+import { draw } from "../src/clashbag.js";
+test("domain clashes: all four kinds before a repeat, never the same twice in a row, order still random", () => {
+  const K = ["keys", "mash", "react", "slice"], first = {}; let bag = null, prev = "", block = [];
+  for (let i = 0; i < 4000; i++) { let k; [k, bag] = draw(bag, K); assert.notEqual(k, prev); prev = k; block.push(k); if (block.length === 4) { assert.equal(new Set(block).size, 4); first[block[0]] = (first[block[0]] || 0) + 1; block = []; } }
+  for (const k of K) assert.ok(first[k] > 180 && first[k] < 320, JSON.stringify(first));
+});

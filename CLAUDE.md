@@ -735,6 +735,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   until the newest patch is seen, account kv `rallyriot.seenUpd`). ADD AN ENTRY AT THE TOP each session that ships player-visible changes.
   A section `{ when, l }` shows only once `when()` is true (the JoJo lines wait for `jojoLive`). NEVER list dev.html / dev page changes
   in the patch notes (owner, 2026-12-13): player-facing changes only.
+- Clash kind = shuffled bag (`clashbag.js`, owner 2026-12-22), not a plain roll.
 - Domain clash = ONE round, mechanism rolled per clash (owner 2026-12-13, Wayground Tug of War): `CL_MODES` keys (the old prompts, 10 s) /
   mash (Space / click, 6 s) / react (press on GO, early = 0, points `clReact`) / slice (hold click + swipe orbs, bombs -2, 8 s; pointer lock
   off for the round). Mode = `clSeed(L, R, clashN)` (same on every client), host also sends it in `clp` (M, G). Bots: `clashBot`.

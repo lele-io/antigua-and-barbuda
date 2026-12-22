@@ -23,6 +23,7 @@ import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { bondOf } from "./poke/data.js";
 import { foeTechUp } from "./gym/replay.js";
+import { nextClash } from "./clashbag.js";
 import { CamRound, CAM_KIND, hasCamera, stopCamera, drawPoints, preloadCam, mogTraits } from "./camclash.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
@@ -980,7 +981,7 @@ export class Match {
     const seed = clSeed(L.p, R.p, this.clashN = (this.clashN || 0) + 1);
     // party host's choice (online.js): "mog" / "sixseven" = every eligible clash is that one, true = mixed (CAM_CHANCE)
     const camPick = this.opts.camClash, always = CAM_MODES.includes(camPick) ? camPick : null;
-    const pick = this.camEligible(L.p, R.p) && (always || Math.random() < CAM_CHANCE) ? always || CAM_MODES[Math.floor(Math.random() * CAM_MODES.length)] : CL_MODES[Math.floor(Math.random() * CL_MODES.length)];
+    const pick = this.camEligible(L.p, R.p) && (always || Math.random() < CAM_CHANCE) ? always || CAM_MODES[Math.floor(Math.random() * CAM_MODES.length)] : this.authority && !this.replay ? nextClash(CL_MODES) : CL_MODES[0];   // (clashbag.js: all four before a repeat; the last case is never used)
     this.clashMode(this.clash, this.authority && !this.replay ? pick : CL_MODES[seed % CL_MODES.length], 1.3 + ((seed >>> 8) % 1000) / 1000 * 2.2);
     // replay: the recorded tug-of-war (push timeline + result) comes from the next "ce" event
     if (this.replay) { const ce = this.replay.clashAfter(); if (ce) { this.clash.tl = ce[3] || []; this.clash.w = ce[2]; } }
