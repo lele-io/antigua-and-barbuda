@@ -241,6 +241,7 @@ const UPD = [
         "The camera is only on during that clash. The party host picks in the party menu: Camera clashes Mixed, Always Mog-off, Always 6-7 or Off"],
       "Changes": ["A past pass you reactivated now also gets the pass XP from Simulation and events, not just matches",
         "Gym leaders read smashes better, and each leader is better at it than the last",
+        "Less lag: Steel Ball Run races get everything ready behind the loading screen, parties only load the models their players need, and matches show a short Loading before they start",
         "Slice domain clash works on touch screens: swipe with your finger (or several)",
         "The party menu fills the whole screen: players and match settings on the left, your racket / technique picker on the right",
         "Parties: Start needs at least 2 players and there are no bot seats any more (teams come from who is in the party)",

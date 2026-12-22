@@ -35,7 +35,7 @@ export class SbrRace {
   }
   // builds in steps (step(name, 0..1) moves the loading bar), never blocking for long
   static async load(o, step) {
-    const R = new SbrRace(o); let i = 0; for (const n of R.world.build()) { step(n, ++i / 10); await new Promise((r) => setTimeout(r, 0)); } R.begin(); step("Riders", 0.95); try { const s = R.world.cells.flatMap((c) => c.ms).filter((m) => !m.visible); for (const m of s) m.visible = true; R.game.renderer.compile(R.scene, R.camera); } catch (e) { /* compiles while racing instead */ } await new Promise((r) => setTimeout(r, 0)); return R;
+    const R = new SbrRace(o); let i = 0; for (const n of R.world.build()) { step(n, ++i / 10); await new Promise((r) => setTimeout(r, 0)); } R.begin(); step("Riders", 0.95); await new Promise((r) => setTimeout(r, 0)); return R;
   }
   get eye() { return this.me || this.watch; }
   // spectating: next / previous rider still in the race

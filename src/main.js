@@ -31,7 +31,7 @@ import { gateBoot } from "./gate.js";
 import { acct, sync, pull, onRemoteProfile, changePassword, logOut } from "./account.js";
 import { openPlayers } from "./players.js";
 import { AWAKEN as AWAKEN_FORMS } from "./skills.js";
-import { preloadBossModel, CREDITS, setFormIds, needForMatch, bodyModelsFor, preloadBosses } from "./bossmodel.js";
+import { preloadBossModel, CREDITS, setFormIds, needForMatch, bodyModelsFor, needModel, modelIn } from "./bossmodel.js";
 import { setPortraitRenderer } from "./portrait.js";
 import { bossClaimable, claimBoss, addShards, SHARDS_FOR, shardCard } from "./bossrewards.js";
 import { techGuide, powersUnseen } from "./techguide.js";
@@ -90,7 +90,7 @@ const GradeShader = {
 
 
 // full-screen menu pages: the title island behind them is not drawn while one is open (Game.frame)
-const COVER_MENUS = new Set(["sim", "pass", "events", "summon", "loadout"]), LOBBY_FPS = 60;
+const COVER_MENUS = new Set(["sim", "pass", "events", "summon", "loadout"]), LOBBY_FPS = 60, WARM_MAX = 1500;
 
 class Game {
   ready = new Promise((r) => (this.readyNow = r));   // resolves when the title screen is up (core models in)
@@ -198,6 +198,7 @@ class Game {
     // a full-screen convene (Event Horizon Singularity / Cupidium, overlay `.hzc`) covers the island and has its own renderer: the title
     // island is neither updated nor drawn while it plays, so the GPU / CPU only work on the cutscene (owner 2026-12-15: no lag, same quality)
     if (this.view === this.lobby && document.querySelector(".hzc")) return;
+    if (this.warm && this.warm.m === this.view && t < this.warm.until) return;   // still getting ready (warmUp)
     this.view.update(dt);
     // Ultra low (gfx.js): draw at most POTATO_FPS times a second (the game still updates every frame) and keep scenery hidden
     if (gfx().potato) {
@@ -209,7 +210,7 @@ class Game {
     // (the last picture stays on the canvas); otherwise the island is drawn at most LOBBY_FPS times a second (high-refresh
     // screens drew bloom + shadows 120-144x a second for a slowly breathing character) and its shadows update every 3rd draw
     if (this.view === this.lobby) {
-      if (this.menu && COVER_MENUS.has(this.menuId) && !this.lobby.summonSeq && !this.ui.classList.contains("cine")) return;
+      if (this.menu && (COVER_MENUS.has(this.menuId) || this.menuId === "friends" && this.menu.wrap.querySelector(".plroom")) && !this.lobby.summonSeq && !this.ui.classList.contains("cine")) return;
       if (t - (this.lobbyT || 0) < 1000 / LOBBY_FPS - 2) return;
       this.lobbyT = t;
       if ((this.lobbyDraws = (this.lobbyDraws || 0) + 1) % 3 === 0) this.renderer.shadowMap.needsUpdate = true;
@@ -345,7 +346,7 @@ class Game {
     if (id === "loadout") pn = openLoadout(this.ui, L, () => this.drawTopbar());
     else if (id === "summon") pn = openSummon(this.ui, L, () => this.drawTopbar());
     else if (id === "play") pn = openPlay(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, [["Challenge", challengeTab((cfg) => { pn.close(); this.startMatch(cfg); })]]);
-    else if (id === "friends") { pn = panel(this.ui, "Party", null, privateTab(this)); preloadBosses(); }   // online boss matches can't wait at the start
+    else if (id === "friends") { pn = panel(this.ui, "Party", null, privateTab(this)); }
     else if (id === "players") pn = openPlayers(this.ui);
     else if (id === "replays") pn = panel(this.ui, "Clips", null, replaysBody(this));
     else if (id === "sim") pn = openSim(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar(), sub);
@@ -411,7 +412,8 @@ class Game {
     if (cfg.foeName) { const f = players.find((q) => q.team === 1 && !q.boss); if (f) f.name = cfg.foeName; }   // Stardust Crusade fights (modes.js)
     // Gym Challenge leaders (gym/page.js gymCfg): their type technique, look, optional uploaded model and a head start on the awakening bar
     if (cfg.gym && !cfg.players) { const f = players.find((q) => q.team === 1 && !q.boss); if (f) { if (cfg.foeSkill != null) f.skill = cfg.foeSkill; if (cfg.foeSmash) f.smashRead = cfg.foeSmash; if (cfg.foeLook) f.look = normalizeLook(cfg.foeLook); if (cfg.foeModel) f.model = cfg.foeModel; if (cfg.foeAwk) f.awk = cfg.foeAwk; if (cfg.foeOmni) f.omni = cfg.foeOmni.slice(); } }   // (Elite Four: Lance alternates two techniques)
-    needForMatch(players, cfg);   // uploaded transformation / weapon models this match may need start loading now (bossmodel.js)
+    // (online: the other players' techniques are only in the roster, their Match entries start without one)
+    const mids = needForMatch(cfg.online ? [...players, ...cfg.online.roster] : players, cfg);   // uploaded transformation / weapon models this match may need start loading now (bossmodel.js)
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
     const hud = new MatchHUD(this.ui, names, localTeam === 1);
@@ -431,7 +433,41 @@ class Game {
     // Endless: a clear way out (owner: "add a quit button to endless"); ends the run with its result screen
     if (cfg.endless) hud.root.append(h("button", { class: "endquit", onclick: (e) => { e.currentTarget.blur(); this.quitMatch(); } }, "End run"));
     this.setView(m);
+    this.warmUp(m, mids);
     return m;
+  }
+  // Behind a loading screen (races): build every shader for the target the frames really draw to, then draw the whole scene once into it
+  // with nothing culled, so all geometry, textures and shadow maps are on the graphics card before the view starts moving. The race used to
+  // compile for the canvas instead of the composer, so all of it was built again during its first laps (owner 2026-12-21: laggy at the start)
+  async prime(view) {
+    const R = this.renderer, warm = this.warm = { m: view, until: Infinity }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const to = () => R.setRenderTarget(this.composer?.renderTarget1 || null), changed = [];
+    try {
+      const prev = R.getRenderTarget(); to(); let p; try { p = R.compileAsync(view.scene, view.camera, view.scene); } finally { R.setRenderTarget(prev); }
+      await Promise.race([p, wait(8000)]); if (this.view !== view) return;
+      // (a hidden group with a light in it stays hidden: another number of lights = other shaders)
+      view.scene.traverse((o) => { if (o.isLight || !o.visible && o.getObjectByProperty("isLight", true)) return; changed.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+      to(); R.shadowMap.needsUpdate = true; R.render(view.scene, view.camera); R.setRenderTarget(prev);
+    } catch (e) { console.warn("prime", e); R.setRenderTarget(null); }
+    finally { for (const [o, v, f] of changed) { o.visible = v; o.frustumCulled = f; } if (this.warm === warm) this.warm = null; }
+    await wait(0);
+  }
+  // Build the match's shaders before its first picture (hidden effects too), holding the match for at most WARM_MAX ms, then the
+  // transformation / weapon models as they come in, so the first smash or awakening doesn't freeze the game (owner 2026-12-21: lag)
+  async warmUp(m, ids) {
+    const R = this.renderer, until = performance.now() + WARM_MAX;
+    // the program depends on where it draws: compile for the composer's target, like the real frames
+    const compile = (o) => { const t = R.getRenderTarget(); R.setRenderTarget(this.composer?.renderTarget1 || null); try { return R.compileAsync(o, m.camera, m.scene); } finally { R.setRenderTarget(t); } };
+    const tag = h("div", { class: "toast" }, "Loading…"); document.body.append(tag);
+    this.warm = { m, until };
+    try { await Promise.race([compile(m.scene), new Promise((r) => setTimeout(r, WARM_MAX))]); } catch (e) { console.warn("warm-up", e); }
+    tag.remove(); if (this.warm?.m === m) this.warm = null;
+    for (const id of ids) {
+      await needModel(id); if (this.view !== m) return;
+      const o = modelIn(id); if (!o) continue;
+      try { o.traverse((x) => { for (const k of [].concat(x.material || [])) for (const t of [k.map, k.emissiveMap]) if (t) R.initTexture(t); }); await compile(o); } catch (e) { console.warn("warm-up", id, e); }
+      await new Promise((r) => setTimeout(r, 50));
+    }
   }
 
   // leave a match early (menu key / HUD button): no rewards; online, this closes our connection like the end screen does

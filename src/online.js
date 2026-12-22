@@ -10,6 +10,7 @@ const myStand = () => { const q = profile(); return jojoLive() && q.stand && q.s
 const okStand = (v) => (typeof v === "string" && STANDS[v] ? v : "");
 const myFv = () => { const q = profile(); return ((q.formVar || {})[mySkill(q)] | 0); };
 import { BOSS_IDS, bossDef, bossLive } from "./bosses.js";
+import { preloadForParty, bodyModelsFor } from "./bossmodel.js";
 import { h } from "./ui.js";
 import { connect, Session, RELAY_URL } from "./net.js";
 import { gateToken } from "./ban.js";
@@ -133,8 +134,8 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   // mode: normal teams, or everyone in the party (up to 4) on one side against Ironclad (3-4 players: a bigger court)
   let mode = "teams", bossId = "ironclad";
   const modeSeg = h("div", { class: "seg" }), bossSeg = h("div", { class: "seg" });
-  const drawBoss = () => { bossSeg.innerHTML = ""; for (const id of BOSS_IDS.filter(bossLive)) bossSeg.append(h("button", { class: bossId === id ? "on bossseg" : "", onclick: () => { bossId = id; drawBoss(); draw(); } }, bossDef(id).name)); bossSeg.style.display = mode === "boss" ? "" : "none"; };
-  const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); };
+  const drawBoss = () => { bossSeg.innerHTML = ""; for (const id of BOSS_IDS.filter(bossLive)) bossSeg.append(h("button", { class: bossId === id ? "on bossseg" : "", onclick: () => { bossId = id; drawBoss(); draw(); if (connected) hi(); } }, bossDef(id).name)); bossSeg.style.display = mode === "boss" ? "" : "none"; };
+  const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); if (connected) hi(); } }, n)); };
   const visSeg = h("div", { class: "seg" });
   // Camera domain clashes (camclash.js: Mog-off / 6-7 Speed): the host's switch, sent in "start" (owner 2026-12-21: party setting, host only)
   // true = mixed (some clashes use the camera), "mog" / "sixseven" = every clash is that one, false = off (owner 2026-12-21)
@@ -183,7 +184,12 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   box.classList.add("plroom");
   box.append(h("div", { class: "plleft" }, h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), h("div", { class: "lbl" }, "Players"), list, specLine,
     isHost ? h("div", { class: "plset" }, h("div", { class: "lbl" }, "Match settings"), modeSeg, bossSeg, visSeg, camSeg) : null, info, h("div", { class: "row", style: "justify-content:flex-start" }, leave)), loadout || "");
+  // models for what everyone has equipped (and the host's boss) load here, once the picks have settled for a second
+  let hostBoss = "", preT = 0;
+  const preload = () => { clearTimeout(preT); preT = setTimeout(() => { if (!done && !begun) preloadForParty([...members.values()], isHost ? (mode === "boss" ? bossId : "") : hostBoss); }, 1000); };
+  let begun = false;
   const draw = () => {
+    preload();
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null,
       h("span", { class: "plgear muted" }, `${RACKET[m.racket]?.name || "Racket"}${m.rank ? " R" + (1 + m.rank) : ""} · ${STANDS[m.stand]?.tech ? "Stand" : SKILL[m.skill]?.name || "No technique"}${m.stand && STANDS[m.stand] ? " · " + STANDS[m.stand].name : ""}`),
@@ -204,12 +210,12 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
   if (isHost) party.bump();
   start.dataset.conn = 1; connected = true;
-  function hi(to) { const m = mine(); conn.send({ k: "hi", from: me, name: m.name, racket: m.racket, rank: m.rank, skill: m.skill, look: myLook, trail: m.trail, skin: m.skin, fv: m.fv, stand: m.stand, ready: spectate ? false : ready, host: isHost, spec: spectate }, to); }
+  function hi(to) { const m = mine(); conn.send({ k: "hi", from: me, name: m.name, racket: m.racket, rank: m.rank, skill: m.skill, look: myLook, trail: m.trail, skin: m.skin, fv: m.fv, stand: m.stand, ready: spectate ? false : ready, host: isHost, boss: isHost && mode === "boss" ? bossId : "", spec: spectate }, to); }
   const off = conn.on((m) => {
     if (m.k === "hello") { if (!isHost && !m.members.length) info.textContent = "No party with that code (yet)."; hi(); }
     if (m.k === "join") hi(m.id);
     if (m.k === "hi" && m.from) {
-      if (m.host) hostId = m.from;
+      if (m.host) { hostId = m.from; hostBoss = BOSS_IDS.includes(m.boss) ? m.boss : ""; }
       // a party holds 6 players; anyone past that (or asking to watch) spectates
       if (m.spec || (!members.has(m.from) && members.size >= 6)) specs.set(m.from, { name: m.name });
       else members.set(m.from, { name: m.name, racket: m.racket, rank: m.rank | 0, skill: String(m.skill || ""), look: normalizeLook(m.look), trail: /^#[0-9a-f]{6}$/i.test(m.trail || "") ? m.trail : "", skin: /^pk_[a-z]{2,20}$/.test(m.skin || "") ? m.skin : "", fv: Math.max(0, Math.min(4, m.fv | 0)), stand: okStand(m.stand), ready: !!m.ready });
@@ -223,7 +229,6 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   draw();
   // owner: a party stayed listed with nobody in it. Closing the Party panel (X / Esc / another menu) without pressing Leave kept
   // the room open and the host kept re-listing it every 15 s. Now the lobby panel going away before a match starts = Leave.
-  let begun = false;
   const gone = setInterval(() => {
     if (done || begun || !conn.open) { clearInterval(gone); return; }
     if (!box.isConnected) { clearInterval(gone); done = true; off(); conn.close(); party.bump(); }
@@ -237,12 +242,16 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     const msg = { k: "start", size: n, roster: ros, host: me, points: n === 1 ? 11 : 15, cam };
     conn.send(msg); off(); begin(msg);
   }
+  // a boss's model has to be in before the match is built; wait for it a moment (null = nothing to wait for)
+  let waited = false;
+  const bodies = (roster) => { if (waited || !roster.some((q) => q.boss)) return null; waited = true; const b = bodyModelsFor(roster); return b && Promise.race([b, new Promise((r) => setTimeout(r, 6000))]); };
   function begin(m) {
     if (done) return;
     begun = true;
     const watching = spectate || !m.roster.some((q) => q.id === me);
     if (!game.RAPIER) { game.physics.then(() => begin(m)); return; }
     if (pokeRacketsPending()) { loadPokeRackets().then(() => begin(m)); return; }   // Pokémon pass racket models (assets.js)   // physics loads after the title (main.js): wait for it
+    const bw = bodies(m.roster); if (bw) { bw.then(() => begin(m)); return; }
     startOnline(game, { conn, me, hostId: m.host, size: m.size, roster: m.roster, points: m.points, cam: m.cam, spectate: watching, party });
   }
   // joined mid-match: build the same match with no player of our own, then jump to the host's snapshot
@@ -251,6 +260,7 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     begun = true;
     if (!game.RAPIER) { game.physics.then(() => watch(start, snap)); return; }
     if (pokeRacketsPending()) { loadPokeRackets().then(() => watch(start, snap)); return; }
+    const bw = bodies(start.roster); if (bw) { bw.then(() => watch(start, snap)); return; }
     const mt = startOnline(game, { conn, me, hostId: start.host, size: start.size, roster: start.roster, points: start.points, cam: start.cam, spectate: true, party });
     if (snap) mt.applySync(snap);
   }

@@ -991,3 +991,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   extension (installed from extensions.blender.org zip; online sync fails on an expired cert), MMD bones mapped by Japanese name
   (下半身 上半身 上半身2 首 頭 腕 ひじ 手首 足 ひざ 足首, D / EX bones re-parented under the real ones), MMD node groups replaced by
   Principled + base texture, then bm_rig + bm_finish.
+- Start lag (owner 2026-12-21): `Game.prime(view)` (races, behind the loading screen) and `Game.warmUp(match, ids)` (matches, holds at most `WARM_MAX`) compile
+  shaders with the COMPOSER's target bound: a program compiled for the canvas (target null) is a different one and gets built again while playing.
+  The party loads only its members' technique models + the host's boss (`preloadForParty`; host sends `boss` in `hi`), one at a time; the island isn't drawn behind `.plroom`.

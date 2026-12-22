@@ -55,14 +55,25 @@ export function needModel(id) {
 export const AB_MODELS = ["ab_lion", "ab_mikasa", "ab_susanoo", "ab_yoyo", "ab_hecate"];
 const EXTRA = { quickhack: ["awt_quickhack"], hollow: ["perona_ghost", "kumacy"], asura: ["aww_asura_l", "aww_asura_m"],
   flame: ["ab_lion"], titan: ["ab_mikasa"], susanoo: ["ab_susanoo"], bolt: ["ab_yoyo"], phrolova: ["ab_hecate"] }, BOSS_EXTRA = { dio: ["dio_stand"], founder: ["wall_titan"] };
-export function needForMatch(players, cfg = {}) {
+function matchModelIds(players, cfg = {}) {
   const ids = new Set();
   const tech = (k) => { if (!k) return; for (const id of formIdsOf(k)) ids.add(id); ids.add("aww_" + k); for (const e of EXTRA[k] || []) ids.add(e); if (SKILL[k]?.boss) ids.add(SKILL[k].boss); };
   const boss = (b) => { if (!b) return; ids.add(b); for (const e of BOSS_EXTRA[b] || []) ids.add(e); };
   for (const q of players || []) { tech(q.skill); for (const k of q.omni || []) tech(k); boss(q.boss); if (q.model) ids.add(q.model); }
   boss(cfg.boss); for (const b of cfg.bosses || []) boss(b);
-  for (const id of ids) needModel(id);
+  return [...ids].filter((id) => models[id] || src.has(id));   // (main.js warms them up for the graphics card once they are in)
 }
+// Party lobby: load what the players there have equipped, one model at a time (unpacking several at once made the lobby stutter)
+let lobbyChain = Promise.resolve(), lobbyWant = [];
+export function preloadForParty(players, boss) {
+  lobbyWant = [];
+  indexIn.then(() => {
+    lobbyWant = matchModelIds(players, { boss }).filter((id) => !models[id]);
+    lobbyChain = lobbyChain.then(async () => { while (lobbyWant.length) { await needModel(lobbyWant.shift()); await new Promise((r) => setTimeout(r, 120)); } });
+  });
+}
+export function needForMatch(players, cfg = {}) { const ids = matchModelIds(players, cfg); for (const id of ids) needModel(id); return ids; }
+export const modelIn = (id) => models[id] || null;
 // Steel Ball Run horses + riders (src/sbr/models.js parses them itself: no 1.62 m fit)
 export const SBR_MODEL_IDS = ["sbr_valkyrie", "sbr_slowdancer", "sbr_gyro", "sbr_johnny"];
 // Gym Challenge leaders (src/gym/config.js GYM_MODEL_IDS): optional uploads; until then each leader is the game avatar in a themed look
@@ -92,13 +103,7 @@ async function loadIndex() {
   if (import.meta.env.DEV) for (const id of [...STAND_MODEL_IDS, ...SBR_MODEL_IDS]) src.set(id, "/local-bosses/" + id + ".glb");
   // (owner: "the menu page is laggy"): boss models are NOT downloaded / parsed while the title is up any more (a dozen multi-MB
   // models decoded on the menu). A match waits for the ones it needs (`bodyModelsFor`, main.startMatch), portraits load their
-  // boss on demand (portrait.js), and Party preloads them all (`preloadBosses`) since an online match can't wait at its start.
-}
-// every boss model, two at a time (Party: an online match starts for everyone at once, so they should be in before it does)
-let bossQueue = null;
-export function preloadBosses() {
-  if (bossQueue) return bossQueue;
-  return (bossQueue = indexIn.then(() => { const queue = [...src.keys()].filter((id) => !isForm(id) && !models[id]); return Promise.all([0, 1].map(async () => { while (queue.length) await needModel(queue.shift()); })); }));
+  // boss on demand (portrait.js), and a party loads only what its players and its boss need (`preloadForParty`).
 }
 // the body models (bosses, Mahoraga, DIO's stand, the wall titans) a match with these players needs before it starts;
 // null when they are all in (or not uploaded), else a promise that settles once they are
