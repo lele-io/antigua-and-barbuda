@@ -4,7 +4,7 @@ import { h } from "../ui.js";
 import { tierOf } from "../bot.js";
 import { GYMS, RULES, GYM_RW, GYM_ALL, ELITE_NEED } from "./config.js";
 import { gymOpen, badges, eliteOpen, nextGym, recordWin, doneAll } from "./logic.js";
-import { replayBoost, replayOpen, gymRound, gymReplayOpen, recordGymReplay } from "./replay.js";
+import { replayBoost, replayYen, replayOpen, gymRound, gymReplayOpen, recordGymReplay } from "./replay.js";
 import { badgeSvg, typeSvg } from "./badges.js";
 import { loadGymProps } from "./props.js";
 import "./gym.css";
@@ -39,7 +39,7 @@ export const gymRulesText = () => [
   "Hazards always warn you first: a ring fills up on the floor (with a sound) about a second before it hits.",
   "Gym 1 is a Normal bot; the last three are Nightmare with boosted speed, reach and shot power (the × on their row).",
   "Each leader uses a technique of their type on about half the shots coming at them.",
-  "Beat all eight gyms and the Elite Four to unlock replays: eight leaders in a row again, stronger every round. Replays pay no season rewards.",
+  "Beat all eight gyms and the Elite Four to unlock replays: eight leaders in a row again, stronger every round. Season rewards aren't paid again, but wins pay more Yen each round.",
   `Rewards pay once per pass season; all eight badges pay a bonus. ${ELITE_NEED} badges open the Elite Four's door (its own event: Elite Four).`,
 ];
 
@@ -90,7 +90,7 @@ export function gymStage(S, { go, tilesOf, darkPill, rwBtn, openElite, E, redraw
       h("div", { class: "wu-tact" }, can ? (done ? (re ? h("span", { class: "wu-on" }, "Beaten") : darkPill("Rematch", fight)) : h("button", { class: "wu-ypill", onclick: fight }, next ? "Challenge" : "Fight")) : h("span", { class: "wu-on" }, "Locked")));
   });
   const roundRow = () => h("div", { class: "gy-row", style: "--gc:#d9b45a;--gc2:#f4e2a1" }, h("div", { class: "gy-rb" }, "★"),
-    h("div", { class: "gy-tt" }, h("b", {}, `Round ${R.n}`), h("span", {}, `Beat all eight again to open round ${R.n + 1}. Every leader gets stronger each round.${R.n > 1 ? ` Rounds cleared: ${R.n - 1}.` : ""}`)), h("span"), h("div", { class: "wu-tact" }));
+    h("div", { class: "gy-tt" }, h("b", {}, `Round ${R.n}`), h("span", {}, `Beat all eight again to open round ${R.n + 1}. Every leader gets stronger each round. Wins pay ×${replayYen(R.n)} Yen (round ${R.n + 1}: ×${replayYen(R.n + 1)}).${R.n > 1 ? ` Rounds cleared: ${R.n - 1}.` : ""}`)), h("span"), h("div", { class: "wu-tact" }));
   const allRow = h("div", { class: "gy-row" + (S.all ? "" : " locked"), style: "--gc:#d9b45a;--gc2:#f4e2a1" }, h("div", { class: "gy-rb" }, "★"),
     h("div", { class: "gy-tt" }, h("b", {}, "All eight badges"), h("span", {}, "Beat every leader this pass season for a bonus.")), tilesOf(GYM_ALL, !!S.all), h("div", { class: "wu-tact" }));
   return { icon: "Combat", title: "Gym Challenge", sub: re ? `Round ${R.n} · ${R.at}/${GYMS.length} beaten` : `${b}/${GYMS.length} badges`, right: rwBtn ? [rwBtn] : [], body: h("div", { class: "gy-stage" }, badgeCase(S, openElite), h("div", { class: "gy-list" }, canRe ? replaySeg(re, R.n, (v) => { replayTab = v; redraw(); }) : null, re ? roundRow() : null, ...rows, re ? null : allRow)) };

@@ -1,3 +1,4 @@
+import { replayYen } from "./gym/replay.js";
 import { item, yenAmt } from "./tickets.js";
 // Yen and buying spins. Everything is stored in the local profile (save.js).
 // (There is no separate Shop any more: spins are bought right in the Summon panel, see `buySpins`.)
@@ -50,6 +51,7 @@ function payoutBase(r, cfg) {
   let { mult, label } = difficultyMult(cfg);
   // Virtual Crisis / Simulation modes (modes.js): modifier reward multiplier on top
   if (cfg.rewardK && cfg.rewardK !== 1) { mult = Math.round(mult * cfg.rewardK * 100) / 100; label += ` · ${cfg.rewardLabel || "modifiers"}`; }
+  if (cfg.round && r.won) { mult = Math.round(mult * replayYen(cfg.round) * 100) / 100; label += ` · Round ${cfg.round}`; }   // Gym / Elite Four replay rounds: more Yen per win, pass XP unchanged
   return { yen: Math.round(yen * mult * YEN_K), mult, label };
 }
 

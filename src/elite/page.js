@@ -8,7 +8,7 @@ import { lookPic } from "../portrait.js";
 import { normalizeLook } from "../looks.js";
 import { E4, E4_RULES, ITEMS, E4_RW, E4_CLEAR, CHAMP_TITLE, CHAMP_TRAIL } from "./config.js";
 import { doorOpen, startRun, pickItem, fightMods, recordFight, abandonRun, doneAll } from "./logic.js";
-import { replayBoost, replayOpen, eliteRound } from "../gym/replay.js";
+import { replayBoost, replayYen, replayOpen, eliteRound } from "../gym/replay.js";
 import { replaySeg } from "../gym/page.js";
 import { eliteCrest, itemSvg, leagueSvg } from "./art.js";
 import { loadGymProps } from "../gym/props.js";
@@ -115,7 +115,7 @@ function fightView(E, run, api) {
       M.omni ? h("div", { class: "e4-note" }, "Two techniques: after each use he switches to the other one.") : null,
       h("div", { class: "e4-stat" }, `${round ? `Round ${round} · ` : ""}Nightmare bot ×${k} speed / reach / power · first to ${M.pts}${R.kind === "awaken" ? " · awakens twice" : ""}`),
       canRe && !run ? replaySeg(replayTab, eliteRound(E), (v) => { replayTab = v; api.redraw(); }) : null,
-      round ? h("div", { class: "e4-note" }, `Clear this run to open round ${round + 1}. Every member gets stronger each round; replays pay no season rewards.`) : h("div", { class: "e4-rw" }, h("small", {}, got ? "Reward (claimed this season)" : "First win this season pays"), api.tilesOf(E4_RW[i], got)),
+      round ? h("div", { class: "e4-note" }, `Clear this run to open round ${round + 1}. Every member gets stronger each round. Wins pay ×${replayYen(round)} Yen (round ${round + 1}: ×${replayYen(round + 1)}).`) : h("div", { class: "e4-rw" }, h("small", {}, got ? "Reward (claimed this season)" : "First win this season pays"), api.tilesOf(E4_RW[i], got)),
       h("div", { class: "e4-go" },
         h("button", { class: "btn start big", onclick: start }, run ? (i === 4 ? "Challenge the Champion" : `Fight ${M.leader}`) : round ? `Start round ${round}` : "Start the run"),
         h("span", {}, run ? (run.items.length ? `Your items: ${run.items.map((id) => ITEMS[id].name).join(" + ")}` : "No item for this fight") : "One life. Lose once and you start again at Will."))));
@@ -155,7 +155,7 @@ export const eliteRulesText = () => [
   "One run = Will, Koga, Bruno, Karen, then the Champion Lance, in that order. Every one is a Nightmare bot, first to 11.",
   "One life: a loss ends the run and the next one starts again at Will (items don't carry over).",
   "After every win, pick 1 of 3 items: Potion (start 1 point up), X Attack (+10% shot power), X Speed (+10% speed) work for the next fight only; Full Restore (rare) adds a life; Revive replays a lost fight once per run.",
-  "Once you are Champion you can replay the run in rounds. Every cleared round makes all five stronger for the next one. Replays pay no season rewards.",
+  "Once you are Champion you can replay the run in rounds. Every cleared round makes all five stronger for the next one. Season rewards aren't paid again, but wins pay more Yen each round.",
   "Every room has a court rule that hits both sides; the member plays around it too.",
   "Each member pays once per pass season; your first clear also gives the Champion title and trail.",
 ];

@@ -226,7 +226,7 @@ const UPD = [
       "Pass events (Simulation)": ["Gym Challenge: beat 8 gym leaders in order, each gym has its own type rule and arena, and every win pays a badge",
         "Elite Four + Champion: 5 fights in a row with one life, pick 1 of 3 items between fights, and the Champion swaps between two techniques",
         "Win it all to get into the Hall of Fame, plus a Champion title and trail",
-        "Replay rounds: once you are Champion, play the gyms and the Elite Four again. Every round you clear makes all of them stronger, with no limit"],
+        "Replay rounds: once you are Champion, play the gyms and the Elite Four again. Every round you clear makes all of them stronger, with no limit, and wins pay more Yen (round 1 ×1.5, round 2 ×2, round 3 ×2.5...)"],
       "Bonds": ["Use a Pokémon's technique with the same Pokémon's racket and it gets upgraded: shorter cooldown, longer buff or debuff, faster technique shots",
         "Pikachu Racket + Thunderbolt = Thunder: 25% shorter cooldown, paralysis lasts 50% longer, and your next shot is charged (15% faster)",
         "13 pairs: Pikachu, Mewtwo, Lugia, Rayquaza, Dialga, Zekrom, Froakie (Water Shuriken), Xerneas, Rowlet (Spirit Shackle), Necrozma, Scorbunny (Pyro Ball), Zacian, Koraidon",

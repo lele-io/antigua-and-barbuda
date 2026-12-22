@@ -190,7 +190,7 @@ test("elite: Lance alternates two techniques", () => {
   assert.deepEqual(seen.slice(0, 2), [L.omni[1], L.omni[0]]);
 });
 
-import { replayBoost, replayOpen, gymRound, gymReplayOpen, recordGymReplay, eliteRound } from "../src/gym/replay.js";
+import { replayYen, replayBoost, replayOpen, gymRound, gymReplayOpen, recordGymReplay, eliteRound } from "../src/gym/replay.js";
 import { E4 as RE4 } from "../src/elite/config.js";
 import { freshElite as rFresh, startRun as rStart, recordFight as rFight, pickItem as rPick } from "../src/elite/logic.js";
 test("replay rounds: round 0 is the normal fight, every later round is stronger in every stat", () => {
@@ -199,7 +199,7 @@ test("replay rounds: round 0 is the normal fight, every later round is stronger 
     let p = { level: G.level, foeMul: { move: G.k, reach: G.k, shot: G.k, cd: 1 }, foeSmash: { smashMiss: G.smash?.smashMiss ?? 0.2 } };
     for (let n = 1; n <= 60; n++) { const b = replayBoost(n, G);
       for (const s of ["move", "reach", "shot"]) assert.ok(b.foeMul[s] > p.foeMul[s], `${G.leader} ${s} round ${n}`);
-      assert.ok(b.foeMul.cd < p.foeMul.cd && b.level >= p.level && b.level <= 1 && b.foeSmash.smashMiss < p.foeSmash.smashMiss); p = b; }
+      assert.ok(replayYen(n) > replayYen(n - 1) && b.foeSmash.missK < (p.foeSmash.missK ?? 1) && b.foeSmash.readK < (p.foeSmash.readK ?? 1) && b.foeMul.cd < p.foeMul.cd && b.level >= p.level && b.level <= 1 && b.foeSmash.smashMiss < p.foeSmash.smashMiss); p = b; }
   }
 });
 test("replay rounds: open after the Champion win, in order, pay nothing, each clear opens the next", () => {

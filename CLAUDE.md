@@ -944,7 +944,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   `src/events/pokemon-season/` + `relay/pks.js` is unused; don't put it back unless the owner asks.
 - Replay rounds (owner 2026-12-21, `src/gym/replay.js`): after the Champion win (`replayOpen`) both events get a Normal / Replay switch. Gym round =
   eight leaders in order (`S.gym.re` {n, at}), Elite round = one run (`run.round`, cleared = `S.elite.re`). `replayBoost(n, entry)` scales foeMul /
-  level / foeSmash (the 90% return cap below is for the normal gyms only); round 0 = unchanged. cfg / Match opts `round`, `sim.round`. No season rewards.
+  level / foeSmash (the 90% return cap below is for the normal gyms only); round 0 = unchanged. cfg / Match opts `round`, `sim.round`. No season rewards; won matches pay
+  `replayYen(round)` x Yen (economy.js).
 - Gym leaders' smash defense (owner 2026-12-21): `smash` per GYMS entry (`smashD`, `smashMiss`) laid over the bot tier's (main.js `foeSmash` →
   player opt `smashRead` → match brains). Normal bots and the Elite Four are untouched. Never above 90% returned (owner's cap).
 - Slice clash on touch: match.clashSlice reads touchstart / touchmove (one blade per finger, non-passive), the mouse path is unchanged.

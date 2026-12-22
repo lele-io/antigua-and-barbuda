@@ -252,7 +252,7 @@ export class Match {
     this.local = this.players.find((p) => p.id === this.opts.localId) || null;
     this.brains = new Map();
     // (the skill level lives on the player *description*: Player doesn't keep it, so reading p.level here made every bot Normal)
-    this.players.forEach((p, i) => { if (p.kind === "bot") { const o = this.opts.players[i], B = new BotBrain(this, p, o.level ?? 0.5); if (o.smashRead) B.tier = { ...B.tier, ...o.smashRead }; this.brains.set(p, B); } });   // smashRead: gym leaders' own smash defense (gym/config.js)
+    this.players.forEach((p, i) => { if (p.kind === "bot") { const o = this.opts.players[i], B = new BotBrain(this, p, o.level ?? 0.5); if (o.smashRead) { B.tier = { ...B.tier, ...o.smashRead }; const { missK, readK } = o.smashRead; if (missK) B.tier.netMiss = (B.tier.netMiss ?? 0.3) * missK; if (readK) B.react *= readK; } this.brains.set(p, B); } });   // smashRead: gym leaders' own smash defense (gym/config.js)
     this.viewSide = this.local ? this.local.side : -1;
     this.aim = [-this.viewSide * 6, 0];
 
