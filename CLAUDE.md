@@ -905,7 +905,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Pokémon Rally Pass (owner 2026-12-20): `src/poke/` (data.js = content, `POKE_START` Mon 2026-12-28 00:00 local = season S1487, `pokeLive`,
   dev flag localStorage `rallyriot.poke` = "1"; index.js `bootPoke` installs at that moment like bootJojo). 100 tiers (`PASS_THEMES.poke.tiers`,
   `tiersOf(th)`; `tierOfXp` / `bonusOfXp` take the theme, default = current) = 9 regions × 11 + Arceus at 100 (`regionOf`, `.pp-reg` chapter tags on
-  the track). Season stays 2 weeks; `PASS_THEMES[th].xpK` 1.35 (was 1.5) multiplies all pass XP in `goldXp`. No Pokémon helpers / partner slot (owner).
+  the track). Season stays 2 weeks; tier costs = `src/tiers.js` (`xpAt`, `tierNo`, `tierBar`: +500/n XP a tier, ~155 → 650, total 400·n; never divide XP by 400; `p.xpCurve` = save converted once);
+  `PASS_THEMES[th].xpK` 1.35 (was 1.5) multiplies all pass XP in `goldXp`. No Pokémon helpers / partner slot (owner).
   18 techniques (`pk_*`, generic hooks: buff / debuff `m` / `shot` + `arm`, `shot.ph` = vanishing shot), awakenings, DOMAIN_OF / LIB_OF entries,
   icons in ART + G. 28 rackets (stand-in family looks + paint: starters gradient, legendaries flames, shinies prism, Arceus rings: real models
   still to do). Shuttle skins = new cosmetic `SKINS` (cosmetics.js, `p.cos.skins` / `p.cos.skin`, reward key `skin`, Loadout → Shuttles,

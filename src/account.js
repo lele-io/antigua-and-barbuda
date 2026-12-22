@@ -9,6 +9,8 @@ import { sfx } from "./sfx.js";
 import { RACKET, RARITY } from "./rackets.js";
 import { tsOn, tsWidget } from "./turnstile.js";
 import { mySkill } from "./jojo/data.js";
+import { tierNo } from "./tiers.js";
+import { tiersOf, themeOf } from "./pass.js";
 
 
 const KEY = "rallyriot.acct";
@@ -40,7 +42,7 @@ export function publicCard(p = profile()) {
   const inv = p.inv || {}, st = p.stats || {};
   let tr = 0; for (const id in inv) if (inv[id] && RACKET[id]) tr = Math.max(tr, RARITY[RACKET[id].rarity].tier);
   return { w: st.wins || 0, m: st.matches || 0, sm: st.smashes || 0, br: st.best || 0, c: Object.keys(inv).filter((k) => inv[k] && RACKET[k]).length,
-    rk: p.equipped || "practice", rr: (p.ranks || {})[p.equipped] || 0, tr, pt: Math.floor(((p.pass && p.pass.xp) || 0) / 400), sk: mySkill(p),
+    rk: p.equipped || "practice", rr: (p.ranks || {})[p.equipped] || 0, tr, pt: p.pass?.xp ? tierNo(p.pass.xp, tiersOf(themeOf(p.pass.season))) : 0, sk: mySkill(p),
     bw: st.bossWins || 0, nw: st.nightmareWins || 0, pf: st.perfects || 0, sw: st.swerves || 0, wl: st.wallBest || 0, ...raceCard(p), ti: (p.cos && p.cos.title) || "" };
 }
 const pubHdr = () => encodeURIComponent(JSON.stringify(publicCard()));
