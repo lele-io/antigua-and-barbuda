@@ -234,7 +234,7 @@ function flushPulls() {
 const isPull = (m) => !!(m.pull && RACKET[m.pull] && RARITY[RACKET[m.pull].rarity]?.singular);
 function pullCard(m, hud) {
   const R = RACKET[m.pull], mine = isMe(m);
-  return h(hud ? "div" : "button", { class: `chpull ${m.pull}` + (hud ? " hud" : ""), id: hud ? null : "chm-" + m.mid, title: hud || mine ? null : "Message " + m.n, onclick: hud || mine ? null : () => openDm(m.i, m.n) },
+  return h(hud ? "div" : "button", { class: `chpull ${m.pull}` + (hud ? " chp-hud" : ""), id: hud ? null : "chm-" + m.mid, title: hud || mine ? null : "Message " + m.n, onclick: hud || mine ? null : () => openDm(m.i, m.n) },
     racketIcon(R), h("span", { class: "chp-t" }, h("span", { class: "chp-who" }, h("b", {}, m.n), " ", titleChip(m), " pulled"), h("strong", {}, R.name, m.c > 1 ? h("em", { class: "chp-x" }, ` x${m.c.toLocaleString("en-US")}`) : null),
       h("small", {}, `1 in ${RARITY[R.rarity].odds.toLocaleString("en-US")}`, hud ? null : ` · ${timeOf(m.t)}`)));
 }
