@@ -28,6 +28,7 @@
 /* big pulls: Event Horizon gold, Cupidium pink */
 .chpull { --p1: #ffe9a8; --p2: #f0a92b; --pb: #2a1c08; position: relative; overflow: hidden; flex: none; display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 6px; padding: 14px; text-align: left; color: #fff;
   border: 2px solid var(--p2); border-radius: 12px; background: var(--pb); font: 700 14px/1.2 'RR Body'; cursor: pointer; }
+.chpull.barehand { --p1: #ffffff; --p2: #ff1f35; --pb: #0a0a0a; }
 .chpull.cupidium { --p1: #ffd3e4; --p2: #ff5c9a; --pb: #351021; }
 .chpull > svg, .chpull > img { flex: none; width: 52px; height: 52px; }
 .chp-t { display: grid; gap: 3px; min-width: 0; }
@@ -44,6 +45,7 @@
 .chpull.chp-hud small { font-size: 12px; }
 #chatBtn.horizon, #chatBtn.cupidium { --g: #f0a92b; border-color: var(--g); animation: chglow 1.4s ease-in-out infinite alternate; }
 #chatBtn.cupidium { --g: #ff5c9a; }
+#chatBtn.barehand { --g: #ff1f35; border-color: var(--g); animation: chglow 1.4s ease-in-out infinite alternate; }
 @keyframes chglow { from { box-shadow: 0 0 0 1px var(--g); } to { box-shadow: 0 0 0 4px var(--g); } }
 @media (prefers-reduced-motion: reduce) { .chpull::after, #chatBtn.horizon, #chatBtn.cupidium { animation: none; } }
 .chhd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding-right: 58px; }   /* room for the hover buttons, so they never cover a title */

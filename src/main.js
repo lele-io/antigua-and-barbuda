@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ImpactFrames } from "./impactframes.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -130,6 +131,7 @@ class Game {
     fit(); addEventListener("resize", fit);
     this.view = null;
     this.last = performance.now();
+    this.impact = new ImpactFrames(this.renderer);
     window.__game = this; // handy for testing in the console
     // closing the tab mid-match (e.g. Ctrl + W while holding W) asks first; built game only (dev reloads must not stop on it)
     if (import.meta.env.PROD) addEventListener("beforeunload", (e) => {
@@ -218,7 +220,9 @@ class Game {
     // plainView (the slice clash round): no bloom, no colour grade / vignette, so the shuttlecocks on top read clearly
     if (this.bloom) { this.bloom.strength = this.view.plainView ? 0 : this.view.bloomK ?? 0.4; this.bloom.enabled = this.bloom.strength > 0; }
     if (this.grade) this.grade.enabled = !this.view.plainView;
+    if (this.view !== this.lobby) this.impact.before(this.view.scene);
     if (this.composer) this.composer.render(); else this.renderer.render(this.view.scene, this.view.camera);
+    if (this.view !== this.lobby) this.impact.render(this.view.camera);   // Bare Hand impact frames, over the finished picture
     this.view.postRender?.(this.renderer);
   }
 
@@ -426,6 +430,7 @@ class Game {
     const mids = needForMatch(cfg.online ? [...players, ...cfg.online.roster] : players, cfg);   // uploaded transformation / weapon models this match may need start loading now (bossmodel.js)
     const names = cfg.names || (cfg.size === 1 ? [p.name, players[1].name] : ["Your team", "Rivals"]);
     const localTeam = players.find((q) => q.id === (cfg.localId || "me"))?.team || 0;
+    if ((cfg.online ? [...players, ...cfg.online.roster] : players).some((q) => q.racket === "barehand")) this.impact.warm();
     const hud = new MatchHUD(this.ui, names, localTeam === 1);
     const m = new Match(this, {
       teamSize: cfg.size, localId: cfg.localId || "me", pointsToWin: cfg.points || (cfg.size === 1 ? 11 : 15), ui: hud, players,

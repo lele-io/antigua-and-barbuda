@@ -15,7 +15,7 @@ import { h } from "./ui.js";
 import { connect, Session, RELAY_URL } from "./net.js";
 import { gateToken } from "./ban.js";
 import { profile, update } from "./save.js";
-import { RACKET, RARITY } from "./rackets.js";
+import { RACKET, RARITY, maxRank } from "./rackets.js";
 import { SKILL, skillGlyph, techRarityColor } from "./skills.js";
 import { racketIcon } from "./screens.js";
 import { standArt } from "./pass.js";
@@ -275,7 +275,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, cam 
   const isHost = me === hostId;
   if (party) { party.cfg = { k: "start", host: hostId, size, roster, points, cam }; setTimeout(() => party.bump(), 0); }
   const players = roster.map((p) => ({
-    id: p.id, name: p.name, team: p.team, racket: p.racket, rank: Math.max(0, Math.min(4, p.rank | 0)), skill: p.id === me ? mySkill(profile()) : p.boss ? bossDef(p.boss).skill || "" : "", look: normalizeLook(p.look),
+    id: p.id, name: p.name, team: p.team, racket: p.racket, rank: Math.max(0, Math.min(maxRank(p.racket), p.rank | 0)), skill: p.id === me ? mySkill(profile()) : p.boss ? bossDef(p.boss).skill || "" : "", look: normalizeLook(p.look),
     kind: p.id === me ? "local" : p.bot && isHost ? "bot" : "remote", level: p.level ?? 0.45, boss: p.boss || undefined, trail: /^#[0-9a-f]{6}$/i.test(p.trail || "") ? p.trail : "", skin: /^pk_[a-z]{2,20}$/.test(p.skin || "") ? p.skin : "", fv: Math.max(0, Math.min(4, p.fv | 0)),
     stand: p.id === me ? myStand() : okStand(p.stand),
   }));

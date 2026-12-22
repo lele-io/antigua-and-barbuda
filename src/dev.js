@@ -664,7 +664,7 @@ function giveCard() {
   const G = S.give || (S.give = { u: "", pick: {}, rank: 4, note: "" });
   const list = RACKETS.slice().sort((a, b) => RARITY[b.rarity].tier - RARITY[a.rarity].tier);
   const u = h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: G.u, autocomplete: "off", spellcheck: "false", oninput: (e) => { G.u = e.target.value; } });
-  const rank = h("select", { onchange: (e) => { G.rank = +e.target.value; } }, ...[0, 1, 2, 3, 4].map((n) => h("option", { value: n, selected: G.rank === n }, "R" + (n + 1))));
+  const rank = h("select", { onchange: (e) => { G.rank = +e.target.value; } }, ...[0, 1, 2, 3, 4, 9, 24, 49, 99].map((n) => h("option", { value: n, selected: G.rank === n }, "R" + (n + 1) + (n > 4 ? " (Bare Hand only)" : ""))));
   const pickAll = (f) => { G.pick = {}; for (const r of list) if (f(r)) G.pick[r.id] = true; render(); };
   const n = Object.keys(G.pick).filter((k) => G.pick[k]).length;
   const go = async () => {
@@ -674,7 +674,7 @@ function giveCard() {
     if (!confirm(`Give ${ids.length} racket${ids.length > 1 ? "s" : ""} at R${G.rank + 1} to ${name}?`)) return;
     G.note = "Giving…"; render();
     try {
-      const m = await devSign({ t: "grant", at: Date.now(), u: name, rk: Object.fromEntries(ids.map((id) => [id, G.rank])) });
+      const m = await devSign({ t: "grant", at: Date.now(), u: name, rk: Object.fromEntries(ids.map((id) => [id, id === "barehand" ? G.rank : Math.min(4, G.rank)])) });
       const r = await fetch(RELAY + "/grant", { method: "POST", body: JSON.stringify(m) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(r.status === 404 && !j.error ? "The relay doesn't have /grant yet — redeploy it." : j.error || "relay said " + r.status);

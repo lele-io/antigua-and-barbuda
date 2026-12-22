@@ -529,6 +529,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   rates `r:<id>:<voter>`; GET returns `ideas`; dev.html Poll answers lists them with Delete (dev-signed `{t:"pollread", del}`).
 - Negative Hollow debuff `negative` is 1 s (owner 2026-12-22: nerfed from 3 s, was "basically just frozen"): the victim is on all fours
   (player.js: move ×0.6, dash works, no jump, reach ×0.5; pose via Rig.set + bob, gloom particles).
+- Bare Hand (owner 2026-12-22, racket id `barehand`, rarity `billion`, 1 in 1e9 `HAND_ODDS`): empty racket model, 50 in every stat, +10 to all per rank, `maxRank` = Infinity.
+  `derive` softens stats past 21 (`SOFT`) so any rank stays playable. `impactframes.js` = impact frames as a shader over the finished canvas (`game.impact.play`): every
+  smash strictly black / white / red (`SMASH_SEQ`), PERFECT hits cycle haki / galaxy / negative / shatter (`PERFECT_SEQ`); FRAME 0.07 s, MIN_GAP between two sequences;
+  Reduced flashes = one faint frame. Pull = `playHandConvene`. dev.html Give rackets can give it at R1..R100.
 - Zoro technique `asura` (Nine Sword Style: Asura, legendary, summonable): 6 s buff (player.js reach ×1.4, shot ×1.12; computeShot treats it
   like Flow = every contact PERFECT, quiet halo); awakening "King of Hell: Three Thousand Worlds"; liberation iaido, domain storm.
 - Endless: Mahoraga's `recover` mul = max(0.35, 0.8/k²) (fast returns used to land during his swing recovery).

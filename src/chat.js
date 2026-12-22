@@ -267,7 +267,7 @@ function notify(title, body, go) { pop({ n: title, x: body, go }); sfx.ui(); }
 function badge() {
   if (!btn) return;
   const u = dmUnread() + CH.unread;
-  btn.innerHTML = ""; btn.classList.remove("horizon", "cupidium"); if (CH.pull) btn.classList.add(CH.pull);   // glows until the chat is opened
+  btn.innerHTML = ""; btn.classList.remove("horizon", "cupidium", "barehand"); if (CH.pull) btn.classList.add(CH.pull);   // glows until the chat is opened
   put(btn, h("span", {}, "Chat"), CH.state === "on" ? h("span", { class: "chon" }, h("i", { class: "sdot" }), String(onlineN())) : null, u ? h("em", {}, String(u)) : null);
 }
 function show(view, peer) { CH.view = view || CH.view; if (peer) CH.peer = peer; toggle(true); }

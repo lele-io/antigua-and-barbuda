@@ -14,8 +14,10 @@ export const RARITIES = [
   { id: "singular", name: "Singular", color: "#c77dff", weight: 0, daily: 0, singular: true, odds: 137500 },
   // (owner, 2026-12-14) one racket, Cupidium: 1 in 1,562,500, rolled like the Singular one (any racket summon, no boost, no pity)
   { id: "cupidium", name: "Cupidium", color: "#ff5c9a", weight: 0, daily: 0, singular: true, odds: 1562500 },
+  // (owner, 2026-12-22) one racket, the Bare Hand: 1 in 1,000,000,000, rolled the same way
+  { id: "billion", name: "One in a Billion", color: "#ff1f35", weight: 0, daily: 0, singular: true, odds: 1e9 },
 ];
-export const SINGULAR_ODDS = 137500, CUPIDIUM_ODDS = 1562500;
+export const SINGULAR_ODDS = 137500, CUPIDIUM_ODDS = 1562500, HAND_ODDS = 1e9;
 export const RARITY = Object.fromEntries(RARITIES.map((r, i) => [r.id, { ...r, tier: i }]));
 export const STAT_KEYS = ["movement", "dash", "jump", "power", "speed", "reach", "spin"];
 export const STAT_LABEL = { movement: "Movement", dash: "Dash", jump: "Jump", power: "Power", speed: "Speed", reach: "Reach", spin: "Spin" };
@@ -111,11 +113,16 @@ export const RACKETS = [
   // Cupidium (1 in 1,562,500, CUPIDIUM_ODDS): 17 in every stat, +0.5 per fuse rank (no 12 / 14 cap); powers per rank = cupidracket.js
   { ...R("cupidium", "Cupidium", "cupidium", "cupidium", "#ff5c9a", "#ff7cb5", [17, 17, 17, 17, 17, 17, 17], "A bow that only shoots hearts. Nothing it hits plays the same again."),
     perk: { id: "cupidium", name: "Cupidium", text: "a new power at every rank, R1 to R5." }, powers: CUPID_POWERS },
+  // Bare Hand (1 in 1,000,000,000, HAND_ODDS): no model at all, 50 in every stat, +10 to every stat per fuse rank, no rank limit (maxRank).
+  // Impact frames on its PERFECT hits and smashes (impactframes.js). `derive` softens stats past 21 so the game stays playable.
+  { ...R("barehand", "Bare Hand", "billion", "hand", "#f2c9a6", "#ff1f35", [50, 50, 50, 50, 50, 50, 50], "No racket. Just the hand."),
+    perk: { id: "impact", name: "Impact Frames", text: "every PERFECT hit and every smash lands in impact frames. Ranks never end: +10 to every stat per rank." } },
 ];
 // Looks: frame family by rarity (blender/rackets.py), a second color and a paint pattern for the frame shader (assets.js).
 // pattern: solid | gradient | stripes | carbon | flames | stars | split | rings
-export const FAMILY_BY_RARITY = { common: "classic", uncommon: "aero", rare: "blade", epic: "storm", legendary: "seraph", mythical: "celestial", transcendent: "celestial", singular: "celestial", cupidium: "celestial" };
+export const FAMILY_BY_RARITY = { common: "classic", uncommon: "aero", rare: "blade", epic: "storm", legendary: "seraph", mythical: "celestial", transcendent: "celestial", singular: "celestial", cupidium: "celestial", billion: "celestial" };
 const PAINT = {
+  barehand: ["#f2c9a6", "solid", "hand"],
   horizon: ["#c77dff", "stars", "horizon"], cupidium: ["#ffd25c", "solid", "cupidium"],
   practice: ["#8a93a3", "rings"], birch: ["#8a5a32", "gradient"], rec: ["#ff9d5c", "stripes"],
   gale: ["#2f9e8a", "gradient"], copper: ["#7a3b1d", "rings"], pebble: ["#4a4f5a", "carbon"],
@@ -156,6 +163,7 @@ export const JUKE = {
   transcendent: { chance: 0.5, dist: 3.5, late: 0 },
   singular: { chance: 0.55, dist: 3.5, late: 0 },
   cupidium: { chance: 0.55, dist: 3.5, late: 0 },
+  billion: { chance: 0.55, dist: 3.5, late: 0 },
 };
 const JUKE_OVERRIDE = { pickle: { chance: 0.72, dist: 3.5, late: 0 } };   // the paddle swerves most shots
 // rank = fuse rank (0 = R1 .. 4 = R5): every rank adds +3% swerve chance
@@ -172,6 +180,7 @@ export const isBossWeapon = (r) => !!r?.exclusive && r.exclusive !== "pass";
 // specific stats unchanged") Every rank ALSO lifts the other five stats in turn, worst first: R2 +1 to the weakest, R3 the next,
 // R4 the next, R5 the last two, so by R5 every stat has gone up.
 export const MAX_RANK = 4;
+export const maxRank = (id) => (id === "barehand" ? Infinity : MAX_RANK);   // the Bare Hand can be fused forever
 export const rankName = (n) => "R" + (1 + (n || 0));
 const byBest = (r) => [...STAT_KEYS].sort((a, b) => r.stats[b] - r.stats[a] || STAT_KEYS.indexOf(a) - STAT_KEYS.indexOf(b));
 export function fuseBoost(id) { return byBest(RACKET[id] || RACKET.practice).slice(0, 2); }
@@ -184,6 +193,7 @@ export function racketStats(id, rank = 0) {
   const adj = PATCH.adjust[r.id] || {};
   const s = {};
   if (r.id === "jackpot") { for (const k of STAT_KEYS) s[k] = 1 + Math.max(0, Math.min(MAX_RANK, rank | 0)); return s; }   // Penny Pincher: 1 .. 5 everywhere
+  if (r.id === "barehand") { for (const k of STAT_KEYS) s[k] = r.stats[k] + 10 * Math.max(0, Math.floor(+rank || 0)); return s; }   // 50, 60, 70 ... no cap
   if (r.rarity === "cupidium") { for (const k of STAT_KEYS) s[k] = r.stats[k] + 0.5 * Math.max(0, Math.min(MAX_RANK, rank | 0)); return s; }   // 17 .. 19 everywhere, its own cap
   const cap = RARITY[r.rarity]?.singular ? 14 : 12;
   for (const k of STAT_KEYS) s[k] = Math.max(1, Math.min(cap, r.stats[k] + (adj[k] || 0)));
@@ -210,6 +220,7 @@ export function rollRarity(kind, pity) {
   return key === "daily" ? "uncommon" : "common";
 }
 export function summon(kind, pity) {
+  if (Math.random() < 1 / HAND_ODDS) return RACKET.barehand;
   if (Math.random() < 1 / CUPIDIUM_ODDS) return RACKET.cupidium;
   if (Math.random() < 1 / SINGULAR_ODDS) return RACKET.horizon;   // same odds on every spin kind, pity ignored
   const rarity = rollRarity(kind, pity);
@@ -223,7 +234,12 @@ export function randomRacket(maxTier) {
 }
 
 // stats -> physics numbers used by Player / Match
-export function derive(stats) {   // (floors: past 14 the time formulas would reach zero; Cupidium goes up to 19, 20.5 with three stolen hearts)
+// Past 21 (more than any other racket reaches) a stat keeps helping but less and less: at 50 taken literally, one jump would leave the
+// screen and one step would cross the court. Never stops growing, so every Bare Hand rank still counts.
+const SOFT = { movement: 6, dash: 6, jump: 1.5, power: 8, speed: 10, reach: 12, spin: 3 };
+const soften = (st) => Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v <= 21 ? v : 21 + (SOFT[k] || 6) * Math.log(1 + (v - 21) / (SOFT[k] || 6))]));
+export function derive(raw) {   // (floors: past 14 the time formulas would reach zero; Cupidium goes up to 19, 20.5 with three stolen hearts)
+  const stats = soften(raw);
   return {
     move: 5.0 + 0.33 * stats.movement,            // m/s
     dashSpeed: 12 + 1.1 * stats.dash,             // m/s during a dash

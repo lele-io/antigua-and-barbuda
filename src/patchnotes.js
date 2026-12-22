@@ -261,6 +261,7 @@ const UPD = [
         "Phrolova summons Hecate: her veiled conductor stands beside you for 7 s (the whole awakening when awakened) and bats back shots near you, leaving the other team Forsaken"] } },
   { d: "Dec 22", t: "Negative Hollow nerf", c: "#ff9ad5", s: { "Changed": ["Lasts 1 s, and you can move and dash"] } },
   { d: "Dec 22", t: "Lucky Spins removed", c: "#8fd8ff", s: { "Changed": ["Each one is now 5 Spins"] } },
+  { d: "Dec 22", t: "New racket: Bare Hand", c: "#ff1f35", s: { "New": ["1 in 1,000,000,000: 50 in every stat, no rank limit, impact frames"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)

@@ -289,7 +289,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       p.inv = p.inv || {}; p.ranks = p.ranks || {}; given = [];
       for (const [id, v] of Object.entries(q.rk).slice(0, 80)) {
         if (!/^[a-z0-9_-]{2,24}$/.test(id)) continue;
-        const rank = Math.max(0, Math.min(4, Math.floor(+v || 0)));
+        const rank = Math.max(0, Math.min(id === "barehand" ? 1e6 : 4, Math.floor(+v || 0)));
         if (!p.inv[id]) p.inv[id] = 1;
         p.ranks[id] = Math.max(p.ranks[id] || 0, rank);
         given.push(id);

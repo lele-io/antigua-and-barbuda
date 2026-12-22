@@ -5,7 +5,7 @@ import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR, shardIcon } from "./bos
 import { awakenBlock } from "./techguide.js";
 import { h } from "./ui.js";
 import { iconEl } from "./icons.js";
-import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, rankName, fuseBoost } from "./rackets.js";
+import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, maxRank, rankName, fuseBoost } from "./rackets.js";
 import { profile, update, acctGet, acctSet } from "./save.js";
 import { buySpins, PRICES } from "./economy.js";
 import { formVariants } from "./bossmodel.js";
@@ -18,6 +18,7 @@ import { skinArt } from "./pass.js";
 import { binds, keyName } from "./keybinds.js";
 import { sfx } from "./sfx.js";
 import { playHorizon, hzEscape } from "./horizonplay.js";
+import { playHandConvene, HAND_PATH } from "./impactframes.js";
 import { announcePull, pullsShown } from "./chat.js";
 import { playCupidiumConvene } from "./cupidconvene.js";
 import { playPrankConvene, PRANK_CHANCE, PRANK_SEEN } from "./prankconvene.js";
@@ -115,6 +116,8 @@ export function racketIcon(r, owned = true) {
     <ellipse cx="20" cy="36" rx="3.2" ry="1" fill="none" stroke="${A}" stroke-width=".8"/><ellipse cx="20" cy="38.5" rx="2.4" ry=".8" fill="none" stroke="${A}" stroke-width=".8"/>
     <rect x="17.6" y="41" width="4.8" height="16" rx="2" fill="#120a1c"/><path d="M17.6 44h4.8M17.6 48h4.8M17.6 52h4.8" stroke="${A}" stroke-width="1.1"/>
     <circle cx="20" cy="59.5" r="2.4" fill="#000"/><ellipse cx="20" cy="59.5" rx="3.8" ry="1.4" fill="none" stroke="${A}" stroke-width=".8"/></svg>`;
+  // Bare Hand: just the hand
+  if (r.model === "hand") svg = `<svg viewBox="-5 -3 50 67" width="40" height="54"><path d="${HAND_PATH}" fill="${F}" stroke="#16121c" stroke-width="2" stroke-linejoin="round"/></svg>`;
   // One in a Cupidium: cupid's bow on a red handle, heart-tipped arrow through it
   if (r.model === "cupidium") svg = `<svg viewBox="-5 -3 50 67" width="40" height="54">
     <path d="M27 2 C33 1 34 8 28 9 C20 10 12 14 10 20 C12 26 20 30 28 31 C33 32 31 38 26 36" fill="none" stroke="#ea7fb4" stroke-width="4" stroke-linecap="round"/>
@@ -157,9 +160,9 @@ export function racketIcon(r, owned = true) {
 const fuseCost = (id) => { const r = RACKET[id]; return 100 * (RARITY[r.rarity].tier + 1) * (1 + (profile().ranks?.[id] || 0)); };
 // Selling (owner, 2026-12-11): copies of a racket that is already R5 have no use, so they sell for a share of a Spin's price
 // (PRICES.spin) by rarity. Only copies beyond the one you keep, and only for R5 rackets.
-export const SELL_PCT = { common: 0.04, uncommon: 0.08, rare: 0.16, epic: 0.3, legendary: 0.6, mythical: 1, transcendent: 2, singular: 4, cupidium: 8 };
+export const SELL_PCT = { common: 0.04, uncommon: 0.08, rare: 0.16, epic: 0.3, legendary: 0.6, mythical: 1, transcendent: 2, singular: 4, cupidium: 8, billion: 5000 };
 export const sellPrice = (id) => Math.round(PRICES.spin * (SELL_PCT[RACKET[id]?.rarity] || 0));
-export const spareCopies = (id, q = profile()) => ((q.ranks?.[id] || 0) >= MAX_RANK ? Math.max(0, (q.inv[id] || 0) - 1) : 0);
+export const spareCopies = (id, q = profile()) => ((q.ranks?.[id] || 0) >= maxRank(id) ? Math.max(0, (q.inv[id] || 0) - 1) : 0);
 function sellSpares(ids) {
   let yen = 0, n = 0;
   update((q) => { for (const id of ids) { const k = spareCopies(id, q); if (!k) continue; q.inv[id] -= k; q.yen += k * sellPrice(id); yen += k * sellPrice(id); n += k; } });
@@ -278,8 +281,8 @@ export function openLoadout(host, lobby, onChange) {
       h("div", { class: "muted", style: "font-size:13px" }, "The model you turn into when you awaken. Everyone in the match sees the one you pick."));
   };
   const drawFuse = () => {
-    const r = RACKET[sel], rk = rank(sel), n = p.inv[sel] || 0, cost = fuseCost(sel), max = rk >= MAX_RANK;
-    const cur = racketStats(sel, rk), nxt = racketStats(sel, Math.min(MAX_RANK, rk + 1)), boost = fuseBoost(sel);
+    const r = RACKET[sel], rk = rank(sel), n = p.inv[sel] || 0, cost = fuseCost(sel), max = rk >= maxRank(sel);
+    const cur = racketStats(sel, rk), nxt = racketStats(sel, Math.min(maxRank(sel), rk + 1)), boost = fuseBoost(sel);
     const ok = !max && n >= 2 && profile().yen >= cost;
     detail.append(
       h("div", { class: "dhead" }, h("div", {}, h("div", { class: "dname" }, "Fuse"), h("div", { class: "muted", style: "font-size:13px" }, "Feed a duplicate into this racket to raise its rank.")),
@@ -288,7 +291,7 @@ export function openLoadout(host, lobby, onChange) {
         h("div", { class: "fuse-side" }, racketIcon(r), h("b", {}, rankName(rk))),
         h("div", { class: "fuse-arrow" }, "➜"),
         h("div", { class: "fuse-side next" }, racketIcon(r), h("b", {}, max ? "MAX" : rankName(rk + 1)))),
-      h("div", { class: "fuse-pips" }, ...Array.from({ length: MAX_RANK + 1 }, (_, i) => h("i", { class: i <= rk ? "on" : "" }))),
+      maxRank(sel) === Infinity ? h("div", { class: "muted", style: "text-align:center" }, "No highest rank") : h("div", { class: "fuse-pips" }, ...Array.from({ length: MAX_RANK + 1 }, (_, i) => h("i", { class: i <= rk ? "on" : "" }))),
       max ? h("div", { class: "col", style: "gap:8px" }, h("div", { class: "muted" }, "This racket is at its highest rank (R5)."),
           spareCopies(sel) ? h("button", { class: "btn hot", onclick: () => { const q = sellSpares([sel]); sold = `Sold ${q.n} for ¥${q.yen.toLocaleString("en-US")}`; sfx.summon(1); onChange && onChange(); draw(); } },
             `Sell ${spareCopies(sel)} duplicate${spareCopies(sel) > 1 ? "s" : ""} for ¥${(spareCopies(sel) * sellPrice(sel)).toLocaleString("en-US")}`)
@@ -442,7 +445,7 @@ export function openSummon(host, lobby, hud) {
       for (let i = 0; i < n; i++) {
         const r = summon(kind, p.pity);
         p.spinCount = (p.spinCount || 0) + 1;   // racket spin counter (owner, 2026-12-11: starts at 0 for everyone on that day)
-        if (r.id !== "cupidium") p.pity = RARITY[r.rarity].tier >= 4 ? 0 : p.pity + 1;   // Cupidium and pity never touch (owner, 2026-12-15): pity can't give it, pulling it keeps your count
+        if (r.id !== "cupidium" && r.id !== "barehand") p.pity = RARITY[r.rarity].tier >= 4 ? 0 : p.pity + 1;   // Cupidium and pity never touch (owner, 2026-12-15): pity can't give it, pulling it keeps your count
         const isNew = !p.inv[r.id];
         p.inv[r.id] = (p.inv[r.id] || 0) + 1;
         // duplicates refund some Yen (and can be fused in the Loadout)
@@ -509,7 +512,7 @@ function reveal(host, lobby, results, done) {
   const shownHz = new Set();
   const hzCard = (x) => ({ name: x.r.name.toUpperCase(), stats: statBars(x.r.id), badge: rarityBadge(x.r.rarity), sub: `${x.r.id === "cupidium" ? "Cupidium · " : ""}1 in ${RARITY[x.r.rarity].odds.toLocaleString("en-US")}`,
     status: x.isNew ? h("div", { class: "new big" }, "New racket") : h("div", { class: "muted" }, `Duplicate · +${x.refund} Yen · can be fused`) });
-  const convene = (x) => { shownHz.add(x); lobby.endSummon(); box.innerHTML = ""; return (x.r.id === "cupidium" ? playCupidiumConvene : playHorizon)({ look: profile().look, racketId: x.r.id, card: hzCard(x) }); };
+  const convene = (x) => { shownHz.add(x); lobby.endSummon(); box.innerHTML = ""; if (x.r.id === "barehand") return playHandConvene({ card: hzCard(x), calm: !!profile().settings.calm }); return (x.r.id === "cupidium" ? playCupidiumConvene : playHorizon)({ look: profile().look, racketId: x.r.id, card: hzCard(x) }); };
   const convenes = async () => { for (const x of results) if (RARITY[x.r.rarity].singular && !shownHz.has(x)) await convene(x); };
   const summary = async () => {
     await convenes();

@@ -2396,6 +2396,10 @@ export class Match {
     if (h.ms) this.fx.setTrail("#7a3cff", 1 + h.ms * 0.2);   // Mass: heavy violet trail (massfx adds the dark smoke)
     if (h.gc) { this.fx.setTrail("#ffd08a", 1 + h.gc * 0.04); this.massFx.core(new THREE.Vector3(...h.p), h.gc); }   // Galactic Core: white-gold core trail
     this.cupid.onHit(h, p);
+    // Bare Hand: impact frames on every PERFECT and every smash (smash = black, white and red only), and the hit holds while they show
+    if (h.kind !== "serve" && (h.pf || h.kind === "smash") && RACKET[p?.racketId]?.perk?.id === "impact") {
+      const d = this.game.impact?.play(h.kind === "smash" ? "smash" : "perfect", at, { calm: !!profile().settings.calm, players: this.players }) || 0; if (d && !this.net) this.hitstop = Math.max(this.hitstop, d);
+    }
     if (h.pf) {
       this.fx.emit(at, "#fff3a8", 18, 3, 0.5, 1, 1); this.fx.ring(at, "#fff3a8", 1.6, 0.3, false);
       if (mine) { sfx.perfect(); if (h.kind !== "smash") this.ui?.pop("PERFECT!", "#fff3a8", true); }

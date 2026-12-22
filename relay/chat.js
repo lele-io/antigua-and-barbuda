@@ -2,7 +2,7 @@
 //   GET /chat?k=<secret>&n=<name>&d=<doing>  WebSocket for the public chat (everyone online, DMs). Hibernates when quiet.
 //        Client -> relay: {k:"say",x,mid,re?:{mid,n,x},c?:"#rrggbb"} (re = reply quote, c = name color, ti = title id), {k:"del",mid} (delete your own),
 //        {k:"devdel",p,sig} (developer deletes any: p = {act:"chatDel",mid,i,ts}), {k:"dm",to,x,mid}, {k:"st",d}
-//        {k:"pull",r:"horizon"|"cupidium"} (pulled one of the two rarest rackets: posted to everyone as a say with `pull`, the relay writes the text)
+//        {k:"pull",r:"horizon"|"cupidium"|"barehand"} (pulled one of the three rarest rackets: posted to everyone as a say with `pull`, the relay writes the text)
 //        Relay -> client: hi {me,on,h,dm}, on, off, st, say, del, dm, dmok, slow, bye (replaced by a newer tab)
 //        hi also carries dh = your last DMs, sent and received, [{p: peer id, pn: peer name, me, x, t, mid, on}] (history on every device)
 //   GET /names?n=<name> -> {taken, i}; POST /names {i, n} -> {ok} | {ok:false, taken:true}  (one device per username)
@@ -14,7 +14,7 @@ const titleId = (v) => (typeof v === "string" && /^[a-z0-9_]{1,24}$/.test(v) ? v
 // strip control characters, cap length, and mask the worst words
 const chatClean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const DM_KEEP = 300;   // DMs kept per player for their history
-const PULLS = { horizon: "Event Horizon", cupidium: "Cupidium" };
+const PULLS = { horizon: "Event Horizon", cupidium: "Cupidium", barehand: "Bare Hand" };
 const BAD_RE = /\b(f+u+c+k+\w*|motherf\w*|sh+i+t+(s|ty|ter|head)?|bullshit|b+i+t+c+h+\w*|c+u+n+t+s?|dick(s|head)?|pussy|pussies|ass(hole|holes|hat)|bastards?|sluts?|whores?|fag(s|got|gots)?|nigg\w*|retard(s|ed)?|cocks?|twats?|wank\w*|porn\w*|rape|kys)\b/gi;
 export const chatMask = (s) => s.replace(BAD_RE, (w) => w[0] + "*".repeat(w.length - 1));
 

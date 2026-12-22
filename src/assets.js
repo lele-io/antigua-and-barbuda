@@ -624,6 +624,7 @@ function makeHorizon(r) {
 export function makeRacket(id, model) {
   let r = RACKET[id] || RACKET.practice;
   if (model) r = { ...r, model };
+  if (r.model === "hand") { const o = new THREE.Group(); o.userData.accent = new THREE.Color(r.accent); return o; }   // Bare Hand: nothing in the hand
   if (r.model === "cupidium") {   // Cupidium (blender/racket_cupidium.py): own colors, no paint; userData = the bow anchors (cupidconvene.js)
     const o = cloneWith("racket_cupidium"); o.traverse((x) => { if (x.userData.bowTop) Object.assign(o.userData, x.userData); }); o.userData.gripAt = o.userData.grip; delete o.userData.grip;   // (`grip` = a number for mountRacket: how far up the shaft a weapon is held)
     o.userData.accent = new THREE.Color(r.accent); return o;
