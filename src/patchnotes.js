@@ -210,9 +210,9 @@ const UPD = [
         "New domains: Manifold Sanctum, the stage, daybreak, prism city, bamboo grove, forsaken waltz, crimson bloom and the Loong's light"] } },
   // shows up when the Pokémon season starts (pokeLive)
   { d: "Dec 21", t: "Pokémon Rally Pass", c: "#ff5a4a", when: pokeLive,
-    s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.5 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)", "Gym Challenge: 8 gym leaders", "Elite Four + Champion", "All 28 Pokémon rackets have their own models", "18 new awakening domains", "Bonds: Pokémon racket + its technique", "Camera domain clashes: Mog-off + 6-7 Speed"] },
+    s: { "New": ["Pokémon Rally Pass: 100 tiers", "All pass XP counts x1.35 this season", "18 Pokémon techniques", "28 Pokémon rackets", "Shuttle skins (Loadout → Shuttles)", "Gym Challenge: 8 gym leaders", "Elite Four + Champion", "All 28 Pokémon rackets have their own models", "18 new awakening domains", "Bonds: Pokémon racket + its technique", "Camera domain clashes: Mog-off + 6-7 Speed"] },
     x: { "Pokémon Rally Pass": ["The season after JoJo is all Pokémon: 9 regions (Kanto to Paldea), 11 tiers each, and Arceus at tier 100",
-        "100 tiers instead of 50, still 2 weeks long, so every bit of pass XP counts 1.5 times (on top of Gold's +25%)",
+        "100 tiers instead of 50, still 2 weeks long, so every bit of pass XP counts 1.35 times (on top of Gold's +25%)",
         "Free track per region: the starter's racket, a technique, two trails, a title and a shuttle skin",
         "Gold track per region: the legendary's racket, a shiny racket, a legendary technique, two trails, a title and a shuttle skin",
         "Past tier 100, every 400 XP still pays a bonus reward",

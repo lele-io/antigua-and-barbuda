@@ -24,7 +24,7 @@ import { SKINS } from "./cosmetics.js";
 export const TIERS = 50, XP_PER_TIER = 400, GOLD_PRICE = 10000, SEASON_WEEKS = 2;
 // Gold track XP boost (owner 2026-12-14, like Roblox BedWars' premium pass): every pass XP you earn this season is worth GOLD_XP_K more
 export const GOLD_XP_K = 1.25;
-// (the Pokémon season also counts every pass XP x1.5: PASS_THEMES[th].xpK, owner 2026-12-20: 100 tiers in 2 weeks)
+// (the Pokémon season also counts every pass XP x1.35 (1.5 until 2026-12-22): PASS_THEMES[th].xpK, owner 2026-12-20: 100 tiers in 2 weeks)
 export const goldXp = (p, xp) => Math.round(xp * (p.pass?.gold ? GOLD_XP_K : 1) * (PASS_THEMES[curTheme()]?.xpK || 1));
 // tokens for the next tier (owner: 60 flat was too cheap): 108 for tier 1 .. 500 for tier 50, bonus rewards 520
 export const tierPrice = (xp) => 100 + 8 * Math.min(Math.min(tiersOf(curTheme()), 50) + 2.5, Math.floor(xp / XP_PER_TIER) + 1);

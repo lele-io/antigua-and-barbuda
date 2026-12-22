@@ -822,7 +822,7 @@ loadFlags();
 gateBoot().then(banGate).then(() => Promise.race([pull(), new Promise((r) => setTimeout(r, 5000))])).then(() => {
   applyBarLabels();   // the pulled save may carry a different setting
   // JoJo pass: on now if its season started (before the Game reads techniques / rackets), else it switches itself on at JOJO_START
-  bootPoke(() => { g.toast("The Pokémon Rally Pass has started! 100 tiers, XP x1.5. Open the Pass."); g.drawTopbar?.(); });
+  bootPoke(() => { g.toast("The Pokémon Rally Pass has started! 100 tiers, XP x1.35. Open the Pass."); g.drawTopbar?.(); });
   bootJojo(() => { g.toast("The JoJo's Bizarre Adventure Rally Pass has started! Open the Pass."); g.drawTopbar?.(); });
   const g = new Game();
   // boss models (shipped + uploaded); boss portraits (portrait.js) are drawn only once they are in
