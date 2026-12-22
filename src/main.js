@@ -651,8 +651,8 @@ function gpuBlocked() {
   setTimeout(() => location.reload(), 20000);
 }
 
-// bottom-left title buttons: icon only (default) or icon + name (Settings → Button labels)
-function applyBarLabels() { document.documentElement.classList.toggle("bar-labels", !!profile().settings.barLabels); }
+// bottom-left title buttons: icon + name (default) or icon only (Settings → Button labels)
+function applyBarLabels() { document.documentElement.classList.toggle("bar-labels", profile().settings.barLabels !== false); }   // on unless turned off (owner 2026-12-21)
 applyBarLabels();
 
 // game settings (saved in profile.settings), in tabs (owner): Graphics / Camera / Controls / Interface / Racing / Account
@@ -685,7 +685,7 @@ function settings(input) {
       interface: () => [
       h("div", { class: "lbl" }, "Button labels"),
       h("div", { class: "seg" }, ...[["Off", false], ["On", true]].map(([n, v]) => h("button", {
-        class: !!profile().settings.barLabels === v ? "on" : "", onclick: () => { update((q) => (q.settings.barLabels = v)); applyBarLabels(); sfx.ui(); draw(); } }, n))),
+        class: (profile().settings.barLabels !== false) === v ? "on" : "", onclick: () => { update((q) => (q.settings.barLabels = v)); applyBarLabels(); sfx.ui(); draw(); } }, n))),
       h("div", { class: "muted", style: "font-size:13px" }, "Shows the names (Pass, Events, Summon, Loadout, Social) under the icons on the bottom-left buttons of the title screen."),
       h("div", { class: "lbl", style: "margin-top:10px" }, "Technique icons"),
       h("div", { class: "seg" }, ...[["Illustrated", "art"], ["Classic", "line"]].map(([n, v]) => h("button", {
