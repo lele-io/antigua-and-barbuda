@@ -1,0 +1,17 @@
+/* Social → Polls: polls made by players (poll.js pollsBody) */
+.ppolls { display: flex; flex-direction: column; gap: 14px; }
+.pp-add { align-self: flex-start; }
+.pp-note { font: 700 14px 'RR Body'; color: var(--sun); }
+.pp-form { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 16px; border-radius: 16px; background: var(--raised); border: 1px solid var(--hair2); }
+.pp-form .ptext { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--hair2); background: var(--panel); color: var(--text); font: 700 15px 'RR Body'; color-scheme: dark; }
+.pp-form .ptext[type="datetime-local"] { width: auto; }
+.pp-form .seg { flex-wrap: wrap; } .pp-form .seg button { font-size: 14px; padding: 6px 12px; }
+.pp-opt { display: flex; gap: 8px; align-items: center; width: 100%; } .pp-lab { font: 700 15px 'RR Body'; }
+.pp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+.pp-item { display: flex; flex-direction: column; gap: 6px; }
+.pp-item > .poll, #ui.panel-open .pp-item > .poll, .panel-open .pp-item > .poll { opacity: 1 !important; pointer-events: auto !important; visibility: visible !important; display: flex; flex-direction: column; }
+.pp-item > .poll { position: static; width: auto; max-height: none; box-shadow: none; border: 1px solid var(--hair2); animation: none; box-sizing: border-box; }
+.pp-item > .poll.ideas .plist { max-height: 260px; }
+.pp-item > .poll .popt { text-align: left; } .pp-item > .poll .pq, .pp-item > .poll .popt span { overflow-wrap: anywhere; }
+.pp-item.over > .poll { filter: brightness(.75); } .poll.over .pother { display: none; } .poll.over .pv { pointer-events: none; }
+.pp-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 30px; padding: 0 4px; font: 700 13px 'RR Body'; color: var(--text2); }

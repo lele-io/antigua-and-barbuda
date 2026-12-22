@@ -16,7 +16,7 @@ const chatClean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u
 const DM_KEEP = 300;   // DMs kept per player for their history
 const PULLS = { horizon: "Event Horizon", cupidium: "Cupidium" };
 const BAD_RE = /\b(f+u+c+k+\w*|motherf\w*|sh+i+t+(s|ty|ter|head)?|bullshit|b+i+t+c+h+\w*|c+u+n+t+s?|dick(s|head)?|pussy|pussies|ass(hole|holes|hat)|bastards?|sluts?|whores?|fag(s|got|gots)?|nigg\w*|retard(s|ed)?|cocks?|twats?|wank\w*|porn\w*|rape|kys)\b/gi;
-const chatMask = (s) => s.replace(BAD_RE, (w) => w[0] + "*".repeat(w.length - 1));
+export const chatMask = (s) => s.replace(BAD_RE, (w) => w[0] + "*".repeat(w.length - 1));
 
 // the developer's public key (same key as the Cupidium relay): only messages signed by the matching private key
 // can delete other people's chat messages

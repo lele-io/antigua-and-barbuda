@@ -71,6 +71,8 @@ export default {
         if (p.t !== "pollread" || p.id !== id || Math.abs(Date.now() - p.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
         fwd = typeof p.del === "string" ? new Request("https://poll/ideadel", { method: "POST", body: JSON.stringify({ id: p.del }) }) : new Request("https://poll/answers", { method: "GET" });
       } else if (parts[2]) return json({ error: "not found" }, 404);
+      // player polls ("p-..."): no votes once it ended or its maker removed it (store.js /polls/player)
+      if (id.startsWith("p-") && req.method === "POST" && !parts[2] && !(await env.STORE.get(env.STORE.idFromName("__polls__")).ppLive(id))) return json({ error: "This poll is over." }, 403);
       const res = await env.POLL.get(env.POLL.idFromName(id)).fetch(fwd);
       return new Response(res.body, { status: res.status, headers: { ...CORS, "content-type": "application/json" } });
     }

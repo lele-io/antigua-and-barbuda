@@ -279,7 +279,7 @@ async function pollsAct(body) {
     const m = await devSign({ t: "polls", at: Date.now(), ...body });
     const r = await fetch(RELAY + "/polls", { method: "POST", body: JSON.stringify(m) }), j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(r.status === 404 ? "the relay doesn't have /polls yet, redeploy it" : j.error || "relay said " + r.status);
-    S.cPolls = j.list; S.cpNote = { add: "Added. It's on the title screen now.", set: "Saved.", del: "Deleted." }[body.act] || "";
+    S.cPolls = j.list; S.pPolls = j.players || []; S.cpNote = { add: "Added. It's on the title screen now.", set: "Saved.", del: "Deleted.", pdel: "Deleted." }[body.act] || "";
     if (body.act === "add") S.np = null;
   } catch (e) { S.cpNote = e.message === "nokey" ? "No dev key on this device." : "Couldn't do that: " + (e.message || e); }
   render();
@@ -305,6 +305,11 @@ function addPollCard() {
     } }, "Add poll")),
     h("div", { class: "sub", style: "margin-top:6px" }, S.cpNote || ""));
 }
+// polls players made in Social → Polls (owner 2026-12-22): see their answers, delete any of them
+const playerPollCards = () => (S.pPolls || []).map((P) => { const c = pollCard(P, false);
+  c.append(h("div", { class: "row", style: "margin-top:10px" }, h("span", { class: "sub" }, `Made by ${P.by} · ${P.until > Date.now() ? "ends" : "ended"} ${new Date(P.until).toLocaleString()}`),
+    h("button", { class: "bad", onclick: () => { if (confirm(`Delete ${P.by}'s poll "${P.q}"?`)) pollsAct({ act: "pdel", id: P.id }); } }, "Delete poll")));
+  return c; });
 const myPollCards = () => (S.cPolls || []).map((P) => { const c = pollCard(P, P.on);
   c.append(h("div", { class: "row", style: "margin-top:10px" },
     h("button", { onclick: () => pollsAct({ act: "set", id: P.id, on: !P.on }) }, P.on ? "Take off the title screen" : "Put on the title screen"),
@@ -813,7 +818,7 @@ const CATS = [
 ];
 // Social (owner): a row of buttons, each opens one page (remembered in rallyriot.devsocial)
 const SOCIAL = [
-  ["poll", "Poll", "Add your own polls; the closed ones are at the bottom", () => [addPollCard(), ...myPollCards(), pollCard(TITLE_POLL, false), pollCard(LENGTH_POLL, false), rankVoteCard(), ...pollCards()]],
+  ["poll", "Poll", "Add your own polls; the closed ones are at the bottom", () => [addPollCard(), ...myPollCards(), ...playerPollCards(), pollCard(TITLE_POLL, false), pollCard(LENGTH_POLL, false), rankVoteCard(), ...pollCards()]],
   ["clips", "Clips", "Every saved match replay", () => [clipsCard()]],
   ["names", "Usernames", "Who joined, newest first", () => (S.data ? [namesCard()] : [h("div", { class: "card sub" }, "Loading…")])],
 ];

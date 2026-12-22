@@ -5,6 +5,9 @@ import { RELAY_URL } from "./net.js";
 import { h } from "./ui.js";
 import { sfx } from "./sfx.js";
 import { profile, acctGet, acctSet } from "./save.js";
+import { acctHeaders } from "./account.js";
+import { gateQuery } from "./ban.js";
+import "./playerpolls.css";
 
 // (owner 2026-12-09) idea board like the old customization one. Older polls were removed on 2026-12-10 (owner: keep only the pass one);
 // their votes stay on the relay but nothing lists them any more. dev.html → Social → Poll shows who rated each idea up / down.
@@ -90,10 +93,18 @@ function ideasBlock(P, placeholder, tag) {
   callIdeas(P).then((r) => { ideas = r.ideas; draw(); }).catch(() => { note = "Couldn't reach the server"; ideas = []; draw(); });
   return el;
 }
+// who made it (owner 2026-12-22): a player's name, or the developer for the ones from dev.html
+const tagOf = (P) => (P.by ? `Poll by ${P.by}` : String(P.id).startsWith("c-") ? "Poll by the developer" : "Community poll");
+const isOver = (P) => !!P.until && Date.now() >= P.until;
+function leftText(P) {
+  const ms = P.until - Date.now(); if (ms <= 0) return "Ended";
+  const m = Math.ceil(ms / 60e3), hr = Math.floor(m / 60), d = Math.floor(hr / 24);
+  return "Ends in " + (d >= 2 ? `${d} days` : hr >= 24 ? `1 day ${hr - 24} h` : hr ? `${hr} h ${m % 60} min` : `${m} min`);
+}
 function ideasCard(P) {
   const q = h("div", { class: "pq" }, P.q);
   if (P.titleFrom) onTop(P.titleFrom, (t) => { q.textContent = t ? `${P.q} (${t})` : P.q; });
-  return h("div", { class: "poll ideas" }, h("div", { class: "ptag" }, "Community poll"), q,
+  return h("div", { class: "poll ideas" + (isOver(P) ? " over" : "") }, h("div", { class: "ptag" }, tagOf(P)), q,
     ideasBlock(P, "Type an idea… (Enter to send)"));
 }
 
@@ -142,6 +153,7 @@ export function pollCard(P = POLLS[0]) {
     });
   }
   const draw = () => {
+    const over = isOver(P);
     el.innerHTML = "";
     // inlineIdea (owner 2026-12-13): the typed-compromise row is NOT a vote: it has no % and is left out of the total
     const voteOpts = ibox ? P.opts.filter(([v]) => v !== P.ideasOn) : P.opts;
@@ -150,9 +162,9 @@ export function pollCard(P = POLLS[0]) {
     const opt = ([v, label]) => ibox && v === P.ideasOn
       ? h("label", { class: "popt typed" }, ibox)
       : h("button", {
-      class: "popt" + (mine === v ? " on" : ""), disabled: busy || null,
+      class: "popt" + (mine === v ? " on" : ""), disabled: busy || over || null,
       onclick: () => (v === "other" ? ((typing = true), draw()) : vote(v)),
-    }, h("i", { style: `width:${mine && counts ? pct(counts[v]) : 0}%` }), h("span", {}, label), mine && counts ? h("b", {}, pct(counts[v]) + "%") : null);
+    }, h("i", { style: `width:${(mine || over) && counts ? pct(counts[v]) : 0}%` }), h("span", {}, label), (mine || over) && counts ? h("b", {}, pct(counts[v]) + "%") : null);
     const box = typing ? (() => {
       const inp = h("input", { class: "ptext", maxlength: 300, placeholder: "Type your answer…", value: sent });
       const send = () => { const t = inp.value.trim(); if (!t) return; typing = false; vote("other", t); };
@@ -161,14 +173,14 @@ export function pollCard(P = POLLS[0]) {
       return h("div", { class: "pother" }, inp, h("button", { class: "psend", onclick: send }, "Send"));
     })() : null;
     el.append(...[
-      h("div", { class: "ptag" }, "Community poll"),
+      h("div", { class: "ptag" }, tagOf(P)),
       h("div", { class: "pq" }, P.q),
       h("div", { class: "popts" }, ...voteOpts.map(opt), ...(ibox ? [opt([P.ideasOn])] : [])),
       box,
       // "Like what?" (optional): only after picking P.ideasOn; built once so its list / typed text survive redraws
       // ideasAll (owner 2026-12-13): the list shows to everyone, voted or not; the text box only after picking P.ideasOn
       P.ideasOn && (mine === P.ideasOn || P.ideasAll) ? (() => { extra ||= ideasBlock(P, "Type it here… (Enter to send)", P.ideasQ); extra.classList.toggle("noinput", !!P.inlineIdea || mine !== P.ideasOn); return extra; })() : null,
-      h("div", { class: "pfoot" }, failed ? "Couldn't reach the server" : mine === "other" && sent ? "Answer sent · tap Other to change it" : mine ? `${total} vote${total === 1 ? "" : "s"} · tap to change` : "Vote to see results")].filter(Boolean));   // (append(null) would print "null")
+      h("div", { class: "pfoot" }, over ? `${total} vote${total === 1 ? "" : "s"} · final result` : failed ? "Couldn't reach the server" : mine === "other" && sent ? "Answer sent · tap Other to change it" : mine ? `${total} vote${total === 1 ? "" : "s"} · tap to change` : "Vote to see results")].filter(Boolean));   // (append(null) would print "null")
   };
   const vote = async (v, text = "") => {
     if (busy) return;
@@ -186,4 +198,66 @@ export function pollCard(P = POLLS[0]) {
 // polls made on dev.html → Social → Poll (relay GET /polls = the ones switched on, newest first)
 export async function customPolls() {
   try { const r = await fetch(RELAY_URL + "/polls", { cache: "no-store" }); return r.ok ? (await r.json()).list || [] : []; } catch (e) { return []; }
+}
+
+// ---------------------------------------------------------------- polls made by players (Social → Polls, owner 2026-12-22)
+// relay /polls/player: anyone with an account adds one with an end time and can remove their own; it shows who made it
+async function playerApi(body) {
+  const r = await fetch(RELAY_URL + "/polls/player" + (body ? "?" + gateQuery().slice(1) : ""), { cache: "no-store", headers: acctHeaders(), ...(body ? { method: "POST", body: JSON.stringify(body) } : {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error === "locked" ? "This device can't do that." : j.error || "Couldn't reach the server");
+  return (j.list || []).filter((P) => P.until && Array.isArray(P.opts));
+}
+const SEEN = "rallyriot.pollsSeen";
+// is there a player poll you haven't seen yet? (red dot on Social)
+export async function newPolls() { try { const s = +acctGet(SEEN, 0) || 0; return (await playerApi()).some((P) => !P.mine && P.at > s && !isOver(P)); } catch (e) { return false; } }
+
+const LASTS = [["1 hour", 1], ["6 hours", 6], ["1 day", 24], ["3 days", 72], ["1 week", 168], ["2 weeks", 336]];
+const local = (t) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 60e3); return d.toISOString().slice(0, 16); };   // datetime-local value
+export function pollsBody(onSeen) {
+  const body = h("div", { class: "ppolls" }), cards = new Map();
+  let list = null, note = "", busy = false, form = null, armed = "";
+  const run = async (b, ok) => { if (busy) return false; busy = true; note = "Saving…"; draw(); let done = false;
+    try { list = await playerApi(b); note = ok; done = true; } catch (e) { note = e.message; } busy = false; draw(); return done; };
+  const typing = (e) => e.stopPropagation();
+  const field = (o) => { const i = h("input", { class: "ptext", ...o }); i.addEventListener("keydown", typing); i.addEventListener("keyup", typing); return i; };
+  const formEl = () => {
+    const F = form, kind = (v, t) => h("button", { class: F.ideas === v ? "on" : "", onclick: () => { F.ideas = v; sfx.ui(); draw(); } }, t);
+    return h("div", { class: "pp-form" },
+      field({ maxlength: 160, placeholder: "Your question", value: F.q, oninput: (e) => { F.q = e.target.value; } }),
+      h("div", { class: "seg" }, kind(false, "Pick an option"), kind(true, "Players type ideas")),
+      ...(F.ideas ? [h("div", { class: "muted" }, "Players type their own ideas and rate everyone's up or down.")] : [
+        ...F.opts.map((t, i) => h("div", { class: "pp-opt" }, field({ maxlength: 100, placeholder: `Option ${i + 1}`, value: t, oninput: (e) => { F.opts[i] = e.target.value; } }),
+          F.opts.length > 2 ? h("button", { class: "x", title: "Remove this option", onclick: () => { F.opts.splice(i, 1); draw(); } }, "✕") : null)),
+        F.opts.length < 8 ? h("button", { class: "btn sm", onclick: () => { F.opts.push(""); sfx.ui(); draw(); } }, "+ Option") : null]),
+      h("b", { class: "pp-lab" }, "How long does it last?"),
+      h("div", { class: "seg wrap" }, ...LASTS.map(([t, n]) => h("button", { class: F.hours === n ? "on" : "", onclick: () => { F.hours = n; sfx.ui(); draw(); } }, t)),
+        h("button", { class: F.hours === 0 ? "on" : "", onclick: () => { F.hours = 0; F.date ||= local(Date.now() + 864e5); sfx.ui(); draw(); } }, "Pick a date")),
+      F.hours === 0 ? field({ type: "datetime-local", min: local(Date.now() + 10 * 60e3), max: local(Date.now() + 30 * 864e5), value: F.date, oninput: (e) => { F.date = e.target.value; } }) : null,
+      h("div", { class: "row" }, h("button", { class: "btn hot", disabled: busy || null, onclick: async () => {
+        const opts = F.opts.map((t) => t.trim()).filter(Boolean), until = F.hours ? Date.now() + F.hours * 36e5 : new Date(F.date).getTime();
+        const bad = !F.q.trim() ? "Type a question first." : !F.ideas && opts.length < 2 ? "Needs at least 2 options." : !(until > Date.now()) ? "Pick an end date in the future." : "";
+        if (bad) { note = bad; return draw(); }
+        sfx.ui(); if (await run({ act: "add", q: F.q, ideas: F.ideas, opts, until }, "Your poll is up!")) { form = null; draw(); }
+      } }, "Post poll"), h("button", { class: "btn", onclick: () => { form = null; note = ""; sfx.ui(); draw(); } }, "Cancel")));
+  };
+  const item = (P) => {
+    const over = isOver(P), k = P.id + over; if (!cards.has(k)) cards.set(k, pollCard(P));   // (kept across redraws: a typed idea survives)
+    const del = P.mine ? h("button", { class: "btn sm" + (armed === P.id ? " hot" : ""), disabled: busy || null, onclick: () => {   // two clicks: the first one asks
+      sfx.ui(); if (armed !== P.id) { armed = P.id; draw(); setTimeout(() => { if (armed === P.id) { armed = ""; if (body.isConnected) draw(); } }, 3000); return; }
+      armed = ""; run({ act: "del", id: P.id }, "Poll removed."); } }, armed === P.id ? "Click again to remove" : "Remove my poll") : null;
+    return h("div", { class: "pp-item" + (over ? " over" : "") }, cards.get(k), h("div", { class: "pp-foot" }, h("span", { title: new Date(P.until).toLocaleString() }, leftText(P)), del));
+  };
+  const draw = () => {
+    const top = body.scrollTop; body.innerHTML = "";
+    body.append(form ? formEl() : h("button", { class: "btn hot pp-add", onclick: () => { form = { q: "", ideas: false, opts: ["", ""], hours: 24, date: "" }; note = ""; sfx.ui(); draw(); } }, "+ Add a poll"));
+    if (note) body.append(h("div", { class: "pp-note" }, note));
+    if (!list) body.append(h("div", { class: "muted" }, note ? "" : "Loading polls…"));
+    else if (!list.length) body.append(h("div", { class: "muted" }, "No polls yet. Add the first one!"));
+    else body.append(h("div", { class: "pp-list" }, ...list.slice().sort((a, b) => isOver(a) - isOver(b) || b.at - a.at).map(item)));
+    body.scrollTop = top;
+  };
+  draw();
+  playerApi().then((L) => { list = L; if (L.length) acctSet(SEEN, Math.max(...L.map((P) => P.at), +acctGet(SEEN, 0) || 0)); onSeen?.(); if (body.isConnected) draw(); }).catch((e) => { note = e.message; list ||= []; if (body.isConnected) draw(); });
+  return body;
 }

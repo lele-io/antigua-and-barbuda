@@ -33,7 +33,8 @@
 //                          took the `give` items out of its save (escrow). POST /trades/<id> {act, by, k}: accept / decline (the
 //                          receiver), cancel / collect (the sender, k must match fk). Items move in the clients' saves.
 import { DurableObject } from "cloudflare:workers";
-import { devOk } from "./chat.js";
+import { devOk, chatMask } from "./chat.js";
+import { gateAdmit } from "./gate.js";
 import { rlSwitch } from "./index.js";
 import { pksOp } from "./pks.js";
 // Cloudflare Turnstile token check (account creation)
@@ -202,8 +203,27 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     if (!/^[A-Za-z0-9_-]{4,64}$/.test(id) || !v.length) return json({ error: "bad" }, 400);
     return json(await st.rtAdd(id, v));
   }
+  // polls made by players (Social → Polls, owner 2026-12-22). Needs a signed-in account (x-acct-u / x-acct-k):
+  // GET /polls/player -> {list: [{id, q, ideas, opts, by, at, until, mine}]} (running ones + the ones that ended in the last 3 days);
+  // POST {act:"add", q, ideas, opts, other, until (ms)} (2 running per account, 10 minutes to 30 days) or {act:"del", id} (your own only)
+  if (parts[0] === "polls" && parts[1] === "player") {
+    const st = env.STORE.get(env.STORE.idFromName("__polls__"));
+    let u = ""; try { u = decodeURIComponent(req.headers.get("x-acct-u") || ""); } catch (e) {}
+    u = u.trim().replace(/\s+/g, " ").slice(0, 16);
+    const key = u.toLowerCase(), k = req.headers.get("x-acct-k") || "";
+    const ok = key.length >= 2 && /^[0-9a-f]{64}$/.test(k) && (await env.STORE.get(env.STORE.idFromName("__acct__" + key)).acctAuth(k)).ok;
+    const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
+    if (req.method === "GET") return out({ list: await st.ppList(ok ? key : "") });
+    if (req.method !== "POST") return json({ error: "method" }, 405);
+    if (!ok) return json({ error: "Log in to your account first." }, 401);
+    if (!(await gateAdmit(env, req, url.searchParams.get("dv"), url.searchParams.get("t")))) return json({ error: "locked" }, 403);
+    const body = await req.text(); if (body.length > 4000) return json({ error: "too large" }, 413);
+    let j; try { j = JSON.parse(body); } catch (e) { return json({ error: "bad json" }, 400); }
+    const r = j?.act === "add" ? await st.ppAdd(key, u, j) : j?.act === "del" ? await st.ppDel(key, String(j.id || "")) : { error: "bad action" };
+    return out(r.error ? r : { ok: true, list: await st.ppList(key) }, r.error ? 400 : 200);
+  }
   // community polls made on dev.html → Social → Poll. GET /polls -> {list: the ones on the title screen}; POST dev-signed {t:"polls", at, act}:
-  // "list" (all), "add" {q, ideas, opts: [labels], other}, "set" {id, on}, "del" {id} -> {ok, list}. Votes stay in the Poll object of that id.
+  // "list" (all), "add" {q, ideas, opts: [labels], other}, "set" {id, on}, "del" {id}, "pdel" {id} (a player's poll) -> {ok, list, players}. Votes stay in the Poll object of that id.
   if (parts[0] === "polls") {
     const st = env.STORE.get(env.STORE.idFromName("__polls__"));
     if (req.method === "GET") return new Response(JSON.stringify({ list: (await st.pollsGet()).filter((x) => x.on) }), { headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store" } });
@@ -362,7 +382,8 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       if (await na.acctExists()) return json({ error: "that username is taken" }, 409);
       const data = await acct.acctGet(); if (!data) return json({ error: "no saved data yet" }, 404);
       const r = await na.acctNew(nk, data); if (!r.ok) return json({ error: "that username is taken" }, 409);
-      await acct.acctDelete(); await board.boardMove(key, nkey, nu.trim().slice(0, 16)); return json({ ok: true });
+      await acct.acctDelete(); await board.boardMove(key, nkey, nu.trim().slice(0, 16));
+      await env.STORE.get(env.STORE.idFromName("__polls__")).ppMove(key, nkey, nu.trim().slice(0, 16)); return json({ ok: true });
     }
     if (op === "pw" && req.method === "POST") {
       const nk = req.headers.get("x-acct-nk") || ""; if (!/^[0-9a-f]{64}$/.test(nk)) return json({ error: "bad request" }, 400);
@@ -398,6 +419,33 @@ export class Store extends DurableObject {
     const g = await this.ctx.storage.get("g:" + id); if (!g || !g.k || !g.n || g.undoOf || !!g.undone === on) return null;
     await this.ctx.storage.put("g:" + id, { ...g, undone: on }); return g;
   }
+  // "__polls__" pp = polls made by players: [{id, u: account key, by, q, ideas, opts, at, until}] (dropped 3 days after they end)
+  async ppAll() { return ((await this.ctx.storage.get("pp")) || []).filter((x) => x.until > Date.now() - 3 * 864e5); }
+  async ppList(me) { return (await this.ppAll()).map(({ u, ...x }) => ({ ...x, mine: !!me && u === me })); }
+  async ppLive(id) { return (await this.ppAll()).some((x) => x.id === id && x.until > Date.now()); }
+  async ppAdd(u, by, p) {
+    const now = Date.now(), list = await this.ppAll(), clean = (t, n) => chatMask(String(t ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n));
+    const q = clean(p.q, 160), ideas = !!p.ideas, L = ideas ? [] : (Array.isArray(p.opts) ? p.opts : []).map((t) => clean(t, 100)).filter(Boolean);
+    const until = Math.round(+p.until || 0);
+    if (!q) return { error: "Type a question first." };
+    if (!ideas && L.length < 2) return { error: "Needs at least 2 options." };
+    if (L.length > 8) return { error: "8 options at most." };
+    if (until < now + 9 * 60e3) return { error: "Pick an end time at least 10 minutes from now." };
+    if (until > now + 30.1 * 864e5) return { error: "A poll can run for 30 days at most." };
+    const live = list.filter((x) => x.until > now);
+    if (live.filter((x) => x.u === u).length >= 2) return { error: "You already have 2 polls running. Remove one first." };
+    if (live.length >= 60) return { error: "Too many polls are running right now. Try again later." };
+    const opts = L.map((t, i) => ["o" + (i + 1), t]);
+    await this.ctx.storage.put("pp", [{ id: "p-" + now.toString(36) + Math.random().toString(36).slice(2, 8), u, by, q, ideas, opts, at: now, until }, ...list]);
+    return { ok: true };
+  }
+  async ppDel(u, id, dev) {
+    const list = await this.ppAll(), x = list.find((y) => y.id === id);
+    if (!x) return { error: "That poll is already gone." };
+    if (!dev && x.u !== u) return { error: "Only the player who made it can remove it." };
+    await this.ctx.storage.put("pp", list.filter((y) => y !== x)); return { ok: true };
+  }
+  async ppMove(u, nu, by) { const list = await this.ppAll(); if (list.some((x) => x.u === u)) await this.ctx.storage.put("pp", list.map((x) => (x.u === u ? { ...x, u: nu, by } : x))); }
   async pollsGet() { return (await this.ctx.storage.get("polls")) || []; }
   async pollsAct(p) {
     let list = await this.pollsGet();
@@ -412,9 +460,10 @@ export class Store extends DurableObject {
       list = [{ id: "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), q, ideas, opts, on: true, at: Date.now() }, ...list];
     } else if (p.act === "set") list = list.map((x) => (x.id === p.id ? { ...x, on: !!p.on } : x));
     else if (p.act === "del") list = list.filter((x) => x.id !== p.id);
+    else if (p.act === "pdel") await this.ppDel("", String(p.id || ""), true);
     else if (p.act !== "list") return { error: "bad action" };
-    if (p.act !== "list") await this.ctx.storage.put("polls", list);
-    return { ok: true, list };
+    if (p.act !== "list" && p.act !== "pdel") await this.ctx.storage.put("polls", list);
+    return { ok: true, list, players: await this.ppList("") };
   }
   async flagsGet() { return (await this.ctx.storage.get("flags")) || {}; }
   async flagsSet(f) { const cur = (await this.ctx.storage.get("flags")) || {}; const next = { ...cur, ...f }; await this.ctx.storage.put("flags", next); return { ok: true, flags: next }; }

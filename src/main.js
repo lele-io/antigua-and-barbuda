@@ -40,7 +40,7 @@ import { item } from "./tickets.js";
 import { banGate } from "./ban.js";
 import { loadFlags } from "./flags.js";
 import { spotlight } from "./spotlight.js";
-import { pollCard, customPolls } from "./poll.js";
+import { pollCard, customPolls, pollsBody, newPolls } from "./poll.js";
 import { saveClip, loadClip, loadClipBody, cutClip, unpack, gunzip, clipAct, replayBar, replaysBody, newClips, markMineNew } from "./replay.js";
 import { trimmer } from "./trim.js";
 import { bossPlayer, bossDef, BOSS_IDS, bossLive } from "./bosses.js";
@@ -250,7 +250,8 @@ class Game {
     const socialMenu = h("div", { class: "popmenu", hidden: true },
       small("players", "players", "Leaderboards", "players"),
       (this.clipsBtn = small("replays", "replay", "Clips", "replays")),
-      (this.tradeBtn = small("trade", "trade", "Trade", "trade")));
+      (this.tradeBtn = small("trade", "trade", "Trade", "trade")),
+      (this.pollsBtn = small("pollsbtn", "polls", "Polls", "polls")));
     const socialBtn = (this.socialBtn = h("button", { class: "sbtn social", title: "Social", "aria-label": "Social", onclick: (e) => { e.stopPropagation(); sfx.ui(); socialMenu.hidden = !socialMenu.hidden; } }, h("span", { class: "tin" }, ...icon2("w_social", "t_chat"), h("span", { class: "tl" }, "Social"))));
     const closePop = () => (socialMenu.hidden = true);
     socialMenu.addEventListener("click", closePop);
@@ -279,7 +280,7 @@ class Game {
     // glowing red dot on Clips when someone posted a new clip (cleared when the Clips page opens)
     const lob = lobby, poll = () => {
       if (this.lobby !== lob) return clearInterval(this.clipPoll);
-      Promise.all([newClips(), tradeWaiting()]).then(([clips, trades]) => { if (this.lobby !== lob) return; this.clipDot(clips, clips || trades > 0); this.tradeDot(trades); });
+      Promise.all([newClips(), tradeWaiting(), newPolls()]).then(([clips, trades, polls]) => { if (this.lobby !== lob) return; this.clipDot(clips, clips || trades > 0 || polls); this.tradeDot(trades); this.pollDot(polls); });
     };
     clearInterval(this.clipPoll); this.clipPoll = setInterval(poll, 90e3);
     (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(poll, { timeout: 4000 });   // (load speed: after the title is up)
@@ -288,6 +289,7 @@ class Game {
   showcaseTip() {
     spotlight({ find: () => this.topbar?.querySelector(".ibtn.techs"), title: "See what Cupidium can do", text: "Every power in slow motion is in here. Press the button to watch.", onGo: () => this.openMenu("techs", "rackets") });
   }
+  pollDot(on) { const b = this.pollsBtn; if (!b) return; b.querySelector(".newdot")?.remove(); if (on) b.append(h("span", { class: "newdot", title: "New poll" })); }
   tradeDot(n) { const b = this.tradeBtn; if (!b) return; b.querySelector(".badge")?.remove(); if (n) b.append(h("span", { class: "badge" }, String(n))); }
   clipDot(on, social = on) {
     for (const [b, v] of [[this.clipsBtn, on], [this.socialBtn, social]]) { if (!b) continue; b.querySelector(".newdot")?.remove(); if (v) b.append(h("span", { class: "newdot", title: "Something new" })); }
@@ -350,6 +352,7 @@ class Game {
     else if (id === "players") pn = openPlayers(this.ui);
     else if (id === "replays") pn = panel(this.ui, "Clips", null, replaysBody(this));
     else if (id === "sim") pn = openSim(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar(), sub);
+    else if (id === "polls") { pn = panel(this.ui, "Polls", null, pollsBody(() => { const d = !!this.pollsBtn?.querySelector(".newdot"); this.pollDot(false); if (d && !this.clipsBtn?.querySelector(".newdot") && !this.tradeBtn?.querySelector(".badge")) this.socialBtn?.querySelector(".newdot")?.remove(); })); }
     else if (id === "trade") pn = openTrade(this.ui, () => this.drawTopbar());
     else if (id === "pass") pn = openPass(this.ui, () => this.drawTopbar());
     else if (id === "events") pn = openEvents(this.ui, (cfg) => { pn.close(); this.startMatch(cfg); }, () => this.drawTopbar(), sub);
