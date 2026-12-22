@@ -527,8 +527,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   drifts toward `m.landing`, and `match.kumaSave` (host / offline, `KUMA_CD` 2.5 s, 1.3 m) swats shots back (hit `km`).
 - Title poll is an idea board (`POLL.ideas`, id "custom-ideas"): relay Poll DO `i:<id>` ideas (max 3 per voter, 140 chars) with up/down
   rates `r:<id>:<voter>`; GET returns `ideas`; dev.html Poll answers lists them with Delete (dev-signed `{t:"pollread", del}`).
-- Negative Hollow debuff `negative` is 3 s (owner: "barely does anything"): first `NEG_SLUMP` 1.3 s the victim collapses on all fours
-  (player.js: move ×0.05, no jump, reach ×0.5; pose via Rig.set + bob, gloom particles), then 60% slower for the rest.
+- Negative Hollow debuff `negative` is 1 s (owner 2026-12-22: nerfed from 3 s, was "basically just frozen"): the victim is on all fours
+  (player.js: move ×0.6, dash works, no jump, reach ×0.5; pose via Rig.set + bob, gloom particles).
 - Zoro technique `asura` (Nine Sword Style: Asura, legendary, summonable): 6 s buff (player.js reach ×1.4, shot ×1.12; computeShot treats it
   like Flow = every contact PERFECT, quiet halo); awakening "King of Hell: Three Thousand Worlds"; liberation iaido, domain storm.
 - Endless: Mahoraga's `recover` mul = max(0.35, 0.8/k²) (fast returns used to land during his swing recovery).

@@ -51,7 +51,7 @@ export const SKILLS = [
   { id: "valkyrie", name: "Water Magic: Valkyrie Armor", rarity: "epic", cd: 24, dur: 6, color: "#5ad1ff", text: "Clad in armor of water for 6 s: +30% reach and 15% faster footwork." },
   { id: "zephyr", name: "Wind Magic: Spirit of Zephyr", rarity: "rare", cd: 20, dur: 5, color: "#7dffb0", fx: "bolt", text: "The wind spirit carries you for 5 s: 20% faster, higher jumps and your dash recharges twice as fast." },
   { id: "hollow", name: "Negative Hollow", rarity: "legendary", cd: 24, dur: 0, color: "#ff9ad5", fx: "ghost",
-    text: "A negative ghost flies through the other team: they collapse on all fours in despair for 1.3 s (can't move, jump or dash, half reach), then drag themselves up 60% slower for 1.7 s more." },
+    text: "A negative ghost flies through the other team: they collapse on all fours in despair for 1 s (40% slower, can't jump, half reach)." },
   // Mahoraga (Endless only, owner's ask): the Dharma wheel. Never summoned (boss: "mahoraga" is not a real boss id: hidden unless owned)
   { id: "wheel", name: "Dharma Wheel", rarity: "legendary", boss: "mahoraga", cd: 18, dur: 4, color: "#f2d27a",
     text: "The wheel turns: for 4 s he reaches 20% further and moves 10% faster." },
@@ -157,7 +157,7 @@ export const DEBUFF = {
   gummed: { name: "Gummed", color: "#ff5fb4", dur: 2.5, fx: "35% slower, slow dash" },
   scorched: { name: "Scorched", color: "#ff6a3d", dur: 2.5, fx: "35% slower" },
   rooted: { name: "Rooted", color: "#4fd06a", dur: 3, fx: "25% slower, dash locked" },            // Plant Magic: Thorny Bind
-  negative: { name: "Negative", color: "#ff9ad5", dur: 3, fx: "collapse in despair (1.3 s: can't move), then 60% slower, no jump or dash" },   // Perona: Negative Hollow
+  negative: { name: "Negative", color: "#ff9ad5", dur: 1, fx: "collapse in despair: 40% slower, no jump, half reach" },   // Perona: Negative Hollow
   hacked: { name: "Short Circuit", color: "#00f0ff", dur: 3, fx: "30% slower, 15% less reach, glitched view" },   // Quickhack (Rally Pass)
   cleaved: { name: "Cleaved", color: "#c8102e", dur: 4, fx: "20% slower, 20% less reach" },          // Sukuna
   // awakening abilities (awabil.js, 2026-12-09 update): court zones and awakening effects

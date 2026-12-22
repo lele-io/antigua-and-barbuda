@@ -91,8 +91,6 @@ function brighten(root, k = 0.55) {
   });
 }
 
-const NEG_SLUMP = 1.3, NEG_DUR = 3, NEG_SLUMP_END = NEG_DUR - NEG_SLUMP;   // Negative Hollow: slump, then slow (keep NEG_DUR = DEBUFF.negative.dur)
-
 export class Player {
   constructor(match, { id, name, team, racket = "practice", rank = 0, kind = "local", slot = 0, look = null, skill = "", boss = null, wall = false, mul = null, omni = null, awk = 0, noAwaken = false, fv = 0, model = null, size = 1, hands = null }) {
     this.match = match; this.id = id; this.name = name; this.team = team; this.kind = kind; this.slot = slot;
@@ -199,10 +197,9 @@ export class Player {
     if (b.compass) { d.move *= 1.25; d.reach *= 1.2; d.chargeTime *= 0.5; }   // Akaza: Compass Needle
     if (b.titan) { d.reach *= 1.6; d.jump *= 1.15; d.shot *= 1.1; d.move *= 0.9; }   // Attack Titan form
     if (b.armored) { d.reach *= 1.25; d.shot *= 1.1; }                  // Armored Titan
-    // Perona: Negative Hollow (owner: "barely does anything, I can't see the difference"): now 3 s. The first NEG_SLUMP s they
-    // collapse on all fours in despair (can't move, jump, dash, and barely reach), then they drag themselves up 60% slower
-    if (b.negative > NEG_SLUMP_END) { d.move *= 0.05; d.jump = 0; d.dashCd *= 20; d.reach *= 0.5; d.chargeTime *= 3; }
-    else if (b.negative) { d.move *= 0.4; d.jump *= 0.25; d.dashCd *= 8; d.chargeTime *= 2; }
+    // Perona: Negative Hollow (owner 2026-12-22: nerfed from 3 s, "basically just frozen"): 1 s on all fours, crawling at 60% speed, dash works
+    // (no dashCd multiplier: a dash during it used to lock the dash for ~10 s+ after the debuff was gone)
+    if (b.negative) { d.move *= 0.6; d.jump = 0; d.reach *= 0.5; d.chargeTime *= 3; }
     if (b.berserk) { d.shot *= 1.15; d.reach *= 1.1; d.jump *= 1.12; }  // Berserk implant (Rally Pass)
     // awakening abilities (awabil.js): zones and awakening effects
     if (b.zslow) d.move *= 0.6;
@@ -226,9 +223,7 @@ export class Player {
   tickBuffs(dt) {
     let ch = false;
     this.skillCd = Math.max(0, this.skillCd - dt);
-    const negWas = this.buffs.negative > NEG_SLUMP_END;
     for (const k in this.buffs) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; if (this.debUp) delete this.debUp[k]; if (k === "meteor") delete this.arm.meteor; ch = true; } }
-    if (negWas && !(this.buffs.negative > NEG_SLUMP_END)) ch = true;   // Negative Hollow: the slump ends
     if (ch) this.refreshD();
     return ch;
   }
@@ -401,10 +396,8 @@ export class Player {
     else if (s.st === "recover") { target = ARM_IDLE; k = 10; }
     this.armA += (target - this.armA) * Math.min(1, k * dt);
     poseAthlete(this.rig, { run, phase: this.animT * 1.2, air: !this.onGround, dash: this.dashT > 0, swing: s.st, charge: s.charge, armA: this.armA - Math.PI * 2 });
-    // Negative Hollow: on all fours, head hung (remote players: the first NEG_SLUMP s after the debuff shows up in their state)
-    const neg = this.kind === "remote" ? (this.remoteBuffs || []).includes("negative") : this.buffs.negative > 0;
-    if (neg && this.negSince == null) this.negSince = this.match?.time || 0; else if (!neg) this.negSince = null;
-    const slump = neg && (this.kind === "remote" ? (this.match?.time || 0) - this.negSince < NEG_SLUMP : this.buffs.negative > NEG_SLUMP_END);
+    // Negative Hollow: on all fours, head hung
+    const slump = this.kind === "remote" ? (this.remoteBuffs || []).includes("negative") : this.buffs.negative > 0;
     this.slumpK = Math.max(0, Math.min(1, (this.slumpK || 0) + (slump ? 6 : -4) * dt));
     if (this.slumpK > 0) {
       const k = this.slumpK, R = this.rig;
