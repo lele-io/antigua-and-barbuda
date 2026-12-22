@@ -966,7 +966,9 @@ export class Match {
     }
     this.clash = { L, R, t: -CLASH_READY, P: 0, n: {}, d: {}, r: {}, st: {}, send: 0, el, end: false, tl: [], tlT: 0, mash: mine || helper, helper: helper ? (me.team === a.team ? a : b) : null, rx: {} };
     const seed = clSeed(L.p, R.p, this.clashN = (this.clashN || 0) + 1);
-    const pick = this.camEligible(L.p, R.p) && Math.random() < CAM_CHANCE ? CAM_MODES[Math.floor(Math.random() * CAM_MODES.length)] : CL_MODES[Math.floor(Math.random() * CL_MODES.length)];
+    // party host's choice (online.js): "mog" / "sixseven" = every eligible clash is that one, true = mixed (CAM_CHANCE)
+    const camPick = this.opts.camClash, always = CAM_MODES.includes(camPick) ? camPick : null;
+    const pick = this.camEligible(L.p, R.p) && (always || Math.random() < CAM_CHANCE) ? always || CAM_MODES[Math.floor(Math.random() * CAM_MODES.length)] : CL_MODES[Math.floor(Math.random() * CL_MODES.length)];
     this.clashMode(this.clash, this.authority && !this.replay ? pick : CL_MODES[seed % CL_MODES.length], 1.3 + ((seed >>> 8) % 1000) / 1000 * 2.2);
     // replay: the recorded tug-of-war (push timeline + result) comes from the next "ce" event
     if (this.replay) { const ce = this.replay.clashAfter(); if (ce) { this.clash.tl = ce[3] || []; this.clash.w = ce[2]; } }

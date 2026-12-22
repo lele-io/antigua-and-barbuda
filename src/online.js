@@ -140,9 +140,10 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
   const visSeg = h("div", { class: "seg" });
   // Camera domain clashes (camclash.js: Mog-off / 6-7 Speed): the host's switch, sent in "start" (owner 2026-12-21: party setting, host only)
+  // true = mixed (some clashes use the camera), "mog" / "sixseven" = every clash is that one, false = off (owner 2026-12-21)
   let cam = true;
   const camSeg = h("div", { class: "seg", title: "Mog-off / 6-7 Speed domain clashes with the webcam (only when every player is a person)" });
-  const drawCam = () => { camSeg.innerHTML = ""; for (const [n, v] of [["Camera clashes on", true], ["Off", false]]) camSeg.append(h("button", { class: cam === v ? "on" : "", onclick: () => { cam = v; sfx.ui(); drawCam(); } }, n)); };
+  const drawCam = () => { camSeg.innerHTML = ""; camSeg.append(h("span", { class: "segl" }, "Camera clashes")); for (const [n, v] of [["Mixed", true], ["Always Mog-off", "mog"], ["Always 6-7", "sixseven"], ["Off", false]]) camSeg.append(h("button", { class: cam === v ? "on" : "", onclick: () => { cam = v; sfx.ui(); drawCam(); } }, n)); };
   const drawVis = () => { visSeg.innerHTML = ""; for (const [n, v] of [["Public", true], ["Private", false]]) visSeg.append(h("button", { class: party.pub === v ? "on" : "", onclick: () => { party.setPublic(v); drawVis(); } }, n)); };
   const start = h("button", { class: "btn start", disabled: true, onclick: () => go() }, "Start");   // enabled once connected + everyone is Ready
   // your racket / technique / Stand pickers: the Loadout's icon cards (owned only, rarest first); picking one equips it and un-readies you
@@ -283,7 +284,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, cam 
   const meP = roster.find((p) => p.id === me);
   const first = (t) => roster.find((p) => p.team === t && !p.bot) || roster.find((p) => p.team === t);
   const tn = (t) => (boss && t === boss.team ? boss.name : size === 1 ? roster.find((p) => p.team === t)?.name : spectate ? `${first(t)?.name || "Team " + (t + 1)}'s team` : t === meP.team ? "Your team" : "Rivals");
-  return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, camClash: cam !== false, boss: boss ? boss.boss : undefined, courtK: boss ? courtFor(roster.filter((p) => !p.boss).length) : 1, online: { conn, me, hostId, size, roster, points, cam, spectate, party } });
+  return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, camClash: cam === "mog" || cam === "sixseven" ? cam : cam !== false, boss: boss ? boss.boss : undefined, courtK: boss ? courtFor(roster.filter((p) => !p.boss).length) : 1, online: { conn, me, hostId, size, roster, points, cam, spectate, party } });
 }
 
 // end-screen rematch: the host restarts the same room with the same teams (anyone who left is a bot now);

@@ -1519,3 +1519,4 @@ body:has(.trim) .rpwrap { display: none; }
 .clash .cc-num { font: 700 44px/1 'RR Display', sans-serif; color: var(--cc); text-shadow: 0 3px 0 #000, 0 0 18px var(--cc); font-variant-numeric: tabular-nums; }
 .clash .cc-note { min-height: 16px; font: 600 12px 'RR Body', sans-serif; color: #ffe9a8; text-shadow: 0 1px 3px #000; }
 .clash.ready .cl-cam { top: auto; bottom: 6vh; }
+.seg .segl { align-self: center; padding: 0 10px 0 6px; font: 700 13px 'RR Body'; color: var(--text2); white-space: nowrap; }   /* label inside a seg (party: Camera clashes) */

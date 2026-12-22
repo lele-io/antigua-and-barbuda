@@ -963,6 +963,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Face Landmarker / Pose Landmarker lite from Google storage, loaded on demand; `preloadCam` at online match start). Clash modes `mog` (face
   geometry score `mogScore`, weights `MOG_W`, best smoothed score x10 = points) and `sixseven` (wrist swaps = pumps). Rolled by the host only
   when `camEligible`: online, every player on both teams human + `camOk` (clients send `{k:"cam", ok}` = camera present,
-  re-sent every 15 s; party host's switch `cam` in the "start" message → Match opts `camClash`, online.js `camSeg`); `CAM_CHANCE` 0.5. `camStart` adds `CAM_EXTRA` ready time; `{k:"cmf"}` = packed landmark points +
+  re-sent every 15 s; party host's switch `cam` (true = mixed / "mog" / "sixseven" = always that one / false) in the "start" message → Match opts `camClash`, online.js `camSeg`); `CAM_CHANCE` 0.5. `camStart` adds `CAM_EXTRA` ready time; `{k:"cmf"}` = packed landmark points +
   shown score (opponent wireframe panels `.cl-cam`). Video never sent. Test with a stubbed getUserMedia (canvas.captureStream of a photo).
 
