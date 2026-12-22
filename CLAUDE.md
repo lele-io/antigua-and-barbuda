@@ -967,6 +967,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   shown score + `j` = 192x144 JPEG data URL ~8/s (`CamRound.snap`; opponent panels `.cl-cam` draw it + the wireframe; owner: wireframe-only
   looked black). 6-7 counts wrist swaps around a slow average (`PUMP_H` 0.07 shoulder widths). endClash re-grabs the mouse (`Input.relock`,
   also on any game key press). Test with a stubbed getUserMedia (canvas.captureStream of a photo).
+- WuWa rework (owner 2026-12-21: "not just +__%"): `rover` (Echoing Overture, `echo`: useSkill casts `match.lastSk[other team]`, recorded in
+  skillGoes; fallback = its armed `shot`; awakened echo cd ×0.5). `saves` / `saveName` techniques (camellya 2, shorekeeper 1 each) =
+  `match.wuSave` (host, like ghostSave, hit `wu`, counts in `p.wuN`, refilled on each use). denia buff = every shot `ph`; galbrena buff =
+  applyHit scorches the foe nearest the landing 1.2 s; aemeath buff = `onDash` → `startOdm`. Camera clashes (mog / sixseven) never tie.
 - Robin (HSR, MMD .pmx from MMDHoyoDownloads, no redistribution: local-bosses only) = aw_robin.glb: imported headless with the mmd_tools
   extension (installed from extensions.blender.org zip; online sync fails on an expired cert), MMD bones mapped by Japanese name
   (下半身 上半身 上半身2 首 頭 腕 ひじ 手首 足 ひざ 足首, D / EX bones re-parented under the real ones), MMD node groups replaced by

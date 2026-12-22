@@ -59,7 +59,7 @@ export const DOMAIN_OF = {
   cyclone: "wind", zephyr: "wind", rubber: "cartoon", spark: "blackflash", gravity: "space", portal: "space",
   flow: "ocean", valkyrie: "ocean", frost: "ice", domain: "void", infinity: "void", overclock: "cyber", bungee: "circus",
   shrine: "shrine", titan: "steam", colossal: "steam", thorns: "forest", hollow: "thriller", robin: "aria", bunch: "jungle",
-  hsin: "sanctum", lucilla: "ice", denia: "stage", hiyuki: "ice", aemeath: "daybreak", lynae: "prism", chisa: "abyss", galbrena: "fire", qiuyuan: "bamboo", augusta: "storm", phrolova: "waltz", carlotta: "mirror", camellya: "bloom", shorekeeper: "space", changli: "fire", jinhsi: "loong",
+  hsin: "sanctum", lucilla: "ice", denia: "stage", hiyuki: "ice", aemeath: "daybreak", lynae: "prism", chisa: "abyss", galbrena: "fire", qiuyuan: "bamboo", augusta: "storm", phrolova: "waltz", carlotta: "mirror", camellya: "bloom", shorekeeper: "space", changli: "fire", jinhsi: "loong", rover: "space",
   hypnosis: "mirror", deathbeam: "namek", susanoo: "susanoo", zawarudo: "timestop", amenominaka: "moon", compass: "compass", decay: "ruins", quake: "quake", rumbling: "paths", quickhack: "netspace", berserk: "rage",
 };
 

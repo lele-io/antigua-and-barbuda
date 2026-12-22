@@ -245,7 +245,10 @@ const UPD = [
         "The party menu fills the whole screen: players and match settings on the left, your racket / technique picker on the right",
         "Parties: Start needs at least 2 players and there are no bot seats any more (teams come from who is in the party)",
         "Parties: when a player leaves, the match stops for everyone with a notice instead of a bot taking over",
-        "Title screen buttons show their names by default (Settings → Button labels turns them off)"] } },
+        "Title screen buttons show their names by default (Settings → Button labels turns them off)",
+        "New legendary technique: Rover (Echoing Overture) casts the last technique the other team used as your own (nothing to copy: a PERFECT, faster shot)",
+        "Wuthering Waves reworks: Camellya's vines return up to 2 shots, the Shorekeeper's stars return one shot per teammate, Denia's shots vanish for the other team, Galbrena brands whoever has to return her shots, Aemeath's dashes rocket her to the landing spot",
+        "Mog-off and 6-7 domain clashes always have a winner (no more both domains shattering)"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)

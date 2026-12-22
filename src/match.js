@@ -570,7 +570,7 @@ export class Match {
       this.fx.emit(new THREE.Vector3(...sh.p), "#ffffff", 16, 2.5, 0.4);
       this.ui?.banner("NET!", "#ffffff", 0.9);
     }
-    if (this.wallSave() || this.titanSave() || this.kumaSave() || this.banana.save() || this.ghostSave() || this.photonSave() || this.horizonSave() || this.cupid.save() || this.ab.save()) return;
+    if (this.wallSave() || this.titanSave() || this.kumaSave() || this.banana.save() || this.ghostSave() || this.wuSave() || this.photonSave() || this.horizonSave() || this.cupid.save() || this.ab.save()) return;
     const out = Math.abs(sh.p[0]) > COURT.arenaX || Math.abs(sh.p[2]) > COURT.arenaZ || sh.p[1] > COURT.ceiling;
     if (this.state !== "rally" || !this.authority) {
       // online clients don't score, but a dead shuttle (landed or out of the arena) must stop: nobody may hit it while
@@ -719,6 +719,16 @@ export class Match {
     }
     const S = SKILL[p.skill];
     if (!S || p.skillCd > 0 || (this.state !== "rally" && this.state !== "serve")) return;
+    // Rover (Echoing Overture): cast the other team's last technique as your own; nothing to copy = Spectro Frazzle (armed shot below)
+    const echo = S.echo && this.lastSk?.[1 - p.team];
+    if (echo && SKILL[echo] && !p.buffs.confiscated && !p.buffs.burnout) {
+      const awake = p.buffs.awaken > 0;
+      p.skill = echo; p.skillCd = 0; this.useSkill(p); p.skill = S.id;
+      p.skillCd = S.cd * (awake ? 0.5 : 1) * (p.mul?.cd ?? 1);
+      this.vfx.hitOn(p, S.color); this.fx.emit(p.pos.clone().setY(1.6), S.color, 50, 4, 0.6);
+      if (p === this.local || this.local?.team === p.team) this.ui?.popGlowC?.("ECHO · " + SKILL[echo].name, S.color);
+      return;
+    }
     if (p.buffs.confiscated) { if (p === this.local) this.ui?.pop("Confiscated!", DEBUFF.confiscated.color, true); return; }   // Deadly Sentencing
     if (p.buffs.burnout) { if (p === this.local) this.ui?.pop("Burnt out!", DEBUFF.burnout.color, true); return; }             // lost a domain clash
     if (this.mahoN(p) >= 3) { if (p === this.local) this.ui?.pop("Mahoraga adapted to it!", "#f2d27a", true); return; }        // Mahoraga's domain
@@ -1081,7 +1091,9 @@ export class Match {
     for (const s of [c.L, c.R]) if (!this.players.includes(s.p)) return this.endClash((s === c.L ? c.R : c.L).p.id);   // left the match
     if (this.replay) { if (c.t >= Math.max(1, c.tl.length / 10)) this.endClash(c.w ?? ""); return; }
     if (this.authority && c.t >= c.dur) {
-      const w = c.mode === "react" ? this.clashReactWinner(c) : Math.abs(a - b) / (a + b + 1e-6) < 0.02 ? "" : a > b ? c.L.p.id : c.R.p.id;   // (6% was too wide for ~5 prompts: one GOOD tied)
+      const w = c.mode === "react" ? this.clashReactWinner(c)
+        : CAM_KIND[c.mode] ? (a > b || (a === b && Math.random() < 0.5) ? c.L.p.id : c.R.p.id)   // camera clashes never shatter both (owner 2026-12-21): someone always wins
+        : Math.abs(a - b) / (a + b + 1e-6) < 0.02 ? "" : a > b ? c.L.p.id : c.R.p.id;   // (6% was too wide for ~5 prompts: one GOOD tied)
       this.net?.send({ k: "clr", w });
       this.endClash(w);
     } else if (!this.authority && c.t >= c.dur + 2.5) this.endClash(c.P > 0.03 ? c.L.p.id : c.P < -0.03 ? c.R.p.id : "");   // host never answered
@@ -1478,6 +1490,8 @@ export class Match {
   }
   // what everyone sees / feels when a technique goes off (also run for other clients' players on the "sk" message)
   skillGoes(p, S) {
+    if (!S.echo) (this.lastSk ||= {})[p.team] = S.id;   // Rover copies the latest one (every client sees every technique)
+    if (S.saves) for (const q of this.players) if (q.team === p.team && q.wuN) delete q.wuN[S.id];   // Camellya / Shorekeeper: fresh returns on every use
     const mine = p === this.local;
     const redHaki = S.id === "haki" && upd("oth");   // (its burst is red-black instead of the gold pillar: see hakiStorm)
     if (!this.quietVfx) this.vfx.activate(p, redHaki ? { ...S, color: "#e0102e" } : S, mine);
@@ -1573,7 +1587,12 @@ export class Match {
     if (p === this.local) this.ui?.chargeTier(tier);   // silent on purpose: a ding per tier got repetitive
   }
   onLand(p) { this.fx.emit(p.pos.clone().setY(0.1), "#fff6e0", 8, 2.2, 0.35, 0.6, 2); if (p === this.local) sfx.land(); }
-  onDash(p) { sfx.dash(); if (p === this.local) this.stats.dashes++; if (p === this.local) this.fovKick = Math.max(this.fovKick, 4); this.fx.emit(p.pos.clone().setY(0.3), p.airDash ? "#9fe8ff" : "#ffffff", p.airDash ? 26 : 14, 3, 0.4, 0.5, 0); }
+  onDash(p) {
+    if (p.buffs.aemeath > 0 && (p === this.local || p.kind === "bot")) {   // Aemeath's mech: thruster dash to the incoming shot's landing spot
+      const sh = this.shuttle, ld = this.landing;
+      if (sh.flying && sh.lastTeam !== p.team && ld && ld.id === sh.hitId && ld.x * p.side > 0) { p.dashT = 0; p.dashVel.set(0, 0, 0); this.startOdm(p); this.fx.emit(p.pos.clone().setY(0.6), SKILL.aemeath.color, 40, 5, 0.5); }
+    }
+    sfx.dash(); if (p === this.local) this.stats.dashes++; if (p === this.local) this.fovKick = Math.max(this.fovKick, 4); this.fx.emit(p.pos.clone().setY(0.3), p.airDash ? "#9fe8ff" : "#ffffff", p.airDash ? 26 : 14, 3, 0.4, 0.5, 0); }
   onJump() { sfx.jump(); }
 
   tryHit(p) {
@@ -1726,6 +1745,32 @@ export class Match {
     this.applyHit(hit);
     this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
     return true;
+  }
+  // Wuthering Waves helpers (skills.js `saves`): Camellya's vines (2) and the Shorekeeper's stars (1 per teammate) return shots about
+  // to land on their side while the buff runs. Host / offline decides (remote players' buffs come from remoteBuffs); hit carries `wu`.
+  wuSave() {
+    const sh = this.shuttle;
+    if (this.state !== "rally" || !sh.flying || sh.netted || (this.net && !this.opts.isHost)) return false;
+    if (!(sh.p[1] < 0.7 && sh.v[1] < 0)) return false;
+    if (Math.abs(sh.p[0]) > COURT.halfL + 0.05 || Math.abs(sh.p[2]) > COURT.halfW + 0.05) return false;
+    for (const p of this.players) {
+      const on = p.kind === "remote" ? p.remoteBuffs || [] : Object.keys(p.buffs).filter((k) => p.buffs[k] > 0), N = p.wuN ||= {};
+      for (const k in N) if (!on.includes(k)) delete N[k];   // a new buff = fresh saves
+      if (p.team === sh.lastTeam || sh.p[0] * p.side <= 0.3) continue;
+      const k = on.find((x) => SKILL[x]?.saves && (N[x] || 0) < SKILL[x].saves);
+      if (!k) continue;
+      N[k] = (N[k] || 0) + 1;
+      sh.p[1] = 0.7; this.prevShuttle.set(...sh.p);
+      const pw = p.swing.power; p.swing.power = 0.4;
+      const aim = this.brains.get(p)?.aim || [-p.side * (3 + Math.random() * (COURT.halfL - 4)), (Math.random() * 2 - 1) * (COURT.halfW - 1.2)];
+      const hit = this.computeShot(p, aim, false, 0.3);
+      p.swing.power = pw;
+      hit.base = sh.hitId; hit.wu = k;
+      this.applyHit(hit);
+      this.net?.send({ k: "hit", ...hit, rt: Math.round(this.net.rtt * 1000) / 1000 });
+      return true;
+    }
+    return false;
   }
   // Event Horizon (singular racket perk): a shot about to land inside its owner's court falls into a black hole and is fired back,
   // once per HORIZON_CD (host / offline; the hit carries hz so every client draws the black hole)
@@ -2022,7 +2067,7 @@ export class Match {
     if (smash && this.mahoN(p) >= 2) speed *= 0.82;   // Mahoraga's domain: adapted to your smash   // Executioner's Sword (Deadly Sentencing)
     const cyc = !serving && A.cyclone;
     if (cyc) { speed *= 1.1; sk = sk || "cyclone"; delete A.cyclone; }
-    let ph = (!serving && A.phantom) || W?.ph ? 1 : 0;   // Phantom Shot: vanishes mid-flight for the other team (render)
+    let ph = (!serving && A.phantom) || W?.ph || (!serving && p.buffs.denia > 0) ? 1 : 0;   // (Denia's Final Act: every shot)   // Phantom Shot: vanishes mid-flight for the other team (render)
     if (ph) delete A.phantom;
     if (!serving && A.darkness) { delete A.darkness; ph = 1; speed *= 1.15; sk = sk || "darkness"; }   // (legacy) Dimension Slash
     if (!serving && A.quake) { delete A.quake; speed *= 1.15; sk = sk || "quake"; }                  // Whitebeard: the air cracks on contact
@@ -2213,6 +2258,17 @@ export class Match {
     const sim = simulate({ p: [...h.p], v: [...h.v], s: h.s, t: h.t, dv: h.dv || 0, j: seeAll ? h.j || null : null, jt: 0 }, 6);
     this.landing = { x: sim.end.p[0], z: sim.end.p[2], t: sim.time, smash: h.kind === "smash", team: h.team, id: sim.hitNet ? -1 : sh.hitId };
     this.endless?.onHit(h, this.landing);
+    // Galbrena's Hellfire Absolution: the foe nearest the landing spot is branded (each client its own player / the host's bots)
+    if (p && h.kind !== "serve" && (p.buffs.galbrena > 0 || (p.kind === "remote" && (p.remoteBuffs || []).includes("galbrena")))) {
+      let q = null, best = 1e9;
+      for (const o of this.players) if (o.team !== p.team) { const d = Math.hypot(o.pos.x - this.landing.x, o.pos.z - this.landing.z); if (d < best) { best = d; q = o; } }
+      if (q && !q.buffs.armored && !q.buffs.berserk) { this.vfx.hitOn(q, SKILL.galbrena.color); if (q === this.local || q.kind === "bot") { q.buffs.scorched = Math.max(q.buffs.scorched || 0, 1.2); q.refreshD(); } }
+    }
+    if (h.wu && p && SKILL[h.wu]) {   // Camellya's vines / the Shorekeeper's stars returned it (wuSave)
+      const at = new THREE.Vector3(...h.p), c = SKILL[h.wu].color;
+      this.fx.ring(at.clone().setY(0.06), c, 3, 0.7); this.fx.emit(at, c, 60, 5, 0.6); this.vfx.bolt(p.pos.clone().setY(1), at, c, 0.3);
+      if (p.team === this.local?.team) this.ui?.popGlowC?.(SKILL[h.wu].saveName, c);
+    }
     if (p && h.kind === "smash" && (p.rank | 0) >= 1 && !(p.thrOff > 0) && RACKET[p.racketId]?.perk?.id === "horizon" && !sim.hitNet) {
       this.tidalWell(p, this.landing);
       this.rec?.event("tw", p.id, Math.round(this.landing.x * 100) / 100, Math.round(this.landing.z * 100) / 100, Math.round(this.landing.t * 100) / 100);   // clips draw the well
