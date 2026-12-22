@@ -23,6 +23,9 @@ import { prop, fade, dropProp, mikasaId, makeLiebe, dropLiebe, fadeLiebe, preloa
 export const LN = 0.62;          // Mugetsu: the net is cut to this fraction of its height for the owner's shots
 const R2 = (v) => Math.round(v * 100) / 100;
 export const awake = (p) => !!p && (p.kind === "remote" ? (p.remoteBuffs || []).includes("awaken") : p.buffs.awaken > 0);
+// Phrolova's Hecate is summoned by the technique itself (its buff, 7 s) as well as for the whole awakening
+const hecate = (p) => p?.skill === "phrolova" && (p.kind === "remote" ? (p.remoteBuffs || []).includes("phrolova") : p.buffs.phrolova > 0);
+const live = (p) => awake(p) || hecate(p);
 const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
 // extra stat multipliers while awakened (player.refreshD, only with the update on)
@@ -41,6 +44,7 @@ const SAVE = {
   thorns: { cd: 4.5, r: 1.3, low: 0.8 },    // Spirit of Gaia: vine patches catch shots landing in them (each regrows)
   demon: { cd: 5, r: 2.4, low: 2.2 },       // Union Mode: Liebe grabs an enemy smash / technique shot
   susanoo: { cd: 3, r: 2.8, low: 2.6 },     // Perfect Susanoo swats near Madara
+  phrolova: { cd: 3.2, r: 2.7, low: 2.6 },  // Hecate (owner 2026-12-21): her conductor-puppet looms behind her and bats shots near her away
 };
 // zone effects (debuff keys in skills.js DEBUFF; refreshD applies them)
 const KEEP = { frost: "iced", rubber: "rubbered", haki: "cracked" };
@@ -86,6 +90,24 @@ export class AwAbil {
     g.traverse((o) => { if (o.isMesh) { if (o.userData.outline) o.visible = false; o.material = mat; o.castShadow = false; o.frustumCulled = false; } });
     av.matrixWorld.decompose(g.position, g.quaternion, g.scale); g.scale.multiplyScalar(scale);
     g.userData.mat = mat; g.userData.shared = true;
+    return g;
+  }
+  // Hecate: Phrolova's tall veiled conductor (built in code, ~3.4 m): crimson-black gown, pale masked head, crown halo, baton
+  makeHecate() {
+    const g = new THREE.Group(), dark = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const gown = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.4, 28, 1, true), dark("#2a0612", 0.65)); gown.position.y = 1.2; g.add(gown);
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.035, 8, 40), this.glowMat("#ff3d6e", 0.8)); hem.rotation.x = Math.PI / 2; hem.position.y = 0.04; g.add(hem);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.8, 16), dark("#1a0309", 0.85)); body.position.y = 2.6; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), dark("#f2e4ea", 0.9)); head.position.y = 3.18; g.add(head);
+    const veil = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 20, 1, true), dark("#b0204a", 0.45)); veil.position.y = 3.05; g.add(veil);
+    for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), this.glowMat("#ff3d6e", 1)); eye.position.set(0.17, 3.2, s * 0.07); g.add(eye); }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 36), this.glowMat("#ffcf6b", 0.85)); halo.position.set(-0.08, 3.5, 0); halo.rotation.y = Math.PI / 2; g.add(halo);
+    const arm = (side) => { const a = new THREE.Group(); a.position.set(0, 2.9, side * 0.3);
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.1, 8), dark("#1a0309", 0.85)); up.position.y = -0.55; a.add(up);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), dark("#f2e4ea", 0.9)); hand.position.y = -1.12; a.add(hand); g.add(a); return a; };
+    const armL = arm(-1), armR = arm(1);
+    const baton = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6), this.glowMat("#ffe9f0", 1)); baton.position.y = -1.5; armR.add(baton);
+    g.userData = { gown, halo, armL, armR };
     return g;
   }
   disc(color, r, opacity = 0.5) {
@@ -134,6 +156,7 @@ export class AwAbil {
         break;
       }
       case "susanoo": { s.big = null; break; }
+      case "phrolova": { s.hec = this.add(p, this.makeHecate()); s.swat = 0; break; }
       case "bolt": {    // Killua's yo-yo dangles from his free hand on its string
         const y = prop("ab_yoyo", { scale: 1.6 });
         if (y) { s.yoyo = this.add(p, y); s.yoStr = this.add(p, new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: "#e8eef5", transparent: true, opacity: 0.8 }))); s.yoStr.frustumCulled = false; }
@@ -285,7 +308,7 @@ export class AwAbil {
     }
     // owner timers: Valkyrie waves, Decay patches, Shrine slashes, the Berserk shoulder check, Ice rink / rubber court top-ups
     for (const p of m.players) {
-      const on = awake(p), s = this.st.get(p);
+      const on = live(p), s = this.st.get(p);
       if (!on) { if (s) this.clear(p); continue; }
       if (!s || s.id !== p.skill) { this.start(p); continue; }
       s.t += dt;
@@ -357,7 +380,7 @@ export class AwAbil {
     const m = this.m, sh = m.shuttle;
     if (!this.on || !this.host() || m.state !== "rally" || !sh.flying || sh.netted || sh.hold > 0) return false;
     for (const p of m.players) {
-      if (p.team === sh.lastTeam || !awake(p) || !SAVE[p.skill]) continue;
+      if (p.team === sh.lastTeam || !live(p) || !SAVE[p.skill]) continue;
       const C = SAVE[p.skill], s = this.st.get(p), id = p.skill, mySide = sh.p[0] * p.side;
       const down = sh.v[1] < 0, inCourt = Math.abs(sh.p[0]) <= COURT.halfL + 0.05 && Math.abs(sh.p[2]) <= COURT.halfW + 0.05;
       const near = (x, z, r) => Math.hypot(sh.p[0] - x, sh.p[2] - z) < r;
@@ -380,7 +403,7 @@ export class AwAbil {
         for (const V of s?.vines || []) if (down && sh.p[1] < C.low && near(V.x, V.z, C.r) && m.time >= (this.cd[V.key + p.id] || 0)) { at = V; key = V.key + p.id; break; }
       } else if (id === "demon") {
         const lh = m.lastHit; if (lh && (lh.kind === "smash" || lh.sk) && down && sh.p[1] < C.low && near(p.pos.x, p.pos.z, C.r)) at = { x: sh.p[0], z: sh.p[2] };
-      } else if (id === "armored" || id === "susanoo" || id === "asura") {
+      } else if (id === "armored" || id === "susanoo" || id === "asura" || id === "phrolova") {
         if (sh.p[1] < C.low && near(p.pos.x, p.pos.z, C.r)) at = { x: sh.p[0], z: sh.p[2] };
       }
       if (!at) continue;
@@ -467,7 +490,7 @@ export class AwAbil {
     // a helper returned it: draw the helper's move
     if (h.as) {
       const ax = new THREE.Vector3(h.ax?.[0] ?? h.p[0], 0, h.ax?.[1] ?? h.p[2]), col = SKILL[h.as]?.color || "#ffffff";
-      const pop = { blink: "AFTERIMAGE!", wall: "READ BLOCK!", thunder: "THUNDERCLAP!", bolt: "YO-YO!", titan: "MIKASA!", armored: "HARDENED!", flame: "SALAMANDER!", asura: "ASURA!", thorns: "THORNY BIND!", demon: "LIEBE!", susanoo: "SUSANOO!" }[h.as];
+      const pop = { blink: "AFTERIMAGE!", wall: "READ BLOCK!", thunder: "THUNDERCLAP!", bolt: "YO-YO!", titan: "MIKASA!", armored: "HARDENED!", flame: "SALAMANDER!", asura: "ASURA!", thorns: "THORNY BIND!", demon: "LIEBE!", susanoo: "SUSANOO!", phrolova: "HECATE!" }[h.as];
       if (pop && m.local && p.team === m.local.team) m.ui?.popGlowC?.(pop, col);
       this.burst(at, col, 1.4);
       if (h.as === "thunder") {
@@ -503,6 +526,11 @@ export class AwAbil {
       else if (h.as === "thorns") { for (let i = 0; i < 8; i++) m.vfx.beam(ax.clone().setY(0.1), at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6)), "#3fbf5a", 0.4); }
       else if (h.as === "flame") { const s = this.st.get(p); if (s?.lion) { s.pounce = 0.6; s.lionM?.play("pounce", true, 0.08); } }
       else if (h.as === "susanoo" || h.as === "asura") { const s = this.st.get(p); if (s) s.swat = 0.45; }
+      else if (h.as === "phrolova") {   // Hecate's baton strikes: the shot flies back and the other team is dragged under (Forsaken)
+        const s = this.st.get(p); if (s) s.swat = 0.6;
+        if (!m.replay) m.debuffFoes(p, "forsaken", 1.6);
+        for (let i = 0; i < 5; i++) m.vfx.beam(at.clone(), at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)), "#ff3d6e", 0.35);
+      }
       else if (h.as === "wall") { const s = this.st.get(p); if (s?.wall) s.wallFlash = 0.4; }
       if (this.vfxOn && this.bfx()) this.bfx().crescent(at, new THREE.Vector3(-p.side, 0, 0), col, 2.6, 0.3, Math.random() - 0.5);
     }
@@ -595,6 +623,17 @@ export class AwAbil {
         }
         for (const [i, b] of (s.lionBody || []).entries()) b.material.opacity = (s.lion.children.length > 3 && i < 3 ? 0.4 : 0.75) + 0.25 * Math.sin(now * 14 + i);
         if (Math.random() < dt * 40) m.fx.emit(g.position.clone().add(new THREE.Vector3((Math.random() - 0.5), 0.5 + Math.random() * 0.6, (Math.random() - 0.5))), Math.random() < 0.3 ? "#ffd23d" : "#ff5a1f", 1, 1, 0.5, -3, 0);
+      }
+      if (id === "phrolova" && s.hec) {   // Hecate floats behind her, conducting; the baton arm swings on a save
+        const H = s.hec, U = H.userData; s.swat = Math.max(0, (s.swat || 0) - dt);
+        const k = Math.sin(Math.min(1, s.swat / 0.6) * Math.PI);
+        // beside her, on the outer side of the court (never between the camera and the court); eases across when she crosses the middle
+        U.zs = (U.zs ?? 1) + ((p.pos.z > 0.3 ? 1 : p.pos.z < -0.3 ? -1 : U.zs ?? 1) - (U.zs ?? 1)) * Math.min(1, dt * 3);
+        H.position.copy(p.root.position).add(new THREE.Vector3(p.side * 0.7, 0.35 + 0.12 * Math.sin(now * 1.7), U.zs * 1.9));
+        H.rotation.y = p.side > 0 ? -Math.PI / 2 : Math.PI / 2;   // faces the net
+        U.armR.rotation.z = -0.6 - 0.5 * Math.sin(now * 2.4) - k * 1.6; U.armL.rotation.z = 0.5 + 0.3 * Math.sin(now * 2.4 + 1);
+        U.gown.material.opacity = 0.38 + 0.06 * Math.sin(now * 3); U.halo.rotation.z += dt * 0.8;
+        if (Math.random() < dt * 10) m.fx.emit(H.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 2.6, (Math.random() - 0.5) * 1.6)), Math.random() < 0.5 ? "#ff3d6e" : "#3a0a1a", 1, 0.5, 0.9, 0.6, 0);
       }
       if (id === "susanoo") {   // a giant translucent warrior looming behind Madara
         if (!s.big) { const M = prop("ab_susanoo", { glow: "#6a4cff", opacity: 0.5, emissive: 0.9 }); s.big = M || this.ghostOf(p, "#7a5aff", 0.22, 2.6); s.bigModel = !!M; if (s.big) this.add(p, s.big); }

@@ -28,7 +28,7 @@ function task(kind) {
     vision ||= await import(/* @vite-ignore */ MP + "/vision_bundle.mjs");
     fileset ||= await vision.FilesetResolver.forVisionTasks(MP + "/wasm");
     const T = kind === "face" ? vision.FaceLandmarker : vision.PoseLandmarker;
-    const opt = (delegate) => ({ baseOptions: { modelAssetPath: MODEL[kind], delegate }, runningMode: "VIDEO", ...(kind === "face" ? { numFaces: 1 } : { numPoses: 1 }) });
+    const opt = (delegate) => ({ baseOptions: { modelAssetPath: MODEL[kind], delegate }, runningMode: "VIDEO", ...(kind === "face" ? { numFaces: 1, outputFaceBlendshapes: true } : { numPoses: 1 }) });
     try { return await T.createFromOptions(fileset, opt("GPU")); } catch (e) { return await T.createFromOptions(fileset, opt("CPU")); }
   })().catch((e) => { delete tasks[kind]; throw e; });
 }
@@ -45,33 +45,65 @@ export function preloadCam() { for (const k of ["face", "pose"]) task(k).catch((
 export function stopCamera() { stream?.getTracks().forEach((t) => t.stop()); stream = null; video = null; }
 
 // ---------------------------------------------------------------- mog score (0..10) from one frame's face landmarks
-const MOG_W = { sym: 0.3, tilt: 0.2, fwhr: 0.2, jaw: 0.15, eyes: 0.15 };
-const PAIRS = [[33, 263], [133, 362], [61, 291], [234, 454], [172, 397], [70, 300], [50, 280], [58, 288], [105, 334]];
+// v2 (owner 2026-12-21: "more detailed"): 11 traits measured in the face plane (MediaPipe's z is too noisy for ratios) on the
+// 478-point mesh (iris centres 468 / 473), the usual looksmaxxing ratios. Blendshapes reject blinks / an open mouth (bad frames,
+// not a low score). Weights add up to 1; each trait 0..1. `why` says what stopped a frame from counting.
+const MOG_W = { sym: 0.18, tilt: 0.13, fwhr: 0.1, midface: 0.1, thirds: 0.08, jaw: 0.09, chin: 0.07, nose: 0.07, mouth: 0.06, lips: 0.05, eyes: 0.07 };
+export const MOG_NAME = { sym: "Symmetry", tilt: "Canthal tilt", fwhr: "Face width", midface: "Midface", thirds: "Face thirds", jaw: "Jawline",
+  chin: "Chin", nose: "Nose", mouth: "Mouth width", lips: "Lips", eyes: "Eye spacing" };
+const PAIRS = [[33, 263], [133, 362], [61, 291], [234, 454], [172, 397], [70, 300], [50, 280], [58, 288], [105, 334], [129, 358], [93, 323], [159, 386], [145, 374], [468, 473]];
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const bell = (x, mid, w) => Math.exp(-(((x - mid) / w) ** 2));
-export function mogScore(lm, aspect = 4 / 3) {
-  const P = (i) => [lm[i].x * aspect, lm[i].y], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const nose = P(1), cl = P(234), cr = P(454), faceW = d(cl, cr);
-  if (faceW < 0.08) return null;   // too far from the camera
-  const yaw = (d(nose, cl) - d(nose, cr)) / (d(nose, cl) + d(nose, cr));
-  if (Math.abs(yaw) > 0.22) return null;   // not facing the camera: the frame doesn't count
-  // face frame: x along the inner eye corners, y down the midline (rolling your head doesn't change the score)
+export function mogScore(lm, aspect = 4 / 3, bs = null) {
+  const P = (i) => [lm[i].x * aspect, lm[i].y, (lm[i].z || 0) * aspect], d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const tip = P(1), cl = P(234), cr = P(454), faceW2 = d2(cl, cr);
+  if (faceW2 < 0.08) return { why: "Come closer to the camera" };
+  const yaw = (d2(tip, cl) - d2(tip, cr)) / (d2(tip, cl) + d2(tip, cr));
+  if (Math.abs(yaw) > 0.18) return { why: "Face the camera straight on" };
+  // pitch: where the nose tip sits between the brow and the chin (looking up / down moves it)
+  const pt = (tip[1] - P(168)[1]) / Math.max(1e-6, P(152)[1] - P(168)[1]);
+  if (pt < 0.25 || pt > 0.62) return { why: pt < 0.25 ? "Chin up a little" : "Chin down a little" };
+  if (bs) {
+    if ((bs.jawOpen || 0) > 0.25) return { why: "Close your mouth" };
+    if ((bs.eyeBlinkLeft || 0) > 0.5 || (bs.eyeBlinkRight || 0) > 0.5) return { why: "Keep your eyes open" };
+  }
+  // face frame: x along the inner eye corners, y down the midline (rolling your head doesn't change the score); 3D distances
   const il = P(133), ir = P(362), roll = Math.atan2(ir[1] - il[1], ir[0] - il[0]), c = Math.cos(-roll), s = Math.sin(-roll);
-  const mid = P(168), F = (i) => { const p = P(i), x = p[0] - mid[0], y = p[1] - mid[1]; return [x * c - y * s, x * s + y * c]; };
-  // symmetry: each left / right pair should sit at the same distance from the midline and the same height
+  const mid = P(168), F = (i) => { const p = P(i), x = p[0] - mid[0], y = p[1] - mid[1]; return [x * c - y * s, x * s + y * c, p[2] - mid[2]]; };
+  const d = (a, b) => { const A = typeof a === "number" ? F(a) : a, B = typeof b === "number" ? F(b) : b; return Math.hypot(A[0] - B[0], A[1] - B[1]); };
+  const faceW = d(234, 454), avg = (a, b) => { const A = F(a), B = F(b); return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2]; };
+  // symmetry: each left / right pair at the same distance from the midline and the same height
   let asym = 0;
   for (const [a, b] of PAIRS) { const A = F(a), B = F(b); asym += Math.abs(Math.abs(A[0]) - Math.abs(B[0])) + Math.abs(A[1] - B[1]); }
   const sym = clamp01(1 - (asym / PAIRS.length / faceW) * 9);
-  // canthal tilt: outer eye corner above the inner one (degrees, y is down)
+  // canthal tilt: outer eye corner above the inner one (degrees, y is down); best around +4..+8
   const tiltOf = (inner, outer) => { const I = F(inner), O = F(outer); return Math.atan2(I[1] - O[1], Math.abs(O[0] - I[0])) * 180 / Math.PI; };
-  const tiltDeg = (tiltOf(133, 33) + tiltOf(362, 263)) / 2, tilt = clamp01((tiltDeg + 2) / 9);
-  // face width / height ratio (cheekbones / brow to upper lip)
-  const brow = [(F(105)[0] + F(334)[0]) / 2, (F(105)[1] + F(334)[1]) / 2], lip = F(0), fwhr = bell(faceW / Math.max(1e-6, lip[1] - brow[1]), 1.95, 0.4);
-  const jaw = bell(d(F(172), F(397)) / faceW, 0.86, 0.14);
-  const eyeW = (d(F(33), F(133)) + d(F(263), F(362))) / 2, eyes = bell(d(F(133), F(362)) / Math.max(1e-6, eyeW), 1.05, 0.3);
-  const parts = { sym, tilt, fwhr, jaw, eyes };
+  const tiltDeg = (tiltOf(133, 33) + tiltOf(362, 263)) / 2, tilt = clamp01((tiltDeg + 2) / 8);
+  const brow = avg(105, 334), lip = F(0), sub = F(2), chinP = F(152), pupL = F(468), pupR = F(473);
+  const fwhr = bell(faceW / Math.max(1e-6, lip[1] - brow[1]), 1.95, 0.35);
+  // midface ratio: pupil distance vs pupils-to-upper-lip height (compact midface ≈ 1)
+  const ipd = d(pupL, pupR), midH = Math.max(1e-6, lip[1] - (pupL[1] + pupR[1]) / 2), midface = bell(ipd / midH, 1.0, 0.18);
+  // middle third (brow -> under the nose) vs lower third (under the nose -> chin) ≈ 1
+  const thirds = bell((sub[1] - brow[1]) / Math.max(1e-6, chinP[1] - sub[1]), 1.0, 0.25);
+  const jaw = bell(d(172, 397) / faceW, 0.86, 0.12);
+  // lower face: mouth line -> chin ≈ 2x under the nose -> mouth line
+  const sto = (F(13)[1] + F(14)[1]) / 2, chin = bell((chinP[1] - sto) / Math.max(1e-6, sto - sub[1]), 2.0, 0.5);
+  // nose width ≈ the gap between the eyes; mouth ≈ 1.5 nose widths
+  const noseW = d(64, 294), icd = d(133, 362);   // alar width vs the gap between the eyes
+  const nose = bell(noseW / Math.max(1e-6, icd), 1.1, 0.3), mouth = bell(d(61, 291) / Math.max(1e-6, noseW), 1.55, 0.3);
+  // lower lip ≈ 1.6x the upper lip
+  const lips = bell((F(17)[1] - F(14)[1]) / Math.max(1e-6, F(13)[1] - lip[1]), 1.6, 0.6);
+  const eyeW = (d(33, 133) + d(263, 362)) / 2, eyes = bell(icd / Math.max(1e-6, eyeW), 1.05, 0.28);
+  const parts = { sym, tilt, fwhr, midface, thirds, jaw, chin, nose, mouth, lips, eyes };
+  for (const k in parts) if (!Number.isFinite(parts[k])) parts[k] = 0;
   const w = Object.entries(MOG_W).reduce((t, [k, v]) => t + v * parts[k], 0);
   return { total: 2 + 7.8 * w, parts, tiltDeg };
+}
+// the strongest and weakest trait of a parts object ("Best: Jawline · Weak: Chin")
+export function mogTraits(parts) {
+  if (!parts) return "";
+  const e = Object.entries(parts).sort((a, b) => b[1] - a[1]);
+  return `Best: ${MOG_NAME[e[0][0]]} ${Math.round(e[0][1] * 100)} · Weak: ${MOG_NAME[e[e.length - 1][0]]} ${Math.round(e[e.length - 1][1] * 100)}`;
 }
 
 // ---------------------------------------------------------------- what gets drawn / sent: a few landmark points per frame
@@ -114,11 +146,13 @@ export class CamRound {
     let r; try { r = this.t.detectForVideo(this.v, this.ts); } catch (e) { return; }
     if (this.kind === "face") {
       const lm = r.faceLandmarks?.[0];
-      if (!lm) { this.f = null; this.miss++; return; }
+      if (!lm) { this.f = null; this.miss++; this.why = "Look straight at the camera"; return; }
       this.f = pack(lm, FACE_IDX);
-      const s = mogScore(lm, this.v.videoWidth / this.v.videoHeight || 4 / 3);
-      if (!s) { this.miss++; return; }
-      this.miss = 0; this.parts = s.parts;
+      const bs = {}; for (const c of r.faceBlendshapes?.[0]?.categories || []) bs[c.categoryName] = c.score;
+      const s = mogScore(lm, this.v.videoWidth / this.v.videoHeight || 4 / 3, bs);
+      if (!s.parts) { this.miss++; this.why = s.why; return; }
+      this.miss = 0; this.why = ""; this.parts = s.parts;
+      if (counting && (!this.bestParts || s.total >= this.live)) this.bestParts = s.parts;
       this.live = this.live == null ? s.total : this.live * 0.85 + s.total * 0.15;   // smoothed: one lucky frame can't win it
       if (counting) this.best = Math.max(this.best, this.live);
     } else {

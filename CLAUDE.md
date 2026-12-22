@@ -971,6 +971,10 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   skillGoes; fallback = its armed `shot`; awakened echo cd ×0.5). `saves` / `saveName` techniques (camellya 2, shorekeeper 1 each) =
   `match.wuSave` (host, like ghostSave, hit `wu`, counts in `p.wuN`, refilled on each use). denia buff = every shot `ph`; galbrena buff =
   applyHit scorches the foe nearest the landing 1.2 s; aemeath buff = `onDash` → `startOdm`. Camera clashes (mog / sixseven) never tie.
+- Mog-off v2 (camclash.js `mogScore(lm, aspect, blendshapes)`): 11 traits `MOG_W` / `MOG_NAME` in the roll-corrected face plane (2D: MediaPipe z
+  too noisy), frames rejected with `why` (yaw, pitch via nose position, jawOpen, blinks; face task has outputFaceBlendshapes), `mogTraits`
+  = best / weak trait text on both panels (cmf `tr`). Phrolova = Hecate (awabil.js `makeHecate`, SAVE.phrolova): `live(p)` = awakened OR
+  the technique's 7 s buff, so savers / lifecycle run for both; save = Forsaken 1.6 s on foes.
 - Robin (HSR, MMD .pmx from MMDHoyoDownloads, no redistribution: local-bosses only) = aw_robin.glb: imported headless with the mmd_tools
   extension (installed from extensions.blender.org zip; online sync fails on an expired cert), MMD bones mapped by Japanese name
   (下半身 上半身 上半身2 首 頭 腕 ひじ 手首 足 ひざ 足首, D / EX bones re-parented under the real ones), MMD node groups replaced by

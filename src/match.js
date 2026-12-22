@@ -22,7 +22,7 @@ import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skil
 import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { bondOf } from "./poke/data.js";
-import { CamRound, CAM_KIND, hasCamera, stopCamera, drawPoints, preloadCam } from "./camclash.js";
+import { CamRound, CAM_KIND, hasCamera, stopCamera, drawPoints, preloadCam, mogTraits } from "./camclash.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
 import { buildMoonArena } from "./moonarena.js";
@@ -1307,7 +1307,7 @@ export class Match {
       R.step(counting);
       if (counting) { c.n[me.id] = c.r[me.id] = R.points; c.d[me.id] = (c.d[me.id] || 0) + 1; }
       c.camSend = (c.camSend || 0) - dt;
-      if (this.net && c.camSend <= 0) { c.camSend = 0.12; this.net.send({ k: "cmf", id: me.id, f: R.f, s: R.shown, e: R.state === "err" ? R.err : "", j: R.snap() }); }
+      if (this.net && c.camSend <= 0) { c.camSend = 0.12; this.net.send({ k: "cmf", id: me.id, f: R.f, s: R.shown, e: R.state === "err" ? R.err : "", j: R.snap(), tr: R.kind === "face" ? mogTraits(R.parts) : "" }); }
       if (this.authority) (c.camF ||= {})[me.id] = { f: R.f, s: R.shown, e: R.state === "err" ? R.err : "" };
     }
     if (!c.camEl) return;
@@ -1319,13 +1319,13 @@ export class Match {
         R.drawSelf(g, cv.width, cv.height, col.trim());
         box.querySelector(".cc-name").textContent = me.name;
         num.textContent = R.shown;
-        note.textContent = R.state === "loading" ? "Starting camera + AI…" : R.state === "err" ? R.err + ": you score 0" : R.miss > 15 ? (kind === "face" ? "Look straight at the camera" : "Step back: show both hands") : counting ? "" : "Get in frame!";
+        note.textContent = R.state === "loading" ? "Starting camera + AI…" : R.state === "err" ? R.err + ": you score 0" : R.miss > 8 ? (kind === "face" ? R.why || "Look straight at the camera" : "Step back: show both hands") : kind === "face" && R.parts ? mogTraits(R.parts) : counting ? "" : "Get in frame!";
       } else {
         const F = c.camF?.[s.p.id];
         g.fillStyle = "rgba(6,8,16,0.85)"; g.fillRect(0, 0, cv.width, cv.height);
         if (F?.img?.complete && F.img.naturalWidth) g.drawImage(F.img, 0, 0, cv.width, cv.height);   // their camera (cmf j)
         drawPoints(g, F?.f, kind, cv.width, cv.height, col.trim());
-        num.textContent = F?.s ?? "—"; note.textContent = F?.e || (F?.f ? "" : "waiting for their camera…");
+        num.textContent = F?.s ?? "—"; note.textContent = F?.e || (F?.f ? F.tr || "" : "waiting for their camera…");
       }
     });
   }
@@ -2382,7 +2382,7 @@ export class Match {
       (this.camOk ||= {})[m.id] = !!m.ok;   // can that player play camera clash rounds (host reads it when it rolls a mode)
     } else if (m.k === "cmf") {
       if (this.clash) {   // a camera player's frame + wireframe + score (keep showing the last loaded frame until the next one is in)
-        const F = (this.clash.camF ||= {})[m.id] ||= {}; F.f = m.f; F.s = m.s; F.e = m.e;
+        const F = (this.clash.camF ||= {})[m.id] ||= {}; F.f = m.f; F.s = m.s; F.e = m.e; F.tr = typeof m.tr === "string" ? m.tr.slice(0, 80) : "";
         if (typeof m.j === "string" && m.j.startsWith("data:image/jpeg")) { const im = new Image(); im.onload = () => { F.img = im; }; im.src = m.j; }
       }
     } else if (m.k === "clr") {
