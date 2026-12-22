@@ -316,7 +316,8 @@ export class Player {
     this.cc.computeColliderMovement(this.collider, mv);
     const c = this.cc.computedMovement();
     const t = this.body.translation();
-    const nx = t.x + c.x, ny = Math.max(CAP_Y, t.y + c.y), nz = t.z + c.z;
+    let nx = t.x + c.x; const ny = Math.max(CAP_Y, t.y + c.y), nz = t.z + c.z;
+    if (gym && nx * this.side < 0.46) nx = 0.46 * this.side;   // gym matches: whatever pushes you (a boulder), you stay on your half
     this.body.setNextKinematicTranslation({ x: nx, y: ny, z: nz });
     this.onGround = this.cc.computedGrounded() || ny <= CAP_Y + 1e-3;
     if (this.onGround && this.vel.y < 0) this.vel.y = 0;

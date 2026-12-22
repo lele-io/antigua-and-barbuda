@@ -10,7 +10,7 @@
 // Replays: every hazard spawn is recorded (`rec.event("gz", kind, x, z, n)`), ReplayDriver calls event() and replayTick() draws them.
 import * as THREE from "three";
 import { GYM, RULES, GYM_DEBUFF, INTRO_T, BOT_SEE, BOT_MARGIN, ROCK_FALL } from "./config.js";
-import { schedule, spotFor, psychicShift, ghostFade, awkGain, avoid, inZone } from "./logic.js";
+import { schedule, spotFor, psychicShift, ghostFade, awkGain, avoid, inZone, shoveSpot } from "./logic.js";
 import { replayRule, hazardK } from "./replay.js";
 import { DEBUFF } from "../skills.js";
 import { simulate, solveJuke, COURT } from "../shuttle.js";
@@ -260,7 +260,9 @@ export class GymRules {
         for (const q of m.players) {   // anyone under it is shoved out (and flinches)
           const dx = q.pos.x - H.x, dz = q.pos.z - H.z, d = Math.hypot(dx, dz), need = R.rockR + 0.5;
           if (d >= need || q.behind) continue;
-          const ux = d > 1e-3 ? dx / d : -Math.sign(H.x) || 1, uz = d > 1e-3 ? dz / d : 0, nx = H.x + ux * need, nz = H.z + uz * need;
+          const rocks = this.haz.filter((O) => O !== H && O.col).map((O) => ({ x: O.x, z: O.z, r: need - 0.02 }));
+          const [nx, nz] = shoveSpot(q.pos, H, need, q.side, rocks, { minX: 0.6, maxX: COURT.arenaX - 0.6, maxZ: COURT.arenaZ - 0.6 });
+          const ux = (nx - H.x) / need, uz = (nz - H.z) / need;
           const t = q.body.translation(); q.body.setTranslation({ x: nx, y: t.y, z: nz }, true); q.body.setNextKinematicTranslation({ x: nx, y: t.y, z: nz });
           q.pos.x = nx; q.pos.z = nz; q.prevPos.x = nx; q.prevPos.z = nz; q.vel.x = ux * R.knock; q.vel.z = uz * R.knock;
           for (const [k, dd] of Object.entries(R.debuffs)) this.debuff(q, k, dd, true);

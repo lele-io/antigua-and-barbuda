@@ -239,3 +239,17 @@ test("pass tiers: each costs more than the last, same total as before, old saves
     for (let xp = 0; xp < 400 * (n + 8); xp += 7) { const y = fromFlat(xp, n), b = tierBar(y, n); assert.equal(b.tier, Math.floor(xp / 400), "tier kept"); assert.ok(b.into >= 0 && b.into < b.need); }
   }
 });
+
+import { shoveSpot } from "../src/gym/logic.js";
+test("a falling boulder never shoves a player over the net, out of the arena or into another boulder", () => {
+  const need = 1.25, lim = { minX: 0.6, maxX: 11, maxZ: 7 }; let old = 0;
+  for (const side of [-1, 1]) for (let i = 0; i < 20000; i++) {
+    const r = makeRng(i * 2 + (side > 0)), H = { x: side * (0.9 + r() * 7.7), z: (r() - 0.5) * 9.2 }, a = r() * 6.283, d = r() * need;
+    const q = { x: H.x + Math.cos(a) * d, z: H.z + Math.sin(a) * d }; if (q.x * side < 0.4) continue;
+    const o = r() < 0.5 ? [{ x: H.x + 1.6, z: H.z, r: 1.23 }] : [];
+    if ((H.x + Math.cos(a) * need) * side < 0.4) old++;
+    const [x, z] = shoveSpot(q, H, need, side, o, lim);
+    assert.ok(x * side >= 0.6 - 1e-9 && x * side <= 11 && Math.abs(z) <= 7, `${x},${z}`); assert.ok(Math.hypot(x - H.x, z - H.z) >= need - 1e-6); assert.ok(!inZone(x, z, o));
+  }
+  assert.ok(old > 100, "the old straight shove did cross the net (" + old + ")");
+});

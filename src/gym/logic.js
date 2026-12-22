@@ -75,6 +75,17 @@ export function ghostFade(fr, R = RULES.ghost) {
 // ~8 times a match); Clair (kind "awaken") gets awkK between her first and her last awakening and never fills past `times`
 export const LEADER_AWK = 0.65;
 export const awkGain = (R, done) => R.kind !== "awaken" ? LEADER_AWK : done >= (R.times || 2) ? 0 : done >= 1 ? LEADER_AWK * R.awkK : LEADER_AWK;
+// where a falling boulder shoves a player: the closest spot `need` m from it that is on the player's OWN half, inside the arena and not
+// inside another boulder (owner 2026-12-22: near the net it used to push you onto the other side). side = sign of x of their half
+export function shoveSpot(q, H, need, side, others = [], lim = { minX: 0.6, maxX: 11, maxZ: 7 }) {
+  const a0 = Math.hypot(q.x - H.x, q.z - H.z) > 1e-3 ? Math.atan2(q.z - H.z, q.x - H.x) : side > 0 ? 0 : Math.PI;   // (dead centre: away from the net)
+  const ok = (x, z) => x * side >= lim.minX && x * side <= lim.maxX && Math.abs(z) <= lim.maxZ && !inZone(x, z, others);
+  for (let k = 0; k <= 18; k++) for (const s of k ? [1, -1] : [1]) {   // straight away first, then further and further round it
+    const a = a0 + s * k * Math.PI / 18, x = H.x + Math.cos(a) * need, z = H.z + Math.sin(a) * need;
+    if (ok(x, z)) return [x, z];
+  }
+  return [side * Math.max(lim.minX, Math.min(lim.maxX, H.x * side + need)), Math.max(-lim.maxZ, Math.min(lim.maxZ, H.z))];   // boxed in: behind it, away from the net
+}
 // is a point inside any circle of a list ([{x, z, r}]), with a margin
 export const inZone = (x, z, zones, margin = 0) => zones.some((Z) => Math.hypot(x - Z.x, z - Z.z) < Z.r + margin);
 // push a goal out of every circle (bots): returns [x, z]
