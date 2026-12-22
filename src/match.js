@@ -2370,8 +2370,12 @@ export class Match {
       const id = m.k === "closed" ? this.net.hostId : m.id;
       if (this.ghosts.has(id)) { this.dropGhost(id); return; }
       if (id === this.net.hostId && !this.authority) { this.game.input.setWantLock(false); this.ui?.banner("HOST LEFT", "#ff7d9b", 3); this.state = "over"; setTimeout(() => this.opts.onEnd?.({ won: null, aborted: true, score: [...this.score], stats: { ...this.stats } }), 1500); return; }
+      // owner 2026-12-21: no bot takes the seat of a player who leaves a party match; the match stops for everyone with a notice
       const p = this.players.find((q) => q.id === id);
-      if (p && p.kind === "remote" && this.authority) { p.kind = "bot"; p.name += " (bot)"; this.brains.set(p, new BotBrain(this, p, 0.4)); this.ui?.pop("A player left — a bot takes over", "#ffd23d", true); }
+      if (p && p.kind === "remote" && this.state !== "over") {
+        this.game.input.setWantLock(false); this.ui?.banner(`${p.name.toUpperCase()} LEFT`, "#ff7d9b", 3); this.state = "over";
+        setTimeout(() => this.opts.onEnd?.({ won: null, aborted: true, left: p.name, score: [...this.score], stats: { ...this.stats } }), 1800);
+      }
     }
   }
 

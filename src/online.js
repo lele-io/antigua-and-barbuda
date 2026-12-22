@@ -14,14 +14,13 @@ import { h } from "./ui.js";
 import { connect, Session, RELAY_URL } from "./net.js";
 import { gateToken } from "./ban.js";
 import { profile, update } from "./save.js";
-import { randomRacket, RACKET, RARITY } from "./rackets.js";
+import { RACKET, RARITY } from "./rackets.js";
 import { SKILL, skillGlyph, techRarityColor } from "./skills.js";
 import { racketIcon } from "./screens.js";
 import { standArt } from "./pass.js";
-import { normalizeLook, randomLook } from "./looks.js";
+import { normalizeLook } from "./looks.js";
 import { sfx } from "./sfx.js";
 
-const BOTN = ["Netbot", "Auto-Ace", "Shuttle-9", "RoboRally", "Circuit", "Servo"];
 const myId = () => profile().id + Math.random().toString(36).slice(2, 5); // unique per tab/session
 
 // ---------------------------------------------------------------- Play with Friends panel body
@@ -131,13 +130,11 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   let hostId = isHost ? me : null, size = 1, done = false;
   box.innerHTML = "";
   const list = h("div", { class: "col", style: "gap:6px" }), info = h("div", { class: "muted" }), specLine = h("div", { class: "muted" });
-  const sizeSeg = h("div", { class: "seg" });
-  const drawSize = () => { sizeSeg.innerHTML = ""; for (const n of [1, 2, 3]) sizeSeg.append(h("button", { class: n === size ? "on" : "", onclick: () => { size = n; party.size = n; drawSize(); party.bump(); } }, `${n}v${n}`)); };
   // mode: normal teams, or everyone in the party (up to 4) on one side against Ironclad (3-4 players: a bigger court)
   let mode = "teams", bossId = "ironclad";
   const modeSeg = h("div", { class: "seg" }), bossSeg = h("div", { class: "seg" });
   const drawBoss = () => { bossSeg.innerHTML = ""; for (const id of BOSS_IDS.filter(bossLive)) bossSeg.append(h("button", { class: bossId === id ? "on bossseg" : "", onclick: () => { bossId = id; drawBoss(); draw(); } }, bossDef(id).name)); bossSeg.style.display = mode === "boss" ? "" : "none"; };
-  const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); sizeSeg.style.display = mode === "boss" ? "none" : ""; };
+  const drawMode = () => { modeSeg.innerHTML = ""; for (const [n, v] of [["Teams", "teams"], ["vs Boss", "boss"]]) modeSeg.append(h("button", { class: (mode === v ? "on" : "") + (v === "boss" ? " bossseg" : ""), onclick: () => { mode = v; drawMode(); drawBoss(); draw(); } }, n)); };
   const visSeg = h("div", { class: "seg" });
   // Camera domain clashes (camclash.js: Mog-off / 6-7 Speed): the host's switch, sent in "start" (owner 2026-12-21: party setting, host only)
   // true = mixed (some clashes use the camera), "mog" / "sixseven" = every clash is that one, false = off (owner 2026-12-21)
@@ -185,24 +182,25 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   // full-screen lobby (owner 2026-12-21): players + match settings on the left, your loadout picker filling the right
   box.classList.add("plroom");
   box.append(h("div", { class: "plleft" }, h("div", { class: "roomcode" }, spectate ? "SPECTATING " : "PARTY ", h("b", {}, code)), h("div", { class: "lbl" }, "Players"), list, specLine,
-    isHost ? h("div", { class: "plset" }, h("div", { class: "lbl" }, "Match settings"), modeSeg, bossSeg, sizeSeg, visSeg, camSeg) : null, info, h("div", { class: "row", style: "justify-content:flex-start" }, leave)), loadout || "");
+    isHost ? h("div", { class: "plset" }, h("div", { class: "lbl" }, "Match settings"), modeSeg, bossSeg, visSeg, camSeg) : null, info, h("div", { class: "row", style: "justify-content:flex-start" }, leave)), loadout || "");
   const draw = () => {
     list.innerHTML = "";
     [...members].forEach(([id, m], i) => list.append(h("div", { class: "member" }, h("span", { class: "dot t" + (mode === "boss" ? 0 : i % 2) }), m.name, id === hostId ? h("span", { class: "chip" }, "HOST") : null, id === me ? h("span", { class: "muted" }, "(you)") : null,
       h("span", { class: "plgear muted" }, `${RACKET[m.racket]?.name || "Racket"}${m.rank ? " R" + (1 + m.rank) : ""} · ${STANDS[m.stand]?.tech ? "Stand" : SKILL[m.skill]?.name || "No technique"}${m.stand && STANDS[m.stand] ? " · " + STANDS[m.stand].name : ""}`),
       id === hostId ? null : h("span", { class: "plready" + (m.ready ? " on" : "") }, m.ready ? "READY" : "NOT READY"))));
-    const allReady = [...members.values()].every((m) => m.ready);
-    if (start.dataset.conn) start.disabled = !allReady;
-    start.title = allReady ? "" : "Your friends have to press Ready first";
+    const allReady = [...members.values()].every((m) => m.ready), enough = members.size >= 2;   // owner: no party match without a second player (no bot seats)
+    if (start.dataset.conn) start.disabled = !allReady || !enough;
+    start.title = !enough ? "You need at least one more player" : allReady ? "" : "Your friends have to press Ready first";
     specLine.textContent = specs.size ? "👻 Watching: " + [...specs.values()].map((s) => s.name).join(", ") : "";
     info.textContent = isHost && mode === "boss" ? `Everyone teams up against ${bossDef(bossId).name} (${Math.min(4, members.size)}v1, Yen ×${bossDef(bossId).mult}${members.size >= 3 ? ", bigger court" : ""})${members.size > 4 ? ". Only the first 4 play, the rest watch" : ""}. · code ${code}`
-      : isHost ? `Teams alternate in join order. Empty seats are bots. ${party.pub ? "Listed under Active parties." : "Private: only people with the code"} · code ${code}`
+      : isHost ? `Teams alternate in join order (${Math.ceil(members.size / 2)}v${Math.floor(members.size / 2)}). ${party.pub ? "Listed under Active parties." : "Private: only people with the code"} · code ${code}`
       : spectate ? "You'll watch as a ghost when the match starts (WASD, Space up, Shift down; change them in Settings)." : ready ? "Waiting for the host to start…" : "Pick your racket and technique, then press Ready.";
-    if (isHost && ![...members.values()].every((m) => m.ready)) info.textContent += " · Start unlocks when your friends are Ready.";
-    if (isHost && size * 2 < members.size) { size = Math.min(3, Math.ceil(members.size / 2)); party.size = size; drawSize(); }
+    if (isHost && !enough) info.textContent += " · Start unlocks when someone joins.";
+    else if (isHost && !allReady) info.textContent += " · Start unlocks when your friends are Ready.";
+    size = Math.max(1, Math.min(3, Math.ceil(members.size / 2))); party.size = size;   // teams come from who is here (no bot seats)
     party.players = members.size;
   };
-  drawSize(); drawVis(); drawCam(); drawMode(); drawBoss(); fillSel();
+  drawVis(); drawCam(); drawMode(); drawBoss(); fillSel();
   try { await conn.ready; } catch (e) { info.textContent = "Can't reach the online server right now."; return; }
   if (isHost) party.bump();
   start.dataset.conn = 1; connected = true;
@@ -231,11 +229,11 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
     if (!box.isConnected) { clearInterval(gone); done = true; off(); conn.close(); party.bump(); }
   }, 1000);
   function go() {
-    if (![...members.values()].every((m) => m.ready)) return;
+    if (![...members.values()].every((m) => m.ready) || members.size < 2) return;
     const boss = mode === "boss";
-    const humans = [...members].slice(0, boss ? 4 : 99).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, trail: m.trail || "", skin: m.skin || "", fv: m.fv | 0, stand: m.stand || "", team: boss ? 0 : i % 2 }));
-    const n = boss ? humans.length : size;
-    const ros = boss ? [...humans, { ...game.bossPlayer("boss", bossId), team: 1, bot: true }] : roster(humans, size);
+    const humans = [...members].slice(0, boss ? 4 : 6).map(([id, m], i) => ({ id, name: m.name, racket: m.racket, rank: m.rank || 0, skill: m.skill || "", look: m.look, trail: m.trail || "", skin: m.skin || "", fv: m.fv | 0, stand: m.stand || "", team: boss ? 0 : i % 2 }));
+    const n = boss ? humans.length : Math.ceil(humans.length / 2);
+    const ros = boss ? [...humans, { ...game.bossPlayer("boss", bossId), team: 1, bot: true }] : humans;
     const msg = { k: "start", size: n, roster: ros, host: me, points: n === 1 ? 11 : 15, cam };
     conn.send(msg); off(); begin(msg);
   }
@@ -258,15 +256,6 @@ async function room(game, box, code, isHost, { pub = true, spectate = false } = 
   }
 }
 
-// fill empty seats with bots, deterministic for everyone because only the host builds it
-function roster(humans, size) {
-  const out = [...humans], names = [...BOTN].sort(() => Math.random() - 0.5);
-  for (const t of [0, 1]) {
-    let n = out.filter((p) => p.team === t).length;
-    while (n < size) { out.push({ id: `bot${t}${n}`, name: names.pop(), racket: randomRacket(3), team: t, bot: true, look: randomLook() }); n++; }
-  }
-  return out;
-}
 
 // vs Ironclad: 3 players get a 20% bigger court, 4 players 35% (same for every client: it comes from the roster)
 const courtFor = (n) => (n >= 4 ? 1.35 : n === 3 ? 1.2 : 1);
@@ -287,7 +276,7 @@ export function startOnline(game, { conn, me, hostId, size, roster, points, cam 
   return game.startMatch({ type: "online", size, players, localId: me, names: [tn(0), tn(1)], points, net, isHost, spectate, camClash: cam === "mog" || cam === "sixseven" ? cam : cam !== false, boss: boss ? boss.boss : undefined, courtK: boss ? courtFor(roster.filter((p) => !p.boss).length) : 1, online: { conn, me, hostId, size, roster, points, cam, spectate, party } });
 }
 
-// end-screen rematch: the host restarts the same room with the same teams (anyone who left is a bot now);
+// end-screen rematch: the host restarts the same room with the same teams (anyone who left is dropped; needs 2 players);
 // the others can ask for one, which shows up on the host's screen
 export function rematchBox(game, cfg) {
   const o = cfg.online, net = cfg.net, conn = o.conn, isHost = o.me === o.hostId;
@@ -297,7 +286,8 @@ export function rematchBox(game, cfg) {
   const btn = h("button", { class: "btn hot", onclick: () => {
     sfx.ui();
     if (isHost) {
-      const roster = o.roster.map((p) => (net.left.has(p.id) && !p.bot ? { ...p, bot: true, name: p.name + " (bot)" } : p));
+      const roster = o.roster.filter((p) => !(net.left.has(p.id) && !p.bot));
+      if (roster.filter((p) => !p.bot).length < 2) { wants.textContent = "Not enough players left for a rematch."; btn.disabled = true; return; }
       const msg = { k: "start", size: o.size, roster, host: o.me, points: o.points, cam: o.cam };
       conn.send(msg); begin(msg);
     } else { conn.send({ k: "again", name: profile().name }, o.hostId); btn.disabled = true; btn.textContent = "Waiting for the host"; }

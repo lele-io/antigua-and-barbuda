@@ -538,7 +538,7 @@ class Game {
     }
     this.ui.append(h("div", { class: "screen dim end" },
       h("div", { class: "card" },
-        h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? "Match ended" : cfg.wall ? "Rally over" : won ? "Victory" : "Defeat"),
+        h("div", { class: "big " + (r.aborted ? "" : won ? "win" : "lose") }, r.aborted ? (r.left ? `${r.left} left the match` : "Match ended") : cfg.wall ? "Rally over" : won ? "Victory" : "Defeat"),
         // The Wall: the score is always 0 – 1, so the rally length takes its place (owner)
         cfg.wall && !r.aborted ? h("div", { class: "final" }, String(r.stats.longest || 0), h("small", {}, "shot rally"))
           : h("div", { class: "final" }, `${r.score[0]} – ${r.score[1]}`),

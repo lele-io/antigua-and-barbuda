@@ -108,9 +108,9 @@ Do NOT modify `lele-io/cupidium-relay` or `lele-io/one-in-a-cupidium`.
   Party listing: the host's room `conn.close` is wrapped to post `gone` (match / end-screen exits never told the list); relay TTL 40 s. The lobby panel leaving the DOM before a match starts (X / Esc /
   another menu) = Leave (`room()` 1 s watcher, `begun` set in begin / watch): the host used to keep re-listing an empty party forever.
 - `online.js` Play with Friends = parties (`p-<CODE>`, the room doubles as the game room). Host sends
-  `{k:"start", roster}`; bots fill empty seats and run on the host. Sync model: each client owns its player;
+  `{k:"start", roster}`; no bot seats (owner 2026-12-21: Start needs 2+ players, teams alternate in join order, size = ceil(n/2), no size picker; vs Boss keeps its boss bot). Sync model: each client owns its player;
   hits are events (`base` = flight number; clash → lower id wins) and every client re-simulates the deterministic shuttle,
-  fast-forwarding by ~RTT; host alone awards points/serves/game over. Host leaving ends the match; a leaving client becomes a bot.
+  fast-forwarding by ~RTT; host alone awards points/serves/game over. Anyone leaving ends the match for everyone ("<name> left the match", `r.left`); rematch drops players who left.
   End screen: REMATCH (host) re-sends `start` on the same connection; others "ask for rematch" (`k:"again"`). `conn` dispatches
   to a copy of its handler set (a Session created inside a handler must not receive the message that created it).
   (Quick match/ranked were removed at the owner's request; the relay still supports `mm-*` queues but nothing uses them.)

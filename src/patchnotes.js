@@ -242,7 +242,10 @@ const UPD = [
         "Your ball's luck now decides which Pokémon show up in the field; the luck dice after a throw boost the Shiny / Golden / Rainbow... chance"],
       "Changes": ["Gym leaders read smashes better, and each leader is better at it than the last",
         "Slice domain clash works on touch screens: swipe with your finger (or several)",
-        "The party menu fills the whole screen: players and match settings on the left, your racket / technique picker on the right"] } },
+        "The party menu fills the whole screen: players and match settings on the left, your racket / technique picker on the right",
+        "Parties: Start needs at least 2 players and there are no bot seats any more (teams come from who is in the party)",
+        "Parties: when a player leaves, the match stops for everyone with a notice instead of a bot taking over",
+        "Title screen buttons show their names by default (Settings → Button labels turns them off)"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
