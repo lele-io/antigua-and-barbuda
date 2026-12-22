@@ -964,5 +964,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   geometry score `mogScore`, weights `MOG_W`, best smoothed score x10 = points) and `sixseven` (wrist swaps = pumps). Rolled by the host only
   when `camEligible`: online, every player on both teams human + `camOk` (clients send `{k:"cam", ok}` = camera present,
   re-sent every 15 s; party host's switch `cam` (true = mixed / "mog" / "sixseven" = always that one / false) in the "start" message → Match opts `camClash`, online.js `camSeg`); `CAM_CHANCE` 0.5. `camStart` adds `CAM_EXTRA` ready time; `{k:"cmf"}` = packed landmark points +
-  shown score (opponent wireframe panels `.cl-cam`). Video never sent. Test with a stubbed getUserMedia (canvas.captureStream of a photo).
+  shown score + `j` = 192x144 JPEG data URL ~8/s (`CamRound.snap`; opponent panels `.cl-cam` draw it + the wireframe; owner: wireframe-only
+  looked black). 6-7 counts wrist swaps around a slow average (`PUMP_H` 0.07 shoulder widths). endClash re-grabs the mouse (`Input.relock`,
+  also on any game key press). Test with a stubbed getUserMedia (canvas.captureStream of a photo).
 

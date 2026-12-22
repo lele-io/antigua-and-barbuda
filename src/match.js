@@ -1295,7 +1295,7 @@ export class Match {
       R.step(counting);
       if (counting) { c.n[me.id] = c.r[me.id] = R.points; c.d[me.id] = (c.d[me.id] || 0) + 1; }
       c.camSend = (c.camSend || 0) - dt;
-      if (this.net && c.camSend <= 0) { c.camSend = 0.1; this.net.send({ k: "cmf", id: me.id, f: R.f, s: R.shown, e: R.state === "err" ? R.err : "" }); }
+      if (this.net && c.camSend <= 0) { c.camSend = 0.12; this.net.send({ k: "cmf", id: me.id, f: R.f, s: R.shown, e: R.state === "err" ? R.err : "", j: R.snap() }); }
       if (this.authority) (c.camF ||= {})[me.id] = { f: R.f, s: R.shown, e: R.state === "err" ? R.err : "" };
     }
     if (!c.camEl) return;
@@ -1311,6 +1311,7 @@ export class Match {
       } else {
         const F = c.camF?.[s.p.id];
         g.fillStyle = "rgba(6,8,16,0.85)"; g.fillRect(0, 0, cv.width, cv.height);
+        if (F?.img?.complete && F.img.naturalWidth) g.drawImage(F.img, 0, 0, cv.width, cv.height);   // their camera (cmf j)
         drawPoints(g, F?.f, kind, cv.width, cv.height, col.trim());
         num.textContent = F?.s ?? "—"; note.textContent = F?.e || (F?.f ? "" : "waiting for their camera…");
       }
@@ -1320,6 +1321,9 @@ export class Match {
     const c = this.clash; if (!c) return;
     this.clash = null; c.el?.remove(); this.clashSliceOff(c);
     if (c.cam) { c.cam = null; stopCamera(); }
+    // the mouse comes back to the game (owner: it stayed unlocked after a clash: a camera prompt / slice round freed it and the
+    // refused re-locks used up lockFails, so clicks no longer grabbed it)
+    if (this.local && !this.spectating && !this.replay && this.state !== "over") { const inp = this.game.input; inp.wantLock = true; inp.relock(); }
     if (c.mode === "react" && !this.replay && this.local && this.local.kind !== "bot") rtRecord((c.rts?.[this.local.id] || []).filter((x) => typeof x === "number"));   // players' reaction pool (reactavg.js)
     if (c.mahoAcc && this.endless) this.endless.learnAcc(c.mahoAcc);   // Mahoraga remembers your timing
     this.rec?.event("ce", w, c.tl);
@@ -2321,7 +2325,10 @@ export class Match {
     } else if (m.k === "cam") {
       (this.camOk ||= {})[m.id] = !!m.ok;   // can that player play camera clash rounds (host reads it when it rolls a mode)
     } else if (m.k === "cmf") {
-      if (this.clash) (this.clash.camF ||= {})[m.id] = { f: m.f, s: m.s, e: m.e };   // a camera player's wireframe + score
+      if (this.clash) {   // a camera player's frame + wireframe + score (keep showing the last loaded frame until the next one is in)
+        const F = (this.clash.camF ||= {})[m.id] ||= {}; F.f = m.f; F.s = m.s; F.e = m.e;
+        if (typeof m.j === "string" && m.j.startsWith("data:image/jpeg")) { const im = new Image(); im.onload = () => { F.img = im; }; im.src = m.j; }
+      }
     } else if (m.k === "clr") {
       if (this.clash) this.endClash(m.w);
     } else if (m.k === "gh") {

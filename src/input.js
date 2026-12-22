@@ -35,6 +35,8 @@ export class Input {
       if (/^Alt/.test(e.code)) e.preventDefault(); // stop Alt from focusing the browser menu
       if (isCursorKey(e.code)) { e.preventDefault(); if (!this.altHeld) { this.altHeld = true; this.unlock(); } return; }
       press(e.code);
+      // a key press is a user gesture: grab the camera again if it got lost (a clash's camera prompt, a slice round, a refused lock)
+      if (this.wantLock && !this.locked && !this.altHeld && e.code !== "Escape") this.relock();
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
     });
     addEventListener("keyup", (e) => {
@@ -80,6 +82,8 @@ export class Input {
     try { const r = this.el.requestPointerLock?.(); r?.catch?.(fail); } catch (_) { fail(); }
   }
   unlock() { if (this.locked) document.exitPointerLock(); }
+  // try again from scratch (earlier refusals don't count: they happened while a prompt / round held the mouse)
+  relock() { this.lockFails = 0; if (this.wantLock && !this.locked && !this.altHeld) this.lock(); }
   setWantLock(on) { this.wantLock = on; if (on && !this.altHeld) this.lock(); else if (!on) this.unlock(); }
   down(code) { return this.enabled && this.keys.has(code) && !typing(); }
   pressed(code) { return this.enabled && this.edge.has(code) && !typing(); }

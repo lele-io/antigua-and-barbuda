@@ -5,7 +5,8 @@
 //  - "sixseven" (the "67 speed" challenge OhnePixel set a record in: pump your arms up and down as fast as you can):
 //    MediaPipe Pose Landmarker (lite) tracks both wrists; every time the higher wrist swaps = one pump.
 // MediaPipe Tasks Vision (Apache-2.0) loads from jsDelivr, the models from Google's model storage, only when a camera round
-// starts. The video never leaves this device: only the score and a few landmark points (the opponent's wireframe) are sent.
+// starts. During the round the other players see you (owner 2026-12-21, like Omoggle: a wireframe alone looked "black"): a small
+// 192x144 JPEG about 8 times a second (`snap`, sent in cmf) + your landmark outline on top. Nothing is stored or recorded.
 // The camera is on only during the round (stopCamera in Match.endClash / dispose).
 
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
@@ -93,6 +94,7 @@ export function drawPoints(g, f, kind, W, H, color) {
   g.restore();
 }
 
+const PUMP_H = 0.07;   // 6-7: dead zone in shoulder widths (~3 cm) around your hands' resting height difference
 // ---------------------------------------------------------------- one player's camera round
 export class CamRound {
   constructor(mode) {
@@ -124,11 +126,21 @@ export class CamRound {
       if (!lm) { this.f = null; this.miss++; return; }
       this.f = pack(lm, POSE_IDX); this.miss = 0;
       const ls = lm[11], rs = lm[12], lw = lm[15], rw = lm[16];
-      if ((lw.visibility ?? 1) < 0.4 || (rw.visibility ?? 1) < 0.4) return;
+      if ((lw.visibility ?? 1) < 0.2 || (rw.visibility ?? 1) < 0.2) return;
+      // which hand is higher, measured from where your hands usually sit (slow average), so small natural pumps count
+      // (owner: the fixed 0.28-shoulder-width gap needed exaggerated moves). Small dead zone PUMP_H: jitter isn't a pump.
       const sw = Math.max(0.05, Math.hypot(ls.x - rs.x, ls.y - rs.y)), dy = (lw.y - rw.y) / sw;
-      const side = dy > 0.28 ? 1 : dy < -0.28 ? -1 : 0;   // which hand is up (a bit of dead zone: wobble isn't a pump)
+      this.mid = this.mid == null ? dy : this.mid + (dy - this.mid) * 0.04;
+      const d = dy - this.mid, side = d > PUMP_H ? 1 : d < -PUMP_H ? -1 : 0;
       if (side && side !== this.side) { if (this.side && counting) this.reps++; this.side = side; }
     }
+  }
+  // a small mirrored JPEG of the camera for the other players (data URL, ~6-9 KB)
+  snap() {
+    if (this.state !== "on" || this.v.readyState < 2) return null;
+    const c = this.sc ||= Object.assign(document.createElement("canvas"), { width: 192, height: 144 }), g = c.getContext("2d");
+    g.save(); g.translate(192, 0); g.scale(-1, 1); g.drawImage(this.v, 0, 0, 192, 144); g.restore();
+    try { return c.toDataURL("image/jpeg", 0.55); } catch (e) { return null; }
   }
   // my own preview: the mirrored camera + my wireframe
   drawSelf(g, W, H, color) {
