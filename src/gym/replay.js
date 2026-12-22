@@ -16,6 +16,36 @@ export const techUp = (n) => Math.min(REPLAY.techCap, 1 + REPLAY.techUp * Math.m
 export const foeTechUp = (up) => 1 + (up - 1) / 2;
 // Yen multiplier of a won replay match (economy.js payoutBase): round 1 x1.25, round 2 x1.5, round 3 x1.75 ... no limit
 export const replayYen = (n) => 1 + REPLAY.yen * Math.max(0, n || 0);
+// event tokens for a replay fight that moves the round on (once per leader per round): 10, 15, 20 ...
+export const replayTok = (n) => 5 + 5 * n;
+
+// ---- the court rule in a replay round: hazards on YOUR side come more often (the leader's side keeps the normal rate, and the leader
+// keeps the normal rule: GymRules R0), slicker floor, bigger bends, longer vanishing, more awakenings. Warnings never get shorter.
+export const HAZARD = { freq: 0.15, gap: 0.8 };   // +15% waves per round, down to about one every `gap` s
+export const hazardK = (R, n) => (R.every && n > 0 ? Math.max(1, Math.min(1 + HAZARD.freq * n, R.every[0] / HAZARD.gap)) : 1);
+export function replayRule(R, n) {
+  if (!(n > 0)) return R;
+  const O = { ...R }, more = (v, add, top) => Math.max(v, Math.min(top, v + add * n)), less = (v, sub, low) => Math.min(v, Math.max(low, v - sub * n));
+  if (R.every) { const k = hazardK(R, n); O.every = R.every.map((t) => t / k); }
+  for (const m of ["maxRocks", "maxZones", "maxPatches"]) if (R[m]) O[m] = Math.min(R[m] * 2 + 2, R[m] + n);
+  if (R.kind === "slick") { O.acc = less(R.acc, 0.6, 4); O.dashK = less(R.dashK, 0.03, 0.5); }
+  if (R.shift) O.shift = [more(R.shift[0], 0.1, 2), more(R.shift[1], 0.15, 4)];
+  if (R.fade) O.fade = [less(R.fade[0], 0.015, 0.15), more(R.fade[1], 0.015, 0.9)];
+  if (R.kind === "awaken") { O.awk0 = more(R.awk0, 0.05, 0.8); O.awkK = more(R.awkK, 0.15, 4); O.times = Math.min(5, R.times + Math.floor(n / 2)); }
+  return O;
+}
+const HAZ_NAME = { electric: "lightning", rock: "boulders", ice: "hailstones", fire: "fires", e4_will: "swaps", e4_koga: "poison", e4_bruno: "boulders" };
+// what the round changes about a leader's court rule, for the leader's row
+export function hazardText(id, R, n) {
+  if (!(n > 0)) return "";
+  if (R.every) return `${HAZ_NAME[id] || "hazards"} ${Math.round((hazardK(R, n) - 1) * 100)}% more often`;
+  if (R.kind === "slick") return "slipperier floor";
+  if (R.shift) return "bigger bends";
+  if (R.fade) return "shuttle hidden longer";
+  if (R.kind === "awaken") return `awakens up to ${replayRule(R, n).times} times`;
+  return "";
+}
+
 // base = { level, k, smash? } of a GYMS / E4 entry -> { level, foeMul, foeSmash }
 export function replayBoost(n, { level, k, smash }) {
   if (!(n > 0)) return { level, foeMul: { move: k, reach: k, shot: k }, foeSmash: smash };
@@ -39,6 +69,12 @@ export function recordGymReplay(S, n, i) {
   if (cleared) { r.n++; r.at = 0; }
   S.re = r;
   return { stale: false, cleared };
+}
+// first time this Elite Four fight is won in this round (its tokens are paid once, however often the run is restarted)
+export function firstElite(E, n, at) {
+  const t = E.tk && E.tk.n === n ? E.tk.at : -1;
+  if (at <= t) return false;
+  E.tk = { n, at }; return true;
 }
 // ---- Elite Four: a whole run is one round
 export const eliteRound = (E) => (E.re || 0) + 1;

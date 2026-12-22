@@ -53,7 +53,7 @@ export class Recorder {
     for (let c = 0; c < w; c++) { const col = new Array(n); let prev = 0; for (let i = 0; i < n; i++) { const v = this.frames[i][c]; col[i] = v - prev; prev = v; } cols.push(col); }
     // (model / size / hands: Mahoraga and other model bodies; fv: transformation look; arena: forced arenas like Endless / moon / cyber)
     const players = m.opts.players.map(({ id, name, team, racket, rank, look, skill, boss, wall, model, size, hands, fv, trail, omni }) => ({ id, name, team, racket, rank, look, skill, boss, wall, model, size, hands, fv, trail, omni }));
-    const body = { v: 1, hz: REC_HZ, n, cols, ev: this.ev, players, names, size: m.opts.teamSize, points: m.pointsToWin, courtK: m.courtK, oneRally: !!m.opts.oneRally, arena: m.opts.arena, endless: !!m.opts.endless, gym: m.opts.gym || undefined, gymSeed: m.opts.gymSeed || undefined, rum: m.rumbling ? m.rumbling.walkers.length : 0 };
+    const body = { v: 1, hz: REC_HZ, n, cols, ev: this.ev, players, names, size: m.opts.teamSize, points: m.pointsToWin, courtK: m.courtK, oneRally: !!m.opts.oneRally, arena: m.opts.arena, endless: !!m.opts.endless, gym: m.opts.gym || undefined, round: m.opts.round || undefined, gymSeed: m.opts.gymSeed || undefined, rum: m.rumbling ? m.rumbling.walkers.length : 0 };
     const data = await gzip(JSON.stringify(body));
     const meta = { names, score: [...m.score], dur: Math.round(n / REC_HZ), mode: modeLabel(cfg) };
     if (cfg?.wall) meta.rally = this.ev.filter((e) => e[1] === "h").length;   // The Wall: the clip card shows the rally length, not a score

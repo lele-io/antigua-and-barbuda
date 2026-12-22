@@ -8,8 +8,8 @@ import { lookPic } from "../portrait.js";
 import { normalizeLook } from "../looks.js";
 import { E4, E4_RULES, ITEMS, E4_RW, E4_CLEAR, CHAMP_TITLE, CHAMP_TRAIL } from "./config.js";
 import { doorOpen, startRun, pickItem, fightMods, recordFight, abandonRun, doneAll } from "./logic.js";
-import { replayBoost, replayYen, replayOpen, eliteRound } from "../gym/replay.js";
-import { replaySeg, techNote } from "../gym/page.js";
+import { replayTok, hazardText, firstElite, replayBoost, replayYen, replayOpen, eliteRound } from "../gym/replay.js";
+import { replaySeg, techNote, replayPitch } from "../gym/page.js";
 import { eliteCrest, itemSvg, leagueSvg } from "./art.js";
 import { loadGymProps } from "../gym/props.js";
 import { badges } from "../gym/logic.js";
@@ -27,7 +27,7 @@ export function eliteCfg(i, run) {
   return { type: "casual", size: 1, level: B.level, points: M.pts, arena: M.arena, foeName: M.leader, foeSkill: M.skill, foeOmni: M.omni, foeLook: M.look, foeModel: M.model,
     foeAwk: R.kind === "awaken" ? R.awk0 : 0, foeMul: B.foeMul, foeSmash: B.foeSmash, round, ...(fm.mul ? { myMul: fm.mul } : {}), ...(fm.start ? { startScore: [fm.start, 0] } : {}),
     gym: M.id, gymSeed: (Math.random() * 2147483647) | 0, e4: { items: (run?.items || []).slice(), lives: run?.lives ?? 1 },
-    sim: { mode: "elite", at: i }, rewardLabel: `Elite Four: ${M.leader}` };
+    sim: { mode: "elite", at: i, ...(round ? { round } : {}) }, rewardLabel: `Elite Four: ${M.leader}` };
 }
 export const eliteGo = (go, i, run) => loadGymProps().then(() => go(eliteCfg(i, run)));
 
@@ -37,7 +37,8 @@ export function eliteInfo(E, G) {
   return { desc: `The Pokémon League. Four Elite trainers and the Champion, one after another, with ONE life: lose once and the run starts over at Will. After every win, pick 1 of 3 items for the next fight. Every room has its own court rule. ${open ? "The door is open." : `Earn all ${ELITE_NEED} gym badges to open the door.`}`,
     rows: [["Door", open ? "Open" : `Locked (${badges(G)}/${ELITE_NEED} badges)`], ["Current run", run ? `${E4[run.at].leader} · ${plural(run.lives, "life", "lives")}${run.revive ? " + Revive" : ""}${run.round ? ` · Round ${run.round}` : ""}` : "Not started"],
       ["Season best", E.champ ? `Champion ×${E.clears}` : `${E.best}/${E4.length} beaten`],
-      ...(replayOpen(E) ? [["Replay", `Round ${eliteRound(E)} is open`]] : [])] };
+      ["Replay", replayOpen(E) ? `Round ${eliteRound(E)} is open` : "Become Champion to unlock"]],
+    replay: replayOpen(E) ? { n: eliteRound(E), text: replayPitch(eliteRound(E), "Beat all five again in one run") } : null };
 }
 export const eliteProgress = (E) => (E.champ ? `Champion this season (${E.clears}×)` : `Best run ${E.best}/${E4.length}`);
 export const eliteDesc = "Four Elite trainers and the Champion in one run with one life. Pick an item after every win. Needs all eight gym badges.";
@@ -66,7 +67,7 @@ export function runBits(run) {
 export function eliteCenter(E, G, open) {
   const run = E.run, door = doorOpen(G);
   return [h("div", { class: "e4-hub", onclick: open, title: "Open the Elite Four" }, el(leagueSvg(70), "e4-hub-em", "div"), runStrip(E, true), runBits(run)),
-    h("div", { class: "wl-msg" }, !door ? `The League's door opens with all ${ELITE_NEED} gym badges (${badges(G)}/${ELITE_NEED})` : run ? (run.offer ? "Choose your item, then face " + E4[run.at].leader : `Next: ${E4[run.at].leader}`) : E.champ ? "You are this season's Champion. Defend the title!" : "Start your run at Will")];
+    h("div", { class: "wl-msg" }, !door ? `The League's door opens with all ${ELITE_NEED} gym badges (${badges(G)}/${ELITE_NEED})` : run ? (run.offer ? "Choose your item, then face " + E4[run.at].leader : `Next: ${E4[run.at].leader}`) : E.champ ? `You are the Champion! Replay Round ${eliteRound(E)} is open` : "Start your run at Will")];
 }
 
 // ---------------------------------------------------------------- stage
@@ -113,9 +114,9 @@ function fightView(E, run, api) {
       h("div", { class: "e4-rule" }, h("em", {}, "COURT RULE"), h("span", {}, M.rule)),
       h("div", { class: "e4-techs" }, ...techs.map((S) => h("div", { class: "e4-tech" }, skillGlyph(S.id, 30), h("div", {}, h("b", {}, `${S.mon}: ${S.name}`), h("span", {}, S.text))))),
       M.omni ? h("div", { class: "e4-note" }, "Two techniques: after each use he switches to the other one.") : null,
-      h("div", { class: "e4-stat" }, `${round ? `Round ${round} · ` : ""}Nightmare bot ×${k} speed / reach / power${techNote(round)} · first to ${M.pts}${R.kind === "awaken" ? " · awakens twice" : ""}`),
+      h("div", { class: "e4-stat" }, `${round ? `Round ${round} · ` : ""}Nightmare bot ×${k} speed / reach / power${techNote(round)}${round ? ` · ${hazardText(M.id, R, round)}` : ""} · first to ${M.pts}${R.kind === "awaken" ? (round ? "" : " · awakens twice") : ""}`),
       canRe && !run ? replaySeg(replayTab, eliteRound(E), (v) => { replayTab = v; api.redraw(); }) : null,
-      round ? h("div", { class: "e4-note" }, `Clear this run to open round ${round + 1}. Every member gets stronger each round. Wins pay ×${replayYen(round)} Yen (round ${round + 1}: ×${replayYen(round + 1)}).`) : h("div", { class: "e4-rw" }, h("small", {}, got ? "Reward (claimed this season)" : "First win this season pays"), api.tilesOf(E4_RW[i], got)),
+      round ? h("div", { class: "e4-note" }, `Clear this run to open round ${round + 1}. Every member gets stronger each round. Wins pay ×${replayYen(round)} Yen and ${replayTok(round)} tokens (round ${round + 1}: ×${replayYen(round + 1)} and ${replayTok(round + 1)}).`) : h("div", { class: "e4-rw" }, h("small", {}, got ? "Reward (claimed this season)" : "First win this season pays"), api.tilesOf(E4_RW[i], got)),
       h("div", { class: "e4-go" },
         h("button", { class: "btn start big", onclick: start }, run ? (i === 4 ? "Challenge the Champion" : `Fight ${M.leader}`) : round ? `Start round ${round}` : "Start the run"),
         h("span", {}, run ? (run.items.length ? `Your items: ${run.items.map((id) => ITEMS[id].name).join(" + ")}` : "No item for this fight") : "One life. Lose once and you start again at Will."))));
@@ -155,7 +156,7 @@ export const eliteRulesText = () => [
   "One run = Will, Koga, Bruno, Karen, then the Champion Lance, in that order. Every one is a Nightmare bot, first to 11.",
   "One life: a loss ends the run and the next one starts again at Will (items don't carry over).",
   "After every win, pick 1 of 3 items: Potion (start 1 point up), X Attack (+10% shot power), X Speed (+10% speed) work for the next fight only; Full Restore (rare) adds a life; Revive replays a lost fight once per run.",
-  "Once you are Champion you can replay the run in rounds. Every cleared round makes all five stronger for the next one. Season rewards aren't paid again, but wins pay more Yen each round.",
+  "Once you are Champion you can replay the run in rounds. Every cleared round makes all five stronger for the next one. Season rewards aren't paid again, but wins pay more Yen and tokens each round.",
   "Every room has a court rule that hits both sides; the member plays around it too.",
   "Each member pays once per pass season; your first clear also gives the Champion title and trail.",
 ];
@@ -166,6 +167,8 @@ export function eliteResult(E, M, won) {
   if (won) {
     out.lines.push(M.at === 4 ? `Champion ${m.leader} defeated!` : `${m.leader} defeated (${M.at + 1}/${E4.length})`);
     if (r.rw) out.pay.push(r.rw);
+    if (M.round && firstElite(E, M.round, M.at)) out.pay.push({ tok: replayTok(M.round) });
+    if (r.clear) out.lines.push("Replay rounds unlocked for the Gym Challenge and the Elite Four: stronger every round, more Yen and tokens.");
     if (r.champion) { if (r.round) out.lines.push(`Round ${r.round} cleared! Round ${r.round + 1} is open, and everyone is stronger.`); out.lines.push(r.clear ? `You are the Champion! "${CHAMP_TITLE.name}" title and ${CHAMP_TRAIL.name} trail unlocked.` : "Champion again! Your run is in the Hall of Fame."); if (r.clear) out.pay.push(r.clear); out.e4.fame = E.fame[0]; }
     else out.lines.push(`Pick an item, then face ${E4[M.at + 1].leader}.`);
   } else if (r.revived) out.lines.push(`Revive! The run goes on: face ${m.leader} again.`);

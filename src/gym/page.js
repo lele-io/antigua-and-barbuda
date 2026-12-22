@@ -4,7 +4,7 @@ import { h } from "../ui.js";
 import { tierOf } from "../bot.js";
 import { GYMS, RULES, GYM_RW, GYM_ALL, ELITE_NEED } from "./config.js";
 import { gymOpen, badges, eliteOpen, nextGym, recordWin, doneAll } from "./logic.js";
-import { replayBoost, replayYen, techUp, replayOpen, gymRound, gymReplayOpen, recordGymReplay } from "./replay.js";
+import { replayTok, hazardText, replayBoost, replayYen, techUp, replayOpen, gymRound, gymReplayOpen, recordGymReplay } from "./replay.js";
 import { badgeSvg, typeSvg } from "./badges.js";
 import { loadGymProps } from "./props.js";
 import "./gym.css";
@@ -29,8 +29,11 @@ export function gymInfo(S, E) {
   const n = badges(S), nx = GYMS[nextGym(S)], R = gymRound(S);
   return { desc: `Eight gym leaders, one after another. Every gym has its own arena and one court rule that changes how you play: a wet floor, lightning, bending shots, falling boulders, a vanishing shuttle, hail, fire and a leader who awakens twice. Beat a leader to earn the badge and open the next gym. Eight badges open the Elite Four's door.`,
     rows: [["Badges", `${n}/${GYMS.length}`], ["Next leader", n >= GYMS.length ? "Elite Four: the door is open" : `${nx.leader} · ${nx.type}`],
-      ...(replayOpen(E) ? [["Replay", `Round ${R.n} · ${R.at}/${GYMS.length} beaten`]] : [])] };
+      ["Replay", replayOpen(E) ? `Round ${R.n} · ${R.at}/${GYMS.length} beaten` : "Beat the Elite Four to unlock"]],
+    replay: replayOpen(E) ? { n: R.n, text: replayPitch(R.n, "Beat all eight leaders again") } : null };
 }
+// the "you can replay this" text on the Simulation page (both events)
+export const replayPitch = (n, what) => `${what}. They get stronger every round, and wins pay more: round ${n} pays ×${replayYen(n)} Yen and ${replayTok(n)} tokens a win.`;
 export const gymProgress = (S) => `Badges ${badges(S)}/${GYMS.length}`;
 export const gymDesc = "Eight gym leaders in order, each with a court rule and a badge. Eight badges open the Elite Four's door.";
 export const gymRulesText = () => [
@@ -39,13 +42,13 @@ export const gymRulesText = () => [
   "Hazards always warn you first: a ring fills up on the floor (with a sound) about a second before it hits.",
   "Gym 1 is a Normal bot; the last three are Nightmare with boosted speed, reach and shot power (the × on their row).",
   "Each leader uses a technique of their type on about half the shots coming at them.",
-  "Beat all eight gyms and the Elite Four to unlock replays: eight leaders in a row again, stronger every round. Season rewards aren't paid again, but wins pay more Yen each round.",
+  "Beat all eight gyms and the Elite Four to unlock replays: eight leaders in a row again, stronger every round. Season rewards aren't paid again, but wins pay more Yen and tokens each round.",
   `Rewards pay once per pass season; all eight badges pay a bonus. ${ELITE_NEED} badges open the Elite Four's door (its own event: Elite Four).`,
 ];
 
 // ---------------------------------------------------------------- route map: the eight gyms along a winding road, the League at the end
 const PTS = [[8, 78], [22, 60], [12, 38], [30, 22], [50, 34], [62, 58], [80, 70], [88, 44], [92, 14]];
-export function gymCenter(S, open) {
+export function gymCenter(S, open, elite) {
   warmGym();
   const b = badges(S), d = "M" + PTS.map(([x, y]) => `${x} ${y}`).join(" L");
   const map = h("div", { class: "gy-map", onclick: open, title: "Open the Gym Challenge" });
@@ -59,7 +62,7 @@ export function gymCenter(S, open) {
   });
   const E = PTS[8], eo = eliteOpen(S);
   map.append(h("div", { class: "gy-node elite" + (eo ? " open" : " locked"), style: `left:${E[0]}%;top:${E[1]}%` }, h("div", { class: "gy-dot" }, eo ? "★" : "🔒"), h("span", {}, "Elite Four")));
-  return [map, h("div", { class: "wl-msg" }, b >= GYMS.length ? "Eight badges! The Elite Four's door is open" : `Next: ${GYMS[b].leader}'s ${GYMS[b].type} gym`)];
+  return [map, h("div", { class: "wl-msg" }, replayOpen(elite) ? `Replay Round ${gymRound(S).n}: beat all eight again` : b >= GYMS.length ? "Eight badges! The Elite Four's door is open" : `Next: ${GYMS[b].leader}'s ${GYMS[b].type} gym`)];
 }
 
 // ---------------------------------------------------------------- stage: Badge Case left, the gyms right
@@ -86,12 +89,12 @@ export function gymStage(S, { go, tilesOf, darkPill, rwBtn, openElite, E, redraw
     return h("div", { class: "gy-row" + (can ? "" : " locked") + (next ? " next" : ""), style: `--gc:${G.color};--gc2:${G.color2}` },
       el(badgeSvg(i, 50, done), "gy-rb", "div"),
       h("div", { class: "gy-tt" }, h("b", {}, h("i", {}, `${G.n}.`), `${G.leader}`, el(typeSvg(G.id, 16) + " " + G.type, "gy-chip", "span")),
-        h("span", {}, G.rule), h("small", {}, `${gymLevelName(B.level)} bot${k > 1 ? ` ×${k}` : ""}${techNote(re ? R.n : 0)} · first to ${G.pts}`)),
+        h("span", {}, G.rule), h("small", {}, `${gymLevelName(B.level)} bot${k > 1 ? ` ×${k}` : ""}${techNote(re ? R.n : 0)}${re ? ` · ${hazardText(G.id, RULES[G.id], R.n)}` : ""} · first to ${G.pts}`)),
       re ? h("span") : tilesOf(GYM_RW[i], S.got.includes(i)),
       h("div", { class: "wu-tact" }, can ? (done ? (re ? h("span", { class: "wu-on" }, "Beaten") : darkPill("Rematch", fight)) : h("button", { class: "wu-ypill", onclick: fight }, next ? "Challenge" : "Fight")) : h("span", { class: "wu-on" }, "Locked")));
   });
   const roundRow = () => h("div", { class: "gy-row", style: "--gc:#d9b45a;--gc2:#f4e2a1" }, h("div", { class: "gy-rb" }, "★"),
-    h("div", { class: "gy-tt" }, h("b", {}, `Round ${R.n}`), h("span", {}, `Beat all eight again to open round ${R.n + 1}. Every leader gets stronger each round. Wins pay ×${replayYen(R.n)} Yen (round ${R.n + 1}: ×${replayYen(R.n + 1)}).${R.n > 1 ? ` Rounds cleared: ${R.n - 1}.` : ""}`)), h("span"), h("div", { class: "wu-tact" }));
+    h("div", { class: "gy-tt" }, h("b", {}, `Round ${R.n}`), h("span", {}, `Beat all eight again to open round ${R.n + 1}. Every leader gets stronger each round. Wins pay ×${replayYen(R.n)} Yen and ${replayTok(R.n)} tokens (round ${R.n + 1}: ×${replayYen(R.n + 1)} and ${replayTok(R.n + 1)}).${R.n > 1 ? ` Rounds cleared: ${R.n - 1}.` : ""}`)), h("span"), h("div", { class: "wu-tact" }));
   const allRow = h("div", { class: "gy-row" + (S.all ? "" : " locked"), style: "--gc:#d9b45a;--gc2:#f4e2a1" }, h("div", { class: "gy-rb" }, "★"),
     h("div", { class: "gy-tt" }, h("b", {}, "All eight badges"), h("span", {}, "Beat every leader this pass season for a bonus.")), tilesOf(GYM_ALL, !!S.all), h("div", { class: "wu-tact" }));
   return { icon: "Combat", title: "Gym Challenge", sub: re ? `Round ${R.n} · ${R.at}/${GYMS.length} beaten` : `${b}/${GYMS.length} badges`, right: rwBtn ? [rwBtn] : [], body: h("div", { class: "gy-stage" }, badgeCase(S, openElite), h("div", { class: "gy-list" }, canRe ? replaySeg(re, R.n, (v) => { replayTab = v; redraw(); }) : null, re ? roundRow() : null, ...rows, re ? null : allRow)) };
@@ -104,10 +107,11 @@ export const gymDone = (S) => doneAll(S);
 export function gymResult(S, M, won) {
   const G = GYMS[M.gym], out = { lines: [], pay: [], next: null, badge: null };
   if (!G || !won) return out;
-  if (M.round) {   // a replay round: only the round's progress moves, nothing is paid
+  if (M.round) {   // a replay round: the round's progress moves and pays its tokens
     const q = recordGymReplay(S, M.round, M.gym);
     out.lines.push(`${G.leader} defeated!`);
     if (q.stale) { out.lines.push("Already beaten this round."); return out; }
+    out.pay.push({ tok: replayTok(M.round) });
     if (q.cleared) out.lines.push(`Round ${M.round} cleared! Round ${M.round + 1} is open, and every leader is stronger.`);
     else out.lines.push(`Round ${M.round}: ${M.gym + 1}/${GYMS.length} beaten`);
     out.next = q.cleared ? gymCfg(0, M.round + 1) : gymCfg(M.gym + 1, M.round);

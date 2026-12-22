@@ -27,6 +27,7 @@ import { iconEl } from "./icons.js";
 import { showRewards } from "./bossrewards.js";
 import { usMap } from "./sbr/usmap.js";
 import { freshGym } from "./gym/logic.js";
+import { replayOpen, gymRound, eliteRound } from "./gym/replay.js";
 import { GYMS } from "./gym/config.js";
 import { gymInfo, gymCenter, gymStage, gymRewardRows, gymResult, gymProgress, gymDesc, gymRulesText } from "./gym/page.js";
 import { showBadgeAward } from "./gym/award.js";
@@ -788,16 +789,19 @@ export function openSim(host, play, onChange, start) {
       const doneAll = { simu: S.simu.all, holo: liveBosses().every((id) => (S.holo[id] ?? -1) >= HOLO.length - 1), gate: S.gate.best >= GATE_FLOORS, rush: S.rush.got.length >= RUSH_RW.length };
       for (const m of ["tower", "moon", "sbr", "dust", "end", "gym", "elite"]) if (groups[m]) doneAll[m] = groups[m].every((g) => g.rows.every((r) => r.got));
       // every mode on one list (owner: no category rail, no Featured / Recurring labels)
+      // Gym Challenge / Elite Four replay rounds: said right here on the event list (owner 2026-12-22), not only behind Proceed
+      const reTabs = replayOpen(S.elite) ? { gym: gymRound(S.gym).n, elite: eliteRound(S.elite) } : {};
       const tabs = h("div", { class: "wu-tabs" }, ...order().map((m) => [
         h("button", { class: "wu-tab" + (m === sel ? " on" : "") + (NAV[m].pass ? " pass" : "") + (doneAll[m] ? " done" : ""), style: `--tc:${NAV[m].color}`, onclick: () => pickMode(m) },
           h("span", { class: "wu-tab-art" }, (() => { const e = h("span"); e.innerHTML = `<svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${ART[m]}</svg>`; return e; })()),
-          doneAll[m] ? h("small", { class: "wu-tab-done" }, "✓ Completed") : NAV[m].pass ? h("small", { class: "wu-tab-pass" }, "Pass event") : gEl(NAV[m].tags[0], 22, "wu-tab-ic"), h("b", {}, NAV[m].name),
+          reTabs[m] ? h("small", { class: "wu-tab-re" }, `↻ Replay · Round ${reTabs[m]}`) : doneAll[m] ? h("small", { class: "wu-tab-done" }, "✓ Completed") : NAV[m].pass ? h("small", { class: "wu-tab-pass" }, "Pass event") : gEl(NAV[m].tags[0], 22, "wu-tab-ic"), h("b", {}, NAV[m].name),
           doneAll[m] ? gEl("check", 22, "wu-tab-ok") : null, dots[m] ? h("i", { class: "wu-dot" }) : null)]).flat());
       const info = infoOf(sel, S, p);
       const right = h("div", { class: "wu-info" },
         h("div", { class: "wu-title" }, N.name),
         h("div", { class: "wu-tags" }, ...(N.pass ? [`${PASS_EVENT.season} pass event`] : N.tags).map((t, i) => [i ? h("i") : null, h("span", {}, G[t] ? gEl(t, 20) : null, t)]).flat()),
-        doneAll[sel] ? h("div", { class: "wu-donebar" }, gEl("check", 24), h("b", {}, "Event completed"), h("span", {}, "Every reward is claimed. You can still play it.")) : null,
+        info.replay ? h("div", { class: "wu-donebar re" }, h("i", {}, "↻"), h("b", {}, `Replay it! Round ${info.replay.n}`), h("span", {}, info.replay.text))
+          : doneAll[sel] ? h("div", { class: "wu-donebar" }, gEl("check", 24), h("b", {}, "Event completed"), h("span", {}, "Every reward is claimed. You can still play it.")) : null,
         h("div", { class: "wu-remain" }, h("i"), N.keep ? "Progress is permanent" : `Resets with the pass: ${remain}`),
         h("div", { class: "wu-desc" }, info.desc),
         ...(info.extra || []),
@@ -834,8 +838,8 @@ export function openSim(host, play, onChange, start) {
       rows: [["Legs cleared", `${S.moon.best}/${MOON.length}`], ["Gravity on the next leg", `${Math.round(MOON[Math.min(S.moon.best, MOON.length - 1)].g * 100)}%`]], btn: proceed() };
     if (id === "sbr") return { desc: "The race across America. Nine stages from San Diego to New York against eleven riders: drift for boosts, ride in their slipstream, take the shortcuts and open supply crates. The Full Race is all nine in a row, and the most points wins.",
       rows: [["Best Full Race place", S.sbr.gp ? ord_(S.sbr.gp) : "Not raced"], ["Rewards claimed", `${S.sbr.got.length}/${SBR_RW.length}`]], btn: proceed() };
-    if (id === "gym") return { ...gymInfo(S.gym, S.elite), btn: proceed() };
-    if (id === "elite") return { ...eliteInfo(S.elite, S.gym), btn: proceed(S.elite.run ? "Continue the run" : "Proceed") };
+    if (id === "gym") return { ...gymInfo(S.gym, S.elite), btn: proceed(replayOpen(S.elite) ? `Replay Round ${gymRound(S.gym).n}` : "Proceed") };
+    if (id === "elite") return { ...eliteInfo(S.elite, S.gym), btn: proceed(S.elite.run ? "Continue the run" : replayOpen(S.elite) ? `Replay Round ${eliteRound(S.elite)}` : "Proceed") };
     if (id === "dust") return { desc: "The road from Japan to Egypt. Three of DIO's assassins stand in the way, then DIO himself waits in Cairo. Win a fight to unlock the next.",
       rows: [["Fights won", `${S.dust.best}/${DUST.length}`], ["Next opponent", DUST[Math.min(S.dust.best, DUST.length - 1)].name]], btn: proceed() };
     if (id === "rush") return { desc: `A ${RUSH_T / 60}-minute match against a bot. Every point, hit, smash, PERFECT and swerve scores; points you lose cost score. Reach score goals for rewards (once per pass season).`,
@@ -956,7 +960,7 @@ export function openSim(host, play, onChange, start) {
         h("div", { class: "wl-msg" }, S.moon.best >= MOON.length ? "You made it to the moon" : `Next stop: ${MOON[S.moon.best].name}`));
     }
     if (id === "elite") return box("elite", ...eliteCenter(S.elite, S.gym, open()));   // the run strip (elite/page.js)
-    if (id === "gym") return box("gym", ...gymCenter(S.gym, open()));   // the road through the eight gyms (gym/page.js)
+    if (id === "gym") return box("gym", ...gymCenter(S.gym, open(), S.elite));   // the road through the eight gyms (gym/page.js)
     if (id === "sbr" || id === "dust") {   // the route: stops along the trail (races: your best place; crusade: the fights won)
       const race = id === "sbr", pts = [[14, 24], [38, 44], [62, 52], [84, 74]];
       const stops = race ? SBR.map((s, i) => ({ n: s.name, e: S.sbr.best[i] ? `Best: ${ord_(S.sbr.best[i])}` : "", done: S.sbr.got.includes(sbrIx(i)), cur: !S.sbr.got.includes(sbrIx(i)) }))

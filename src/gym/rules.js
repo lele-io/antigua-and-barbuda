@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { GYM, RULES, GYM_DEBUFF, INTRO_T, BOT_SEE, BOT_MARGIN, ROCK_FALL } from "./config.js";
 import { schedule, spotFor, psychicShift, ghostFade, awkGain, avoid, inZone } from "./logic.js";
+import { replayRule, hazardK } from "./replay.js";
 import { DEBUFF } from "../skills.js";
 import { simulate, solveJuke, COURT } from "../shuttle.js";
 import { h } from "../ui.js";
@@ -58,7 +59,7 @@ function fireMat(look = "fire") {
 
 export class GymRules {
   constructor(m, id, seed) {
-    this.m = m; this.id = id; this.G = GYM[id] || E4_BY[id]; this.R = RULES[id] || E4_RULES[id]; this.seed = seed >>> 0;   // (Elite Four members run on the same rules: elite/config.js)
+    this.m = m; this.id = id; this.G = GYM[id] || E4_BY[id]; this.R0 = RULES[id] || E4_RULES[id]; this.round = m.opts.round || 0; this.R = replayRule(this.R0, this.round); this.hazK = hazardK(this.R0, this.round); this.leadAcc = 1; this.seed = seed >>> 0;   // (Elite Four members run on the same rules: elite/config.js)
     this.elite = !!this.G.elite; this.look = this.R.look || this.R.kind;
     this.replay = !!m.opts.replay;
     Object.assign(DEBUFF, GYM_DEBUFF, E4_DEBUFF); if (!DEBUFF.paralyzed) DEBUFF.paralyzed = PARALYZED;
@@ -135,12 +136,18 @@ export class GymRules {
   wave(n) {
     const m = this.m, R = this.R;
     if (R.kind === "mirror") { this.spawn("mirror", 0, 0, n); return; }   // Will: one event for the whole court (everyone swaps)
+    // replay rounds: the extra waves only fall on your half; the leader's half keeps the normal rate
+    this.leadAcc += 1 / this.hazK; const both = this.leadAcc >= 1; if (both) this.leadAcc -= 1;
     for (const side of [-1, 1]) {
+      if (!both && this.leader && side === this.leader.side) continue;
       // the nearest player on that half (both halves get one: the rule hurts both teams)
       const on = m.players.filter((q) => q.side === side && !q.behind);
       const q = on.length ? on[Math.floor(n / 2) % on.length] : null;
-      const at = spotFor(this.seed, n, side, R, q ? { x: q.pos.x, z: q.pos.z, vx: q.vel.x, vz: q.vel.z } : null, { halfL: COURT.halfL, halfW: COURT.halfW });
+      const spot = (k) => spotFor(this.seed, n + k * 997, side, R, q ? { x: q.pos.x, z: q.pos.z, vx: q.vel.x, vz: q.vel.z } : null, { halfL: COURT.halfL, halfW: COURT.halfW });
+      let at = spot(0);
       const live = this.haz.filter((H) => H.kind === R.kind);
+      // replay rounds: a boulder whose spot is taken lands on another one, so more of them really do fall
+      if (this.round && R.kind === "rock") for (let k = 1; k < 8 && inZone(at[0], at[1], live.map((H) => ({ x: H.x, z: H.z, r: R.rockR * 2 })), 0); k++) at = spot(k);
       if (R.kind === "rock" && (live.length >= R.maxRocks || inZone(at[0], at[1], live.map((H) => ({ x: H.x, z: H.z, r: R.rockR * 2 })), 0))) continue;
       if (R.kind === "burn" && live.length >= R.maxZones) continue;
       this.spawn(R.kind, at[0], at[1], n);
@@ -298,7 +305,7 @@ export class GymRules {
   dragonRoar() {
     const m = this.m, L = this.leader; if (!L) return;
     gymAudio.play("dragon"); m.fx.shake(0.6);
-    m.ui?.banner(this.awkN >= 2 ? "SECOND AWAKENING!" : "DRAGON'S AWAKENING!", this.G.color, 1.6, this.awkN >= 2 ? `${this.G.leader} awakens again` : `${this.G.leader} will awaken twice`);
+    m.ui?.banner(this.awkN > 2 ? "AWAKENS AGAIN!" : this.awkN >= 2 ? "SECOND AWAKENING!" : "DRAGON'S AWAKENING!", this.G.color, 1.6, this.awkN >= 2 ? `${this.G.leader} awakens again` : this.R.times > 2 ? `${this.G.leader} will awaken up to ${this.R.times} times` : `${this.G.leader} will awaken twice`);
   }
   // per-type life on the court (cheap: a few particles at a time)
   ambient(dt) {
@@ -328,15 +335,17 @@ export class GymRules {
   // ground acceleration (normal 70): the wet floor, and frost patches in the ice gym
   acc(p, a) {
     if (!p.onGround) return a;
-    const R = this.R;
+    const R = this.ruleOf(p);
     if (R.kind === "slick") return Math.min(a, R.acc);
     if (R.kind === "hail" && this.patches.length && inZone(p.pos.x, p.pos.z, this.patches, 0)) return Math.min(a, R.acc);
     return a;
   }
-  dashK() { return this.R.kind === "slick" ? this.R.dashK : 1; }
+  // the leader plays by the normal rule in a replay round, everyone else by the round's harder one
+  ruleOf(p) { return p === this.leader ? this.R0 : this.R; }
+  dashK(p) { return this.R.kind === "slick" ? this.ruleOf(p).dashK : 1; }
   // paralysis: the stick input wanders (a new twitch every ~0.12 s)
   steer(p, mx, mz) {
-    if (this.mirrored() && (mx || mz)) [mx, mz] = mirrorMove(mx, mz, p === this.m.local && this.m.cam ? this.m.cam.yaw : null);   // Will: everyone, bots too
+    if (this.mirrored() && (mx || mz) && !(this.round && p === this.leader)) [mx, mz] = mirrorMove(mx, mz, p === this.m.local && this.m.cam ? this.m.cam.yaw : null);   // Will: everyone, bots too
     if (!this.R.jitter || !(p.buffs.paralyzed > 0) || (!mx && !mz)) return [mx, mz];
     const J = p.gymJit ||= { a: 0, k: 1, t: 0 };
     if ((J.t -= 1 / 60) <= 0) { J.t = 0.12; J.a = (Math.random() - 0.5) * 2 * this.R.jitter; J.k = 0.55 + Math.random() * 0.45; }
@@ -372,7 +381,7 @@ export class GymRules {
 
   // ---------------------------------------------------------------- shots (match.computeShot): the Psychic bend
   shot(p, H, serving) {
-    const R = this.R;
+    const R = p === this.leader ? this.R : this.R0;   // (replay rounds: only the leader's shots bend more)
     if (R.kind !== "swerve" || serving || !H || H.j) return H;
     const st = { p: [...H.p], v: [...H.v], s: H.s, t: H.t, dv: H.dv || 0 }, base = simulate(st, 6);
     if (base.hitNet || base.time < 0.4) return H;
@@ -387,7 +396,7 @@ export class GymRules {
   hiddenFor(team) {
     const m = this.m, lh = m.lastHit, sh = m.shuttle, ld = m.landing;
     if (this.R.kind !== "ghost" || !lh || lh.kind === "serve" || !sh.flying || !ld || lh.team === team || m.state !== "rally") return false;
-    return ghostFade(m.flightT / Math.max(0.2, ld.t), this.R) > 0.5;
+    return ghostFade(m.flightT / Math.max(0.2, ld.t), this.leader?.team === team ? this.R0 : this.R) > 0.5;
   }
   hides() { return !!this.m.local && this.hiddenFor(this.m.local.team); }
 

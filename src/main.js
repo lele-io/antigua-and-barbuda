@@ -647,7 +647,7 @@ class Game {
     const hud = new MatchHUD(this.ui, clip.names, false);
     const m = new Match(this, {
       teamSize: clip.size, localId: null, pointsToWin: clip.points, ui: hud, players: clip.players.map((pd) => ({ ...pd, kind: "remote" })),
-      spectate: true, names: clip.names, myName: profile().name, pace: 1, bossIntro: false, courtK: clip.courtK || 1, oneRally: !!clip.oneRally, arena: clip.arena, endless: !!clip.endless, gym: clip.gym, gymSeed: clip.gymSeed,
+      spectate: true, names: clip.names, myName: profile().name, pace: 1, bossIntro: false, courtK: clip.courtK || 1, oneRally: !!clip.oneRally, arena: clip.arena, endless: !!clip.endless, gym: clip.gym, gymSeed: clip.gymSeed, round: clip.round || 0,
       replay: { clip, view }, onEnd: () => {},
     });
     const d = m.dispose.bind(m); m.dispose = () => { hud.dispose(); d(); };

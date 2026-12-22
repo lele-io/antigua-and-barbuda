@@ -217,3 +217,16 @@ test("replay rounds: open after the Champion win, in order, pay nothing, each cl
   rStart(E, 5, 3); rFight(E, 0, false); assert.equal(E.run, null); assert.equal(eliteRound(E), 3, "a lost run keeps the round");
   rStart(E, 5); for (let i = 0; i < 5; i++) { rFight(E, i, true); if (E.run) E.run.offer = null; } assert.equal(eliteRound(E), 3, "a normal run doesn't move the rounds");
 });
+
+import { replayRule, hazardK, hazardText, replayTok, firstElite } from "../src/gym/replay.js";
+import { E4_RULES as RER } from "../src/elite/config.js";
+test("replay rounds: court rules get harder but keep their warnings, tokens grow and pay once", () => {
+  for (const [id, R] of Object.entries({ ...RULES, ...RER })) {
+    assert.equal(replayRule(R, 0), R); assert.equal(hazardText(id, R, 0), "");
+    for (const n of [1, 5, 40]) { const Q = replayRule(R, n); assert.ok(hazardText(id, R, n).length > 5, id); assert.equal(Q.warn, R.warn);
+      if (R.every) { assert.ok(Q.every[0] < R.every[0] && Q.every[0] >= 0.79, id); assert.ok(schedule(3, Q).length > schedule(3, R).length); }
+      if (R.fade) assert.ok(Q.fade[0] < R.fade[0] && Q.fade[1] <= 0.9); }
+  }
+  assert.ok(hazardK(RULES.rock, 3) > hazardK(RULES.rock, 2)); assert.deepEqual([1, 2, 3].map(replayTok), [10, 15, 20]);
+  const E = {}; assert.ok(firstElite(E, 1, 0)); assert.ok(!firstElite(E, 1, 0)); assert.ok(firstElite(E, 1, 1)); assert.ok(firstElite(E, 2, 0));
+});

@@ -947,6 +947,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   level / foeSmash (the 90% return cap below is for the normal gyms only); round 0 = unchanged. cfg / Match opts `round`, `sim.round`. No season rewards; won matches pay
   `replayYen(round)` x Yen (economy.js). `foeSmash.atk` = offense (smash chance, shot charge, technique use, aim error); `techUp` (round 3+, cap 2) = technique
   strength as an exponent + duration on Player, debuffs on you `debUp` at half growth.
+  `replayRule` scales the court rule (GymRules `R`; the leader plays by the normal `R0`, extra waves only fall on your half). `replayTok` tokens per
+  leader once a round. The Simulation page itself advertises the replay (`info.replay` bar, tab tag, button label).
 - Gym leaders' smash defense (owner 2026-12-21): `smash` per GYMS entry (`smashD`, `smashMiss`) laid over the bot tier's (main.js `foeSmash` →
   player opt `smashRead` → match brains). Normal bots and the Elite Four are untouched. Never above 90% returned (owner's cap).
 - Slice clash on touch: match.clashSlice reads touchstart / touchmove (one blade per finger, non-passive), the mouse path is unchanged.
