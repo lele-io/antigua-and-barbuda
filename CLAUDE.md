@@ -735,6 +735,8 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   until the newest patch is seen, account kv `rallyriot.seenUpd`). ADD AN ENTRY AT THE TOP each session that ships player-visible changes.
   A section `{ when, l }` shows only once `when()` is true (the JoJo lines wait for `jojoLive`). NEVER list dev.html / dev page changes
   in the patch notes (owner, 2026-12-13): player-facing changes only.
+- Slice clash cursor (owner 2026-12-22): `sliceBlade` drawn on the trail canvas (system cursor hidden), one blade for mouse + WASD / arrows (`SLICE_KEYS`);
+  going back to the mouse jumps the blade without cutting.
 - Clash kind = shuffled bag (`clashbag.js`, owner 2026-12-22), not a plain roll.
 - Domain clash = ONE round, mechanism rolled per clash (owner 2026-12-13, Wayground Tug of War): `CL_MODES` keys (the old prompts, 10 s) /
   mash (Space / click, 6 s) / react (press on GO, early = 0, points `clReact`) / slice (hold click + swipe orbs, bombs -2, 8 s; pointer lock
@@ -906,7 +908,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Pokémon Rally Pass (owner 2026-12-20): `src/poke/` (data.js = content, `POKE_START` Mon 2026-12-28 00:00 local = season S1487, `pokeLive`,
   dev flag localStorage `rallyriot.poke` = "1"; index.js `bootPoke` installs at that moment like bootJojo). 100 tiers (`PASS_THEMES.poke.tiers`,
   `tiersOf(th)`; `tierOfXp` / `bonusOfXp` take the theme, default = current) = 9 regions × 11 + Arceus at 100 (`regionOf`, `.pp-reg` chapter tags on
-  the track). Season stays 2 weeks; tier costs = `src/tiers.js` (`xpAt`, `tierNo`, `tierBar`: +500/n XP a tier, ~155 → 650, total 400·n; never divide XP by 400; `p.xpCurve` = save converted once);
+  the track). Season stays 2 weeks; tier costs = `src/tiers.js` (`xpAt`, `tierNo`, `tierBar`: +500/n XP a tier, ~300 → 800, total 550·n; never divide XP by 400; `p.xpCurve` = which costs the save is on: change the costs = add the old curve to `OLD` + bump `CURVE`);
   `PASS_THEMES[th].xpK` 1.35 (was 1.5) multiplies all pass XP in `goldXp`. No Pokémon helpers / partner slot (owner).
   18 techniques (`pk_*`, generic hooks: buff / debuff `m` / `shot` + `arm`, `shot.ph` = vanishing shot), awakenings, DOMAIN_OF / LIB_OF entries,
   icons in ART + G. 28 rackets (stand-in family looks + paint: starters gradient, legendaries flames, shinies prism, Arceus rings: real models

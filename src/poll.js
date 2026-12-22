@@ -209,8 +209,10 @@ async function playerApi(body) {
   return (j.list || []).filter((P) => P.until && Array.isArray(P.opts));
 }
 const SEEN = "rallyriot.pollsSeen";
-// is there a player poll you haven't seen yet? (red dot on Social)
-export async function newPolls() { try { const s = +acctGet(SEEN, 0) || 0; return (await playerApi()).some((P) => !P.mine && P.at > s && !isOver(P)); } catch (e) { return false; } }
+const markSeen = (L) => { const t = Math.max(0, ...L.map((P) => +P.at || 0)); if (t > (+acctGet(SEEN, 0) || 0)) acctSet(SEEN, t); };
+// is there a poll (a player's or the developer's) newer than the last time you opened Social → Polls? (red dots on Social and Polls)
+export const unseenPolls = (L) => { const s = +acctGet(SEEN, 0) || 0; return L.some((P) => (+P.at || 0) > s && !isOver(P)); };
+export async function newPolls() { const [D, L] = await Promise.all([customPolls(), playerPolls()]); return unseenPolls([...D, ...L]); }
 
 // the running player polls for the title screen, next to the developer's (owner 2026-12-22); the end time sits in the tag there
 export async function playerPolls() { try { return (await playerApi()).filter((P) => !isOver(P)).map((P) => ({ ...P, showEnd: true })); } catch (e) { return []; } }
@@ -219,9 +221,9 @@ const LASTS = [["1 hour", 1], ["6 hours", 6], ["1 day", 24], ["3 days", 72], ["1
 const local = (t) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 60e3); return d.toISOString().slice(0, 16); };   // datetime-local value
 export function pollsBody(onSeen) {
   const body = h("div", { class: "ppolls" }), cards = new Map();
-  let list = null, note = "", busy = false, form = null, armed = "";
+  let list = null, dev = [], note = "", busy = false, form = null, armed = "";
   const run = async (b, ok) => { if (busy) return false; busy = true; note = "Saving…"; draw(); let done = false;
-    try { list = await playerApi(b); note = ok; done = true; } catch (e) { note = e.message; } busy = false; draw(); return done; };
+    try { list = await playerApi(b); markSeen(list); note = ok; done = true; } catch (e) { note = e.message; } busy = false; draw(); return done; };
   const typing = (e) => e.stopPropagation();
   const field = (o) => { const i = h("input", { class: "ptext", ...o }); i.addEventListener("keydown", typing); i.addEventListener("keyup", typing); return i; };
   const formEl = () => {
@@ -249,18 +251,18 @@ export function pollsBody(onSeen) {
     const del = P.mine ? h("button", { class: "btn sm" + (armed === P.id ? " hot" : ""), disabled: busy || null, onclick: () => {   // two clicks: the first one asks
       sfx.ui(); if (armed !== P.id) { armed = P.id; draw(); setTimeout(() => { if (armed === P.id) { armed = ""; if (body.isConnected) draw(); } }, 3000); return; }
       armed = ""; run({ act: "del", id: P.id }, "Poll removed."); } }, armed === P.id ? "Click again to remove" : "Remove my poll") : null;
-    return h("div", { class: "pp-item" + (over ? " over" : "") }, cards.get(k), h("div", { class: "pp-foot" }, h("span", { title: new Date(P.until).toLocaleString() }, leftText(P)), del));
+    return h("div", { class: "pp-item" + (over ? " over" : "") }, cards.get(k), h("div", { class: "pp-foot" }, P.until ? h("span", { title: new Date(P.until).toLocaleString() }, leftText(P)) : null, del));
   };
   const draw = () => {
     const top = body.scrollTop; body.innerHTML = "";
     body.append(form ? formEl() : h("button", { class: "btn hot pp-add", onclick: () => { form = { q: "", ideas: false, opts: ["", ""], hours: 24, date: "" }; note = ""; sfx.ui(); draw(); } }, "+ Add a poll"));
     if (note) body.append(h("div", { class: "pp-note" }, note));
     if (!list) body.append(h("div", { class: "muted" }, note ? "" : "Loading polls…"));
-    else if (!list.length) body.append(h("div", { class: "muted" }, "No polls yet. Add the first one!"));
-    else body.append(h("div", { class: "pp-list" }, ...list.slice().sort((a, b) => isOver(a) - isOver(b) || b.at - a.at).map(item)));
+    else if (!list.length && !dev.length) body.append(h("div", { class: "muted" }, "No polls yet. Add the first one!"));
+    else body.append(h("div", { class: "pp-list" }, ...dev.map(item), ...list.slice().sort((a, b) => isOver(a) - isOver(b) || b.at - a.at).map(item)));
     body.scrollTop = top;
   };
   draw();
-  playerApi().then((L) => { list = L; if (L.length) acctSet(SEEN, Math.max(...L.map((P) => P.at), +acctGet(SEEN, 0) || 0)); onSeen?.(); if (body.isConnected) draw(); }).catch((e) => { note = e.message; list ||= []; if (body.isConnected) draw(); });
+  Promise.all([playerApi(), customPolls()]).then(([L, D]) => { list = L; dev = D; markSeen([...L, ...D]); onSeen?.(); if (body.isConnected) draw(); }).catch((e) => { note = e.message; list ||= []; if (body.isConnected) draw(); });
   return body;
 }

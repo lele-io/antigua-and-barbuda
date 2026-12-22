@@ -18,7 +18,7 @@ import { racketIcon } from "./screens.js";
 import { JOJO_START, JOJO_FREE, JOJO_GOLD, STANDS, jojoForced, kitText } from "./jojo/data.js";
 import { POKE_START, POKE_FREE, POKE_GOLD, POKE_TIERS, POKE_XP_K, pokeForced, regionOf } from "./poke/data.js";
 import { SKINS } from "./cosmetics.js";
-import { xpAt, tierNo, tierBar, fromFlat, AVG_XP, BONUS_XP } from "./tiers.js";
+import { xpAt, tierNo, tierBar, convertXp, CURVE, BONUS_XP } from "./tiers.js";
 
 // Rally Pass seasons last 2 weeks (owner's poll result) and have 50 tiers; higher tiers cost more XP (tiers.js); past the last one every BONUS_XP more XP is a repeatable
 // bonus reward (bonusReward). Tiers can also be bought with weekly event tokens (tierPrice: gets dearer the higher you are).
@@ -191,11 +191,11 @@ export const bonusOfXp = (xp, th = curTheme()) => Math.max(0, tierNo(xp, tiersOf
 
 // roll over days / weeks / seasons (mutates the profile; call inside update)
 function refresh(p) {
-  // one-time: tiers used to cost 400 XP each. Saved XP moves to the new costs at the same tier, on every pass (before anything reads a tier)
-  if (!p.xpCurve) {
-    p.xpCurve = 1;
-    if (p.pass?.xp) p.pass.xp = fromFlat(p.pass.xp, tiersOf(themeOf(p.pass.season)));
-    for (const box of [p.arc, p.arcSave]) for (const [th, A] of Object.entries(box || {})) if (A?.xp) A.xp = fromFlat(A.xp, tiersOf(th));
+  // one-time: tiers cost less XP before (tiers.js OLD). Saved XP moves to the new costs at the same tier, on every pass (before anything reads a tier)
+  if ((p.xpCurve || 0) < CURVE) {
+    const from = p.xpCurve || 0; p.xpCurve = CURVE;
+    if (p.pass?.xp) p.pass.xp = convertXp(p.pass.xp, tiersOf(themeOf(p.pass.season)), from);
+    for (const box of [p.arc, p.arcSave]) for (const [th, A] of Object.entries(box || {})) if (A?.xp) A.xp = convertXp(A.xp, tiersOf(th), from);
   }
   const day = dayKey(), week = dayKey(weekStart()), season = passKey();
   if (!p.quests) p.quests = {};
@@ -220,7 +220,7 @@ function refresh(p) {
       }
       for (let k = (p.pass.bonus || 0) + 1; k <= bonusOfXp(p.pass.xp, th); k++) grant(p, bonusReward(k));
       // where you left that pass: unlocking it later carries on from here
-      if (th !== themeOf(season)) { p.arcSave = p.arcSave || {}; const o = p.arcSave[th]; p.arcSave[th] = { xp: Math.max(o?.xp || 0, Math.min(p.pass.xp, tiersOf(th) * AVG_XP)), gold: !!p.pass.gold || !!o?.gold }; }
+      if (th !== themeOf(season)) { p.arcSave = p.arcSave || {}; const o = p.arcSave[th]; p.arcSave[th] = { xp: Math.max(o?.xp || 0, Math.min(p.pass.xp, xpAt(tiersOf(th), tiersOf(th)))), gold: !!p.pass.gold || !!o?.gold }; }
     }
     // (rest1 / v2 / v3 are one-time repairs of the Edgerunners pass: a fresh pass never needs them)
     p.pass = { season, xp: 0, claimed: [], gold: false, claimedGold: [], bonus: 0, rest1: 1, v2: 1, v3: 1, more1: 1 };
@@ -318,7 +318,7 @@ export function questEvent(type, n = 1) {
 
 // pass XP (already through goldXp) that also counts for the old pass you reactivated (Battle passes): matches, Simulation rewards
 // and event steps (owner 2026-12-21); missions stay with this season's pass
-export function arcXp(p, xp) { const A = arcPlaying(p); if (A) A.xp = Math.max(A.xp, Math.min(tiersOf(p.arcOn) * AVG_XP, A.xp + xp)); }
+export function arcXp(p, xp) { const A = arcPlaying(p); if (A) A.xp = Math.max(A.xp, Math.min(xpAt(tiersOf(p.arcOn), tiersOf(p.arcOn)), A.xp + xp)); }
 
 // a finished match: XP for the pass + mission progress. Returns what happened, for the end screen.
 export function recordMatch(m) {

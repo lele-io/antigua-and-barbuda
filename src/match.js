@@ -74,7 +74,8 @@ const clBotRoll = (lv) => { const r = Math.random(), pf = 0.25 + 0.5 * lv, gd = 
 // One round, its mechanism rolled per clash (owner 2026-12-13, after Wayground's Tug of War mini-games): key prompts (above), button
 // mash (Space / click), reaction time (press on GO, early = foul) or slice (move the mouse through the orbs, no click needed, fruit-ninja style; bombs
 // cost points). The mode comes from both owners' ids + the clash count (same on every client); the host also sends it in "clp".
-const SLICE_TRAIL = 0.3;   // s a cursor trail point stays (slice clash)
+const SLICE_KEYS = 1.35;   // blade speed on WASD / arrow keys, in screens per second (the longer side)
+const SLICE_TRAIL = 0.42;   // s a cursor trail point stays (slice clash)
 // slice clash shuttlecocks: positions / speeds in % of the screen per second, g = gravity. Plain projectile arcs (fruit-ninja style):
 // thrown up at an angle from the bottom or from low on a side, they rise, peak and fall back out; the cork leads along the flight.
 const SLICE_BOMBS = [2, 3];   // bombs per slice round: exactly 2 or 3, no random extras (owner 2026-12-18)
@@ -102,7 +103,7 @@ const CL_DUR = { keys: CLASH, mash: 6, slice: 8, mog: 8, sixseven: 10 };
 const CAM_MODES = ["mog", "sixseven"], CAM_CHANCE = 0.5, CAM_EXTRA = 2.2;   // react: 3 rounds (clashMode builds c.goAts)
 const CL_REACT_N = 3, CL_REACT_LATE = 1.2, CL_REACT_GAP = 1.3;   // reaction rounds, "too slow" after GO, s from one GO to the next round's start
 const CL_NAME = { keys: "Key prompts", mash: "Button mash", react: "Reaction time", slice: "Slice", mog: "Mog-off · AI face rating", sixseven: "6-7 Speed" };
-const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES WITH YOUR MOUSE OR FINGER!",
+const CL_TEXT = { keys: "PRESS THE KEY YOU SEE (W A S D)", mash: "MASH SPACE / CLICK!", react: "WAIT FOR GO… THEN PRESS SPACE / CLICK", slice: "SLICE THE SHUTTLES! MOUSE, WASD, ARROW KEYS OR FINGER",
   mog: "LOOK STRAIGHT INTO YOUR CAMERA: THE AI RATES WHO MOGS", sixseven: "PUMP YOUR ARMS UP AND DOWN, 6-7! (STEP BACK SO BOTH HANDS SHOW)" };
 const clSeed = (a, b, n) => { let x = 7; for (const ch of `${a.id}|${b.id}|${n}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619) >>> 0; return x; };
 // bot reaction times: the average of every player's reaction presses ± 60 ms (reactavg.js; owner 2026-12-14: bots were too hard)
@@ -1178,17 +1179,26 @@ export class Match {
           if (Math.hypot(last[0] + dx * k - cx, last[1] + dy * k - cy) > rad) continue;
           o.cut = true; o.el.classList.add("cut");
           this.clashAdd(c, this.local.id, o.bomb ? -2 : 1);
+          S.pop = { t: c.t, bad: !!o.bomb };   // the blade flashes; sparks fly off the cut
+          for (let k = 0; k < (o.bomb ? 18 : 12); k++) { const a = Math.random() * 6.283, v = 140 + Math.random() * 340; S.sparks.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: c.t, bad: !!o.bomb }); }
           if (o.bomb) sfx.boom(); else { sfx.ui(); c.el?.classList.remove("hit"); void c.el?.offsetWidth; c.el?.classList.add("hit"); }
           setTimeout(() => o.el.remove(), 300);
         }
       };
-      S.move = (e) => { const cur = [e.clientX, e.clientY], last = S.last; S.last = cur; cut(0, cur, last, 6); };
+      S.cut = cut; S.sparks = []; S.src = "key"; S.last = [innerWidth / 2, innerHeight * 0.55]; S.kv = [0, 0];   // the blade is on screen from the start, so the keys can take it from there
+      // after moving with the keys, the mouse picks the blade up where the mouse is: that jump cuts nothing, and a nudge of the desk doesn't count
+      S.move = (e) => {
+        const cur = [e.clientX, e.clientY];
+        if (S.src !== "mouse") { S.nudge = (S.nudge || 0) + Math.hypot(e.movementX || 0, e.movementY || 0); if (S.nudge < 8) return; S.src = "mouse"; S.nudge = 0; S.last = cur; S.pts = S.pts.filter((q) => q.id !== 0); return; }
+        const last = S.last; S.last = cur; cut(0, cur, last, 6);
+      };
       // touch screens: a dragging finger sends no mousemove, so fingers are read directly (a tap on a shuttle cuts it too).
       // preventDefault = no scrolling / pull to refresh and no fake mouse events for the same finger; buttons keep working.
       S.fing = new Map(); S.stroke = 0;   // touch identifier -> { id (trail stroke), at }
       S.touch = (e) => {
         if (e.target.closest?.("button, a, input, textarea, select")) return;
         if (e.cancelable) e.preventDefault();
+        S.src = "touch";
         for (const q of e.changedTouches) {
           const cur = [q.clientX, q.clientY]; let F = S.fing.get(q.identifier);
           if (e.type === "touchstart" || !F) S.fing.set(q.identifier, F = { id: ++S.stroke, at: cur });
@@ -1200,6 +1210,16 @@ export class Match {
       addEventListener("touchstart", S.touch, { passive: false }); addEventListener("touchmove", S.touch, { passive: false });
       addEventListener("touchend", S.lift); addEventListener("touchcancel", S.lift);
     }
+    // WASD / arrow keys move the blade too (owner 2026-12-22): quick start, about 0.75 s across the screen
+    const I = this.game.input, dn = (...k) => k.some((x) => I.down(x));
+    let kx = (dn("KeyD", "ArrowRight") ? 1 : 0) - (dn("KeyA", "ArrowLeft") ? 1 : 0), ky = (dn("KeyS", "ArrowDown") ? 1 : 0) - (dn("KeyW", "ArrowUp") ? 1 : 0);
+    if (kx || ky) {
+      if (S.src !== "key") { S.src = "key"; S.nudge = 0; S.kv = [0, 0]; S.last ||= [innerWidth / 2, innerHeight / 2]; }
+      const l = Math.hypot(kx, ky), sp = Math.max(innerWidth, innerHeight) * SLICE_KEYS, e = Math.min(1, dt * 22);
+      S.kv[0] += (kx / l * sp - S.kv[0]) * e; S.kv[1] += (ky / l * sp - S.kv[1]) * e;
+      const from = S.last, to = [Math.max(6, Math.min(innerWidth - 6, from[0] + S.kv[0] * dt)), Math.max(6, Math.min(innerHeight - 6, from[1] + S.kv[1] * dt))];
+      S.last = to; S.cut(0, to, from, 14);
+    } else S.kv = [0, 0];
     const owed = S.bombs < S.bt.filter((t) => t <= c.t).length;   // a guaranteed bomb is due: it doesn't wait for room on screen
     if (!owed && c.t >= S.next && c.t < c.dur - 0.8 && S.orbs.filter((o) => !o.cut).length >= SLICE_MAX) S.next = c.t + 0.15;   // screen full: wait
     if (c.t >= S.next && c.t < c.dur - 0.8) {   // spawn one pattern (SLICE_PATTERNS): where it comes from + how it moves
@@ -1232,16 +1252,33 @@ export class Match {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, -r.left * dpr, -r.top * dpr); g.clearRect(r.left, r.top, r.width, r.height);
     S.pts = S.pts.filter((q) => now - q.t < SLICE_TRAIL);
-    const P = S.pts; if (P.length < 2) return;
+    const P = S.pts;
     g.lineCap = "round"; g.lineJoin = "round";
-    const prev = new Map([[P[0].id, P[0]]]);   // the last point of each blade (fingers never join up)
+    const prev = new Map(P.length ? [[P[0].id, P[0]]] : []);   // the last point of each blade (fingers never join up)
     for (let i = 1; i < P.length; i++) {
       const from = prev.get(P[i].id); prev.set(P[i].id, P[i]);
       const a = 1 - (now - P[i].t) / SLICE_TRAIL; if (a <= 0 || !from) continue;
       g.beginPath(); g.moveTo(from.x, from.y); g.lineTo(P[i].x, P[i].y);
-      g.strokeStyle = `rgba(120,220,255,${0.35 * a})`; g.lineWidth = 2 + 12 * a; g.stroke();   // glow
-      g.strokeStyle = `rgba(255,255,255,${0.95 * a})`; g.lineWidth = 1 + 4 * a; g.stroke();    // core
+      g.strokeStyle = `rgba(8,20,60,${0.45 * a})`; g.lineWidth = 4 + 22 * a; g.stroke();      // dark edge: readable over white shuttlecocks
+      g.strokeStyle = `rgba(70,200,255,${0.6 * a})`; g.lineWidth = 3 + 15 * a; g.stroke();    // glow
+      g.strokeStyle = `rgba(255,255,255,${0.95 * a})`; g.lineWidth = 1 + 6 * a; g.stroke();    // core
     }
+    S.sparks = (S.sparks || []).filter((q) => now - q.t < 0.45);
+    for (const q of S.sparks) { const s = now - q.t, a = 1 - s / 0.45, x = q.x + q.vx * s, y = q.y + q.vy * s + 300 * s * s;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x - q.vx * 0.04 * a, y - q.vy * 0.04 * a); g.strokeStyle = q.bad ? `rgba(255,90,70,${a})` : `rgba(255,225,110,${a})`; g.lineWidth = 4 * a; g.stroke(); }
+    if (S.src === "touch") { for (const F of S.fing.values()) this.sliceBlade(g, F.at, now, S.pop); } else if (S.last) this.sliceBlade(g, S.last, now, S.pop);
+  }
+  // the blade cursor: a big glowing ring with four spinning ticks and a bright star in the middle; it flashes gold on a cut, red on a bomb
+  sliceBlade(g, [x, y], now, pop) {
+    const k = pop ? Math.max(0, 1 - (now - pop.t) / 0.3) : 0, col = k > 0 ? (pop.bad ? "255,80,70" : "255,215,80") : "90,215,255", R = 25 + 2.5 * Math.sin(now * 7) + 14 * k;
+    const glow = g.createRadialGradient(x, y, 2, x, y, R * 2.3); glow.addColorStop(0, `rgba(${col},.6)`); glow.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = glow; g.beginPath(); g.arc(x, y, R * 2.3, 0, 6.284); g.fill();
+    for (const [w, st] of [[8, "rgba(6,14,44,.8)"], [4, `rgba(${col},1)`]]) {   // dark outline first, colour on top
+      g.strokeStyle = st; g.lineWidth = w; g.beginPath(); g.arc(x, y, R, 0, 6.284); g.stroke();
+      for (let i = 0; i < 4; i++) { const a = now * 2.6 + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); g.beginPath(); g.moveTo(x + c * (R + 3), y + s * (R + 3)); g.lineTo(x + c * (R + 13), y + s * (R + 13)); g.stroke(); }
+    }
+    g.beginPath(); for (let i = 0; i < 8; i++) { const a = -now * 1.8 + i * Math.PI / 4, r = i % 2 ? 4 : 13; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath();
+    g.fillStyle = "#fff"; g.strokeStyle = "rgba(6,14,44,.85)"; g.lineWidth = 3; g.stroke(); g.fill();
   }
   clashSliceOff(c) {
     const S = c?.sl; if (!S?.on) return;

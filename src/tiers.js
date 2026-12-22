@@ -1,13 +1,20 @@
-// What a Rally Pass tier costs (owner 2026-12-22: higher tiers cost more XP, like Roblox BedWars / Valorant: the same step up every
-// tier). No imports, so account.js / the race screen can use it too. n = tiers of the pass (50, or 100 for Pokémon).
-// Tier t costs about 150 + 500 * t / n XP: ~155 for tier 1 up to ~650 for the last one. The whole pass still costs 400 * n, as before.
-export const AVG_XP = 400, BONUS_XP = 650;   // BONUS_XP = every bonus reward past the last tier
-export const xpAt = (t, n) => (t <= n ? Math.round(150 * t + (250 * t * t) / n) : AVG_XP * n + BONUS_XP * (t - n));   // total XP to have tier t
-export function tierNo(xp, n) {   // tiers reached, counting bonus steps past the last one
-  if (xp >= AVG_XP * n) return n + Math.floor((xp - AVG_XP * n) / BONUS_XP);
-  let t = 0; while (xpAt(t + 1, n) <= xp) t++; return t;
-}
+// What a Rally Pass tier costs (owner 2026-12-22: higher tiers cost more XP, like Roblox BedWars / Valorant, and the whole pass takes more
+// than the old flat 400 a tier). No imports, so account.js / the race screen can use it too. n = tiers of the pass (50, or 100 for Pokémon).
+// Tier t costs about A + 2 * B * t / n XP: ~300 for tier 1 up to ~800 for the last one = 550 * n for the whole pass (was 400 * n).
+const A = 300, B = 250;
+export const BONUS_XP = 850;   // every bonus reward past the last tier
+const curve = (a, b, bonus) => (t, n) => (t <= n ? Math.round(a * t + (b * t * t) / n) : (a + b) * n + bonus * (t - n));
+export const xpAt = curve(A, B, BONUS_XP);   // total XP to have tier t
+const noOn = (at, xp, n) => { let t = 0; while (at(t + 1, n) <= xp) t++; return t; };
+export const tierNo = (xp, n) => noOn(xpAt, xp || 0, n);   // tiers reached, counting bonus steps past the last one
 // where the bar is: { tier, into: XP into the next tier, need: what that tier costs }
 export function tierBar(xp, n) { const tier = tierNo(xp, n), a = xpAt(tier, n); return { tier, into: xp - a, need: xpAt(tier + 1, n) - a }; }
-// XP saved when every tier cost 400 -> the same tier and the same share of the bar on the new costs (pass.js refresh, once per profile)
-export function fromFlat(xp, n) { const t = Math.floor(xp / AVG_XP), a = xpAt(t, n), need = xpAt(t + 1, n) - a; return a + Math.min(need - 1, Math.floor(((xp % AVG_XP) / AVG_XP) * need)); }
+// earlier costs, by the save's `xpCurve`: 0 = 400 for every tier, 1 = 150..650 (a few hours on 2026-12-22)
+const OLD = [(t) => 400 * t, curve(150, 250, 650)];
+export const CURVE = 2;
+// XP saved on earlier costs -> the same tier and the same share of the bar on today's (pass.js refresh, once per profile)
+export function convertXp(xp, n, from) {
+  const at = OLD[from]; if (!at) return xp;
+  const t = noOn(at, xp, n), a0 = at(t, n), a = xpAt(t, n), need = xpAt(t + 1, n) - a;
+  return a + Math.min(need - 1, Math.floor(((xp - a0) / (at(t + 1, n) - a0)) * need));
+}

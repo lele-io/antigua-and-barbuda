@@ -231,12 +231,14 @@ test("replay rounds: court rules get harder but keep their warnings, tokens grow
   const E = {}; assert.ok(firstElite(E, 1, 0)); assert.ok(!firstElite(E, 1, 0)); assert.ok(firstElite(E, 1, 1)); assert.ok(firstElite(E, 2, 0));
 });
 
-import { xpAt, tierNo, tierBar, fromFlat } from "../src/tiers.js";
-test("pass tiers: each costs more than the last, same total as before, old saves keep their tier", () => {
+import { xpAt, tierNo, tierBar, convertXp } from "../src/tiers.js";
+test("pass tiers: each costs more than the last, the pass takes more than before, old saves keep their tier", () => {
   for (const n of [50, 100]) {
-    assert.equal(xpAt(0, n), 0); assert.equal(xpAt(n, n), 400 * n);
+    assert.equal(xpAt(0, n), 0); assert.equal(xpAt(n, n), 550 * n);
     for (let t = 1; t <= n; t++) { assert.equal(tierNo(xpAt(t, n), n), t); assert.equal(tierNo(xpAt(t, n) - 1, n), t - 1); if (t > 1) assert.ok(xpAt(t, n) - xpAt(t - 1, n) > xpAt(t - 1, n) - xpAt(t - 2, n)); }
-    for (let xp = 0; xp < 400 * (n + 8); xp += 7) { const y = fromFlat(xp, n), b = tierBar(y, n); assert.equal(b.tier, Math.floor(xp / 400), "tier kept"); assert.ok(b.into >= 0 && b.into < b.need); }
+    const v1 = (t) => (t <= n ? Math.round(150 * t + (250 * t * t) / n) : 400 * n + 650 * (t - n)), no1 = (xp) => { let t = 0; while (v1(t + 1) <= xp) t++; return t; };
+    for (let xp = 0; xp < 400 * (n + 8); xp += 7) for (const [from, tier] of [[0, Math.floor(xp / 400)], [1, no1(xp)]]) {
+      const b = tierBar(convertXp(xp, n, from), n); assert.equal(b.tier, tier, `tier kept (from ${from}, ${xp})`); assert.ok(b.into >= 0 && b.into < b.need); }
   }
 });
 
