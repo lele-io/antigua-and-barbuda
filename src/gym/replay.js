@@ -21,7 +21,7 @@ export const replayTok = (n) => 5 + 5 * n;
 
 // ---- the court rule in a replay round: hazards on YOUR side come more often (the leader's side keeps the normal rate, and the leader
 // keeps the normal rule: GymRules R0), slicker floor, bigger bends, longer vanishing, more awakenings. Warnings never get shorter.
-export const HAZARD = { freq: 0.15, gap: 0.8 };   // +15% waves per round, down to about one every `gap` s
+export const HAZARD = { freq: 0.05, gap: 0.8 };   // +5% waves per round, down to about one every `gap` s
 export const hazardK = (R, n) => (R.every && n > 0 ? Math.max(1, Math.min(1 + HAZARD.freq * n, R.every[0] / HAZARD.gap)) : 1);
 export function replayRule(R, n) {
   if (!(n > 0)) return R;

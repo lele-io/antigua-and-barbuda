@@ -143,11 +143,8 @@ export class GymRules {
       // the nearest player on that half (both halves get one: the rule hurts both teams)
       const on = m.players.filter((q) => q.side === side && !q.behind);
       const q = on.length ? on[Math.floor(n / 2) % on.length] : null;
-      const spot = (k) => spotFor(this.seed, n + k * 997, side, R, q ? { x: q.pos.x, z: q.pos.z, vx: q.vel.x, vz: q.vel.z } : null, { halfL: COURT.halfL, halfW: COURT.halfW });
-      let at = spot(0);
+      const at = spotFor(this.seed, n, side, R, q ? { x: q.pos.x, z: q.pos.z, vx: q.vel.x, vz: q.vel.z } : null, { halfL: COURT.halfL, halfW: COURT.halfW });
       const live = this.haz.filter((H) => H.kind === R.kind);
-      // replay rounds: a boulder whose spot is taken lands on another one, so more of them really do fall
-      if (this.round && R.kind === "rock") for (let k = 1; k < 8 && inZone(at[0], at[1], live.map((H) => ({ x: H.x, z: H.z, r: R.rockR * 2 })), 0); k++) at = spot(k);
       if (R.kind === "rock" && (live.length >= R.maxRocks || inZone(at[0], at[1], live.map((H) => ({ x: H.x, z: H.z, r: R.rockR * 2 })), 0))) continue;
       if (R.kind === "burn" && live.length >= R.maxZones) continue;
       this.spawn(R.kind, at[0], at[1], n);
