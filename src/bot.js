@@ -68,8 +68,9 @@ export class BotBrain {
         this.replanT *= 1 - 0.5 * this.netK;
         this.netMissed = miss; if (miss) this.replanT += 0.45 + Math.random() * 0.35;   // read it late and run at it slowly
         this.smashRoll = Math.random() < this.smashChance; // decided once per incoming shot (was re-rolled every tick)
-        this.techRoll = Math.random() < 0.5;   // bosses: use the technique on about half the incoming shots (when it's ready)
+        this.techRoll = Math.random() < (this.techUse ?? 0.5);   // bosses: use the technique on about half the incoming shots (when it's ready)
         this.power = this.level < 0.3 ? Math.random() * 0.35 : this.tier.steady ? 0.42 + 0.08 * Math.random() : 0.3 + 0.7 * Math.random() * this.level; // non-smash charge
+        if (this.powUp) this.power = Math.min(1, this.power + this.powUp);   // replay rounds (gym/replay.js)
       }
       // a juke fools the bot's prediction: it reacts to the swerve after (most of) its reaction delay
       if (sh.juked === sh.hitId && this.jukeSeen !== sh.hitId) { this.jukeSeen = sh.hitId; this.replanT = Math.max(this.replanT, this.react * 0.8); }

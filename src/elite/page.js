@@ -9,7 +9,7 @@ import { normalizeLook } from "../looks.js";
 import { E4, E4_RULES, ITEMS, E4_RW, E4_CLEAR, CHAMP_TITLE, CHAMP_TRAIL } from "./config.js";
 import { doorOpen, startRun, pickItem, fightMods, recordFight, abandonRun, doneAll } from "./logic.js";
 import { replayBoost, replayYen, replayOpen, eliteRound } from "../gym/replay.js";
-import { replaySeg } from "../gym/page.js";
+import { replaySeg, techNote } from "../gym/page.js";
 import { eliteCrest, itemSvg, leagueSvg } from "./art.js";
 import { loadGymProps } from "../gym/props.js";
 import { badges } from "../gym/logic.js";
@@ -113,7 +113,7 @@ function fightView(E, run, api) {
       h("div", { class: "e4-rule" }, h("em", {}, "COURT RULE"), h("span", {}, M.rule)),
       h("div", { class: "e4-techs" }, ...techs.map((S) => h("div", { class: "e4-tech" }, skillGlyph(S.id, 30), h("div", {}, h("b", {}, `${S.mon}: ${S.name}`), h("span", {}, S.text))))),
       M.omni ? h("div", { class: "e4-note" }, "Two techniques: after each use he switches to the other one.") : null,
-      h("div", { class: "e4-stat" }, `${round ? `Round ${round} · ` : ""}Nightmare bot ×${k} speed / reach / power · first to ${M.pts}${R.kind === "awaken" ? " · awakens twice" : ""}`),
+      h("div", { class: "e4-stat" }, `${round ? `Round ${round} · ` : ""}Nightmare bot ×${k} speed / reach / power${techNote(round)} · first to ${M.pts}${R.kind === "awaken" ? " · awakens twice" : ""}`),
       canRe && !run ? replaySeg(replayTab, eliteRound(E), (v) => { replayTab = v; api.redraw(); }) : null,
       round ? h("div", { class: "e4-note" }, `Clear this run to open round ${round + 1}. Every member gets stronger each round. Wins pay ×${replayYen(round)} Yen (round ${round + 1}: ×${replayYen(round + 1)}).`) : h("div", { class: "e4-rw" }, h("small", {}, got ? "Reward (claimed this season)" : "First win this season pays"), api.tilesOf(E4_RW[i], got)),
       h("div", { class: "e4-go" },

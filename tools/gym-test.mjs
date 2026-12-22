@@ -190,7 +190,7 @@ test("elite: Lance alternates two techniques", () => {
   assert.deepEqual(seen.slice(0, 2), [L.omni[1], L.omni[0]]);
 });
 
-import { replayYen, replayBoost, replayOpen, gymRound, gymReplayOpen, recordGymReplay, eliteRound } from "../src/gym/replay.js";
+import { techUp, foeTechUp, replayYen, replayBoost, replayOpen, gymRound, gymReplayOpen, recordGymReplay, eliteRound } from "../src/gym/replay.js";
 import { E4 as RE4 } from "../src/elite/config.js";
 import { freshElite as rFresh, startRun as rStart, recordFight as rFight, pickItem as rPick } from "../src/elite/logic.js";
 test("replay rounds: round 0 is the normal fight, every later round is stronger in every stat", () => {
@@ -201,6 +201,9 @@ test("replay rounds: round 0 is the normal fight, every later round is stronger 
       for (const s of ["move", "reach", "shot"]) assert.ok(b.foeMul[s] > p.foeMul[s], `${G.leader} ${s} round ${n}`);
       assert.ok(replayYen(n) > replayYen(n - 1) && b.foeSmash.missK < (p.foeSmash.missK ?? 1) && b.foeSmash.readK < (p.foeSmash.readK ?? 1) && b.foeMul.cd < p.foeMul.cd && b.level >= p.level && b.level <= 1 && b.foeSmash.smashMiss < p.foeSmash.smashMiss); p = b; }
   }
+});
+test("replay rounds: technique numbers grow from round 3 and stop at the cap", () => {
+  assert.equal(techUp(0), 1); assert.equal(techUp(2), 1); assert.ok(techUp(3) > 1 && techUp(5) > techUp(4)); assert.equal(techUp(12), 2); assert.equal(techUp(500), 2); assert.equal(foeTechUp(2), 1.5);
 });
 test("replay rounds: open after the Champion win, in order, pay nothing, each clear opens the next", () => {
   const E = rFresh("S1"), S = freshGym("S1"); assert.ok(!replayOpen(E)); E.champ = true; assert.ok(replayOpen(E));

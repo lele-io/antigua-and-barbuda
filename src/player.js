@@ -215,9 +215,9 @@ export class Player {
     if (b.zcut) { d.shot *= 0.8; d.move *= 0.85; }
     if (b.cracked) d.shot *= 0.9;
     if (b.fainted) { d.move *= 0.05; d.jump = 0; d.reach *= 0.4; d.dashCd *= 20; }
-    for (const k in b) if (b[k] > 0) { const m = SKILL[k]?.buff || DEBUFF[k]?.m; if (m) for (const s in m) d[s] *= m[s]; }   // generic buffs / debuffs (Wuthering Waves techniques)
+    for (const k in b) if (b[k] > 0) { const own = SKILL[k]?.buff, m = own || DEBUFF[k]?.m, up = own ? this.techUp || 1 : this.debUp?.[k] || 1; if (m) for (const s in m) d[s] *= m[s] ** up; }   // generic buffs / debuffs (Wuthering Waves techniques)
     const aw = b.awaken && AWAKEN[this.skill];                          // Awakening (match.awaken)
-    if (aw) for (const k in aw.m) d[k] *= aw.m[k];
+    if (aw) for (const k in aw.m) d[k] *= aw.m[k] ** (this.techUp || 1);   // techUp: a leader's stronger technique in replay rounds (gym/replay.js)
     const xm = b.awaken && upd("dom") && XM[this.skill]; if (xm) for (const k in xm) d[k] *= xm[k];
     if (this.mul) for (const k in this.mul) if (k in d) d[k] *= this.mul[k];
     this.d = d;
@@ -227,7 +227,7 @@ export class Player {
     let ch = false;
     this.skillCd = Math.max(0, this.skillCd - dt);
     const negWas = this.buffs.negative > NEG_SLUMP_END;
-    for (const k in this.buffs) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; if (k === "meteor") delete this.arm.meteor; ch = true; } }
+    for (const k in this.buffs) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; if (this.debUp) delete this.debUp[k]; if (k === "meteor") delete this.arm.meteor; ch = true; } }
     if (negWas && !(this.buffs.negative > NEG_SLUMP_END)) ch = true;   // Negative Hollow: the slump ends
     if (ch) this.refreshD();
     return ch;

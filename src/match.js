@@ -22,6 +22,7 @@ import { SKILL, DEBUFF, DEBUFF_BY, AWAKEN, AWAKEN_INSTANT_CD, AWAKEN_COLOR, skil
 import { Afterimages, SkillVFX } from "./skillfx.js";
 import { bossDef, techK, ARENA_POOL } from "./bosses.js";
 import { bondOf } from "./poke/data.js";
+import { foeTechUp } from "./gym/replay.js";
 import { CamRound, CAM_KIND, hasCamera, stopCamera, drawPoints, preloadCam, mogTraits } from "./camclash.js";
 import { Recorder, ReplayDriver } from "./replay.js";
 import { ClashPanels } from "./clashpanels.js";
@@ -252,7 +253,8 @@ export class Match {
     this.local = this.players.find((p) => p.id === this.opts.localId) || null;
     this.brains = new Map();
     // (the skill level lives on the player *description*: Player doesn't keep it, so reading p.level here made every bot Normal)
-    this.players.forEach((p, i) => { if (p.kind === "bot") { const o = this.opts.players[i], B = new BotBrain(this, p, o.level ?? 0.5); if (o.smashRead) { B.tier = { ...B.tier, ...o.smashRead }; const { missK, readK } = o.smashRead; if (missK) B.tier.netMiss = (B.tier.netMiss ?? 0.3) * missK; if (readK) B.react *= readK; } this.brains.set(p, B); } });   // smashRead: gym leaders' own smash defense (gym/config.js)
+    this.players.forEach((p, i) => { if (p.kind === "bot") { const o = this.opts.players[i], B = new BotBrain(this, p, o.level ?? 0.5); if (o.smashRead) { B.tier = { ...B.tier, ...o.smashRead }; const { missK, readK } = o.smashRead; if (missK) B.tier.netMiss = (B.tier.netMiss ?? 0.3) * missK; if (readK) B.react *= readK;
+      const { atk } = o.smashRead; if (atk) { B.smashChance = 1 - (1 - B.smashChance) * atk.smashK; B.powUp = atk.power; B.techUse = atk.tech; B.errK = atk.errK; } p.techUp = o.smashRead.techUp || 1; } this.brains.set(p, B); } });   // smashRead: gym leaders' own smash defense (gym/config.js)
     this.viewSide = this.local ? this.local.side : -1;
     this.aim = [-this.viewSide * 6, 0];
 
@@ -752,7 +754,7 @@ export class Match {
       const y = p.pos.y, sw = p.swing; p.place(x, z); p.pos.y = y; p.swing = sw;
       this.vfx.bolt(from.setY(1), p.pos.clone().setY(1), S.color, 0.25);
       this.fx.emit(p.pos.clone().setY(1), "#ffffff", 40, 5, 0.4);
-    } else if (S.dur) p.buffs[S.id] = S.dur * tk * (bd?.dur ?? 1);
+    } else if (S.dur) p.buffs[S.id] = S.dur * tk * (bd?.dur ?? 1) * (p.techUp || 1);
     if (S.arm) p.arm[S.id] = true;
     if (bd?.volt) p.arm.pk_volt = bd.volt;   // Thunder (Pikachu racket): the next shot is charged too
     p.refreshD();
@@ -1521,7 +1523,7 @@ export class Match {
     if (S.id === "haki" && upd("oth") && !this.quietVfx) this.hakiStorm(p);
     // debuff techniques (Frost Lock, King's Pressure, Domain Expansion): each client applies it to its own player / the host's bots
     const db = DEBUFF_BY[S.id];
-    if (db && !p.behind) this.debuffFoes(p, db, DEBUFF[db].dur * techK(p, S.boss) * bk);
+    if (db && !p.behind) this.debuffFoes(p, db, DEBUFF[db].dur * techK(p, S.boss) * bk * foeTechUp(p.techUp || 1));
     if (S.id === "odm" && p !== this.local && p.kind !== "bot") this.odmLines(p, p.pos.clone());   // (the owner already drew them)
     if (S.id === "titan") { const at = p.pos.clone().setY(0.1); this.fx.ring(at, S.color, 6, 0.6); this.fx.emit(at.setY(1.5), "#fff2c0", 120, 9, 0.8, 2, 4); this.fx.shake(mine ? 0.9 : 0.5); sfx.boom?.(); }
     // Colossal Titan: a steam blast shoves the other team back from the net (each client moves its own player / the host's bots)
@@ -1559,7 +1561,7 @@ export class Match {
     for (const q of this.players) if (q.team !== p.team) {
       if (q.buffs.armored || q.buffs.berserk) { this.vfx.hitOn(q, q.buffs.berserk ? "#ff3b3b" : "#e8dcc0"); continue; }   // Armored Titan / Berserk: debuffs bounce off
       this.vfx.hitOn(q, DEBUFF[db].color);
-      if (q === this.local || q.kind === "bot") { q.buffs[db] = Math.max(q.buffs[db] || 0, dur); q.refreshD(); }
+      if (q === this.local || q.kind === "bot") { q.buffs[db] = Math.max(q.buffs[db] || 0, dur); if (p.techUp > 1) (q.debUp ||= {})[db] = foeTechUp(p.techUp); q.refreshD(); }
       if (q === this.local) this.ui?.debuffHit?.(db);
     }
   }
@@ -2031,7 +2033,7 @@ export class Match {
     // (kept small: playtesters said aiming "only worked half the time" when this was 0.15 + 1.1·c² + 0.5 dash)
     // players (not bots) are much more accurate (owner: aiming at the lines "sometimes doesn't even go there"); swerves and
     // techniques that move the landing spot come after this and are unchanged
-    const err = p.kind === "bot" ? 0.06 + 0.4 * closeness * closeness + (p.dashT > 0 ? 0.2 : 0) + (smash ? 0.15 : 0)
+    const err = p.kind === "bot" ? (0.06 + 0.4 * closeness * closeness + (p.dashT > 0 ? 0.2 : 0) + (smash ? 0.15 : 0)) * (this.brains.get(p)?.errK ?? 1)
       : 0.03 + 0.12 * closeness * closeness + (p.dashT > 0 ? 0.06 : 0) + (smash ? 0.04 : 0);
     const a = Math.random() * Math.PI * 2, r = Math.random() * err;
     tx += Math.cos(a) * r; tz += Math.sin(a) * r;
@@ -2060,7 +2062,7 @@ export class Match {
     if (!serving && A.flame) { speed *= 1.25; sk = "flame"; delete A.flame; }   // Flame Magic: Leo Rugiens
     if (!serving && A.thunder) { speed *= 1.18; sk = "thunder"; delete A.thunder; }
     if (spark) { speed *= 1.3; sk = "spark"; }
-    if (W?.k) speed *= W.k * (bondOf(p.racketId, wk)?.shot ?? 1);   // (Pokémon bond: a bit faster still)
+    if (W?.k) speed *= W.k ** (p.techUp || 1) * (bondOf(p.racketId, wk)?.shot ?? 1);   // (Pokémon bond: a bit faster still)
     if (!serving && A.pk_volt) { speed *= A.pk_volt; sk ||= "pk_thunderbolt"; delete A.pk_volt; }   // Thunder's charged shot
     if (!serving && A.photon) speed *= A.photon;   // Photon Sphere sling (set and cleared by photonSave)
     const gc = serving || p.wall ? 1 : this.gcOf(p); if (gc > 1) speed *= gc; if (!serving) speed *= this.cupid.shotK(p);   // Galactic Core (R5, every other hit)

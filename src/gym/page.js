@@ -4,7 +4,7 @@ import { h } from "../ui.js";
 import { tierOf } from "../bot.js";
 import { GYMS, RULES, GYM_RW, GYM_ALL, ELITE_NEED } from "./config.js";
 import { gymOpen, badges, eliteOpen, nextGym, recordWin, doneAll } from "./logic.js";
-import { replayBoost, replayYen, replayOpen, gymRound, gymReplayOpen, recordGymReplay } from "./replay.js";
+import { replayBoost, replayYen, techUp, replayOpen, gymRound, gymReplayOpen, recordGymReplay } from "./replay.js";
 import { badgeSvg, typeSvg } from "./badges.js";
 import { loadGymProps } from "./props.js";
 import "./gym.css";
@@ -73,6 +73,7 @@ export function badgeCase(S, openElite) {
       h("div", {}, h("b", {}, "Elite Four"), h("span", {}, eo ? "The door is open: four elite trainers and the Champion, one life. Click to enter." : `Locked: earn all ${ELITE_NEED} badges to open the door.`))));
 }
 // Normal / Replay switch (both events), only once replays are open
+export const techNote = (round) => techUp(round) > 1 ? ` · technique +${Math.round((techUp(round) - 1) * 100)}%` : "";
 export const replaySeg = (on, n, pick) => h("div", { class: "seg gy-seg" }, h("button", { class: on ? "" : "on", onclick: () => pick(false) }, "Normal"), h("button", { class: on ? "on" : "", onclick: () => pick(true) }, `Replay · Round ${n}`));
 let replayTab = true;   // which of the two lists is up
 // one row per gym: leader + type, the rule in one sentence, opponent level, rewards, Fight / Rematch / Locked
@@ -85,7 +86,7 @@ export function gymStage(S, { go, tilesOf, darkPill, rwBtn, openElite, E, redraw
     return h("div", { class: "gy-row" + (can ? "" : " locked") + (next ? " next" : ""), style: `--gc:${G.color};--gc2:${G.color2}` },
       el(badgeSvg(i, 50, done), "gy-rb", "div"),
       h("div", { class: "gy-tt" }, h("b", {}, h("i", {}, `${G.n}.`), `${G.leader}`, el(typeSvg(G.id, 16) + " " + G.type, "gy-chip", "span")),
-        h("span", {}, G.rule), h("small", {}, `${gymLevelName(B.level)} bot${k > 1 ? ` ×${k}` : ""} · first to ${G.pts}`)),
+        h("span", {}, G.rule), h("small", {}, `${gymLevelName(B.level)} bot${k > 1 ? ` ×${k}` : ""}${techNote(re ? R.n : 0)} · first to ${G.pts}`)),
       re ? h("span") : tilesOf(GYM_RW[i], S.got.includes(i)),
       h("div", { class: "wu-tact" }, can ? (done ? (re ? h("span", { class: "wu-on" }, "Beaten") : darkPill("Rematch", fight)) : h("button", { class: "wu-ypill", onclick: fight }, next ? "Challenge" : "Fight")) : h("span", { class: "wu-on" }, "Locked")));
   });
