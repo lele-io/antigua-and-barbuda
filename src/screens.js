@@ -380,8 +380,8 @@ const KINDS = {
   daily: { key: "dspins", label: "Daily Spin", item: "daily", text: "Free from the daily claim. Always Uncommon or better." },
 };
 const rcol = (rar) => RARITY[rar].color;
-// "No cutscenes" button on the Summon page, only for the account "testsubject" (owner 2026-12-23): pulls land at once, no cutscene, no
-// Continue / Done; a pop-up says what came out. Only Bare Hand still plays.
+// button on the Summon page only for the account "testsubject" (owner 2026-12-23): Event Horizon and Cupidium pulls play no cutscene and
+// need no Continue, a pop-up says they came out. Normal summons and Bare Hand still play.
 // over BULK pulls at once, one result per racket / technique with its count `n` (a billion single results crashed the tab)
 const BULK = 2000, many = (l) => l.reduce((a, x) => a + (x.n || 1), 0);
 const FAST = "rallyriot.fastpulls";
@@ -436,7 +436,7 @@ export function openSummon(host, lobby, hud) {
       h("div", { class: "sm-head" },
         h("div", { class: "sm-title" }, iconEl("w_summon"), h("span", {}, "Summon")),
         h("div", { class: "sm-tabs" }, tab("rackets", "Rackets"), tab("skills", "Techniques")),
-        canFast() ? h("button", { class: "btn sm fastpulls" + (fastPulls() ? " hot" : ""), onclick: () => { acctSet(FAST, !fastPulls()); sfx.ui(); draw(); } }, "No cutscenes: " + (fastPulls() ? "On" : "Off")) : null,
+        canFast() ? h("button", { class: "btn sm fastpulls" + (fastPulls() ? " hot" : ""), onclick: () => { acctSet(FAST, !fastPulls()); sfx.ui(); draw(); } }, "Skip Event Horizon + Cupidium: " + (fastPulls() ? "On" : "Off")) : null,
         h("div", { class: "sm-wallet" }, cnt("yen", p.yen.toLocaleString(), "Yen"), cnt("spin", p.spins || 0, "Spins"),
           cnt("daily", p.dspins || 0, "Daily Spins"), cnt("scroll", p.scrolls || 0, "Technique Scrolls")),
         h("button", { class: "sm-x", title: "Close (Esc)", onclick: () => { sfx.ui(); api.close(); } }, "✕")),
@@ -479,10 +479,10 @@ export function openSummon(host, lobby, hud) {
     for (const [id, c] of Object.entries(big)) announcePull(id, c);   // public chat tells everyone right away: one card per racket, "x14" for a batch
     questEvent("summon", n);
     hud && hud();
-    const fast = fastPulls(), show = fast ? results.filter((x) => x.r.id === "barehand") : results;
-    if (fast) { sfx.ui(); fastToast(results.map((x) => ({ name: x.r.name, tier: RARITY[x.r.rarity].tier, n: x.n }))); if (!show.length) { pullsShown(); draw(); return; } }
+    const fast = fastPulls(), skipped = new Set(fast ? results.filter((x) => x.r.id === "horizon" || x.r.id === "cupidium") : []);
+    if (skipped.size) fastToast([...skipped].map((x) => ({ name: x.r.name, tier: RARITY[x.r.rarity].tier, n: x.n })));
     wrap.style.display = "none";
-    const go = () => reveal(host, lobby, show, () => { pullsShown(); wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
+    const go = () => reveal(host, lobby, results, () => { pullsShown(); wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); }, skipped);
     // fake Cupidium opening, then the real pull: 1 in 10,000 per racket pulled (a 10x or Spin all rolls once for every racket in it),
     // only ever once per player (owner 2026-12-21; remembered on the account the moment it starts)
     if (!fast && !acctGet(PRANK_SEEN, false) && Math.random() < 1 - (1 - PRANK_CHANCE) ** n) { acctSet(PRANK_SEEN, true); playPrankConvene().then(go); } else go();
@@ -509,7 +509,6 @@ export function openSummon(host, lobby, hud) {
     });
     questEvent("scroll", n);
     hud && hud();
-    if (fastPulls()) { sfx.ui(); fastToast(results.map((x) => ({ name: x.sk.name, tier: RARITY[x.sk.rarity].tier, n: x.n }))); draw(); return; }
     wrap.style.display = "none";
     revealSkills(host, results, () => { wrap.style.display = ""; draw(); hud && hud(); });
   }
@@ -527,7 +526,7 @@ function summaryGrid(results) {
     yen ? h("div", { class: "muted", style: "margin-top:8px" }, "Duplicates: +", yenAmt(yen, 16)) : null];
 }
 
-function reveal(host, lobby, results, done) {
+function reveal(host, lobby, results, done, skipped = new Set()) {
   let i = 0;
   const box = h("div", { class: "reveal" }); host.append(box); host.classList.add("cine");
   // Esc presses Skip all (owner, 2026-12-15); a single pull has no Skip all, so it skips the animation, and on the last card it
@@ -540,7 +539,7 @@ function reveal(host, lobby, results, done) {
   const finish = () => { removeEventListener("keydown", esc, true); box.remove(); host.classList.remove("cine"); done(); };
   // Singular / Cupidium pulls get their own convene (convene.js Event Horizon, cupidconvene.js One in a Cupidium) with its own skip symbol (skipMark, owner 2026-12-23); Skip all never jumps over it (owner 2026-12-11: "if you press
   // 'skip all' then u still see the entire animation"): Skip all / the big-batch summary first play every one not shown yet
-  const shownHz = new Set();
+  const shownHz = new Set(skipped);
   const hzCard = (x) => ({ name: x.r.name.toUpperCase(), stats: statBars(x.r.id), badge: rarityBadge(x.r.rarity), sub: `${x.r.id === "cupidium" ? "Cupidium · " : ""}1 in ${RARITY[x.r.rarity].odds.toLocaleString("en-US")}${x.n > 1 ? " · ×" + x.n.toLocaleString("en-US") : ""}`,
     status: x.isNew ? h("div", { class: "new big" }, "New racket") : h("div", { class: "muted" }, `Duplicate · +${x.refund} Yen · can be fused`) });
   const convene = (x) => { shownHz.add(x); lobby.endSummon(); box.innerHTML = ""; if (x.r.id === "barehand") return playHandConvene({ card: hzCard(x), calm: !!profile().settings.calm }); return (x.r.id === "cupidium" ? playCupidiumConvene : playHorizon)({ look: profile().look, racketId: x.r.id, card: hzCard(x) }); };
@@ -563,6 +562,7 @@ function reveal(host, lobby, results, done) {
   const next = () => {
     if (i >= results.length) return results.length > 1 ? summary() : finish();
     const x = results[i++], { r, isNew, refund } = x;
+    if (skipped.has(x)) return next();
     // a cutscene that could not load (false) falls back to the normal reveal card for this pull (shownHz already has it)
     if (RARITY[r.rarity].singular && !shownHz.has(x)) { convene(x).then((ok) => { if (ok === false) i--; next(); }); return; }
     box.innerHTML = "";
