@@ -114,9 +114,9 @@ export const RACKETS = [
   { ...R("cupidium", "Cupidium", "cupidium", "cupidium", "#ff5c9a", "#ff7cb5", [17, 17, 17, 17, 17, 17, 17], "A bow that only shoots hearts. Nothing it hits plays the same again."),
     perk: { id: "cupidium", name: "Cupidium", text: "a new power at every rank, R1 to R5." }, powers: CUPID_POWERS },
   // Bare Hand (1 in 1,000,000,000, HAND_ODDS): no model at all, 50 in every stat, +10 to every stat per fuse rank, no rank limit (maxRank).
-  // Impact frames on its PERFECT hits and smashes (impactframes.js). `derive` softens stats past 21 so the game stays playable.
+  // Impact frames on every other PERFECT hit and smash (impactframes.js). `derive` softens stats past 21 so the game stays playable.
   { ...R("barehand", "Bare Hand", "billion", "hand", "#f2c9a6", "#ff1f35", [50, 50, 50, 50, 50, 50, 50], "No racket. Just the hand."),
-    perk: { id: "impact", name: "Impact Frames", text: "every PERFECT hit and every smash lands in impact frames. Ranks never end: +10 to every stat per rank." } },
+    perk: { id: "impact", name: "Impact Frames", text: "every other PERFECT hit and every other smash lands in impact frames and slows the whole game. Ranks never end: +10 to every stat per rank." } },
 ];
 // Looks: frame family by rarity (blender/rackets.py), a second color and a paint pattern for the frame shader (assets.js).
 // pattern: solid | gradient | stripes | carbon | flames | stars | split | rings

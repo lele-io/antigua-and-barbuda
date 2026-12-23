@@ -50,6 +50,7 @@ const keyNameOf = (a) => keyName(binds()[a]);
 const TICK = 1 / 60;
 const SMASH_DIVE = 60;   // m/s² extra downward pull on a smash once it's past the net
 const QUAKE_STOP = 1.4;   // s (real time): Whitebeard's air crack puts the game in extreme slow motion while it spreads (0.5 s while he's awakened)
+const IMPACT_STOP = 0.4;  // s (real time): Bare Hand impact frames slow the game the same way (owner: 0.25-0.5 s)
 const QUAKE_SLOW = 0.04;  // sim speed during it (owner: "slow down by a million %", not a freeze)
 const CLASH_READY = 2.6; // s (real time): the clash cutscene (two slanted panels, clashpanels.js) plays first and nobody's presses count yet
 const CLASH = 10;        // s (real time): domain clash tug-of-war, played with key prompts (owner: precision, not mashing); ~11 prompts (was 6.5 s / ~5)
@@ -2396,9 +2397,12 @@ export class Match {
     if (h.ms) this.fx.setTrail("#7a3cff", 1 + h.ms * 0.2);   // Mass: heavy violet trail (massfx adds the dark smoke)
     if (h.gc) { this.fx.setTrail("#ffd08a", 1 + h.gc * 0.04); this.massFx.core(new THREE.Vector3(...h.p), h.gc); }   // Galactic Core: white-gold core trail
     this.cupid.onHit(h, p);
-    // Bare Hand: impact frames on every PERFECT and every smash (smash = black, white and red only), and the hit holds while they show
+    // Bare Hand: impact frames on every other PERFECT and every other smash (counted apart, the first one plays; smash = black, white and
+    // red only), and the whole game crawls for IMPACT_STOP. The hitter's device counts and sends `im`, so every client slows on the same hits
     if (h.kind !== "serve" && (h.pf || h.kind === "smash") && RACKET[p?.racketId]?.perk?.id === "impact") {
-      const d = this.game.impact?.play(h.kind === "smash" ? "smash" : "perfect", at, { calm: !!profile().settings.calm, players: this.players }) || 0; if (d && !this.net) this.hitstop = Math.max(this.hitstop, d);
+      const kind = h.kind === "smash" ? "smash" : "perfect";
+      if (h.k !== "hit") { const N = (this.impactN ||= {}), key = h.by + kind; N[key] = (N[key] || 0) + 1; h.im = N[key] % 2; }   // (k "hit" = came over the net)
+      if (h.im) { this.game.impact?.play(kind, at, { calm: !!profile().settings.calm, players: this.players }); this.quakeStop = Math.max(this.quakeStop || 0, IMPACT_STOP); }
     }
     if (h.pf) {
       this.fx.emit(at, "#fff3a8", 18, 3, 0.5, 1, 1); this.fx.ring(at, "#fff3a8", 1.6, 0.3, false);
