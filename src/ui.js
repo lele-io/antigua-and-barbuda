@@ -299,3 +299,10 @@ function keyHint() {
   const wasd = mv.every((k) => k.length === 1) ? mv.join("") : mv.join(" ");
   return `${wasd} move · Mouse look + aim · ${keyName(b.swing)} swing (hold = power) · ${keyName(b.jump)} jump · ${keyName(b.dash)} dash · ${keyName(b.skill)} skill · ${keyName(b.awaken)} awaken · Wheel zoom · Hold ${keyName(b.cursor)} for cursor · ${keyName(b.menu)} menu`;
 }
+
+// the white skip symbol at the top right of every summon cutscene (owner 2026-12-23: a symbol like WuWa's, not a text button)
+export function skipMark(onSkip, cls = "") {
+  const b = h("button", { class: "skipmark " + cls, "aria-label": "Skip", onclick: (e) => { e.stopPropagation(); onSkip(); } });
+  b.innerHTML = '<svg viewBox="0 0 40 28" aria-hidden="true"><path d="M3 3 L17 14 L3 25 Z M18 3 L32 14 L18 25 Z M33.5 3 h3.5 v22 h-3.5 Z"/></svg>';
+  return b;
+}

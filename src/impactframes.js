@@ -6,7 +6,7 @@
 //   perfect -> one of the colored sequences, in turn
 // Settings → Screen shake and flashes → Reduced: one faint frame, no black / white flashing.
 import * as THREE from "three";
-import { h } from "./ui.js";
+import { h, skipMark } from "./ui.js";
 import { sfx } from "./sfx.js";
 
 const FRAME = 0.07;      // s one drawing is held
@@ -202,7 +202,7 @@ export function playHandConvene({ card, calm = false }) {
     // [drawing, black / white / red only, seconds held]: slams of quick frames with still holds between them
     const SEQ = calm ? [[4, 0, 1.4]] : [[4, 1, 0.75], [3, 1, 0.07], [2, 1, 0.07], [1, 1, 0.6], [5, 0, 0.75], [6, 0, 0.1], [0, 1, 0.07], [2, 1, 0.55]];
     const end = () => {
-      cancelAnimationFrame(raf); q.draw(R, tex, 0.5, 0.55, 4, 0, 3, 1);
+      mark.remove(); addEventListener("resize", fit); cancelAnimationFrame(raf); q.draw(R, tex, 0.5, 0.55, 4, 0, 3, 1);
       const b = h("button", { class: "btn hot", onclick: () => { removeEventListener("resize", fit); q.dispose(); tex.dispose(); R.dispose(); R.forceContextLoss(); root.remove(); done(true); } }, "Continue");
       root.append(h("div", { class: "revealcard", style: "--rc:#ff1f35;position:absolute;left:50%;top:50%;translate:-50% -50%" }, card.badge, h("div", { class: "dname" }, card.name), h("div", { class: "muted" }, card.sub), card.status, card.stats, h("div", { class: "row", style: "margin-top:12px" }, b)));
       b.focus();
@@ -210,10 +210,11 @@ export function playHandConvene({ card, calm = false }) {
     const fit = () => { R.setSize(innerWidth, innerHeight, false); q.draw(R, tex, 0.5, 0.55, 4, 0, 3, 1); };
     const step = () => {
       let t = (performance.now() - t0) / 1000, i = 0; while (i < SEQ.length && t >= SEQ[i][2]) t -= SEQ[i++][2];
-      if (i >= SEQ.length) { addEventListener("resize", fit); return end(); }
+      if (i >= SEQ.length) return end();
       if (i !== was) { was = i; if (SEQ[i][2] > 0.3 && i !== hit) { hit = i; sfx.smash(); } }
       q.draw(R, tex, 0.5, 0.55, SEQ[i][0], SEQ[i][1], i * 7 + Math.floor(t / 0.12), 0.9 + Math.min(0.4, t * 0.5)); raf = requestAnimationFrame(step);
     };
+    const mark = skipMark(end); root.append(mark);
     step();
   });
 }

@@ -1,7 +1,7 @@
 // Prank convene (owner, 2026-12-18): a random summon sometimes opens like the Cupidium convene (black screen, the three slow
 // heartbeats from cupidconvene.js), then cuts to "get pranked lol" in white Comic Sans on black, then the normal reveal goes on.
 import { sfx } from "./sfx.js";
-import { h } from "./ui.js";
+import { h, skipMark } from "./ui.js";
 
 export const PRANK_CHANCE = 1 / 10000;   // per racket pulled
 export const PRANK_SEEN = "rallyriot.cv1";   // account kv: this player had it, never again
@@ -12,9 +12,10 @@ const seg = (t, a, b) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))));
 
 export function playPrankConvene() {
   return new Promise((res) => {
+    let t = 0, last = performance.now(), over = false;
     const cv = h("canvas", { class: "hzc-cv" });
     const txt = h("div", { class: "prank-txt" }, "get pranked lol 😂");
-    const el = h("div", { class: "hzc prank" }, cv, txt); document.body.append(el);
+    const el = h("div", { class: "hzc prank" }, cv, txt, skipMark(() => { removeEventListener("resize", size); el.remove(); over = true; res(); })); document.body.append(el);
     const g = cv.getContext("2d"), played = new Set(), bits = [];
     // confetti: two cannons from the bottom corners plus a rain from the top, all thrown at once when the text lands
     const throwConfetti = () => { const W = cv.width, H = cv.height, u = H / 600;
@@ -22,8 +23,8 @@ export function playPrankConvene() {
         bits.push({ x, y, vx: Math.cos(a) * v + (side === 2 ? (Math.random() - 0.5) * 80 * u : 0), vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14, w: (6 + Math.random() * 8) * u, hh: (10 + Math.random() * 10) * u, c: COLS[i % COLS.length], f: Math.random() * 6 }); } };
     const size = () => { cv.width = innerWidth * Math.min(2, devicePixelRatio || 1); cv.height = innerHeight * Math.min(2, devicePixelRatio || 1); };
     size(); addEventListener("resize", size);
-    let t = 0, last = performance.now();
     const frame = (now) => {
+      if (over) return;
       const dt = Math.min(0.05, (now - last) / 1000); t += dt; last = now;
       T.beats.forEach((a, i) => { if (t >= a && !played.has(i)) { played.add(i); sfx.cupBeat(i); } });
       const W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);

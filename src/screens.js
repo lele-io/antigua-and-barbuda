@@ -3,7 +3,7 @@ import { POKE_BONDS, bondText } from "./poke/data.js";
 import { BOSSES, BOSS_IDS, BOSS_ORDER, bossLive } from "./bosses.js";
 import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR, shardIcon } from "./bossrewards.js";
 import { awakenBlock } from "./techguide.js";
-import { h } from "./ui.js";
+import { h, skipMark } from "./ui.js";
 import { iconEl } from "./icons.js";
 import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, maxRank, rankName, fuseBoost } from "./rackets.js";
 import { profile, update, acctGet, acctSet } from "./save.js";
@@ -500,14 +500,14 @@ function reveal(host, lobby, results, done) {
   let i = 0;
   const box = h("div", { class: "reveal" }); host.append(box); host.classList.add("cine");
   // Esc presses Skip all (owner, 2026-12-15); a single pull has no Skip all, so it skips the animation, and on the last card it
-  // presses Continue / Done. Capture phase: the title screen's own Esc must not see it. A big-pull cutscene has no button: it plays on.
+  // presses Continue / Done. Capture phase: the title screen's own Esc must not see it. A big-pull cutscene has its own skip symbol (Esc does not press it).
   const esc = (e) => {
     if (e.code !== "Escape") return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return;
     if (hzEscape()) return; const b = ["skipall", "skipanim", "go"].map((c) => box.querySelector("button." + c)).find(Boolean); b?.click();
   };
   addEventListener("keydown", esc, true);
   const finish = () => { removeEventListener("keydown", esc, true); box.remove(); host.classList.remove("cine"); done(); };
-  // Singular / Cupidium pulls get their own convene (convene.js Event Horizon, cupidconvene.js One in a Cupidium) and it is never skipped (owner 2026-12-11: "if you press
+  // Singular / Cupidium pulls get their own convene (convene.js Event Horizon, cupidconvene.js One in a Cupidium) with its own skip symbol (skipMark, owner 2026-12-23); Skip all never jumps over it (owner 2026-12-11: "if you press
   // 'skip all' then u still see the entire animation"): Skip all / the big-batch summary first play every one not shown yet
   const shownHz = new Set();
   const hzCard = (x) => ({ name: x.r.name.toUpperCase(), stats: statBars(x.r.id), badge: rarityBadge(x.r.rarity), sub: `${x.r.id === "cupidium" ? "Cupidium · " : ""}1 in ${RARITY[x.r.rarity].odds.toLocaleString("en-US")}`,
@@ -525,7 +525,7 @@ function reveal(host, lobby, results, done) {
   if (results.length > 10) {
     const best = results.reduce((a, x) => (RARITY[x.r.rarity].tier > RARITY[a.r.rarity].tier ? x : a), results[0]);
     if (RARITY[best.r.rarity].singular) { summary(); return; }
-    box.append(h("div", { class: "row", style: "position:absolute;bottom:24px;left:0;right:0" }, h("button", { class: "btn hot skipanim", onclick: () => { sfx.ui(); lobby.skipSummon(); } }, "Skip animation")));
+    box.append(skipMark(() => { sfx.ui(); lobby.endSummon(); summary(); }, "skipanim"));
     lobby.playSummon(best.r, () => { sfx.summon(RARITY[best.r.rarity].tier); lobby.endSummon(); summary(); });
     return;
   }
@@ -536,8 +536,8 @@ function reveal(host, lobby, results, done) {
     if (RARITY[r.rarity].singular && !shownHz.has(x)) { convene(x).then((ok) => { if (ok === false) i--; next(); }); return; }
     box.innerHTML = "";
     const skip = results.length > 1 ? h("button", { class: "btn skipall", onclick: () => { lobby.endSummon(); summary(); } }, "Skip all") : null;
-    const skipAnim = h("button", { class: "btn hot skipanim", onclick: () => { sfx.ui(); lobby.skipSummon(); } }, "Skip animation");
-    box.append(h("div", { class: "row", style: "position:absolute;bottom:24px;left:0;right:0" }, skipAnim, skip));
+    // the symbol skips everything: several pulls go straight to the results, a single one to its finished card (owner 2026-12-23)
+    box.append(skipMark(() => { sfx.ui(); if (skip) return skip.click(); lobby.skipSummon(); }, "skipanim"));
     lobby.playSummon(r, () => {
       sfx.summon(RARITY[r.rarity].tier);
       box.innerHTML = "";

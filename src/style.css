@@ -1521,3 +1521,7 @@ body:has(.trim) .rpwrap { display: none; }
 .clash .cc-note { min-height: 16px; font: 600 12px 'RR Body', sans-serif; color: #ffe9a8; text-shadow: 0 1px 3px #000; }
 .clash.ready .cl-cam { top: auto; bottom: 6vh; }
 .seg .segl { align-self: center; padding: 0 10px 0 6px; font: 700 13px 'RR Body'; color: var(--text2); white-space: nowrap; }   /* label inside a seg (party: Camera clashes) */
+/* skip symbol on the summon cutscenes (ui.js skipMark) */
+.skipmark { position: fixed; top: max(22px, env(safe-area-inset-top)); right: max(26px, env(safe-area-inset-right)); z-index: 6; padding: 10px; border: 0; background: none; box-shadow: none; cursor: pointer; pointer-events: auto; opacity: .85; transition: opacity .15s, transform .15s; }
+.skipmark svg { display: block; width: 40px; height: 28px; fill: #fff; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .75)); }
+.skipmark:hover, .skipmark:focus-visible { opacity: 1; transform: scale(1.1); }

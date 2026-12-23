@@ -794,6 +794,7 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   - King Crimson stops the skip at 1.2 m height and moves the holder to the landing. Foe debuffs of requiem / whitesnake are in a `skillGoes` wrapper (runs on every client).
   - Pass: `.pp-switch` chips (one per `passList()` entry) replaced the Battle passes overlay; a locked past pass opens as a preview. `tierReward` / `goldReward` = old tables + `extraFree` / `extraGold` (Yen + `tok`); `p.pass.more1` paid the difference once.
   - DMs: the relay keeps `dmh:<chat id>` (last 300, sent + received) and sends it as `hi.dh`; chat.js merges by `mid` and re-merges on `onReplace` (save.js). Test: `node tools/dm-test.mjs [ws url]`.
+  - Every summon cutscene has the white skip symbol at the top right (`skipMark`, ui.js; owner 2026-12-23): it skips the whole thing (several pulls: straight to the results; one pull: its finished card). Singular pulls still play, each with its own symbol.
   - Esc in `reveal()` = Skip all, else Skip animation, else Continue / Done. Summon page root class is `.smpage` (`.sm` used to restyle every small token icon).
   - Browser tests: FIRST call = context init script that blocks `requestPointerLock` and mutes WebAudio (an `evaluate` stub dies on reload and traps the owner's mouse).
 - JoJo pass events on the Simulation page (2026-12-15, from the lab; modes.js `theme: "jojo"`, state `S.sbr` / `S.dust`, reset with the pass):

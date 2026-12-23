@@ -128,10 +128,12 @@ export class Lobby {
       this.fx.shake(f * 0.06);
       if (s.t >= 1.7) {
         s.revealed = true; s.t = 0;
-        this.fx.emit(center, s.col, 60 + s.tier * 30, 7 + s.tier * 2, 1.2, 0, 2); this.fx.emit(center, "#ffffff", 16, 4, 0.5);
-        this.fx.ring(center, s.col, 5 + s.tier, 0.7, false); this.fx.shake(0.15 + s.tier * 0.08);
+        if (!s.skipped) {
+          this.fx.emit(center, s.col, 60 + s.tier * 30, 7 + s.tier * 2, 1.2, 0, 2); this.fx.emit(center, "#ffffff", 16, 4, 0.5);
+          this.fx.ring(center, s.col, 5 + s.tier, 0.7, false); this.fx.shake(0.15 + s.tier * 0.08);
+        }
         this.shown = makeRacket(s.racket.id); this.shown.scale.setScalar(4.2);
-        this.shown.position.set(0, 0.3, -7); this.scene.add(this.shown);
+        this.shown.position.set(0, s.skipped ? 0.85 : 0.3, -7); this.scene.add(this.shown);
         s.onReveal && s.onReveal();
       }
     } else {
@@ -146,8 +148,8 @@ export class Lobby {
       }
     }
   }
-  // jump straight to the reveal (Skip button during the charge-up)
-  skipSummon() { const s = this.summonSeq; if (s && !s.revealed) s.t = 1.7; }
+  // jump straight to the finished reveal (the skip symbol): no burst, the racket already up
+  skipSummon() { const s = this.summonSeq; if (s && !s.revealed) { s.t = 1.7; s.skipped = true; } }
   endSummon() {
     this.summonSeq = null; if (this.shown) { this.scene.remove(this.shown); this.shown = null; }
     this.portalMat.emissiveIntensity = 4; this.glow.intensity = 10; this.pane.material.opacity = 0.25;

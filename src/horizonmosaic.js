@@ -4,6 +4,7 @@
 // them, three beats in the dark, and the racket comes out in front of the finished picture. The whole image goes through a brush-stroke filter
 // (hzstage.js, uPaint). Models (16 tiles, 7 moons): blender/horizon_cine.py. The painted sky is drawn here (canvas, seeded).
 import * as THREE from "three";
+import { skipMark } from "./ui.js";
 import { HzStage, V, ease, seg, lin, mix, track, makeHole, noiseTex, dots, rng } from "./hzstage.js";
 import { sfx } from "./sfx.js";
 
@@ -52,8 +53,11 @@ const FLOWS = [
 ];
 
 export class HorizonMosaic extends HzStage {
+  // the skip symbol: straight to the finished card
+  skip() { if (this.dead || this.t >= T.card) return; this.t = T.done; this.quiet = true; this.sounds(); this.quiet = false; this.kick = 0; this.mark.remove(); this.skipHint?.remove(); sfx.summon(7); }
   static packs = ["hz_mosaic"]; static tex = []; static paint = true;
   set(S) {
+    this.mark = skipMark(() => this.skip()); if (!this.manual) this.el.append(this.mark);
     const R = this.rnd, res = this.res, sky = skyCanvas(); this.junk.push(sky);
     this.hole = makeHole({ sky, paint: true }); S.add(this.hole); const h = this.hole.u; h.uPos.value.copy(HOLE); h.uS.value = 1.5; h.uTurn.value = 0.75; h.uIn.value = 2.75; this.tilt(-0.06, 0.004); this.el.classList.add("hzm");
     S.environment = this.env([["#ffe2a8", 6, [0, 12, 6], 14, 6], ["#8fa2ff", 3, [-12, 3, 3], 6, 12], ["#fff6dd", 5, [9, 5, 9], 5, 8], ["#140a44", 1, [0, -12, 0], 30, 30]]);
@@ -173,6 +177,7 @@ export class HorizonMosaic extends HzStage {
   }
 
   sounds() {
+    this.once("mark", T.card, () => this.mark.remove());
     const s = sfx, at = (id, when, fn) => this.once(id, when, fn);
     for (let i = 0; i < 22; i++) at("tile" + i, T.tiles + 0.05 + (i < 5 ? i * 0.26 : 1.3 + (i - 5) * 0.085), () => s.hzTile(i < 8 ? i : (i * 3) % 8));
     at("wind", T.tiles + 0.6, () => s.hzWind(3.2)); [0.4, 0.8, 1.25, 1.75].forEach((d, i) => at("brush" + i, T.rise + d, () => s.hzBrush(i)));

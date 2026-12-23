@@ -1,7 +1,7 @@
 // The Cupidium's convene (owner, 2026-12-14; reworked the same day): the 1 in 1,562,500 pull. A heart beats slowly in the dark, a silhouette
 // archer draws a bow nobody can make out yet, its arrow flies in a high arch past the moon and bursts into a giant heart, and that heart slowly
 // shrinks into the big heart on the real racket while the rest of the racket grows out of it. Then the name card.
-// Same rules as Event Horizon (convene.js): own renderer + bloom on a full-screen overlay, never skipped (screens.js reveal), and
+// Same rules as Event Horizon (convene.js): own renderer + bloom on a full-screen overlay, Skip all never jumps over it (screens.js reveal), and
 // everything comes from `this.t` (no CSS animations, no wall clock, seeded randomness), so `manual: true` + step(dt) records frame by frame.
 // The bow is the real racket model (blender/racket_cupidium.py) drawn as a black shape with a pink contour (`dress(true)`): its "Arrow" object is
 // taken off, nocked and fired, and the bowstring is drawn between the model's userData anchors (bowTop, bowBottom, nock) only here.
@@ -13,7 +13,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { makeRacket, makeAvatar, toonRamp } from "./assets.js";
 import { Rig } from "./anim.js";
 import { sfx } from "./sfx.js";
-import { h } from "./ui.js";
+import { h, skipMark } from "./ui.js";
 
 // timeline (seconds)
 const T = {
@@ -159,6 +159,7 @@ export class CupidiumConvene {
     this.canvas = h("canvas", { class: "hzc-cv" }); this.blackout = h("div", { class: "hzc-black" }); this.beatC = h("canvas", { class: "hzc-cv cpc-beat" });
     this.flash = h("div", { class: "hzc-flash" }); this.ui = h("div", { class: "hzc-ui" });
     this.el.append(this.canvas, this.blackout, this.beatC, this.flash, this.ui); document.body.append(this.el);
+    this.mark = skipMark(() => this.skip()); if (!manual) this.el.append(this.mark);
     const R = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "high-performance" });
     R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setClearColor(0x000000, 1); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(40, 1, 0.03, 400); this.scene.add(this.camera);
@@ -299,7 +300,7 @@ export class CupidiumConvene {
     this.renderer.setSize(w, hh, false); this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, hh); this.camera.aspect = w / hh; if (this.con) this.con.uniforms.uA.value = w / hh; this.narrow = w / hh < 1;
     this.camera.fov = this.narrow ? 62 : 40; this.camera.updateProjectionMatrix(); this.beatC.width = w; this.beatC.height = hh;
   }
-  once(id, at, fn) { if (this.t >= at && !this.events.has(id)) { this.events.add(id); fn(); } }
+  once(id, at, fn) { if (this.t >= at && !this.events.has(id)) { this.events.add(id); if (!this.quiet) fn(); } }
 
   // ---------------------------------------------------------------- per frame
   step(dt) {
@@ -532,7 +533,11 @@ export class CupidiumConvene {
     const fin = lin(t, T.done, T.done + 0.3); this.btn.style.opacity = String(fin); this.btn.style.pointerEvents = fin > 0.5 ? "auto" : "none";
   }
 
+  // the skip symbol: straight to the finished card
+  skip() { if (this.dead || this.t >= T.card) return; this.t = T.done; this.quiet = true; this.sounds(); this.quiet = false; this.kick = 0; this.mark.remove(); this.skipHint?.remove(); sfx.summon(7); }
+
   sounds() {
+    this.once("mark", T.card, () => this.mark.remove());
     const s = sfx, at = (id, when, fn) => this.once(id, when, fn);
     T.beats.forEach((b, i) => at("beat" + i, b, () => s.cupBeat(i)));
     at("rise", T.archer + 0.2, () => s.cupRise()); at("string", T.string, () => s.cupString()); at("lift", T.lift, () => s.cupLift());

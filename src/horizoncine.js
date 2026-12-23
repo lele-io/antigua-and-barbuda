@@ -3,7 +3,7 @@
 // rings, and the hole opens over the net: the court cracks apart, arches and rings spiral in, the camera is dragged round the hole, over the burning
 // disc and into the dark. Three beats, then the racket comes back out. Models: blender/horizon_cine.py, stage: hzstage.js.
 import * as THREE from "three";
-import { h } from "./ui.js";
+import { h, skipMark } from "./ui.js";
 import { HzStage, V, ease, seg, lin, mix, track, makeHole, noiseTex, dots } from "./hzstage.js";
 import { sfx } from "./sfx.js";
 
@@ -26,6 +26,8 @@ const SPIRAL = `vec3 spiral(vec3 s, float k){ float a = atan(s.z, s.x) + 5.2 * k
   mat3 turn(vec3 a, float w){ float c = cos(w), s = sin(w), o = 1.0 - c; return mat3(o*a.x*a.x+c, o*a.x*a.y+a.z*s, o*a.z*a.x-a.y*s, o*a.x*a.y-a.z*s, o*a.y*a.y+c, o*a.y*a.z+a.x*s, o*a.z*a.x+a.y*s, o*a.y*a.z-a.x*s, o*a.z*a.z+c); }`;
 
 export class HorizonCine extends HzStage {
+  // the skip symbol: straight to the finished card
+  skip() { if (this.dead || this.t >= T.card) return; this.t = T.done; this.quiet = true; this.sounds(); this.quiet = false; this.kick = 0; this.mark.remove(); this.skipHint?.remove(); sfx.summon(7); }
   // Esc twice skips to the white flash (owner 2026-12-18: only the Event Horizon cutscene): the first press shows a hint for 2 s
   esc() {
     if (this.dead || this.t >= T.flash - 0.1) return false;
@@ -37,6 +39,7 @@ export class HorizonCine extends HzStage {
   }
   static packs = ["hz_cine"]; static tex = [["sky", "ui/hz_sky.webp"]];
   set(S) {
+    this.mark = skipMark(() => this.skip()); if (!this.manual) this.el.append(this.mark);
     const R = this.rnd, res = this.res, N = noiseTex();
     this.hole = makeHole({ sky: res.sky }); S.add(this.hole); this.tilt(0.1, 0.16);
     S.environment = this.env([["#b9a2ff", 5, [0, 12, 3], 16, 5], ["#ffdcae", 7, [12, 2, 5], 5, 12], ["#6c3bff", 4, [-12, 1, -2], 6, 12], ["#ffffff", 9, [3, 6, 12], 3, 3], ["#1a0b33", 1, [0, -12, 0], 30, 30], ["#ff9a4a", 4, [-4, -3, -12], 12, 2]]);
@@ -188,6 +191,7 @@ export class HorizonCine extends HzStage {
   }
 
   sounds() {
+    this.once("mark", T.card, () => this.mark.remove());
     const s = sfx, at = (id, when, fn) => this.once(id, when, fn);
     at("wind", T.wake, () => s.hzWind(2.8)); at("go", T.go, () => { s.hzRise(1.8); s.hzWind(3.4); });
     GATES.forEach((z, i) => { if (this.gateT === undefined) this.gateT = []; if (!this.gateT[i]) { let a = T.go; while (a < T.land && this.shuttleAt(a).z > z - 3.5) a += 0.02; this.gateT[i] = a; } at("gate" + i, this.gateT[i], () => s.hzPass(i)); });
