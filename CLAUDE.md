@@ -1010,3 +1010,6 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
 - Start lag (owner 2026-12-21): `Game.prime(view)` (races, behind the loading screen) and `Game.warmUp(match, ids)` (matches, holds at most `WARM_MAX`) compile
   shaders with the COMPOSER's target bound: a program compiled for the canvas (target null) is a different one and gets built again while playing.
   The party loads only its members' technique models + the host's boss (`preloadForParty`; host sends `boss` in `hi`), one at a time; the island isn't drawn behind `.plroom`.
+- Bare Hand check (2026-12-23: a player typed themself an R100020 in the console; saves come from the browser): `relay/hand.js`, run on every `/acct/new` + `/acct/save` and once per account on `/acct/load`.
+  Allowance per account (Store key "bh"): rank given on dev.html + 2 (luck, trades) + what given spins can pull; more = the hand goes back to the given rank (or is removed), other progress stays, answer 409 so the
+  device loads the fixed save; after that (or after a dev removal) only a new gift allows it again. Other rackets / Yen are NOT checked. dev.html → Give → Remove rackets (`removeCard`, relay `/grant` `rackets` / `unrack`).

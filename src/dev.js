@@ -699,6 +699,41 @@ function giveCard() {
     h("div", { class: "sub" }, G.note || ""));
 }
 
+// take rackets away (relay /grant "rackets" + "unrack"): look a player up, tick what goes. Every copy and the fuse rank are removed.
+function removeCard() {
+  const G = S.unrack || (S.unrack = { u: "", who: null, pick: {}, note: "", busy: false });
+  const fail = (e) => { G.note = e.message === "nokey" ? "No dev key on this device." : "Didn't work: " + (e.message || e); };
+  const load = async () => { const j = await grantPost({ t: "rackets", u: G.u.trim() }); G.who = { ...j, u: G.u.trim() }; G.pick = {}; };
+  const run = async (f) => { if (G.busy) return; G.busy = true; G.note = "Loading…"; render(); try { await f(); } catch (e) { fail(e); } G.busy = false; render(); };
+  const look = () => {
+    if (G.u.trim().length < 2) { G.note = "Type a username."; return render(); }
+    G.who = null; run(async () => { await load(); G.note = ""; });
+  };
+  const u = h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: G.u, autocomplete: "off", spellcheck: "false", oninput: (e) => { G.u = e.target.value; }, onkeydown: (e) => { if (e.key === "Enter") look(); } });
+  const W = G.who, name = (id) => RACKETS.find((r) => r.id === id)?.name || id, tier = (id) => { const r = RACKETS.find((x) => x.id === id); return r ? RARITY[r.rarity].tier : -1; };
+  const own = W ? [...new Set([...Object.keys(W.inv), ...Object.keys(W.ranks)])].filter((id) => id !== "practice" && (W.inv[id] || W.ranks[id])).sort((a, b) => tier(b) - tier(a)) : [];
+  const ids = own.filter((id) => G.pick[id]);
+  const go = () => {
+    if (!confirm(`Remove ${ids.map(name).join(", ")} from ${W.name}? Every copy and the fuse rank are deleted. This can't be undone.`)) return;
+    run(async () => {
+      const j = await grantPost({ t: "unrack", u: W.u, ids });
+      const said = `Removed ${j.gone.map(name).join(", ") || "nothing"} from ${j.name}. Their game updates the next time it loads, saves or they switch back to its tab.`;
+      G.who = null; G.note = said; await load().catch(() => {}); loadLog();
+    });
+  };
+  return h("div", { class: "card" }, h("h2", {}, "Remove rackets"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Takes rackets out of a player's account save: every copy and the fuse rank. A removed Bare Hand only comes back if you give it again."),
+    h("div", { class: "row" }, u, h("button", { disabled: G.busy, onclick: look }, "Show rackets")),
+    W ? h("div", { class: "sub", style: "margin:8px 0" }, own.length ? `${W.name} owns ${own.length} racket${own.length === 1 ? "" : "s"}:` : `${W.name} only has the Practice racket.`) : null,
+    own.length ? h("div", { style: "display:grid;gap:4px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))" },
+      ...own.map((id) => h("label", { class: "cb" },
+        h("input", { type: "checkbox", checked: !!G.pick[id], onchange: (e) => { G.pick[id] = e.target.checked; render(); } }),
+        h("span", { style: "color:" + (RARITY[RACKETS.find((r) => r.id === id)?.rarity]?.color || "inherit") }, name(id)),
+        h("span", { class: "sub" }, `R${((+W.ranks[id] || 0) + 1).toLocaleString("en-US")} · ×${(+W.inv[id] || 0).toLocaleString("en-US")}${W.equipped === id ? " · equipped" : ""}`)))) : null,
+    own.length ? h("div", { class: "row", style: "margin-top:10px" }, h("button", { class: "bad", disabled: !ids.length || G.busy, onclick: go }, ids.length ? `Remove ${ids.length}` : "Remove")) : null,
+    h("div", { class: "sub" }, G.note));
+}
+
 // Passwords (relay /acct/setpw + /acct/passwords): set a password for any existing account by username. The list shows only
 // the passwords set here (players' own passwords are never stored); setting one here replaces that account's password.
 function passwordsCard() {
@@ -786,7 +821,7 @@ function spinsPage() {
     if (!(n >= 1 && n <= 1e9)) { G.note = "Amount: 1 to 1,000,000,000."; return render(); }
     if (confirm(sign > 0 ? `Give ${n.toLocaleString("en-US")} ${TICKETS[G.k]} to ${u}?` : `Take ${n.toLocaleString("en-US")} ${TICKETS[G.k]} from ${u}?`)) run({ t: "spins", u, k: G.k, n: sign * n }, said);
   };
-  const what = (x) => x.rk ? `${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${tkName(x.k)}`;
+  const what = (x) => x.rk ? `${x.took ? "Removed " : ""}${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${tkName(x.k)}`;
   const f = (G.q || "").trim().toLowerCase(), list = (G.log || []).filter((x) => !f || String(x.u).toLowerCase().includes(f));
   const find = h("input", { placeholder: "filter by player", value: G.q || "", onchange: (e) => { G.q = e.target.value; render(); } });
   return [h("div", { class: "card" }, h("h2", {}, "Give or remove spins"),
@@ -811,7 +846,7 @@ const CATS = [
   ["social", "Social", "Poll answers and clips", () => socialPage()],
   ["updates", "Updates", "Turn recent updates (or parts of them) on / off", () => updatesCard()],
   ["players", "Players", "Usernames, devices and bans", () => (S.data ? [namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
-  ["spins", "Give", "Give spins and rackets, and everything you gave", () => { const [give, log] = spinsPage(); return [give, giveCard(), log]; }],
+  ["spins", "Give", "Give or remove spins and rackets, and everything you gave", () => { const [give, log] = spinsPage(); return [give, giveCard(), removeCard(), log]; }],
   ["passwords", "Passwords", "Set and view account passwords", () => [passwordsCard()]],
   ["access", "Access", "Which players, devices and sites may open the game", () => [playersCard(), sitesCard(), approvedCard()]],
   ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],

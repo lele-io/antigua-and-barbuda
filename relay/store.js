@@ -28,6 +28,7 @@
 //   POST /grant            dev-signed {t:"grant", at, u, rk: {racket id: rank 0..4}}: gives rackets to an account (dev.html)
 //                         {t:"spins", at, u, k: "spins"|"lucky"|"dspins"|"scrolls", n} gives / takes tickets, {t:"spinundo", at, id} reverses one,
 //                         {t:"grants", at} -> {list}: the log of all of them
+//                         {t:"rackets", at, u} -> {inv, ranks, equipped}: what the account owns; {t:"unrack", at, u, ids} takes rackets away
 //   GET  /trades?u=<name>  trade offers to or from that username (open ones + finished ones from the last 7 days)
 //   POST /trades           {act:"new", from, fk, to, give:{rk:[],sk:[]}, want:{rk:[],sk:[]}} -> {id}; the sender's client already
 //                          took the `give` items out of its save (escrow). POST /trades/<id> {act, by, k}: accept / decline (the
@@ -37,6 +38,7 @@ import { devOk, chatMask } from "./chat.js";
 import { gateAdmit } from "./gate.js";
 import { rlSwitch } from "./index.js";
 import { pksOp } from "./pks.js";
+import { HAND, HAND_TOP, HAND_BASE, nameKey, handFromLog, fixHand, handPub, dropRackets } from "./hand.js";
 // Cloudflare Turnstile token check (account creation)
 async function turnstileOk(secret, token, ip) {
   if (!token || token.length > 4096) return false;
@@ -78,17 +80,31 @@ function cleanClip(raw) {
 
 // change an account's stored save: read, edit, write back only if the player didn't save in between (else start over)
 const SPIN_KEYS = ["spins", "lucky", "dspins", "scrolls"];
+const zip = async (o) => new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+async function unzip(raw) {   // null = not a save (or one that unpacks to something absurd)
+  try {
+    const rd = new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip")).getReader(), parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > 2e7) { rd.cancel(); return null; } parts.push(value); }
+    const save = JSON.parse(new TextDecoder().decode(cat(parts))); return save && save.p && typeof save.p === "object" ? save : null;
+  } catch (e) { return null; }
+}
+const grantsLog = (env) => env.STORE.get(env.STORE.idFromName("__grants__"));
+// what this account may have of the Bare Hand (hand.js); the first time it comes from the dev page's log
+async function handOf(env, key, acct) {
+  let b = await acct.handGet();
+  if (!b) { b = handFromLog(await grantsLog(env).grantList(), key); await acct.handSet(b); }
+  return b;
+}
 async function editSave(env, u, fn) {
-  const key = String(u || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 16);
+  const key = nameKey(u);
   if (key.length < 2) return { error: "no username", st: 400 };
   const acct = env.STORE.get(env.STORE.idFromName("__acct__" + key));
   if (!(await acct.acctExists())) return { error: "No account called " + u + ".", st: 404 };
   for (let i = 0; i < 4; i++) {
     const base = await acct.acctAt(), raw = await acct.acctGet(); if (!raw) return { error: "That account has no save yet.", st: 404 };
-    let save; try { save = JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).text()); } catch (e) { return { error: "Couldn't read that save.", st: 500 }; }
-    if (!save || !save.p) return { error: "That save looks broken.", st: 500 };
+    const save = await unzip(raw); if (!save) return { error: "That save looks broken.", st: 500 };
     fn(save.p); save.at = Date.now();
-    const buf = new Uint8Array(await new Response(new Blob([JSON.stringify(save)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+    const buf = await zip(save);
     const r = await acct.acctPutIf(buf, base);
     if (r.ok) return { name: save.p.name || String(u), id: save.p.id || "", at: r.at };
   }
@@ -268,7 +284,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     if (!j || typeof j.p !== "string" || typeof j.sig !== "string" || !(await devOk(j.p, j.sig))) return json({ error: "not allowed" }, 403);
     let q; try { q = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
     if (typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
-    const log = env.STORE.get(env.STORE.idFromName("__grants__"));
+    const log = grantsLog(env);
     if (q.t === "grants") return json({ ok: true, list: await log.grantList() });
     if (q.t === "spins" || q.t === "spinundo") {   // give (n > 0) or take (n < 0) tickets; undo reverses one logged change, once
       let { u, k, n } = q, undo = null;
@@ -280,16 +296,38 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       let e;
       const r = await editSave(env, u, (p) => { const was = Math.max(0, Math.floor(+p[k] || 0)), now = Math.max(0, was + n); p[k] = now; e = { k, n: now - was, was, now }; });
       if (r.error) { if (undo) await log.grantUndo(undo.id, false); return json({ error: r.error }, r.st); }
+      if (e.n > 0 && k !== "scrolls") { const key = nameKey(u), acct = env.STORE.get(env.STORE.idFromName("__acct__" + key)), b = await handOf(env, key, acct); await acct.handSet({ ...b, spins: b.spins + e.n * (k === "lucky" ? 5 : 1) }); }
       await log.grantAdd({ u: r.name, ...e, ...(undo ? { undoOf: undo.id } : {}) });
       return json({ ok: true, name: r.name, ...e });
     }
+    const key = nameKey(q.u), acct = env.STORE.get(env.STORE.idFromName("__acct__" + key));
+    if (q.t === "rackets") {
+      const raw = key.length >= 2 && (await acct.acctExists()) ? await acct.acctGet() : null, save = raw && (await unzip(raw));
+      if (!save) return json({ error: raw ? "That save looks broken." : "No account called " + q.u + "." }, 404);
+      return json({ ok: true, name: save.p.name || String(q.u), inv: save.p.inv || {}, ranks: save.p.ranks || {}, equipped: save.p.equipped || "" });
+    }
+    if (q.t === "unrack") {   // every copy and the fuse rank; the Practice racket always stays
+      const ids = (Array.isArray(q.ids) ? q.ids : []).filter((id) => typeof id === "string" && id !== "practice" && /^[a-z0-9_-]{2,24}$/.test(id)).slice(0, 80);
+      if (!ids.length) return json({ error: "Pick at least one racket." }, 400);
+      let gone, eq, rank;
+      const r = await editSave(env, q.u, (p) => { gone = ids.filter((id) => p.inv?.[id] || p.ranks?.[id]); rank = Math.max(0, ...gone.map((id) => +p.ranks?.[id] || 0)); dropRackets(p, ids); eq = p.equipped; });
+      if (r.error) return json({ error: r.error }, r.st);
+      if (ids.includes(HAND)) await acct.handSet({ ...(await handOf(env, key, acct)), rank: -1, base: 0, spins: 0 });   // can't come back on its own: only a new gift allows it again
+      await env.STORE.get(env.STORE.idFromName("__board__")).boardUnrack(key, ids, eq);
+      if (gone.length) await log.grantAdd({ u: r.name, rk: gone, rank, took: true });
+      return json({ ok: true, gone, name: r.name });
+    }
     if (q.t !== "grant" || !q.rk || typeof q.rk !== "object") return json({ error: "bad payload" }, 400);
     let given;
+    if (HAND in q.rk && key.length >= 2 && (await acct.acctExists())) {
+      const b = await handOf(env, key, acct);
+      await acct.handSet({ ...b, rank: Math.max(b.rank, Math.min(HAND_TOP, Math.max(0, Math.floor(+q.rk[HAND] || 0)))), base: HAND_BASE });
+    }
     const r = await editSave(env, q.u, (p) => {
       p.inv = p.inv || {}; p.ranks = p.ranks || {}; given = [];
       for (const [id, v] of Object.entries(q.rk).slice(0, 80)) {
         if (!/^[a-z0-9_-]{2,24}$/.test(id)) continue;
-        const rank = Math.max(0, Math.min(id === "barehand" ? 1e6 : 4, Math.floor(+v || 0)));
+        const rank = Math.max(0, Math.min(id === HAND ? HAND_TOP : 4, Math.floor(+v || 0)));
         if (!p.inv[id]) p.inv[id] = 1;
         p.ranks[id] = Math.max(p.ranks[id] || 0, rank);
         given.push(id);
@@ -334,11 +372,12 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     const dev = req.headers.get("x-acct-i") || "";
     const board = env.STORE.get(env.STORE.idFromName("__board__"));
     const pub = cleanPub(req.headers.get("x-acct-pub"));
-    const withAt = (o, at, extra) => new Response(JSON.stringify(o), { headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(at || 0), ...(extra || {}) } });
+    const withAt = (o, at, extra, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(at || 0), ...(extra || {}) } });
     const bad = (a) => json({ error: a.locked ? "too many tries, wait 15 minutes" : "wrong username or password" }, a.locked ? 429 : 401);
     if (op === "new" && req.method === "POST") {
       if (!/^[A-Za-z0-9_-]{4,40}$/.test(dev)) return json({ error: "bad device" }, 400);
-      const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
+      let buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
+      const save = await unzip(buf); if (!save) return json({ error: "that save looks broken" }, 400);
       const ip = req.headers.get("cf-connecting-ip") || "?";
       // Turnstile (Cloudflare's free bot check): only once the secret is set (npx wrangler secret put TURNSTILE_SECRET)
       // dev.html → Game switches → Bot check (flag ts_off) skips it
@@ -348,22 +387,35 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       if (await acct.acctExists()) return json({ error: "that username already has an account" }, 409);
       const c = await names.nameClaim(dev, u.trim());
       if (!c.ok) return json({ error: "that username belongs to another device" }, 409);
+      const b = await handOf(env, key, acct); if (fixHand(save.p, b)) buf = await zip(save);
       const r = await acct.acctNew(k, buf); if (!r.ok) return json({ error: "that username already has an account" }, 409);
-      if (pub) await board.boardPut(key, { ...pub, n: u.trim().slice(0, 16) });
+      if (pub) await board.boardPut(key, { ...handPub(pub, save.p), n: u.trim().slice(0, 16) });
       return withAt({ ok: true, at: r.at }, r.at);
     }
     const a = await acct.acctAuth(k); if (!a.ok) return bad(a);
     // the developer set this account's password: the device is still using the old one, so hand it the new key (x-acct-rk) to adopt silently
     const rk = a.rekey ? { "x-acct-rk": a.rekey } : {};
     if (op === "save" && req.method === "POST") {
-      const buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
+      let buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
+      const save = await unzip(buf); if (!save) return json({ error: "that save looks broken" }, 400);
+      const b = await handOf(env, key, acct), fixed = fixHand(save.p, b); if (fixed) buf = await zip(save);
       const base = req.headers.get("x-acct-base");
       const r = await acct.acctPutIf(buf, base ? +base : null);
       if (!r.ok) return new Response(JSON.stringify({ error: "stale", at: r.at }), { status: 409, headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(r.at), ...rk } });
-      if (pub) await board.boardPut(key, { ...pub, n: u.trim().slice(0, 16) });
+      if (pub) await board.boardPut(key, { ...handPub(pub, save.p), n: u.trim().slice(0, 16) });
+      if (fixed) {   // stored without the made-up Bare Hand; "stale" makes the device load that save over its own
+        await acct.handSet({ ...b, base: 0 });
+        return withAt({ error: "stale", at: r.at }, r.at, rk, 409);
+      }
       return withAt({ ok: true, at: r.at }, r.at, rk);
     }
     if (op === "load" && req.method === "GET") {
+      const b = await handOf(env, key, acct);
+      if (!b.ok) {   // once per account: the save stored before the Bare Hand check existed
+        const at = await acct.acctAt(), raw = await acct.acctGet(), save = raw && (await unzip(raw)), fixed = !!save && fixHand(save.p, b);
+        if (!fixed || (await acct.acctPutIf(await zip(save), at)).ok) await acct.handSet({ ...b, ok: true, ...(fixed ? { base: 0 } : {}) });
+        if (fixed && !(save.p.inv || {})[HAND]) await board.boardUnrack(key, [HAND], save.p.equipped);
+      }
       const sat = await acct.acctAt(), since = req.headers.get("x-acct-since");
       if (since && +since === sat) return new Response(null, { status: 204, headers: { ...CORS, "x-acct-at": String(sat), ...rk } });
       const d = await acct.acctGet(); if (!d) return json({ error: "no saved data yet" }, 404);
@@ -381,7 +433,9 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       const na = env.STORE.get(env.STORE.idFromName("__acct__" + nkey));
       if (await na.acctExists()) return json({ error: "that username is taken" }, 409);
       const data = await acct.acctGet(); if (!data) return json({ error: "no saved data yet" }, 404);
+      const hand = await handOf(env, key, acct);
       const r = await na.acctNew(nk, data); if (!r.ok) return json({ error: "that username is taken" }, 409);
+      await na.handSet(hand);
       await acct.acctDelete(); await board.boardMove(key, nkey, nu.trim().slice(0, 16));
       await env.STORE.get(env.STORE.idFromName("__polls__")).ppMove(key, nkey, nu.trim().slice(0, 16)); return json({ ok: true });
     }
@@ -412,7 +466,7 @@ export class Store extends DurableObject {
     await this.ctx.storage.put("d", d);
     return { ok: true, ...(await this.rtGet()) };
   }
-  // "__grants__": everything given from dev.html, "g:<id>" = {id, at, u, k, n, was, now} (tickets; n < 0 = taken) or {.., rk: [ids], rank}
+  // "__grants__": everything given from dev.html, "g:<id>" = {id, at, u, k, n, was, now} (tickets; n < 0 = taken) or {.., rk: [ids], rank, took: true if removed}
   async grantAdd(e) { const at = Date.now(), id = at.toString(36).padStart(9, "0") + Math.random().toString(36).slice(2, 6); await this.ctx.storage.put("g:" + id, { id, at, ...e }); return { ok: true }; }
   async grantList() { return [...(await this.ctx.storage.list({ prefix: "g:", reverse: true, limit: 500 })).values()]; }
   async grantUndo(id, on) {   // marks it undone (on) or puts it back (the save couldn't be changed); null = can't
@@ -498,6 +552,8 @@ export class Store extends DurableObject {
     await this.ctx.storage.put("sn", n); await this.ctx.storage.put("sat", at);
     return at;
   }
+  async handGet() { return (await this.ctx.storage.get("bh")) || null; }   // Bare Hand allowance (hand.js)
+  async handSet(b) { await this.ctx.storage.put("bh", b); }
   async acctAt() { return (await this.ctx.storage.get("sat")) || 0; }
   // save only if nobody saved since `base` (null = old client without versioning: always save)
   async acctPutIf(buf, base) {
@@ -515,6 +571,11 @@ export class Store extends DurableObject {
       if (all.length > 3000) for (const [k] of all.sort((x, y) => x[1].t - y[1].t).slice(0, all.length - 3000)) await this.ctx.storage.delete(k);
     }
     await this.ctx.storage.put("bn", n);
+  }
+  // rackets were taken away: the card must not keep showing one of them
+  async boardUnrack(key, ids, eq) {
+    const e = await this.ctx.storage.get("b:" + key);
+    if (e && ids.includes(e.rk)) await this.ctx.storage.put("b:" + key, { ...e, rk: eq || "practice", rr: 0 });
   }
   async boardMove(from, to, name) {
     const e = await this.ctx.storage.get("b:" + from);
