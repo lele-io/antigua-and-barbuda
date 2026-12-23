@@ -227,6 +227,36 @@ export function summon(kind, pity) {
   const pool = RACKETS.filter((r) => r.rarity === rarity && !r.exclusive);
   return pool[Math.floor(Math.random() * pool.length)];
 }
+// ---- huge batches (owner 2026-12-23: 1,000,000,000 spins at once crashed the tab): only how many of each came out, same odds.
+// how many of n tries with chance p hit (few expected: Poisson, many: normal curve)
+export function howMany(n, p) {
+  if (n <= 0 || p <= 0) return 0; if (p >= 1) return n; if (p > 0.5) return n - howMany(n, 1 - p);
+  const m = n * p;
+  if (n <= 1000) { let k = 0; for (let i = 0; i < n; i++) if (Math.random() < p) k++; return k; }
+  if (m < 30) { const L = Math.exp(-m); let k = 0, x = Math.random(); while (x > L) { k++; x *= Math.random(); } return Math.min(n, k); }
+  const z = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  return Math.max(0, Math.min(n, Math.round(m + z * Math.sqrt(m * (1 - p)))));
+}
+// split n over [[item, weight]] -> calls add(item, count)
+export function splitOver(n, list, add) { let w = list.reduce((a, x) => a + x[1], 0); for (const [it, k] of list) { const c = howMany(n, Math.min(1, k / w)); if (c) add(it, c); n -= c; w -= k; if (n <= 0) return; } }
+const noPity = (id) => id === "cupidium" || id === "barehand";   // these two never touch the pity count (screens.js go)
+export function summonMany(kind, n, pity) {   // -> { counts: { racketId: how many }, pity }
+  const counts = {}, add = (id, c) => (counts[id] = (counts[id] || 0) + c);
+  const real = Math.min(n, 50000);   // rolled for real, last: they also leave the right pity count
+  let left = n - real;
+  if (left > 0) {
+    const pool = (rar, c) => splitOver(c, RACKETS.filter((r) => r.rarity === rar && !r.exclusive).map((r) => [r.id, 1]), add);
+    for (const [id, odds] of [["barehand", HAND_ODDS], ["cupidium", CUPIDIUM_ODDS]]) { const c = howMany(left, 1 / odds); if (c) add(id, c); left -= c; }
+    // share of spins that pity decides: a run of PITY - 1 without a Legendary or better, over the average time between two resets
+    const key = kind === "daily" ? "daily" : "weight", tot = RARITIES.reduce((a, r) => a + r[key], 0), good = RARITIES.filter((r) => r[key] && RARITY[r.id].tier >= 4).reduce((a, r) => a + r[key], 0) / tot;
+    const q = 1 / SINGULAR_ODDS + (1 - 1 / SINGULAR_ODDS) * good, forced = (1 - q) ** (PITY - 1) * q / (1 - (1 - q) ** PITY);
+    const hz = howMany(left, 1 / SINGULAR_ODDS); if (hz) add("horizon", hz); left -= hz;
+    const f = howMany(left, forced); left -= f; splitOver(f, [["legendary", 0.8], ["mythical", 0.2]], pool);
+    splitOver(left, RARITIES.filter((r) => r[key]).map((r) => [r.id, r[key]]), pool);
+  }
+  for (let i = 0; i < real; i++) { const r = summon(kind, pity); add(r.id, 1); if (!noPity(r.id)) pity = RARITY[r.rarity].tier >= 4 ? 0 : pity + 1; }
+  return { counts, pity };
+}
 export const statTotal = (id, rank = 0) => Object.values(racketStats(id, rank)).reduce((a, b) => a + b, 0);
 export function randomRacket(maxTier) {
   const pool = RACKETS.filter((r) => RARITY[r.rarity].tier <= Math.min(5, maxTier) && !r.exclusive && r.id !== "jackpot");

@@ -2,7 +2,7 @@
 // Summoned with Technique Scrolls in their own section of the Summon Altar. Sandevistan (id overclock) is Rally Pass exclusive (never in the pool).
 // Names are the anime powers they're based on (owner's private game); effects are Rally Riot's own.
 //   cd: cooldown (s)  dur: active time (s, 0 = instant / next shot)  arm: the effect waits for your next shot / jump
-import { RARITY } from "./rackets.js";
+import { RARITY, splitOver } from "./rackets.js";
 import { profile } from "./save.js";
 import { techArt } from "./techart.js";
 
@@ -276,6 +276,9 @@ export function summonSkill() {
   for (const [r, w] of Object.entries(SKILL_RATES)) { x -= w; if (x <= 0) { rarity = r; break; } }
   const pool = SKILLS.filter((s) => s.rarity === rarity && !s.pass && !s.boss);
   return pool[Math.floor(Math.random() * pool.length)];
+}
+export function summonSkills(n) {   // a huge batch: { techniqueId: how many }
+  const out = {}; splitOver(n, Object.entries(SKILL_RATES), (rar, c) => splitOver(c, SKILLS.filter((s) => s.rarity === rar && !s.pass && !s.boss).map((s) => [s.id, 1]), (id, k) => (out[id] = k))); return out;
 }
 export const SKILL_DUPE_YEN = { uncommon: 60, rare: 150, epic: 400, legendary: 1000, mythical: 2000 };
 export const skillColor = (id) => (SKILL[id] ? SKILL[id].color : "#fff");

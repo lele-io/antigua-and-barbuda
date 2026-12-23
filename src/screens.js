@@ -5,12 +5,12 @@ import { bossClaimable, claimBoss, shardsOf, SHARDS_FOR, shardIcon } from "./bos
 import { awakenBlock } from "./techguide.js";
 import { h, skipMark } from "./ui.js";
 import { iconEl } from "./icons.js";
-import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, PITY, MAX_RANK, maxRank, rankName, fuseBoost } from "./rackets.js";
+import { RACKETS, RACKET, RARITY, RARITIES, STAT_KEYS, STAT_LABEL, racketStats, jukeFor, summon, summonMany, PITY, MAX_RANK, maxRank, rankName, fuseBoost } from "./rackets.js";
 import { profile, update, acctGet, acctSet } from "./save.js";
 import { acct } from "./account.js";
 import { buySpins, PRICES } from "./economy.js";
 import { formVariants } from "./bossmodel.js";
-import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, skillGlyph, techRarityColor } from "./skills.js";
+import { SKILLS, SKILL, SKILL_RATES, SKILL_DUPE_YEN, summonSkill, summonSkills, skillGlyph, techRarityColor } from "./skills.js";
 import { item, yenAmt } from "./tickets.js";
 import { questEvent, standArt } from "./pass.js";
 import { STANDS, standMoves, standTech, equipSkill, jojoLive } from "./jojo/data.js";
@@ -254,7 +254,7 @@ export function openLoadout(host, lobby, onChange) {
       return h("button", {
         class: "rcard" + (n ? "" : " locked") + (r.id === sel ? " sel" : "") + (r.id === p.equipped ? " eq" : "") + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}`,
         onclick: () => { if (!n) return; sel = r.id; fusing = false; if (tap2("r" + r.id)) update((q) => (q.equipped = r.id)); sfx.ui(); lobby.setRacket(sel); draw(); },
-      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), r.exclusive && !n ? h("div", { class: "cnt" }, r.exclusive === "pass" ? "PASS" : "BOSS") : RARITY[r.rarity].singular && !n ? h("div", { class: "cnt" }, "1/" + RARITY[r.rarity].odds.toLocaleString("en-US")) : null, n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, n && rk ? h("div", { class: "rank" }, rankName(rk)) : null);
+      }, racketIcon(r, !!n), h("div", { class: "rn" }, n ? r.name : "???"), r.exclusive && !n ? h("div", { class: "cnt" }, r.exclusive === "pass" ? "PASS" : "BOSS") : RARITY[r.rarity].singular && !n ? h("div", { class: "cnt" }, "1/" + RARITY[r.rarity].odds.toLocaleString("en-US")) : null, n > 1 ? h("div", { class: "cnt" }, "×" + n.toLocaleString("en-US")) : null, n && rk ? h("div", { class: "rank" }, rankName(rk)) : null);
     });
   };
   const drawSkill = () => {
@@ -374,6 +374,7 @@ export function openLoadout(host, lobby, onChange) {
 // Full-screen summon page (owner: the old panel, organized, whole screen). Header: title, Rackets / Techniques tabs, what you
 // own. Left: one card per ticket kind (what it is, how many you have, ×1 / ×10 / all). Right: the pity bar, the ticket shop and
 // the drop rates. Rackets play the shrine cutscene (lobby.playSummon), techniques the scroll reveal.
+const DUPE_YEN = [20, 40, 80, 160, 400, 1000, 2000, 4000];   // by rarity tier
 const KINDS = {
   spin: { key: "spins", label: "Spin", item: "spin", text: "The standard racket summon. Any rarity." },
   daily: { key: "dspins", label: "Daily Spin", item: "daily", text: "Free from the daily claim. Always Uncommon or better." },
@@ -381,11 +382,13 @@ const KINDS = {
 const rcol = (rar) => RARITY[rar].color;
 // "No cutscenes" button on the Summon page, only for the account "testsubject" (owner 2026-12-23): pulls land at once, no cutscene, no
 // Continue / Done; a pop-up says what came out. Only Bare Hand still plays.
+// over BULK pulls at once, one result per racket / technique with its count `n` (a billion single results crashed the tab)
+const BULK = 2000, many = (l) => l.reduce((a, x) => a + (x.n || 1), 0);
 const FAST = "rallyriot.fastpulls";
 const canFast = () => (acct()?.u || "").trim().toLowerCase() === "testsubject", fastPulls = () => canFast() && !!acctGet(FAST, false);
-const fastToast = (items) => {   // items: [{ name, tier }], best first, same ones grouped
-  const by = new Map(); for (const x of items) by.set(x.name, { ...x, n: (by.get(x.name)?.n || 0) + 1 });
-  const l = [...by.values()].sort((a, b) => b.tier - a.tier); window.__game?.toast(l.slice(0, 3).map((x) => x.name + (x.n > 1 ? " ×" + x.n : "")).join(", ") + (l.length > 3 ? ` + ${l.length - 3} more` : ""));
+const fastToast = (items) => {   // items: [{ name, tier, n }], best first, same ones grouped
+  const by = new Map(); for (const x of items) by.set(x.name, { ...x, n: (by.get(x.name)?.n || 0) + (x.n || 1) });
+  const l = [...by.values()].sort((a, b) => b.tier - a.tier); window.__game?.toast(l.slice(0, 3).map((x) => x.name + (x.n > 1 ? " ×" + x.n.toLocaleString("en-US") : "")).join(", ") + (l.length > 3 ? ` + ${l.length - 3} more` : ""));
 };
 export function openSummon(host, lobby, hud) {
   let section = "rackets";
@@ -452,6 +455,14 @@ export function openSummon(host, lobby, hud) {
     const K = KINDS[kind], results = [];
     update((p) => {
       p[K.key] = (p[K.key] || 0) - n;
+      if (n > BULK) {
+        const { counts, pity } = summonMany(kind, n, p.pity); p.pity = pity; p.spinCount = (p.spinCount || 0) + n;
+        for (const [id, c] of Object.entries(counts)) {
+          const r = RACKET[id], isNew = !p.inv[id], refund = (c - (isNew ? 1 : 0)) * (DUPE_YEN[RARITY[r.rarity].tier] || 0);
+          p.inv[id] = (p.inv[id] || 0) + c; p.yen += refund; results.push({ r, isNew, refund, n: c });
+        }
+        return;
+      }
       for (let i = 0; i < n; i++) {
         const r = summon(kind, p.pity);
         p.spinCount = (p.spinCount || 0) + 1;   // racket spin counter (owner, 2026-12-11: starts at 0 for everyone on that day)
@@ -459,27 +470,34 @@ export function openSummon(host, lobby, hud) {
         const isNew = !p.inv[r.id];
         p.inv[r.id] = (p.inv[r.id] || 0) + 1;
         // duplicates refund some Yen (and can be fused in the Loadout)
-        const refund = isNew ? 0 : ([20, 40, 80, 160, 400, 1000, 2000, 4000][RARITY[r.rarity].tier] || 0);
+        const refund = isNew ? 0 : (DUPE_YEN[RARITY[r.rarity].tier] || 0);
         p.yen += refund;
         results.push({ r, isNew, refund });
       }
     });
-    const big = {}; for (const x of results) if (RARITY[x.r.rarity].singular) big[x.r.id] = (big[x.r.id] || 0) + 1;
+    const big = {}; for (const x of results) if (RARITY[x.r.rarity].singular) big[x.r.id] = (big[x.r.id] || 0) + (x.n || 1);
     for (const [id, c] of Object.entries(big)) announcePull(id, c);   // public chat tells everyone right away: one card per racket, "x14" for a batch
     questEvent("summon", n);
     hud && hud();
     const fast = fastPulls(), show = fast ? results.filter((x) => x.r.id === "barehand") : results;
-    if (fast) { sfx.ui(); fastToast(results.map((x) => ({ name: x.r.name, tier: RARITY[x.r.rarity].tier }))); if (!show.length) { pullsShown(); draw(); return; } }
+    if (fast) { sfx.ui(); fastToast(results.map((x) => ({ name: x.r.name, tier: RARITY[x.r.rarity].tier, n: x.n }))); if (!show.length) { pullsShown(); draw(); return; } }
     wrap.style.display = "none";
     const go = () => reveal(host, lobby, show, () => { pullsShown(); wrap.style.display = ""; lobby.endSummon(); draw(); hud && hud(); });
     // fake Cupidium opening, then the real pull: 1 in 10,000 per racket pulled (a 10x or Spin all rolls once for every racket in it),
     // only ever once per player (owner 2026-12-21; remembered on the account the moment it starts)
-    if (!fast && !acctGet(PRANK_SEEN, false) && Math.random() < 1 - (1 - PRANK_CHANCE) ** results.length) { acctSet(PRANK_SEEN, true); playPrankConvene().then(go); } else go();
+    if (!fast && !acctGet(PRANK_SEEN, false) && Math.random() < 1 - (1 - PRANK_CHANCE) ** n) { acctSet(PRANK_SEEN, true); playPrankConvene().then(go); } else go();
   }
   function goSkill(n) {
     const results = [];
     update((p) => {
       p.scrolls -= n; p.skills = p.skills || {};
+      if (n > BULK) {
+        for (const [id, c] of Object.entries(summonSkills(n))) {
+          const sk = SKILL[id], isNew = !p.skills[id], refund = (c - (isNew ? 1 : 0)) * SKILL_DUPE_YEN[sk.rarity];
+          p.skills[id] = (p.skills[id] || 0) + c; p.yen += refund; if (!p.skill) p.skill = id; results.push({ sk, isNew, refund, n: c });
+        }
+        return;
+      }
       for (let i = 0; i < n; i++) {
         const sk = summonSkill(), isNew = !p.skills[sk.id];
         p.skills[sk.id] = (p.skills[sk.id] || 0) + 1;
@@ -491,7 +509,7 @@ export function openSummon(host, lobby, hud) {
     });
     questEvent("scroll", n);
     hud && hud();
-    if (fastPulls()) { sfx.ui(); fastToast(results.map((x) => ({ name: x.sk.name, tier: RARITY[x.sk.rarity].tier }))); draw(); return; }
+    if (fastPulls()) { sfx.ui(); fastToast(results.map((x) => ({ name: x.sk.name, tier: RARITY[x.sk.rarity].tier, n: x.n }))); draw(); return; }
     wrap.style.display = "none";
     revealSkills(host, results, () => { wrap.style.display = ""; draw(); hud && hud(); });
   }
@@ -501,11 +519,11 @@ export function openSummon(host, lobby, hud) {
 // the summary grid: identical rackets grouped (a Spin all can be hundreds), rarest first
 function summaryGrid(results) {
   const by = new Map();
-  for (const x of results) { const g = by.get(x.r.id) || { r: x.r, n: 0, isNew: false, refund: 0 }; g.n++; g.isNew ||= x.isNew; g.refund += x.refund; by.set(x.r.id, g); }
+  for (const x of results) { const g = by.get(x.r.id) || { r: x.r, n: 0, isNew: false, refund: 0 }; g.n += x.n || 1; g.isNew ||= x.isNew; g.refund += x.refund; by.set(x.r.id, g); }
   const list = [...by.values()].sort((a, b) => RARITY[b.r.rarity].tier - RARITY[a.r.rarity].tier || b.n - a.n);
   const yen = results.reduce((a, x) => a + x.refund, 0);
   return [h("div", { class: "rgrid sumgrid" }, ...list.map(({ r, n, isNew }) => h("div", { class: "rcard" + (RARITY[r.rarity].prism ? " prism" : ""), style: `--rc:${RARITY[r.rarity].color}` },
-    racketIcon(r), h("div", { class: "rn" }, r.name), n > 1 ? h("div", { class: "cnt" }, "×" + n) : null, isNew ? h("div", { class: "new" }, "New") : null))),
+    racketIcon(r), h("div", { class: "rn" }, r.name), n > 1 ? h("div", { class: "cnt" }, "×" + n.toLocaleString("en-US")) : null, isNew ? h("div", { class: "new" }, "New") : null))),
     yen ? h("div", { class: "muted", style: "margin-top:8px" }, "Duplicates: +", yenAmt(yen, 16)) : null];
 }
 
@@ -523,19 +541,19 @@ function reveal(host, lobby, results, done) {
   // Singular / Cupidium pulls get their own convene (convene.js Event Horizon, cupidconvene.js One in a Cupidium) with its own skip symbol (skipMark, owner 2026-12-23); Skip all never jumps over it (owner 2026-12-11: "if you press
   // 'skip all' then u still see the entire animation"): Skip all / the big-batch summary first play every one not shown yet
   const shownHz = new Set();
-  const hzCard = (x) => ({ name: x.r.name.toUpperCase(), stats: statBars(x.r.id), badge: rarityBadge(x.r.rarity), sub: `${x.r.id === "cupidium" ? "Cupidium · " : ""}1 in ${RARITY[x.r.rarity].odds.toLocaleString("en-US")}`,
+  const hzCard = (x) => ({ name: x.r.name.toUpperCase(), stats: statBars(x.r.id), badge: rarityBadge(x.r.rarity), sub: `${x.r.id === "cupidium" ? "Cupidium · " : ""}1 in ${RARITY[x.r.rarity].odds.toLocaleString("en-US")}${x.n > 1 ? " · ×" + x.n.toLocaleString("en-US") : ""}`,
     status: x.isNew ? h("div", { class: "new big" }, "New racket") : h("div", { class: "muted" }, `Duplicate · +${x.refund} Yen · can be fused`) });
   const convene = (x) => { shownHz.add(x); lobby.endSummon(); box.innerHTML = ""; if (x.r.id === "barehand") return playHandConvene({ card: hzCard(x), calm: !!profile().settings.calm }); return (x.r.id === "cupidium" ? playCupidiumConvene : playHorizon)({ look: profile().look, racketId: x.r.id, card: hzCard(x) }); };
   const convenes = async () => { for (const x of results) if (RARITY[x.r.rarity].singular && !shownHz.has(x)) await convene(x); };
   const summary = async () => {
     await convenes();
     box.innerHTML = "";
-    box.append(h("div", { class: "card", style: "max-width:680px;max-height:calc(100vh - 48px);overflow:auto" }, h("h2", {}, `Summon results · ${results.length}`),
+    box.append(h("div", { class: "card", style: "max-width:680px;max-height:calc(100vh - 48px);overflow:auto" }, h("h2", {}, `Summon results · ${many(results).toLocaleString("en-US")}`),
       ...summaryGrid(results),
       h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn hot go", onclick: finish }, "Done"))));
   };
   // a big batch (Spin all): one cutscene for the best pull, then the summary
-  if (results.length > 10) {
+  if (many(results) > 10) {
     const best = results.reduce((a, x) => (RARITY[x.r.rarity].tier > RARITY[a.r.rarity].tier ? x : a), results[0]);
     if (RARITY[best.r.rarity].singular) { summary(); return; }
     box.append(skipMark(() => { sfx.ui(); lobby.endSummon(); summary(); }, "skipanim"));
@@ -573,14 +591,14 @@ function revealSkills(host, results, done) {
   addEventListener("keydown", esc, true);
   const finish = () => { removeEventListener("keydown", esc, true); box.remove(); host.classList.remove("cine"); done(); };
   const by = new Map();
-  for (const x of results) { const g = by.get(x.sk.id) || { ...x, n: 0, refund: 0 }; g.n++; g.refund += x.refund; g.isNew ||= x.isNew; by.set(x.sk.id, g); }
+  for (const x of results) { const g = by.get(x.sk.id) || { ...x, n: 0, refund: 0 }; g.n += x.n || 1; g.refund += x.refund; g.isNew ||= x.isNew; by.set(x.sk.id, g); }
   const list = [...by.values()].sort((a, b) => RARITY[b.sk.rarity].tier - RARITY[a.sk.rarity].tier);
   const best = RARITY[list[0].sk.rarity].tier;
   sfx.summon(best);
-  box.append(h("div", { class: "card", style: "max-width:720px" }, h("h2", {}, results.length > 1 ? `Techniques learned · ${results.length}` : "Technique learned"),
+  box.append(h("div", { class: "card", style: "max-width:720px" }, h("h2", {}, many(results) > 1 ? `Techniques learned · ${many(results).toLocaleString("en-US")}` : "Technique learned"),
     h("div", { class: "skgrid" }, ...list.map((g, k) => h("div", { class: "skcardr", style: `--rc:${RARITY[g.sk.rarity].color};animation-delay:${k * 0.12}s` },
       skillGlyph(g.sk.id, 56), h("div", { class: "skn" }, g.sk.name), rarityBadge(g.sk.rarity),
-      h("div", { class: "skd" }, g.sk.text), g.isNew ? h("div", { class: "new" }, "New") : h("div", { class: "muted", style: "font-size:12px" }, `Duplicate · +¥${g.refund}`), g.n > 1 ? h("div", { class: "cnt" }, "×" + g.n) : null))),
+      h("div", { class: "skd" }, g.sk.text), g.isNew ? h("div", { class: "new" }, "New") : h("div", { class: "muted", style: "font-size:12px" }, `Duplicate · +¥${g.refund}`), g.n > 1 ? h("div", { class: "cnt" }, "×" + g.n.toLocaleString("en-US")) : null))),
     h("div", { class: "row", style: "margin-top:14px" }, h("button", { class: "btn hot", onclick: finish }, "Done"))));
 }
 

@@ -265,6 +265,7 @@ const UPD = [
   { d: "Dec 23", t: "Settings tabs fix", c: "#7fd8ff", s: { "Fixed": ["The Account tab (log out) is no longer cut off"] } },
   { d: "Dec 23", t: "Skip summon cutscenes", c: "#ffffff", s: { "New": ["A skip symbol at the top right of every summon cutscene"] } },
   { d: "Dec 23", t: "Bare Hand impact frames", c: "#ff1f35", s: { "Changed": ["Every other PERFECT and smash, and they slow the game down"] } },
+  { d: "Dec 23", t: "Huge summons fix", c: "#9ab8ff", s: { "Fixed": ["Summoning millions at once no longer crashes the game"] } },
 ].map((u, i) => ({ ...u, n: i + 1 })).reverse();   // shown newest first
 const KEY = "rallyriot.seenUpd", VIEWED = "rallyriot.viewedUpd";
 // the newest patch's id = number + how many lines it has (owner: lines added to today's patch later must light the red dot again)
