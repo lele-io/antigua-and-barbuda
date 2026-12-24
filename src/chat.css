@@ -61,7 +61,8 @@
 .chname:hover { text-decoration: underline; }
 .chtx { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .chact { position: absolute; top: 2px; right: 4px; display: none; align-items: center; gap: 4px; background: var(--raised); border-radius: 6px; padding: 1px 4px; }
-.chline:hover .chact { display: flex; }
+.chline:hover .chact, .chpullw:hover .chact, .chpullw:focus-within .chact { display: flex; }
+.chpullw { position: relative; flex: none; } .chpullw .chact { top: 18px; right: 8px; }
 .chact small { font-size: 12px; color: var(--muted); margin-right: 2px; }
 .chact button { border: 0; background: none; color: var(--text2); font-size: 13px; padding: 2px 4px; cursor: pointer; }
 .chact button:hover { color: var(--text); }

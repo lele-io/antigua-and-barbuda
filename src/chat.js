@@ -234,9 +234,11 @@ function flushPulls() {
 const isPull = (m) => !!(m.pull && RACKET[m.pull] && RARITY[RACKET[m.pull].rarity]?.singular);
 function pullCard(m, hud) {
   const R = RACKET[m.pull], mine = isMe(m);
-  return h(hud ? "div" : "button", { class: `chpull ${m.pull}` + (hud ? " chp-hud" : ""), id: hud ? null : "chm-" + m.mid, title: hud || mine ? null : "Message " + m.n, onclick: hud || mine ? null : () => openDm(m.i, m.n) },
+  const card = h(hud ? "div" : "button", { class: `chpull ${m.pull}` + (hud ? " chp-hud" : ""), title: hud || mine ? null : "Message " + m.n, onclick: hud || mine ? null : () => openDm(m.i, m.n) },
     racketIcon(R), h("span", { class: "chp-t" }, h("span", { class: "chp-who" }, h("b", {}, m.n), " ", titleChip(m), " pulled"), h("strong", {}, R.name, m.c > 1 ? h("em", { class: "chp-x" }, ` x${m.c.toLocaleString("en-US")}`) : null),
       h("small", {}, `1 in ${RARITY[R.rarity].odds.toLocaleString("en-US")}`, hud ? null : ` · ${timeOf(m.t)}`)));
+  const del = hud ? null : delBtn(m);
+  return hud ? card : h("div", { class: "chpullw", id: "chm-" + m.mid }, card, del ? h("span", { class: "chact" }, del) : null);
 }
 
 // Discord-overlay style pop-ups at the top left (owner 2026-12-18): new public messages + DMs, anywhere in the game. They slide in, stay
@@ -285,18 +287,21 @@ function dayOf(t) {
 }
 const openDm = (id, n) => { if (!id || id === CH.me) return; thread(id, n); CH.peer = id; CH.view = "dm"; render(); };
 
+// delete for everyone: your own message, or any message when the dev key is on this device
+const delBtn = (m) => m.i === CH.me ? h("button", { title: "Delete", onclick: () => { if (confirm("Delete this message for everyone?") && !sendRaw({ k: "del", mid: m.mid })) toastFn("Chat isn't connected yet"); } }, "🗑")
+  : devJwk() ? h("button", { class: "chdev", title: "Developer: delete for everyone", onclick: async () => {
+    if (!confirm(`Developer delete: remove ${m.n}'s ${m.pull ? "pull card" : "message"} for everyone?`)) return;
+    let sg; try { sg = await devSign({ act: "chatDel", mid: m.mid, i: m.i, ts: Date.now() }); } catch (e) { return toastFn("Dev key missing on this device"); }
+    if (!sendRaw({ k: "devdel", p: sg.p, sig: sg.sig })) toastFn("Chat isn't connected yet");
+  } }, "🛡🗑") : null;
+
 // one public message: optional reply quote (click to jump to the original), name, text, time, reply / delete buttons.
 // cont = same sender as the message above within 7 minutes: no name line (like Discord); its time shows on hover
 function line(m, cont) {
-  const mine = isMe(m), dev = !!devJwk();
+  const mine = isMe(m);
   const acts = h("span", { class: "chact" }, cont ? h("small", {}, timeOf(m.t)) : null,
     h("button", { title: "Reply", onclick: () => { CH.reply = { mid: m.mid, n: m.n, x: m.x.slice(0, 60) }; render(); drawer.querySelector(".chin")?.focus(); } }, "↩"),
-    m.i === CH.me ? h("button", { title: "Delete", onclick: () => { if (confirm("Delete this message for everyone?") && !sendRaw({ k: "del", mid: m.mid })) toastFn("Chat isn't connected yet"); } }, "🗑")
-      : dev && !mine ? h("button", { class: "chdev", title: "Developer: delete for everyone", onclick: async () => {
-        if (!confirm(`Developer delete: remove ${m.n}'s message for everyone?`)) return;
-        let sg; try { sg = await devSign({ act: "chatDel", mid: m.mid, i: m.i, ts: Date.now() }); } catch (e) { return toastFn("Dev key missing on this device"); }
-        if (!sendRaw({ k: "devdel", p: sg.p, sig: sg.sig })) toastFn("Chat isn't connected yet");
-      } }, "🛡🗑") : null);
+    delBtn(m));
   return h("div", { class: "chline" + (cont ? " cont" : ""), id: "chm-" + m.mid },
     m.re ? h("div", { class: "chre", onclick: () => { const el = document.getElementById("chm-" + m.re.mid); if (!el) return toastFn("That message is too old to show"); el.scrollIntoView({ block: "center" }); el.classList.remove("chflash"); void el.offsetWidth; el.classList.add("chflash"); } },
       "↪ ", h("b", {}, m.re.n), " ", m.re.x) : null,

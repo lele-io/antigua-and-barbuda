@@ -7,6 +7,7 @@
 //        hi also carries dh = your last DMs, sent and received, [{p: peer id, pn: peer name, me, x, t, mid, on}] (history on every device)
 //   GET /names?n=<name> -> {taken, i}; POST /names {i, n} -> {ok} | {ok:false, taken:true}  (one device per username)
 import { DurableObject } from "cloudflare:workers";
+import { nameKey, handOf, pullLimit } from "./hand.js";
 
 const enc = new TextEncoder();
 // the sender's equipped title: only its id travels, each game looks up the text
@@ -142,6 +143,10 @@ export class Chat extends DurableObject {
       const r = String(m.r || ""); if (!Object.hasOwn(PULLS, r) || now - (a.pl?.[r] || 0) < 5e3) return;
       a.pl = { ...a.pl, [r]: now }; ws.serializeAttachment(a);
       const c = Math.max(1, Math.min(1e9, Math.floor(+m.c) || 1));   // how many in that summon (a Spin all can pull several)
+      if (c > 1) {   // more than this account's tickets could ever bring = made-up tickets: say nothing
+        const key = nameKey(a.n), b = await handOf(this.env, key, this.env.STORE.get(this.env.STORE.idFromName("__acct__" + key)));
+        if (c > pullLimit(b, r)) return;
+      }
       const out = { i: a.i, n: a.n, x: `pulled ${PULLS[r]}${c > 1 ? ` x${c}` : ""}!`, t: now, mid: crypto.randomUUID().slice(0, 8), pull: r, ...(c > 1 ? { c } : {}) };
       if (titleId(m.ti)) out.ti = m.ti;
       await this.chatLoad(); this.ch.push(out); if (this.ch.length > 60) this.ch = this.ch.slice(-60);

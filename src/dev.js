@@ -722,7 +722,7 @@ function removeCard() {
     });
   };
   return h("div", { class: "card" }, h("h2", {}, "Remove rackets"),
-    h("div", { class: "sub", style: "margin-bottom:8px" }, "Takes rackets out of a player's account save: every copy and the fuse rank. A removed Bare Hand only comes back if you give it again."),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "Takes rackets out of a player's account save: every copy and the fuse rank. A removed Bare Hand only comes back if you give it again; Event Horizon and Cupidium only by a gift or new pulls."),
     h("div", { class: "row" }, u, h("button", { disabled: G.busy, onclick: look }, "Show rackets")),
     W ? h("div", { class: "sub", style: "margin:8px 0" }, own.length ? `${W.name} owns ${own.length} racket${own.length === 1 ? "" : "s"}:` : `${W.name} only has the Practice racket.`) : null,
     own.length ? h("div", { style: "display:grid;gap:4px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))" },
