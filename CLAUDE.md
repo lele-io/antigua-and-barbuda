@@ -1019,3 +1019,4 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   kept per account in Store "bk"; too much = that group goes back to the stored values, 409. New ways to earn a lot at once must fit `BUCKET` (raise it). Refusals show in dev.html → Give → Transactions. Leaderboard numbers come from the
   checked save (`handPub`). Slow small edits and changing the running game still aren't caught (saves are made in the browser).
   `node tools/hand-test.mjs`. Pull cards in chat have the same delete buttons as messages (`delBtn`: own, or any with the dev key).
+- dev.html → Give → Put back a pull card (`pullCardBack`, relay `/grant` `pullcard` → `Chat.pullBack`): re-adds a deleted pull card at its old time (last 50 messages only); deleted chat messages are not kept.

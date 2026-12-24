@@ -34,7 +34,7 @@
 //                          took the `give` items out of its save (escrow). POST /trades/<id> {act, by, k}: accept / decline (the
 //                          receiver), cancel / collect (the sender, k must match fk). Items move in the clients' saves.
 import { DurableObject } from "cloudflare:workers";
-import { devOk, chatMask } from "./chat.js";
+import { devOk, chatMask, PULLS } from "./chat.js";
 import { gateAdmit } from "./gate.js";
 import { rlSwitch } from "./index.js";
 import { pksOp } from "./pks.js";
@@ -281,6 +281,12 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     if (typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
     const log = grantsLog(env);
     if (q.t === "grants") return json({ ok: true, list: await log.grantList(), refused: await log.refuseList() });
+    if (q.t === "pullcard") {   // put a deleted pull card back in public chat
+      const n = String(q.n || "").trim().slice(0, 16), c = Math.floor(+q.c || 1), t = +q.when;
+      if (n.length < 2 || !Object.hasOwn(PULLS, q.r) || !(c >= 1 && c <= 1e9) || !(t > 0 && t <= Date.now() + 60e3)) return json({ error: "Check the username, racket, count and time." }, 400);
+      const r = await env.CHAT.get(env.CHAT.idFromName("__chat__")).pullBack({ n, r: q.r, c, t });
+      return json(r, r.ok ? 200 : 409);
+    }
     if (q.t === "spins" || q.t === "spinundo") {   // give (n > 0) or take (n < 0) tickets; undo reverses one logged change, once
       let { u, k, n } = q, undo = null;
       if (q.t === "spinundo") {

@@ -699,6 +699,26 @@ function giveCard() {
     h("div", { class: "sub" }, G.note || ""));
 }
 
+// put a pull card deleted by mistake back in public chat (relay /grant "pullcard"), at the time it was posted
+function pullCardBack() {
+  const pad = (v) => String(v).padStart(2, "0"), d = new Date(), G = S.pullb || (S.pullb = { n: "", r: "horizon", c: 1, note: "", when: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` });
+  const go = async () => {
+    if (G.busy) return; G.busy = true; G.note = "Saving…"; render();
+    try { const j = await grantPost({ t: "pullcard", n: G.n.trim(), r: G.r, c: Math.floor(+G.c) || 1, when: new Date(G.when).getTime() }); G.note = `Back in chat for ${j.n}. Players see it once their game reloads.`; }
+    catch (e) { G.note = e.message === "nokey" ? "No dev key on this device." : "Didn't work: " + (e.message || e); }
+    G.busy = false; render();
+  };
+  return h("div", { class: "card" }, h("h2", {}, "Put back a pull card"),
+    h("div", { class: "sub", style: "margin-bottom:8px" }, "For a pull message you deleted by mistake. It only changes chat, not the player's rackets."),
+    h("div", { class: "row" },
+      h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: G.n, autocomplete: "off", spellcheck: "false", oninput: (e) => { G.n = e.target.value; } }),
+      h("select", { "aria-label": "Racket", onchange: (e) => { G.r = e.target.value; } }, ...["horizon", "cupidium", "barehand"].map((id) => h("option", { value: id, selected: G.r === id }, RACKETS.find((r) => r.id === id).name))),
+      h("input", { type: "number", "aria-label": "How many", title: "How many (x2, x3...)", min: 1, style: "width:80px", value: G.c, oninput: (e) => { G.c = e.target.value; } }),
+      h("input", { type: "datetime-local", "aria-label": "When it was pulled", value: G.when, oninput: (e) => { G.when = e.target.value; } }),
+      h("button", { class: "hot", disabled: G.busy, onclick: go }, "Put back")),
+    h("div", { class: "sub" }, G.note));
+}
+
 // take rackets away (relay /grant "rackets" + "unrack"): look a player up, tick what goes. Every copy and the fuse rank are removed.
 function removeCard() {
   const G = S.unrack || (S.unrack = { u: "", who: null, pick: {}, note: "", busy: false });
@@ -851,7 +871,7 @@ const CATS = [
   ["social", "Social", "Poll answers and clips", () => socialPage()],
   ["updates", "Updates", "Turn recent updates (or parts of them) on / off", () => updatesCard()],
   ["players", "Players", "Usernames, devices and bans", () => (S.data ? [namesCard(), manualCard(), devicesCard(), ipCard()] : [h("div", { class: "card sub" }, "Loading players…")])],
-  ["spins", "Give", "Give or remove spins and rackets, and everything you gave", () => { const [give, log] = spinsPage(); return [give, giveCard(), removeCard(), log]; }],
+  ["spins", "Give", "Give or remove spins and rackets, and everything you gave", () => { const [give, log] = spinsPage(); return [give, giveCard(), removeCard(), pullCardBack(), log]; }],
   ["passwords", "Passwords", "Set and view account passwords", () => [passwordsCard()]],
   ["access", "Access", "Which players, devices and sites may open the game", () => [playersCard(), sitesCard(), approvedCard()]],
   ["assets", "Assets", "Boss models and the blocked-page image", () => [modelCard(), imageCard()]],

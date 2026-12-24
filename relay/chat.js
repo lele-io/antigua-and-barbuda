@@ -15,7 +15,7 @@ const titleId = (v) => (typeof v === "string" && /^[a-z0-9_]{1,24}$/.test(v) ? v
 // strip control characters, cap length, and mask the worst words
 const chatClean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 const DM_KEEP = 300;   // DMs kept per player for their history
-const PULLS = { horizon: "Event Horizon", cupidium: "Cupidium", barehand: "Bare Hand" };
+export const PULLS = { horizon: "Event Horizon", cupidium: "Cupidium", barehand: "Bare Hand" };
 const BAD_RE = /\b(f+u+c+k+\w*|motherf\w*|sh+i+t+(s|ty|ter|head)?|bullshit|b+i+t+c+h+\w*|c+u+n+t+s?|dick(s|head)?|pussy|pussies|ass(hole|holes|hat)|bastards?|sluts?|whores?|fag(s|got|gots)?|nigg\w*|retard(s|ed)?|cocks?|twats?|wank\w*|porn\w*|rape|kys)\b/gi;
 export const chatMask = (s) => s.replace(BAD_RE, (w) => w[0] + "*".repeat(w.length - 1));
 
@@ -84,6 +84,15 @@ export class Chat extends DurableObject {
     await this.ctx.storage.put("names", this.names); return { ok: true };
   }
 
+  // the developer puts back a pull card deleted by mistake (relay /grant "pullcard"): sits at its old time in the history
+  async pullBack({ n, r, c, t }) {
+    await this.chatLoad(); const key = nameKey(n), by = [...this.ch].reverse().find((m) => nameKey(m.n) === key), on = this.chatOnline().find((o) => nameKey(o.n) === key);
+    if (this.ch.length >= 50 && t < this.ch[this.ch.length - 50].t) return { error: "That's older than the chat history (last 50 messages)." };
+    if (this.ch.some((m) => m.pull === r && nameKey(m.n) === key && Math.abs(m.t - t) < 60e3)) return { error: "That card is already in chat." };
+    const out = { i: by?.i || on?.i || "", n: by?.n || on?.n || n, x: `pulled ${PULLS[r]}${c > 1 ? ` x${c}` : ""}!`, t, mid: crypto.randomUUID().slice(0, 8), pull: r, ...(c > 1 ? { c } : {}), ...(by?.ti ? { ti: by.ti } : {}) };
+    this.ch = [...this.ch, out].sort((a, b) => a.t - b.t).slice(-60);
+    await this.ctx.storage.put("chatH", this.ch); return { ok: true, n: out.n };
+  }
   async chatLoad() { if (!this.ch) this.ch = (await this.ctx.storage.get("chatH")) || []; }
   chatSend(s, o) { try { s.send(typeof o === "string" ? o : JSON.stringify(o)); } catch (e) {} }
   chatAll(o, skip) { const b = JSON.stringify(o); for (const s of this.ctx.getWebSockets()) if (s !== skip) this.chatSend(s, b); }
