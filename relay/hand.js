@@ -44,7 +44,11 @@ export function fixHand(p, b) {
 // the leaderboard card is sent apart from the save: it can't claim more than the save holds
 export function handPub(pub, p) {
   if (!pub) return pub;
-  if (p.stats) { const m = count(p.stats.matches); pub = { ...pub, m, w: Math.min(m, count(p.stats.wins)) }; }
+  // every number on the card comes from the checked save, not from what the browser wrote on the card
+  const s = p.stats || {}, m = count(s.matches);
+  pub = { ...pub, m, w: Math.min(m, count(s.wins)), sm: count(s.smashes), br: count(s.best), wl: count(s.wallBest), bw: count(s.bossWins), nw: count(s.nightmareWins), pf: count(s.perfects), sw: count(s.swerves),
+    c: Math.min(pub.c || 0, Object.keys(p.inv || {}).filter((k) => count(p.inv[k])).length), pt: Math.min(pub.pt || 0, Math.floor(count(p.pass?.xp) / 300)) };
+  for (let i = 0; i < 9; i++) for (const [k, f] of [["rl", "lap"], ["rs", "rally"]]) { const v = Math.round((Number(p.races?.[i + ":1"]?.[f]) || 0) * 1000); if (v > 0) pub[k + i] = v; else delete pub[k + i]; }
   if (pub.rk !== HAND) return { ...pub, rr: Math.min(4, pub.rr || 0) };
   return count(p.inv?.[HAND]) ? { ...pub, rr: Math.min(pub.rr || 0, count(p.ranks?.[HAND])) } : { ...pub, rk: p.equipped === HAND ? "practice" : p.equipped, rr: 0 };
 }

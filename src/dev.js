@@ -806,7 +806,7 @@ async function grantPost(p) {
   return j;
 }
 const spinS = () => S.spin || (S.spin = { u: "", k: "spins", n: 10, note: "", log: null, busy: false });
-async function loadLog() { const G = spinS(); try { G.log = (await grantPost({ t: "grants" })).list; G.logErr = ""; } catch (e) { G.log ||= []; G.logErr = "Couldn't load: " + (e.message || e); } render(); }
+async function loadLog() { const G = spinS(); try { const j = await grantPost({ t: "grants" }); G.log = [...j.list, ...(j.refused || [])].sort((a, b) => b.at - a.at); G.logErr = ""; } catch (e) { G.log ||= []; G.logErr = "Couldn't load: " + (e.message || e); } render(); }
 function spinsPage() {
   const G = spinS(); if (!G.log && !G.loading) { G.loading = true; loadLog(); }
   const run = async (p, ok) => {
@@ -821,7 +821,7 @@ function spinsPage() {
     if (!(n >= 1 && n <= 1e9)) { G.note = "Amount: 1 to 1,000,000,000."; return render(); }
     if (confirm(sign > 0 ? `Give ${n.toLocaleString("en-US")} ${TICKETS[G.k]} to ${u}?` : `Take ${n.toLocaleString("en-US")} ${TICKETS[G.k]} from ${u}?`)) run({ t: "spins", u, k: G.k, n: sign * n }, said);
   };
-  const what = (x) => x.rk ? `${x.took ? "Removed " : ""}${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${tkName(x.k)}`;
+  const what = (x) => x.why ? `Refused (typed into the save?): ${x.why.join(" · ")}` : x.rk ? `${x.took ? "Removed " : ""}${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${tkName(x.k)}`;
   const f = (G.q || "").trim().toLowerCase(), list = (G.log || []).filter((x) => !f || String(x.u).toLowerCase().includes(f));
   // the log comes in pages and can be folded away (remembered on this device)
   const PER = 15, pages = Math.max(1, Math.ceil(list.length / PER)), pg = Math.min(G.page || 0, pages - 1), shut = localStorage.getItem("rallyriot.devlog") === "shut";

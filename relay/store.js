@@ -39,6 +39,7 @@ import { gateAdmit } from "./gate.js";
 import { rlSwitch } from "./index.js";
 import { pksOp } from "./pks.js";
 import { HAND, HAND_TOP, HAND_BASE, ODDS, RARE_BASE, nameKey, handOf, rareOf, fixSave, fixRecord, handPub, dropRackets } from "./hand.js";
+import { fixGrowth } from "./growth.js";
 // Cloudflare Turnstile token check (account creation)
 async function turnstileOk(secret, token, ip) {
   if (!token || token.length > 4096) return false;
@@ -279,7 +280,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     let q; try { q = JSON.parse(j.p); } catch (e) { return json({ error: "bad payload" }, 400); }
     if (typeof q.at !== "number" || Math.abs(Date.now() - q.at) > 10 * 60e3) return json({ error: "bad payload" }, 400);
     const log = grantsLog(env);
-    if (q.t === "grants") return json({ ok: true, list: await log.grantList() });
+    if (q.t === "grants") return json({ ok: true, list: await log.grantList(), refused: await log.refuseList() });
     if (q.t === "spins" || q.t === "spinundo") {   // give (n > 0) or take (n < 0) tickets; undo reverses one logged change, once
       let { u, k, n } = q, undo = null;
       if (q.t === "spinundo") {
@@ -389,8 +390,11 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       if (await acct.acctExists()) return json({ error: "that username already has an account" }, 409);
       const c = await names.nameClaim(dev, u.trim());
       if (!c.ok) return json({ error: "that username belongs to another device" }, 409);
-      const b = await handOf(env, key, acct); if (fixSave(save.p, b).any) buf = await zip(save);
+      const b = await handOf(env, key, acct); const g0 = fixGrowth(save.p, null, {}), f0 = fixSave(save.p, b);
+      if (f0.any || g0.why.length) buf = await zip(save);
       const r = await acct.acctNew(k, buf); if (!r.ok) return json({ error: "that username already has an account" }, 409);
+      await acct.bkSet(g0.bk); if (f0.hand) await acct.handSet({ ...b, base: 0 });
+      if (g0.why.length) await grantsLog(env).refuseAdd(u.trim().slice(0, 16), g0.why);
       if (pub) await board.boardPut(key, { ...handPub(pub, save.p), n: u.trim().slice(0, 16) });
       return withAt({ ok: true, at: r.at }, r.at);
     }
@@ -400,13 +404,14 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     if (op === "save" && req.method === "POST") {
       let buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
       const save = await unzip(buf); if (!save) return json({ error: "that save looks broken" }, 400);
-      const b = await handOf(env, key, acct), prev = await acct.acctGet(), old = prev && (await unzip(prev)), fix = fixSave(save.p, b), rec = fixRecord(save.p, old?.p), fixed = fix.any || rec; if (fixed) buf = await zip(save);
+      const b = await handOf(env, key, acct), prev = await acct.acctGet(), old = prev && (await unzip(prev)), grow = fixGrowth(save.p, old?.p, await acct.bkGet()), rec = fixRecord(save.p, old?.p), fix = fixSave(save.p, b), fixed = fix.any || rec || grow.why.length > 0; if (fixed) buf = await zip(save);
       const base = req.headers.get("x-acct-base");
       const r = await acct.acctPutIf(buf, base ? +base : null);
       if (!r.ok) return new Response(JSON.stringify({ error: "stale", at: r.at }), { status: 409, headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(r.at), ...rk } });
       if (pub) await board.boardPut(key, { ...handPub(pub, save.p), n: u.trim().slice(0, 16) });
+      await acct.bkSet(grow.bk); if (fix.hand) await acct.handSet({ ...b, base: 0 });
       if (fixed) {   // stored without the made-up numbers; "stale" makes the device load that save over its own
-        if (fix.hand) await acct.handSet({ ...b, base: 0 });
+        await grantsLog(env).refuseAdd(u.trim().slice(0, 16), [...grow.why, ...(rec ? ["losses erased"] : []), ...(fix.any ? ["over the limits"] : [])]);
         return withAt({ error: "stale", at: r.at }, r.at, rk, 409);
       }
       return withAt({ ok: true, at: r.at }, r.at, rk);
@@ -437,7 +442,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
       const data = await acct.acctGet(); if (!data) return json({ error: "no saved data yet" }, 404);
       const hand = await handOf(env, key, acct);
       const r = await na.acctNew(nk, data); if (!r.ok) return json({ error: "that username is taken" }, 409);
-      await na.handSet(hand);
+      await na.handSet(hand); await na.bkSet(await acct.bkGet());
       await acct.acctDelete(); await board.boardMove(key, nkey, nu.trim().slice(0, 16));
       await env.STORE.get(env.STORE.idFromName("__polls__")).ppMove(key, nkey, nu.trim().slice(0, 16)); return json({ ok: true });
     }
@@ -471,6 +476,14 @@ export class Store extends DurableObject {
   // "__grants__": everything given from dev.html, "g:<id>" = {id, at, u, k, n, was, now} (tickets; n < 0 = taken) or {.., rk: [ids], rank, took: true if removed}
   async grantAdd(e) { const at = Date.now(), id = at.toString(36).padStart(9, "0") + Math.random().toString(36).slice(2, 6); await this.ctx.storage.put("g:" + id, { id, at, ...e }); return { ok: true }; }
   async grantList() { return [...(await this.ctx.storage.list({ prefix: "g:", reverse: true, limit: 500 })).values()]; }
+  // "r:<id>" = {id, at, u, why: [..]}: made-up numbers the save checks refused (newest 200 kept), apart from the gifts so they can't push those out
+  async refuseAdd(u, why) {
+    const at = Date.now(), last = [...(await this.ctx.storage.list({ prefix: "r:", reverse: true, limit: 20 })).values()].find((x) => x.u === u);
+    if (last && at - last.at < 10 * 60e3 && String(last.why) === String(why)) return;   // same thing again within 10 min: one line
+    const id = at.toString(36).padStart(9, "0") + Math.random().toString(36).slice(2, 6); await this.ctx.storage.put("r:" + id, { id, at, u, why });
+    const l = [...(await this.ctx.storage.list({ prefix: "r:", reverse: true, limit: 260 })).keys()].slice(200); if (l.length) await this.ctx.storage.delete(l.slice(0, 128));
+  }
+  async refuseList() { return [...(await this.ctx.storage.list({ prefix: "r:", reverse: true, limit: 200 })).values()]; }
   async grantUndo(id, on) {   // marks it undone (on) or puts it back (the save couldn't be changed); null = can't
     const g = await this.ctx.storage.get("g:" + id); if (!g || !g.k || !g.n || g.undoOf || !!g.undone === on) return null;
     await this.ctx.storage.put("g:" + id, { ...g, undone: on }); return g;
@@ -555,6 +568,8 @@ export class Store extends DurableObject {
     return at;
   }
   async handGet() { return (await this.ctx.storage.get("bh")) || null; }   // Bare Hand allowance (hand.js)
+  async bkGet() { return (await this.ctx.storage.get("bk")) || {}; }   // what this account may still gain right now (growth.js); apart from "bh" so a save never overwrites a gift
+  async bkSet(b) { await this.ctx.storage.put("bk", b); }
   async handSet(b) { await this.ctx.storage.put("bh", b); }
   async acctAt() { return (await this.ctx.storage.get("sat")) || 0; }
   // save only if nobody saved since `base` (null = old client without versioning: always save)
