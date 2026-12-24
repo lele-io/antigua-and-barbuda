@@ -44,6 +44,7 @@ export function fixHand(p, b) {
 // the leaderboard card is sent apart from the save: it can't claim more than the save holds
 export function handPub(pub, p) {
   if (!pub) return pub;
+  if (p.stats) { const m = count(p.stats.matches); pub = { ...pub, m, w: Math.min(m, count(p.stats.wins)) }; }
   if (pub.rk !== HAND) return { ...pub, rr: Math.min(4, pub.rr || 0) };
   return count(p.inv?.[HAND]) ? { ...pub, rr: Math.min(pub.rr || 0, count(p.ranks?.[HAND])) } : { ...pub, rk: p.equipped === HAND ? "practice" : p.equipped, rr: 0 };
 }
@@ -70,6 +71,12 @@ export async function handOf(env, key, acct) {
 // how many of racket `id` one summon can bring (chat announcements)
 export const pullLimit = (b, id) => Math.max(1, lucky(ticketLimit(b) / (ODDS[id] || 1e9)));
 
+// losses never go down (2026-12-24: a player typed themself a 100% win rate): old = the save stored before this one
+export function fixRecord(p, old) {
+  const lost = (s) => Math.max(0, count(s?.matches) - count(s?.wins)), was = lost(old?.stats);
+  if (lost(p.stats) >= was) return false;
+  p.stats = { ...p.stats, matches: count(p.stats?.wins) + was }; return true;
+}
 // puts made-up numbers back in range -> { hand: the Bare Hand was fixed, any: something was }
 export function fixSave(p, b) {
   let any = false;

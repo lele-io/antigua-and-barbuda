@@ -823,7 +823,10 @@ function spinsPage() {
   };
   const what = (x) => x.rk ? `${x.took ? "Removed " : ""}${x.rk.length} racket${x.rk.length === 1 ? "" : "s"} (R${(x.rank || 0) + 1}): ${x.rk.map((id) => RACKETS.find((r) => r.id === id)?.name || id).join(", ")}` : `${x.n > 0 ? "+" : ""}${x.n} ${tkName(x.k)}`;
   const f = (G.q || "").trim().toLowerCase(), list = (G.log || []).filter((x) => !f || String(x.u).toLowerCase().includes(f));
-  const find = h("input", { placeholder: "filter by player", value: G.q || "", onchange: (e) => { G.q = e.target.value; render(); } });
+  // the log comes in pages and can be folded away (remembered on this device)
+  const PER = 15, pages = Math.max(1, Math.ceil(list.length / PER)), pg = Math.min(G.page || 0, pages - 1), shut = localStorage.getItem("rallyriot.devlog") === "shut";
+  const turn = (n) => { G.page = n; render(); };
+  const find = h("input", { placeholder: "filter by player", value: G.q || "", onchange: (e) => { G.q = e.target.value; G.page = 0; render(); } });
   return [h("div", { class: "card" }, h("h2", {}, "Give or remove spins"),
     h("div", { class: "row" },
       h("input", { placeholder: "username", maxlength: 16, style: "flex:1", value: G.u, autocomplete: "off", spellcheck: "false", oninput: (e) => { G.u = e.target.value; } }),
@@ -831,13 +834,15 @@ function spinsPage() {
       h("input", { type: "number", "aria-label": "Amount", min: 1, max: 1000000000, style: "width:130px", value: G.n, oninput: (e) => { G.n = e.target.value; } }),
       h("button", { class: "hot", disabled: G.busy, onclick: () => go(1) }, "Give"), h("button", { class: "bad", disabled: G.busy, onclick: () => go(-1) }, "Remove")),
     h("div", { class: "sub" }, G.note || "The player gets it the next time the game loads or they switch back to its tab.")),
-  h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between;margin-bottom:10px" }, h("h2", { style: "margin:0" }, "Transactions"), h("div", { class: "row" }, find, h("button", { onclick: loadLog }, "Refresh"))),
-    G.logErr ? h("div", { class: "sub" }, G.logErr) : null,
+  h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between" + (shut ? "" : ";margin-bottom:10px") }, h("h2", { style: "margin:0" }, `Transactions${G.log ? ` (${list.length})` : ""}`), h("div", { class: "row" }, shut ? null : find, shut ? null : h("button", { onclick: loadLog }, "Refresh"),
+      h("button", { "aria-expanded": String(!shut), onclick: () => { localStorage.setItem("rallyriot.devlog", shut ? "open" : "shut"); render(); } }, shut ? "Show" : "Hide"))),
+    ...(shut ? [] : [G.logErr ? h("div", { class: "sub" }, G.logErr) : null,
     !G.log ? h("div", { class: "sub" }, "Loading…") : !list.length ? h("div", { class: "sub" }, "Nothing here yet.") : h("div", { class: "scroll" }, h("table", { class: "tbl" },
       h("thead", {}, h("tr", {}, ...["Time", "Player", "What", "Before / after", ""].map((t) => h("th", {}, t)))),
-      h("tbody", {}, ...list.map((x) => h("tr", {}, h("td", {}, new Date(x.at).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })), h("td", {}, x.u),
+      h("tbody", {}, ...list.slice(pg * PER, (pg + 1) * PER).map((x) => h("tr", {}, h("td", {}, new Date(x.at).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })), h("td", {}, x.u),
         h("td", {}, what(x), x.undoOf ? h("span", { class: "sub" }, " (undo)") : null), h("td", {}, x.k ? `${x.was} / ${x.now}` : ""),
-        h("td", { style: "text-align:right" }, x.undone ? h("span", { class: "sub" }, "Undone") : x.k && x.n && !x.undoOf ? h("button", { disabled: G.busy, onclick: () => { if (confirm(`Undo "${what(x)}" for ${x.u}?`)) run({ t: "spinundo", id: x.id }, said); } }, "Undo") : null)))))))];
+        h("td", { style: "text-align:right" }, x.undone ? h("span", { class: "sub" }, "Undone") : x.k && x.n && !x.undoOf ? h("button", { disabled: G.busy, onclick: () => { if (confirm(`Undo "${what(x)}" for ${x.u}?`)) run({ t: "spinundo", id: x.id }, said); } }, "Undo") : null)))))),
+    pages > 1 ? h("div", { class: "row", style: "justify-content:center;margin-top:10px" }, h("button", { disabled: !pg, onclick: () => turn(pg - 1) }, "Previous"), h("span", { class: "sub" }, `Page ${pg + 1} of ${pages}`), h("button", { disabled: pg >= pages - 1, onclick: () => turn(pg + 1) }, "Next")) : null]))];
 }
 
 // categories (owner: like the Cupidium dev page): a sidebar, one category's cards at a time; the choice is remembered

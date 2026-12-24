@@ -38,7 +38,7 @@ import { devOk, chatMask } from "./chat.js";
 import { gateAdmit } from "./gate.js";
 import { rlSwitch } from "./index.js";
 import { pksOp } from "./pks.js";
-import { HAND, HAND_TOP, HAND_BASE, ODDS, RARE_BASE, nameKey, handOf, rareOf, fixSave, handPub, dropRackets } from "./hand.js";
+import { HAND, HAND_TOP, HAND_BASE, ODDS, RARE_BASE, nameKey, handOf, rareOf, fixSave, fixRecord, handPub, dropRackets } from "./hand.js";
 // Cloudflare Turnstile token check (account creation)
 async function turnstileOk(secret, token, ip) {
   if (!token || token.length > 4096) return false;
@@ -400,7 +400,7 @@ export async function storeRoute(req, env, url, parts, json, CORS) {
     if (op === "save" && req.method === "POST") {
       let buf = new Uint8Array(await req.arrayBuffer()); if (!buf.length || buf.length > 3e6) return json({ error: "too large" }, 413);
       const save = await unzip(buf); if (!save) return json({ error: "that save looks broken" }, 400);
-      const b = await handOf(env, key, acct), fix = fixSave(save.p, b), fixed = fix.any; if (fixed) buf = await zip(save);
+      const b = await handOf(env, key, acct), prev = await acct.acctGet(), old = prev && (await unzip(prev)), fix = fixSave(save.p, b), rec = fixRecord(save.p, old?.p), fixed = fix.any || rec; if (fixed) buf = await zip(save);
       const base = req.headers.get("x-acct-base");
       const r = await acct.acctPutIf(buf, base ? +base : null);
       if (!r.ok) return new Response(JSON.stringify({ error: "stale", at: r.at }), { status: 409, headers: { ...CORS, "content-type": "application/json", "x-acct-at": String(r.at), ...rk } });

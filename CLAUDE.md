@@ -1014,5 +1014,5 @@ for a `BotBrain` (see git history / CLAUDE notes) and log `applyHit`/`onPoint`. 
   Allowance per account (Store key "bh"): rank given on dev.html + 2 (luck, trades) + what given spins can pull; more = the hand goes back to the given rank (or is removed), other progress stays, answer 409 so the
   device loads the fixed save; after that (or after a dev removal) only a new gift allows it again. The rest of the save: next line. dev.html → Give → Remove rackets (`removeCard`, relay `/grant` `rackets` / `unrack`).
 - Save check, everything else (2026-12-24: ~10 trillion typed Spins, 72M Event Horizons announced in chat): `fixSave` (relay/hand.js) also caps lifetime Spins (1M + 2x given on dev.html), Yen, Scrolls and
-  Event Horizon / Cupidium copies + rank (gift + `RARE_BASE` 5 + what the counted spins can pull). Over = put back, 409. A batch pull card above `pullLimit` is never posted. Stats and smaller edits are NOT checked.
+  Event Horizon / Cupidium copies + rank (gift + `RARE_BASE` 5 + what the counted spins can pull). Over = put back, 409. A batch pull card above `pullLimit` is never posted. `fixRecord`: losses (matches - wins) never drop below the stored save's. Other stats and smaller edits are NOT checked.
   `node tools/hand-test.mjs`. Pull cards in chat have the same delete buttons as messages (`delBtn`: own, or any with the dev key).
